@@ -6,7 +6,7 @@ import { expect, fixture, signedInStubs, stubApi, tab, test } from './support';
 
 const NEW_GAME_QUESTION = 'Start a new game? Your score will be cleared and new letters drawn.';
 
-/** The match page with the "New game" confirm opened (TitleBand's button, which stays on /play until stage 3). */
+/** The match page with the "New game" confirm opened (the match shell's button). */
 async function openConfirmOnMatch(page: Page) {
     await stubApi(page, signedInStubs());
     await page.goto('/play');

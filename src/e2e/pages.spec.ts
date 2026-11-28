@@ -281,6 +281,8 @@ test.describe('the app shell', () => {
             await page.goto(path);
             await expect(page.getByTestId('loading')).toHaveCount(0);
             await expect(page.locator('details'), `${path} has a <details>`).toHaveCount(0);
+            // The match reads the stats and the leaderboard once its game shows: let them finish before the stubs change.
+            await page.waitForLoadState('networkidle');
         }
 
         await stubApi(page, { 'GET /api/auth/me': GUEST });

@@ -157,7 +157,6 @@ onBeforeUnmount(() => {
         border-bottom: 0;
         border-radius: var(--r-card) var(--r-card) 0 0;
         background: var(--c-night-2);
-        color: var(--c-chalk);
         box-shadow: 0 -16px 48px rgb(0 0 0 / 0.5);
     }
 
@@ -183,7 +182,6 @@ onBeforeUnmount(() => {
     .ui-sheet-title {
         margin: 0;
         font-size: var(--fs-28);
-        color: var(--c-chalk);
     }
 
     .ui-sheet-body {
