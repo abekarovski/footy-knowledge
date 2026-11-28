@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test } from './support';
+import type { Page } from '@playwright/test';
+import { expect, test } from './support';
 
 // Screenshot baselines for issue #13, chromium project only (the mobile project leaves out @visual). Every /api/**
 // call is stubbed with the fixtures below and the clock is frozen, so a screenshot depends on the code alone.
@@ -29,12 +30,65 @@ const VIEWPORTS = [
 
 const visual = { tag: '@visual' };
 
+/** The frozen clock every screenshot starts from. */
+const FROZEN_AT = new Date('2026-01-15T20:00:00Z');
+
+/**
+ * Stubs the API for a screenshot: `/api/auth/me` answers the signed-in fixture (the router asks it before any page
+ * opens), every other /api/** call answers 500 and is listed, so a page that fetches without the test knowing fails.
+ * Returns the list of unexpected requests.
+ */
+async function stubApi(page: Page): Promise<string[]> {
+    const unexpected: string[] = [];
+    await page.route('**/api/**', async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        if (request.method() === 'GET' && path === '/api/auth/me') {
+            await route.fulfill({ json: API.me });
+            return;
+        }
+        unexpected.push(`${request.method()} ${path}`);
+        await route.fulfill({ status: 500, json: { message: 'Not stubbed in this visual test.' } });
+    });
+    return unexpected;
+}
+
+/** Waits until the webfonts are loaded and the page has painted twice, so no text swaps in after the shot. */
+async function settle(page: Page): Promise<void> {
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+}
+
 for (const v of VIEWPORTS) {
     test.describe(`${v.width}x${v.height}`, visual, () => {
         test.use({ viewport: v, hasTouch: v.width < 768 });
 
         test.describe('stage 1', () => {
-            test.fixme('/dev/kit (full page)', async () => {});
+            test('/dev/kit (full page)', async ({ page }) => {
+                // /dev/kit makes no API call besides the router's guest check, so the whole API is stubbed, not
+                // fixtured: anything else requested fails the test. Nothing on the page runs by itself (the
+                // demos start on a tap); the Tile "pending" pulse loops forever, which toHaveScreenshot's
+                // animations: 'disabled' resets to its first frame.
+                const unexpected = await stubApi(page);
+                await page.clock.install({ time: FROZEN_AT });
+                await page.goto('/dev/kit');
+
+                await expect(page.getByRole('heading', { name: 'Dev kit', level: 1 })).toBeVisible();
+                const sections = page.locator('main > section');
+                await expect(sections.first()).toBeVisible();
+                await expect(sections).toHaveCount(await page.getByRole('navigation', { name: 'Sections' }).getByRole('link').count());
+                await settle(page);
+
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+
+                await expect(page).toHaveScreenshot(`dev-kit-${v.width}x${v.height}.png`, {
+                    fullPage: true,
+                    animations: 'disabled',
+                    caret: 'hide',
+                });
+                expect(unexpected, 'API calls the test did not stub').toEqual([]);
+            });
         });
 
         test.describe('stage 2', () => {
