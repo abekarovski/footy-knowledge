@@ -4,15 +4,15 @@ import { prefersReduced } from '../fx/motion';
 
 // Points chips flying into the score bug: "+10" in Turf, "-5" in Red card (the sign always shows), from the tapped
 // element's box to the score's box, by transform and opacity only (Web Animations). Each chip removes itself when
-// its flight ends; several may be in the air at once. Under reduced motion a chip fades in and out at the target
-// (--dur-fade, 120 ms) instead of flying. The layer is teleported to body, decorative (aria-hidden) and never takes
+// its flight ends; several may be in the air at once. Under reduced motion a chip fades in and out right under the
+// target, centred on it (--dur-fade, 120 ms), instead of flying: never over the score, so the total stays readable. The layer is teleported to body, decorative (aria-hidden) and never takes
 // input. A delta of 0 does not fly. The score itself changes in the store at once: the flight is only on top.
 //
 // Use: <PointsFly ref="points" />, then points.value?.fly({ from, to, delta }).
 
 interface Flight {
     id: number;
-    /** The chip's start (the centre of `from`, or of `to` under reduced motion), in viewport px. */
+    /** The chip's start (the centre of `from`; under reduced motion the middle of the bottom of `to`), in viewport px. */
     x: number;
     y: number;
     /** From the start to the centre of `to`. */
@@ -25,6 +25,8 @@ interface Flight {
 const FLIGHT_MS = 720;
 const FADE_MS = 120;
 const HOLD_MS = 360;
+/** Under reduced motion: the gap between the score's bottom and the chip. */
+const BELOW_PX = 6;
 
 const flights = ref<Flight[]>([]);
 const started = new WeakSet<Element>();
@@ -43,7 +45,7 @@ function fly({ from, to, delta }: { from: DOMRect; to: DOMRect; delta: number })
     flights.value.push({
         id: ++next,
         x: reduced ? tx : fx,
-        y: reduced ? ty : fy,
+        y: reduced ? to.bottom + BELOW_PX : fy,
         dx: reduced ? 0 : tx - fx,
         dy: reduced ? 0 : ty - fy,
         delta,
@@ -103,6 +105,7 @@ defineExpose({ fly });
                 v-for="f in flights"
                 :key="f.id"
                 class="kit-fly-at"
+                :class="{ 'kit-fly-at--below': f.reduced }"
                 :style="{ left: `${f.x}px`, top: `${f.y}px` }"
                 ><span
                     :ref="(el) => launch(el, f)"
@@ -129,6 +132,11 @@ defineExpose({ fly });
     .kit-fly-at {
         position: absolute;
         transform: translate(-50%, -50%);
+    }
+
+    /* Under reduced motion (left, top) is the chip's top centre. */
+    .kit-fly-at--below {
+        transform: translateX(-50%);
     }
 
     .kit-fly-chip {

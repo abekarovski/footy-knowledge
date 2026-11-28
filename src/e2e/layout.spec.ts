@@ -407,6 +407,46 @@ function outside(b: Box, w: number, h: number): string[] {
     return edges;
 }
 
+/**
+ * Lead decision 23 above 640 px of height, for the board on screen now: the board box is inside the viewport, it is not
+ * cut off by the stage (inside the viewport means seen: a board taller than the stage is cut off by it, the rest
+ * scrolls inside the stage, behind the dock), the stage does not scroll, and neither the finished banner nor a tried
+ * chip lies over the board.
+ */
+async function fitProblems(page: Page, v: { width: number; height: number }, where: string): Promise<string[]> {
+    const problems: string[] = [];
+    const board = await boxOf(page.getByTestId('board'), `${where}: board`);
+    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
+    const edges = outside(board, v.width, v.height);
+    if (edges.length) problems.push(`${where}: board ${describeBox(board)} (${edges.join(', ')})`);
+    const cut = outside({ ...board, x: board.x - stage.x, y: board.y - stage.y }, stage.width, stage.height);
+    if (cut.length) problems.push(`${where}: board ${describeBox(board)} cut off by the stage ${describeBox(stage)} (${cut.join(', ')})`);
+    const inner = await page.getByTestId('stage').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    if (inner.scroll > inner.client + 1) problems.push(`${where}: the stage scrolls (scrollHeight ${inner.scroll} > clientHeight ${inner.client})`);
+    // What takes no stage height (the finished banner, the dock's tried chips) covers no part of the board.
+    for (const cover of await page.getByTestId('finished-banner').or(page.getByTestId('tried')).all()) {
+        const c = await cover.boundingBox();
+        if (!c || !c.width) continue;
+        // Half a pixel of rounding allowed: the chip row starts where the board's box ends.
+        const overlaps = c.x < board.x + board.width - 0.5 && board.x < c.x + c.width - 0.5 && c.y < board.y + board.height - 0.5 && board.y < c.y + c.height - 0.5;
+        if (overlaps) problems.push(`${where}: "${await cover.textContent()}" ${describeBox(c)} covers the board ${describeBox(board)}`);
+    }
+    return problems;
+}
+
+/** A wrong guess in the round on screen: Step by Step's guess input, or Associations' column B sheet. */
+async function wrongGuess(page: Page, round: 'Step by Step' | 'Associations'): Promise<void> {
+    const dock = page.getByTestId('dock');
+    if (round === 'Step by Step') {
+        await dock.getByLabel('Your guess').fill('Nobody At All');
+    } else {
+        await page.getByRole('button', { name: 'Guess column B', exact: true }).click();
+        await dock.getByLabel('Column B', { exact: true }).fill('Nobody At All');
+    }
+    await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+    await expect(page.getByTestId('tried')).toHaveText([round === 'Associations' ? 'B: Nobody At All' : 'Nobody At All']);
+}
+
 test.describe('stage 4', () => {
     // The issue's four sizes plus the landscape phone of the stage 3 HUD fold.
     for (const v of [...VIEWPORTS, { width: 844, height: 390 }]) {
@@ -420,19 +460,12 @@ test.describe('stage 4', () => {
             test('every round: the board box is inside the viewport', async ({ page }) => {
                 const problems: string[] = [];
                 await everyRound(page, async (where) => {
-                    const board = await boxOf(page.getByTestId('board'), `${where}: board`);
-                    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
                     if (!folded) {
-                        const edges = outside(board, v.width, v.height);
-                        if (edges.length) problems.push(`${where}: board ${describeBox(board)} (${edges.join(', ')})`);
-                        // Inside the viewport means seen: a board taller than the stage is cut off by it (the rest
-                        // scrolls inside the stage, behind the dock).
-                        const cut = outside({ ...board, x: board.x - stage.x, y: board.y - stage.y }, stage.width, stage.height);
-                        if (cut.length) problems.push(`${where}: board ${describeBox(board)} cut off by the stage ${describeBox(stage)} (${cut.join(', ')})`);
-                        const inner = await page.getByTestId('stage').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
-                        if (inner.scroll > inner.client + 1) problems.push(`${where}: the stage scrolls (scrollHeight ${inner.scroll} > clientHeight ${inner.client})`);
+                        problems.push(...(await fitProblems(page, v, where)));
                         return;
                     }
+                    const board = await boxOf(page.getByTestId('board'), `${where}: board`);
+                    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
                     // Folded: the board is as wide as the viewport at most, the dock is on screen below the stage, the
                     // stage scrolled to its end shows the lowest part of the board (its last row) above the dock, and
                     // the document does not scroll.
@@ -493,6 +526,81 @@ test.describe('stage 4', () => {
                     for (const target of await smallTargets(page)) problems.push(`${where}: ${target}`);
                 });
                 expect(problems, `targets under 44x44 at ${size(v)}`).toEqual([]);
+            });
+        });
+    }
+
+    // Lead decision 23 for the states the walk through every round does not reach: a tried guess in the dock's chip
+    // row (below 1024 px) or the side panel, Step by Step's guess input on step 2 next to it, Associations' column sheet
+    // with it, and a finished game (the banner on every round). Every board still fits its stage.
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 768, height: 1024 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(`${size(v)} board fit`, () => {
+            test.use(viewport(v));
+
+            test('Step by Step: a wrong guess, then step 2 with the guess input', async ({ page }) => {
+                const problems: string[] = [];
+                const dock = page.getByTestId('dock');
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Step by Step');
+                await wrongGuess(page, 'Step by Step');
+                await settle(page);
+                problems.push(...(await fitProblems(page, v, 'Step by Step (a wrong guess)')));
+
+                await dock.getByRole('button', { name: 'Next step' }).click();
+                await expect(dock.getByLabel('Your guess')).toBeVisible();
+                await expect(page.getByTestId('step-card').nth(1)).toHaveAttribute('data-state', 'current');
+                await settle(page);
+                problems.push(...(await fitProblems(page, v, 'Step by Step (step 2, the guess input)')));
+                expect(problems, `boards that do not fit at ${size(v)}`).toEqual([]);
+            });
+
+            test('Associations: the column sheet, a wrong guess, then the column sheet with the tried guess', async ({ page }) => {
+                const problems: string[] = [];
+                const dock = page.getByTestId('dock');
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Associations');
+                await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
+                await expect(dock.getByLabel('Column A', { exact: true })).toBeVisible();
+                await settle(page);
+                problems.push(...(await fitProblems(page, v, 'Associations (column sheet)')));
+
+                await wrongGuess(page, 'Associations');
+                await settle(page);
+                problems.push(...(await fitProblems(page, v, 'Associations (a wrong guess)')));
+
+                await page.getByRole('button', { name: 'Guess column C', exact: true }).click();
+                await expect(dock.getByLabel('Column C', { exact: true })).toBeVisible();
+                await settle(page);
+                problems.push(...(await fitProblems(page, v, 'Associations (column sheet, a tried guess)')));
+                expect(problems, `boards that do not fit at ${size(v)}`).toEqual([]);
+            });
+
+            test('a finished game: every round with the banner (and the tried guesses)', async ({ page }) => {
+                const problems: string[] = [];
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Step by Step');
+                await wrongGuess(page, 'Step by Step');
+                await tab(page, 'Associations');
+                await wrongGuess(page, 'Associations');
+                await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+                await page.getByRole('button', { name: 'Finish game' }).click();
+                await expect(page.getByTestId('final-score')).toBeVisible();
+
+                for (const round of ['Longest Word', 'Connections', 'Quickfire', 'Step by Step', 'Associations']) {
+                    await tab(page, round);
+                    await expect(page.getByTestId('finished-banner'), `${round}: banner`).toHaveText('This game is finished. Use New game to play again.');
+                    await expect(status(page), `${round}: status`).toBeVisible();
+                    await settle(page);
+                    problems.push(...(await fitProblems(page, v, `${round} (finished)`)));
+                }
+                expect(problems, `boards that do not fit at ${size(v)}`).toEqual([]);
             });
         });
     }

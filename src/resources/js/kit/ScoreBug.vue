@@ -62,9 +62,10 @@ defineExpose({ scoreRect });
         box-shadow: 0 4px 0 color-mix(in srgb, var(--c-night) 70%, #000);
     }
 
+    /* A block (not flex) box, so a long name ends in an ellipsis; centred in the plate by align-self. */
     .kit-bug-name {
-        display: flex;
-        align-items: center;
+        align-self: center;
+        min-width: 0;
         padding: 8px 12px;
         overflow: hidden;
         color: var(--c-chalk);

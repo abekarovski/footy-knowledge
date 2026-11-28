@@ -35,7 +35,7 @@ defineProps<{
     ruleTitle: string;
     /** The stage's colour: the round's tone, floodlight on Full Time. */
     kit: Tone;
-    /** A line under the HUD (the finished-game notice); empty for none. */
+    /** The finished-game notice, under the HUD (in its row from 1024 px); empty for none. */
     banner?: string;
     /** Hide the dock (Full Time, which has nothing in it). */
     hideDock?: boolean;
@@ -196,6 +196,7 @@ offs.push(
     }
 
     .hud {
+        position: relative;
         grid-area: hud;
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -232,15 +233,18 @@ offs.push(
         grid-area: rail;
     }
 
-    /* The notice takes a row of its own under the other HUD parts. */
+    /* The notice takes no height of its own (lead decision 23): below 1024 px a 14 px line in the gap between the HUD
+       (4 px bottom padding) and the board (the stage's 12 px top padding); from 1024 px a pill in the HUD row. */
     .hud-banner {
-        grid-column: 1 / -1;
-        margin: 0;
-        padding: 6px 10px;
-        border: 1px solid var(--c-line);
+        position: absolute;
+        inset: calc(100% - 3px) 12px auto;
+        z-index: 1;
+        width: fit-content;
+        margin: 0 auto;
+        padding: 0 8px;
         border-radius: var(--r-chip);
         background: var(--c-night-2);
-        font: 600 var(--fs-14) / 1.25 var(--font-text);
+        font: 600 var(--fs-12) / 14px var(--font-text);
     }
 
     .hud-btn {
@@ -383,9 +387,18 @@ offs.push(
         }
 
         .hud {
-            grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-areas: 'bug new';
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas: 'bug banner new';
             padding: 16px 24px 8px;
+        }
+
+        .hud-banner {
+            position: static;
+            grid-area: banner;
+            padding: 6px 10px;
+            border: 1px solid var(--c-line);
+            font-size: var(--fs-14);
+            line-height: 1.25;
         }
 
         .hud > .hud-rail,

@@ -157,7 +157,7 @@ onMounted(load);
                 </template>
                 <template v-else>
                     <p class="home-kicker">Matchday</p>
-                    <p class="home-title t-display">Ready for kick-off?</p>
+                    <p class="home-title t-display">Ready for <span class="home-nowrap">kick-off?</span></p>
                     <p class="home-lead">Five games, one total. Play them in any order.</p>
                     <div class="home-actions">
                         <RouterLink to="/play" class="home-cta">
@@ -317,6 +317,11 @@ onMounted(load);
 
     .home-actions > * {
         flex: 1 1 140px;
+    }
+
+    .home-actions > *,
+    .home-nowrap {
+        white-space: nowrap;
     }
 
     .home-actions > .home-cta {

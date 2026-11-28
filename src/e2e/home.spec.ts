@@ -73,6 +73,59 @@ test.describe('with a game in progress', () => {
     });
 });
 
+/** The tops of the line boxes a word (or the whole text) of the element's text takes; one entry per line. */
+function lineTops(page: Page, testIdOrSelector: string, word?: string): Promise<number[]> {
+    return page.locator(testIdOrSelector).evaluate((el, w) => {
+        const range = document.createRange();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const tops = new Set<number>();
+        let all = '';
+        const texts: Text[] = [];
+        while (walker.nextNode()) texts.push(walker.currentNode as Text);
+        for (const t of texts) all += t.data;
+        const start = w ? all.indexOf(w) : 0;
+        const end = w ? start + w.length : all.length;
+        if (start < 0) throw new Error(`"${w}" is not in "${all}"`);
+        let at = 0;
+        for (const t of texts) {
+            const from = Math.max(start, at) - at;
+            const to = Math.min(end, at + t.data.length) - at;
+            if (from < to) {
+                range.setStart(t, from);
+                range.setEnd(t, to);
+                for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+            }
+            at += t.data.length;
+        }
+        return [...tops];
+    }, word);
+}
+
+test.describe('the hero fits its words', () => {
+    test('"New game" stays on one line next to "Continue match" at 1280 x 800', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await stubApi(page, signedInStubs());
+        await openHome(page);
+        await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+
+        expect(await lineTops(page, '.home-new'), 'lines of "New game"').toHaveLength(1);
+        expect(await lineTops(page, '.home-cta'), 'lines of "Continue match"').toHaveLength(1);
+    });
+
+    for (const width of [360, 390]) {
+        test(`"kick-off?" is never split at its hyphen at ${width} px`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 800 });
+            await stubApi(page, signedInNoGameStubs());
+            await openHome(page);
+            await expect(page.getByText('Ready for kick-off?')).toBeVisible();
+
+            expect(await lineTops(page, '.home-title', 'kick-off?'), 'lines of "kick-off?"').toHaveLength(1);
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+        });
+    }
+});
+
 test.describe('the lists and the stats', () => {
     test('the last five results, newest first', async ({ page }) => {
         // The stubbed page holds ten games; Home shows the first five.

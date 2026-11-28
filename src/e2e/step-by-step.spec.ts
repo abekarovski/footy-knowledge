@@ -274,8 +274,10 @@ test.describe('motion on', () => {
         await page.getByRole('button', { name: 'Next step' }).click();
         await expect(page.getByTestId('steps-worth')).toHaveAttribute('data-roll', 'down');
         await expect(page.getByTestId('clue')).toHaveCount(2);
-        const names = await page.evaluate(() => (window as unknown as { __anims: string[] }).__anims);
-        expect(names.some((n) => n.startsWith('steps-card'))).toBe(true);
+        // animationstart is dispatched with the next rendering update, after the new card is already in the DOM.
+        await expect
+            .poll(() => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims.some((n) => n.startsWith('steps-card'))))
+            .toBe(true);
 
         // Only transform and opacity animate on the card.
         const props = await page.getByTestId('step-card').nth(1).evaluate((el) =>

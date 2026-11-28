@@ -69,7 +69,7 @@ const railRounds = computed<RailRound[]>(() => {
     const game = store.game;
     if (!game) return [];
     return order.value.map((key) => {
-        if (key === 'end') return { key, title: 'Full Time', done: false, score: game.total, max: game.max };
+        if (key === 'end') return { key, title: 'Full Time', done: game.status === 'finished', score: game.total, max: game.max };
         const round = game.rounds[key];
         const entry = registry[key];
         return { key, title: entry.title, kit: entry.kit, glyph: entry.glyph, done: round.completed, score: round.score, max: round.max };

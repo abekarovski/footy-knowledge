@@ -4,7 +4,9 @@ import { computed, onMounted, ref } from 'vue';
 
 // The dock under the stage. Boards place their parts here with <Teleport to="#dock-…" defer>: the tried guesses
 // below 1024 px (#dock-tried, a chip row; from 1024 px they go to the side panel), the status line (#dock-status),
-// the main action (#dock-action) and the answer input (#dock-input). An empty target takes no room.
+// the main action (#dock-action) and the answer input (#dock-input). An empty target takes no room. The chip row
+// takes none either: it sits on the dock's top edge, in the stage's bottom padding and the dock's top padding, so a
+// wrong guess never shrinks the stage (lead decision 23).
 //
 // The status and the action keep their size while a round runs: the status line reserves its height
 // (--dock-status-h: StatusLine's padding, heading and two detail lines), the action row --dock-action-h (one
@@ -79,12 +81,20 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         display: none;
     }
 
-    /* Tried guesses as one row of chips that scrolls sideways rather than wrapping into more rows. */
+    /* Tried guesses as one row of 20 px chips on the dock's top edge (12 px above it, in the stage's bottom padding,
+       8 px into the dock's top padding), scrolling sideways rather than wrapping into more rows. */
     .kit-dock-tried {
+        position: absolute;
+        inset: -12px 16px auto;
         display: flex;
         gap: 6px;
         overflow-x: auto;
         scrollbar-width: none;
+    }
+
+    .kit-dock-tried > :deep(*) {
+        min-height: 20px;
+        padding-block: 0;
     }
 
     /* A grid, so the status line or the result plate stretches to the reserved height. */

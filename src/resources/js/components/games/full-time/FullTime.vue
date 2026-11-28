@@ -12,7 +12,8 @@ import { registry, roundOrder } from '../registry';
 // in play order. Any tap or key jumps to the end state, and the button is there and enabled from the first frame.
 // A finished game that just loads, and reduced motion, show the end state at once. With a total above 0 that is
 // equal to or above the player's previous best (or the first game, `previousBest` null) confetti plays; it is
-// loaded only then, as its own chunk, and never with a game that merely loads.
+// loaded only then, as its own chunk, and never with a game that merely loads. It stops, canvas and all, when Play
+// again is tapped or Full Time goes away, so it never falls over the next game.
 // The same data stays in a hidden table for assistive tech.
 
 const props = defineProps<{
@@ -98,6 +99,18 @@ const celebrates = computed(
     () => props.animate && !reduced && props.game.total > 0 && (props.previousBest === null || props.game.total >= props.previousBest),
 );
 
+/** The confetti module once the burst played (a dynamic import: canvas-confetti is its own chunk). */
+let confetti: Promise<typeof import('../../../fx/confetti')> | null = null;
+
+function stopConfetti(): void {
+    void confetti?.then(({ stop }) => stop());
+}
+
+function playAgain(): void {
+    stopConfetti();
+    void store.start();
+}
+
 onMounted(() => {
     if (running.value) {
         listen();
@@ -110,14 +123,15 @@ onMounted(() => {
         later(end, Math.max(ROLL_MS, (rows.value.length - 1) * STAGGER_MS + BAR_MS) + 50);
     }
     if (celebrates.value) {
-        // A dynamic import: canvas-confetti is its own chunk and loads only when the burst plays.
-        void import('../../../fx/confetti').then(({ burst }) => burst());
+        confetti = import('../../../fx/confetti');
+        void confetti.then(({ burst }) => burst());
     }
 });
 
 onBeforeUnmount(() => {
     timers.forEach((t) => window.clearTimeout(t));
     stopListening();
+    stopConfetti();
 });
 </script>
 
@@ -149,7 +163,7 @@ onBeforeUnmount(() => {
             </tbody>
         </table>
 
-        <BaseButton class="ft-again" size="lg" block :disabled="store.loading" @click="store.start()">Play again with new letters</BaseButton>
+        <BaseButton class="ft-again" size="lg" block :disabled="store.loading" @click="playAgain">Play again with new letters</BaseButton>
     </section>
 </template>
 

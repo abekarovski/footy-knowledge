@@ -103,6 +103,39 @@ test('the score bug shows the name and the total out of the maximum, and rolls t
     await expect(scoreOf(page).locator('.ui-roll')).toHaveText(String(START_TOTAL + 5), { useInnerText: false });
 });
 
+test('a name too long for the score bug ends in an ellipsis at 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const section = await openHud(page);
+    const name = section.getByTestId('kit-scorebug-default').getByTestId('player-name');
+    // A name as long as an account may have; the text node is changed in place, so the markup stays the component's.
+    const holder = await name.evaluate((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let text: Text | null = null;
+        while (walker.nextNode()) if ((walker.currentNode as Text).data.trim()) text = walker.currentNode as Text;
+        text!.data = 'Maximilian Featherstonehaugh';
+        const box = text!.parentElement!;
+        const css = getComputedStyle(box);
+        return {
+            display: css.display,
+            overflowX: css.overflowX,
+            textOverflow: css.textOverflow,
+            whiteSpace: css.whiteSpace,
+            overflows: box.scrollWidth > box.clientWidth,
+        };
+    });
+    expect(holder.overflows, 'the long name is wider than its box').toBe(true);
+    // text-overflow works on a block container only; in a flex or grid container the text sits in an anonymous item
+    // that is clipped without an ellipsis.
+    expect(['block', 'inline-block', 'flow-root'], 'display of the element holding the name').toContain(holder.display);
+    expect(['hidden', 'clip'], 'overflow-x').toContain(holder.overflowX);
+    expect(holder.textOverflow).toBe('ellipsis');
+    expect(holder.whiteSpace).toBe('nowrap');
+    // The score keeps its full text next to it.
+    await expect(section.getByTestId('kit-scorebug-default').getByTestId('score')).toHaveText(outOf(START_TOTAL, MAX));
+    const plate = (await section.getByTestId('kit-scorebug-default').boundingBox())!;
+    expect(plate.x + plate.width).toBeLessThanOrEqual(390);
+});
+
 test('each rail layout is one tablist named Rounds whose tabs are named exactly the six game titles', async ({ page }) => {
     const section = await openHud(page);
     for (const layout of ['kit-rail-rail', 'kit-rail-list']) {
@@ -234,12 +267,16 @@ test('under reduced motion points fade in at the score bug instead of flying', a
     await section.getByTestId('kit-points-plus').click();
     const fly = page.getByTestId('points-fly');
     await expect(fly).toHaveText('+10');
-    // Measured after the click, which may have scrolled the page.
+    // Measured after the click, which may have scrolled the page. The chip shows right under the score, centred on
+    // it, and never over it: the total stays readable while the chip is there.
     const target = (await scoreOf(page).boundingBox())!;
     const chip = (await fly.locator('[data-sign]').boundingBox())!;
-    const [cx, cy] = [chip.x + chip.width / 2, chip.y + chip.height / 2];
-    expect(Math.abs(cx - (target.x + target.width / 2))).toBeLessThan(2);
-    expect(Math.abs(cy - (target.y + target.height / 2))).toBeLessThan(2);
+    const overlapX = Math.min(chip.x + chip.width, target.x + target.width) - Math.max(chip.x, target.x);
+    const overlapY = Math.min(chip.y + chip.height, target.y + target.height) - Math.max(chip.y, target.y);
+    expect(overlapX <= 0 || overlapY <= 0, `the chip ${JSON.stringify(chip)} stays off the score ${JSON.stringify(target)}`).toBe(true);
+    expect(Math.abs(chip.x + chip.width / 2 - (target.x + target.width / 2)), 'centred under the score').toBeLessThan(2);
+    expect(chip.y - (target.y + target.height), 'gap under the score').toBeGreaterThanOrEqual(0);
+    expect(chip.y - (target.y + target.height), 'gap under the score').toBeLessThanOrEqual(12);
     const keys = await fly.evaluate((el) =>
         el.getAnimations({ subtree: true }).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)),
     );

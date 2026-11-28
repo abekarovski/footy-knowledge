@@ -3,6 +3,7 @@ import {
     boardLetters,
     DATA,
     expect,
+    fixture,
     gameWithRoundsDone,
     kickOff,
     outOf,
@@ -12,6 +13,7 @@ import {
     signedInStubs,
     status,
     stubApi,
+    type Stubs,
     tab,
     test,
 } from './support';
@@ -293,6 +295,50 @@ test.describe('stage 4', () => {
         // aria-busy within 100 ms and opens when the answer arrives".
     });
 
+    test.describe('wrong pick', () => {
+        test('the shake moves the face and its lip together', async ({ page }) => {
+            await register(page);
+            await kickOff(page);
+            await page.getByTestId('round-intro').waitFor({ state: 'visible', timeout: 10_000 });
+            await page.keyboard.press('Shift');
+            await introGone(page);
+            await tab(page, 'Connections');
+            await introGone(page);
+            const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
+            const set = DATA.spojnice.find((s) => s.title === title);
+            expect(set, `Connections set "${title}"`).toBeTruthy();
+
+            // Every frame from here on: the shaking tile's box (the lip is its ::before, as wide as the tile) and its
+            // face's box, both with every transform applied.
+            await page.evaluate(() => {
+                const w = window as unknown as { __shake: { left: number; right: number }[] };
+                w.__shake = [];
+                const sample = (): void => {
+                    const tile = document.querySelector('[data-testid="connections-left"] .kit-tile.fx-shake');
+                    const face = tile?.querySelector('.kit-tile-front');
+                    if (tile && face) {
+                        const t = tile.getBoundingClientRect();
+                        const f = face.getBoundingClientRect();
+                        w.__shake.push({ left: f.left - t.left, right: t.right - f.right });
+                    }
+                    requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+            });
+
+            const left = page.getByTestId('connections-left');
+            await left.getByRole('button').filter({ has: page.getByText(set!.pairs[1][0], { exact: true }) }).click();
+            await page.getByTestId('connections-right').getByRole('button').filter({ has: page.getByText(set!.pairs[2][1], { exact: true }) }).click();
+            await expect(left.getByTestId('connections-missed')).toHaveCount(1);
+            await page.waitForTimeout(600);
+
+            const frames = await page.evaluate(() => (window as unknown as { __shake: { left: number; right: number }[] }).__shake);
+            expect(frames.length, 'frames sampled during the shake').toBeGreaterThanOrEqual(5);
+            const apart = frames.filter((f) => Math.abs(f.left) > 1 || Math.abs(f.right) > 1);
+            expect(apart, 'frames where the face is off its lip (px from the tile edges)').toEqual([]);
+        });
+    });
+
     test.describe('keyframes', () => {
         test('after each animated action every keyframe key is transform, opacity or timing', async ({ page }) => {
             test.setTimeout(180_000);
@@ -402,7 +448,7 @@ type CanvasSpy = { __canvases: number };
  * the Full Time tab and waits for the final score. Returns the confetti chunk requests. canvas-confetti draws on a
  * `<canvas>` it adds to the page and removes when the burst has settled, so every canvas added is counted.
  */
-async function finishGame(page: Page, total: number, best: number | null): Promise<string[]> {
+async function finishGame(page: Page, total: number, best: number | null, extra: Stubs = {}): Promise<string[]> {
     const { inProgress, finished } = gameAt(total);
     await page.addInitScript(() => {
         const w = window as unknown as CanvasSpy;
@@ -427,6 +473,7 @@ async function finishGame(page: Page, total: number, best: number | null): Promi
             'GET /api/games/current': { json: inProgress },
             'GET /api/me/stats': { json: { played: best === null ? 0 : 3, best, average: best === null ? null : best } },
             'POST /api/games/42/finish': { json: finished },
+            ...extra,
         }),
     );
     const stats = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/me/stats');
@@ -459,6 +506,33 @@ test.describe('stage 5', () => {
         test('a game equal to the previous best adds a canvas', async ({ page }) => {
             await finishGame(page, 30, 30);
             await expect.poll(() => canvases(page), 'canvases added').toBeGreaterThan(0);
+        });
+
+        test('"Play again with new letters" removes the confetti within 300 ms', async ({ page }) => {
+            // The new game takes a while to arrive: the confetti goes with the tap, not with the next game.
+            const next = { ...fixture<Record<string, unknown>>('current-game.json'), id: 43 };
+            await finishGame(page, 30, null, { 'POST /api/games': { json: next, delay: 800 } });
+            await expect(page.locator('canvas'), 'the burst is on').toHaveCount(1);
+            await page.evaluate(() => {
+                const w = window as unknown as { __tapAt: number; __goneAt: number };
+                w.__goneAt = 0;
+                window.addEventListener('click', () => (w.__tapAt = performance.now()), true);
+                new MutationObserver(() => {
+                    if (!w.__goneAt && !document.querySelector('canvas')) w.__goneAt = performance.now();
+                }).observe(document, { childList: true, subtree: true });
+            });
+
+            await page.getByRole('button', { name: 'Play again with new letters' }).click();
+            await expect(page.locator('canvas')).toHaveCount(0);
+            const { tapAt, goneAt } = await page.evaluate(() => {
+                const w = window as unknown as { __tapAt: number; __goneAt: number };
+                return { tapAt: w.__tapAt, goneAt: w.__goneAt };
+            });
+            expect(goneAt - tapAt, 'ms from the tap to the confetti canvas leaving').toBeLessThanOrEqual(300);
+
+            // The next game opens on its first round with no confetti over it.
+            await page.getByTestId('round-intro').waitFor({ state: 'visible', timeout: 10_000 });
+            await expect(page.locator('canvas')).toHaveCount(0);
         });
 
         test('a finished game with a total of 0 adds no canvas', async ({ page }) => {

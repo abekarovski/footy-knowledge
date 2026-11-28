@@ -100,6 +100,27 @@ test.describe('Full Time of a finished game that just loads', () => {
         expect(unexpected, 'API calls the test did not stub').toEqual([]);
     });
 
+    test('the Full Time tab of the rail shows the final total in its pip', async ({ page }) => {
+        const unexpected = await openFinishedGame(page);
+
+        // getByRole leaves out the rail CSS hides (the phone rail or the desktop list), so this is the one on screen.
+        const fullTime = page.getByRole('tab', { name: 'Full Time', exact: true });
+        await expect(fullTime).toHaveAttribute('data-done', 'true');
+        await expect(fullTime.getByTestId('pip-score')).toHaveText(String(PLAYED.total));
+        await expect(fullTime).toHaveAccessibleDescription(`${PLAYED.total} points`);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a game in progress shows no total in the Full Time pip', async ({ page }) => {
+        const unexpected = await stubApi(page, signedInStubs());
+        await page.goto('/play');
+        const fullTime = page.getByRole('tab', { name: 'Full Time', exact: true });
+        await expect(fullTime).toBeVisible();
+        await expect(fullTime).toHaveAttribute('data-done', 'false');
+        await expect(fullTime.getByTestId('pip-score')).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
     for (const width of [360, 390]) {
         test(`no horizontal overflow at ${width}px, and Play again is at least 48px tall`, async ({ page }) => {
             await page.setViewportSize({ width, height: 740 });

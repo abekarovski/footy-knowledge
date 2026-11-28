@@ -13,8 +13,9 @@ import { TONE_VAR, type Tone } from '../ui/ProgressRing.vue';
 // veil and aria-busy until the board resolves the move. Right, wrong and missed name themselves with a word (and right
 // and wrong with an icon), never with colour alone.
 //
-// Going from closed or selected to open, right, wrong or missed flips the tile (rotateY, both faces, 420 ms); a new
-// `flipKey` flips it again, a new `shakeKey` or turning wrong shakes it. Under reduced motion the flip is the 120 ms
+// Going from closed or selected to open, right or missed flips the tile (rotateY, both faces, 420 ms); a new
+// `flipKey` flips it again, a new `shakeKey` or turning wrong shakes it. Turning wrong only shakes: a face turning on
+// its flat lip while the tile shakes looks torn off it, and the shake moves face and lip together. Under reduced motion the flip is the 120 ms
 // fade of base.css and the shake is off (base.css .fx-shake). Only the inner faces turn and only the root shakes; the
 // button keeps its box and its clicks during every animation, and nothing turns pointer events off.
 
@@ -76,8 +77,8 @@ async function restart(flag: typeof flipping): Promise<void> {
 watch(
     () => props.state,
     (now, before) => {
-        if (props.flipOnReveal && REVEALED.includes(now) && !REVEALED.includes(before)) void restart(flipping);
         if (now === 'wrong' && before !== 'wrong') void restart(shaking);
+        else if (props.flipOnReveal && REVEALED.includes(now) && !REVEALED.includes(before)) void restart(flipping);
     },
 );
 watch(
