@@ -1,7 +1,6 @@
 /* Design tokens of the floodlit night-match look (issue #13). Dark only. The names carry a prefix (--c-, --kit-,
-   --fs-, --r-, --dur-, --ease-, --font-) so they never collide with the old app.css variables (--bg, --line, --mute).
-   The layer order is repeated here because this file is imported before base.css: the first statement that names
-   the layers fixes their order, and legacy (app.css) stays the first and lowest layer. */
+   --fs-, --r-, --dur-, --ease-, --font-). The layer order is repeated here because this file is imported before
+   base.css: the first statement that names the layers fixes their order. */
 @layer reset, tokens, base, kit, game;
 
 @layer tokens {

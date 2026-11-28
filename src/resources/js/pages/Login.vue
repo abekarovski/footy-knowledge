@@ -108,9 +108,7 @@ async function submit(): Promise<void> {
         justify-content: center;
         gap: 20px;
         width: 100%;
-        max-width: none;
         min-height: 100dvh;
-        margin: 0;
         padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
             max(16px, env(safe-area-inset-left));
         overflow-x: clip;

@@ -233,7 +233,6 @@ onMounted(load);
     }
 
     .home-card {
-        min-width: 0;
         padding: 20px;
         border: 1px solid var(--c-line);
         border-radius: var(--r-card);
@@ -475,7 +474,6 @@ onMounted(load);
     }
 
     .home-name {
-        min-width: 0;
         overflow: hidden;
         font-weight: 600;
         text-overflow: ellipsis;

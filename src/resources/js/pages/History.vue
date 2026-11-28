@@ -117,7 +117,6 @@ onMounted(() => load());
         gap: 20px;
         width: 100%;
         max-width: 640px;
-        min-width: 0;
         margin: 0 auto;
         padding: 20px 16px;
     }
@@ -166,7 +165,6 @@ onMounted(() => load());
     .hist-card {
         display: grid;
         gap: 12px;
-        min-width: 0;
         padding: 14px 16px;
         border: 1px solid var(--c-line);
         border-radius: var(--r-card);
@@ -206,7 +204,6 @@ onMounted(() => load());
     .hist-bar {
         display: grid;
         gap: 6px;
-        min-width: 0;
         color: var(--kit);
     }
 

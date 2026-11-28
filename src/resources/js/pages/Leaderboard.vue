@@ -100,7 +100,6 @@ onMounted(load);
         gap: 20px;
         width: 100%;
         max-width: 640px;
-        min-width: 0;
         margin: 0 auto;
         padding: 20px 16px;
     }
@@ -174,7 +173,6 @@ onMounted(load);
 
     .lb-place {
         display: flex;
-        min-width: 0;
     }
 
     .lb-place[data-rank='1'] {
@@ -202,7 +200,6 @@ onMounted(load);
         align-items: center;
         justify-content: flex-start;
         gap: 6px;
-        min-width: 0;
         min-height: var(--lb-h);
         padding: 12px 6px;
         border: 1px solid var(--c-line);
@@ -294,7 +291,6 @@ onMounted(load);
 
     .lb-who {
         display: grid;
-        min-width: 0;
     }
 
     .lb-row .lb-name {

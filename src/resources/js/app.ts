@@ -1,13 +1,5 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
-import '../css/app.css';
 import '../css/tokens.css';
 import '../css/base.css';
 import { api, status } from './api';

@@ -1,9 +1,8 @@
 @layer reset, tokens, base, kit, game;
 
 /* The base of the floodlit night-match look (issue #13): fonts, reset, ground, floodlit pitch, focus ring, motion
-   utilities, typography helpers. Every layer here sits above legacy (app.css), so a rule here wins over any legacy
-   rule on the same element and property whatever its specificity. While old screens remain, the reset and the
-   element rules stay minimal (no `all: unset` on button or input) and new looks come from classes. */
+   utilities, typography helpers. The reset and the element rules stay minimal (no `all: unset` on button or input);
+   every look comes from classes. These are the only fonts the app ships (e2e/budget.spec.ts). */
 
 /* Fonts: woff2 only, latin and latin-ext. unicode-range copied from @fontsource 5.3.0 <weight>[-italic].css. */
 @font-face {
@@ -78,6 +77,19 @@
         box-sizing: border-box;
     }
 
+    /* Flex and grid items may shrink below their content (long names wrap or ellipsize instead of overflowing). */
+    * {
+        min-width: 0;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+        font: inherit;
+        color: inherit;
+    }
+
     html {
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
@@ -102,6 +114,13 @@
         color: var(--c-chalk);
         font: 400 var(--fs-16) / 1.5 var(--font-text);
         -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
+    }
+
+    /* Bold is the shipped 600 (Barlow has no 700 here). */
+    b,
+    strong {
+        font-weight: 600;
     }
 
     :focus-visible {
@@ -121,7 +140,7 @@
         border: 0;
     }
 
-    /* Typography helpers. Display: titles and buttons; number: scores and counters; text: running text. */
+    /* Typography helpers. Display: titles and buttons; number: scores and counters. */
     .t-display,
     .t-number {
         font-family: var(--font-display);
@@ -135,17 +154,6 @@
     .t-number {
         font-weight: 900;
         font-variant-numeric: tabular-nums;
-    }
-
-    .t-text {
-        font-family: var(--font-text);
-        font-style: normal;
-        font-weight: 400;
-        text-transform: none;
-    }
-
-    .t-strong {
-        font-weight: 600;
     }
 
     /* Floodlit pitch background: .floodlit at full strength (Home, auth, Full Time), .floodlit-dim during play.
@@ -198,52 +206,14 @@
         opacity: 0.35;
     }
 
-    /* Motion utilities. Animate transform and opacity only. Under prefers-reduced-motion flips and flights become
-       a fade of --dur-fade and shake is off. --fx-reduced is 1 then, 0 otherwise, for components that branch on it.
-       A flight starts at (--fx-from-x, --fx-from-y) relative to where the element ends. */
-    :root {
-        --fx-reduced: 0;
-    }
-
-    .fx-flip {
-        animation: fx-flip var(--dur-reveal) var(--ease-out) both;
-    }
-
-    .fx-flight {
-        animation: fx-flight var(--dur-move) var(--ease-spring) both;
-    }
-
+    /* Motion utilities. Animate transform and opacity only. Under prefers-reduced-motion pop and shake are off;
+       components fade in with the fx-fade keyframes (--dur-fade) in place of a flip or a flight. */
     .fx-pop {
         animation: fx-pop var(--dur-quick) var(--ease-out);
     }
 
     .fx-shake {
         animation: fx-shake var(--dur-reveal) linear;
-    }
-
-    .fx-fade {
-        animation: fx-fade var(--dur-fade) linear both;
-    }
-
-    .fx-press {
-        transition: transform var(--dur-instant) var(--ease-out);
-    }
-
-    .fx-press:active {
-        transform: translateY(3px);
-    }
-
-    @keyframes fx-flip {
-        from {
-            transform: perspective(400px) rotateX(90deg);
-        }
-    }
-
-    @keyframes fx-flight {
-        from {
-            transform: translate(var(--fx-from-x, 0), var(--fx-from-y, 0)) scale(0.6);
-            opacity: 0;
-        }
     }
 
     @keyframes fx-pop {
@@ -270,22 +240,9 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        :root {
-            --fx-reduced: 1;
-        }
-
-        .fx-flip,
-        .fx-flight {
-            animation: fx-fade var(--dur-fade) linear both;
-        }
-
         .fx-pop,
         .fx-shake {
             animation: none;
-        }
-
-        .fx-press:active {
-            transform: none;
         }
 
         .floodlit::before,
