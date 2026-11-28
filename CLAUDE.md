@@ -29,7 +29,14 @@ docker compose run --rm npm run build                                       # Vi
 docker compose run --rm npm run typecheck                                   # vue-tsc
 docker compose run --rm artisan db:seed --force                             # prototype content (idempotent)
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
+./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
+./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
+docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
 ```
+
+`./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
+`E2E_TOOLS=1` inside the container, so the icons run uses `docker compose run -e`. It writes
+`src/public/icons/icon-{192,512,maskable-512}.png`; commit them after editing `icon.svg`.
 
 ## Layout
 
@@ -42,20 +49,85 @@ docker compose run --rm artisan db:seed --force                             # pr
   game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
   `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
   Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, leaderboard, my games),
+- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, leaderboard, my games, my stats),
   `Requests/Game/`, `Resources/GameResource` (the whole game as the player may see it), `Policies/PlayPolicy`.
+  `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns
+  `played`, `best`, `average` of the caller's finished solo games (`best`/`average` null when none).
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/e2e/`: Playwright specs (`auth`, `game`) and `support.ts` (accounts on `@e2e.test`, answers read from
-  `prototype.json`, a fixture that fails a test on console errors, unexpected API errors or "Something went wrong").
-  `e2e.sh` builds the frontend, runs them in the `e2e` compose service (desktop and mobile Chromium) and then
-  `artisan e2e:prune` deletes the test accounts.
 - `src/database/seeders/`: `PrototypeContentSeeder` (from `data/prototype.json`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
-- `src/resources/js`: the Vue app from the first version (`api.ts`, `router.ts`, `stores/`, `pages/`,
-  `components/games/`). `resources/css/app.css` is the original CSS plus the
-  app-only part at its end.
+- `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
+  `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
+  `app()->isLocal()`.
+
+### Frontend (`src/resources/js`)
+
+- `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
+  `env.d.ts`.
+- Routes: `/` Home, `/play` the match, `/leaderboard`, `/history` (My games) inside `layouts/AppShell.vue`; `/login`,
+  `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+- `pages/`: `Home`, `Play`, `Login`, `Register`, `Leaderboard`, `History`, `DevKit` (every `ui/` and `kit/` part in
+  every state, sections in `pages/devkit/`).
+- `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
+  1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
+  RoundRail, Home, Rules below 1024 px, New game; stage; dock; from 1024 px the round list and the side panel with
+  the rule, `#side-tried` and the top five of the leaderboard; sound and haptics through `useGameFx`).
+- `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
+  below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`), `NumberRoll`, `ProgressRing`, `Chip`.
+- `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
+  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`.
+- `components/games/registry.ts`: keyed by the API's round key (`title`, `description` from `GAMES` in
+  `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
+  "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
+  (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
+  is its own async chunk; Play prefetches the next round's board when idle. `full-time/FullTime.vue` is the Full Time
+  tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`.
+- `fx/`: `motion.ts` (the only importer of motion-v; reduced-motion preference, presets), `viewTransition.ts`
+  (`withViewTransition`, `installRouterViewTransitions`; in the entry, reads `matchMedia` itself), `sound.ts` (Web
+  Audio synthesis, AudioContext created on the first play after Sound is on), `haptics.ts` (`navigator.vibrate` where
+  it exists), `confetti.ts` (`burst()`, imports canvas-confetti on first call), `useGameFx.ts` (sound and haptics on
+  game events).
+- `stores/`: `game` (the game, `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`,
+  `GAMES`), `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game
+  have the same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`,
+  `ticker`.
+- Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
+  result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
+  #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
+  1024 px instead, rendered once. MatchShell starts PointsFly from the last pointerdown in the stage or dock; boards
+  pass a `pendingKey` to `act()` so the tapped tile shows `aria-busy` until the response.
+- CSS: `src/resources/css/tokens.css` (prefixed tokens `--c-*`, `--kit-*`, `--fs-*`, `--r-*`, `--dur-*`, `--ease-*`,
+  `--font-*`; `color-scheme: dark`) and `base.css` (`@layer reset, tokens, base, kit, game`; fonts, reset, ground,
+  floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
+  `<style scoped>` with an `@layer kit { … }` (ui/, kit/, layouts, pages) or `@layer game { … }` (boards, Full
+  Time) block in plain CSS. Rules: colours, sizes, radii and durations from the tokens only; animate `transform`
+  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
+  `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
+  shake, confetti and the round intro are off.
+- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 12 kB gzip,
+  fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
+  in `base.css`). motion-v, canvas-confetti and `@vueuse/core` are chunk groups in `src/vite.config.ts` and load only
+  from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`, `AppShell`, `ui/`,
+  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time.
+
+### Browser tests (`src/e2e`)
+
+- `support.ts`: accounts on `@e2e.test`, answers read from `prototype.json`, `register`/`kickOff`/`login`/`logout`,
+  a fixture that fails a test on console errors, unexpected API errors or "Something went wrong"
+  (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses for stubbed pages.
+- Specs: `auth`, `game` (the original scenarios), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
+  `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
+  `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
+  no overflow, no scroll during play, targets), `visual` (`@visual` screenshots, baselines in
+  `visual.spec.ts-snapshots/`), `budget`, `motion`. `tools/icons.ts` renders the icons (not a test).
+- Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
+  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget` and `@visual`), `motion` (Pixel 7, motion
+  on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
+- `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`)
+  and then `artisan e2e:prune` deletes the test accounts.
 
 ## Decisions that differ from the original
 
@@ -65,6 +137,18 @@ docker compose run --rm artisan db:seed --force                             # pr
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.
 - The name in the score bar is the account name, not an input.
+- `/` is Home and the match is `/play`. Home's resume button is "Continue match" ("Kick off" without a game).
+- Dark only; there is no light theme.
+- The rule text shows in the round intro, the Rules sheet (below 1024 px) and the match side panel (from 1024 px),
+  never above the board.
+- The round intro, the Full Time sequence, confetti, sound and haptics are new and add no rule. Confetti plays right
+  after a game finishes when its total is above 0 and equal to or above the previous best from `/api/me/stats` (any
+  total above 0 when there is no previous game), not under reduced motion. Sound is off by default.
+- Log out and the Sound switch are in the Account sheet of the nav.
+- Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
+  take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
+  "Your word" AnswerSheet in the dock.
+- `/api/me/stats` counts every finished solo game.
 
 ## Frontend spikes (#13)
 
@@ -74,8 +158,8 @@ import: `<LazyMotion :features="domAnimation"><m.div :animate="{ opacity: 1 }" /
 
 - motion-v weight:
   - Without motion-v: entry `app-Cmh85zWH.js` 60 420 B, `Leaderboard-CQlZbjLf.js` 911 B.
-  - Today's `vite.config.ts` (no chunk groups): motion-v is inlined into the lazy page, `Leaderboard-U-yBwGQN.js`
-    32 150 B (+31 239 B). Entry `app-Bbcb1gzd.js` 60 482 B; motion-v is not in the entry closure.
+  - No chunk groups: motion-v is inlined into the lazy page, `Leaderboard-U-yBwGQN.js` 32 150 B (+31 239 B). Entry
+    `app-Bbcb1gzd.js` 60 482 B; motion-v is not in the entry closure.
   - The planned group as is,
     `{ name: 'motion', test: /node_modules[\\/](motion-v|framer-motion|motion-dom|motion-utils|hey-listen)[\\/]/ }`:
     `motion-C2ZNGgnW.js` 54 270 B and it is in the entry closure (entry `app-Bzh6L-Zi.js` 38 062 B imports
@@ -83,21 +167,32 @@ import: `<LazyMotion :features="domAnimation"><m.div :animate="{ opacity: 1 }" /
     takes `@vue/runtime-core`, `@vue/reactivity` and `@vue/shared` (seen in the sourcemaps).
   - The same group with `codeSplitting.includeDependenciesRecursively: false`: `motion-YSzUHvRl.js` 31 307 B
     (motion-v, framer-motion, motion-dom, motion-utils, hey-listen only), not in the entry closure; entry
-    `app-Cs51EC8o.js` 60 502 B. The rolldown typings recommend `preserveEntrySignatures: false | 'allow-extension'`
-    and `output.strictExecutionOrder: true` with it. Only the build was checked, not the page running.
+    `app-Cs51EC8o.js` 60 502 B. This is the config in `src/vite.config.ts`, plus a `confetti` and a `vueuse` group
+    (without the latter `@vueuse/core` lands in the first lazy chunk that uses it and `motion-*.js` imports back from
+    it). A motion-v component from the lazy chunk runs on the entry's Vue with it (`/dev/kit`,
+    `pages/devkit/GlyphDemos.vue`). `output.strictExecutionOrder`, which the rolldown typings recommend with it, stays
+    off: it adds about 2.4 kB gzip to the entry and 3.2 kB to the motion chunk.
   - `:features="() => import('motion-v').then((x) => x.domAnimation)"` (with that config) gives no separate features
     chunk: `motion-Cz0MTgYB.js` 31 320 B. `domAnimation` comes from the same `motion-v` module.
-  - `@vueuse/core` was in no chunk of these builds. Vite's own build report shows other gzip numbers than gzip -9
-    (baseline entry: 61.32 kB in the report, 60 420 B with gzip -9).
+  - Vite's own build report shows other gzip numbers than gzip -9 (baseline entry: 61.32 kB in the report, 60 420 B
+    with gzip -9).
 - View transitions:
   - vue-router 5.5.3: `RouterLink` and `useLink` take `viewTransition?: boolean` (`dist/index-IHOZ_27k.d.ts:1960`,
     `:2052`). Only the link's `navigate(e)` uses it (`dist/RouterLink-TyasWdjU.js:356-360`): it calls `router.push`
     (or `replace`) and, when `"startViewTransition" in document`, `document.startViewTransition(() => p)` with the
     push promise. That covers link clicks and `navigate` from `<RouterLink custom v-slot>`. `router.push` itself
     has no view transition (`dist/vue-router.js`: no `startViewTransition`) and the link does not check reduced
-    motion. Programmatic `router.push` and round changes need the `fx/viewTransition.ts` wrapper.
+    motion. The app therefore uses `installRouterViewTransitions(router)` for every navigation and
+    `withViewTransition` for round changes (`fx/viewTransition.ts`), and never sets RouterLink's `viewTransition`
+    (that would run two transitions).
   - Playwright 1.65.1 Chromium 159.0.8154.6 (`chromium` and `mobile` projects): `typeof document.startViewTransition`
     is `'function'`; a transition ran its update and `finished` resolved. With `reducedMotion: 'reduce'` the API is
     still there, so the wrapper checks reduced motion itself.
+- CSS ships as one file (`build.cssCodeSplit: false`): split per chunk it was 27 files, about 23 kB gzip in all
+  against 13 kB as one body. Two build plugins in `src/vite.config.ts` go with it: `footy:css-on-entry` puts the
+  file on the entry chunk so Laravel's `@vite` links it, and `footy:dev-kit-css-in-chunk` keeps the dev kit's styles
+  in its lazy chunk. `componentIdGenerator` gives scoped styles short ids (about 350 B gzip).
+- lucide-vue-next stays at 1.0.0 (owner decision), although npm marks it deprecated ("Package deprecated. Please use
+  @lucide/vue instead.", `npm view lucide-vue-next@1.0.0 deprecated`).
 - Real devices: open: owner to check the dock above the keyboard and the frame rate on a real iPhone and a real
   Android phone.

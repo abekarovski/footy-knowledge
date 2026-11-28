@@ -69,14 +69,33 @@ Installed by `init.sh` (open a new terminal or `source ~/.bash_aliases`):
 
 Vue 3 + TypeScript + vue-router + pinia + axios in `src/resources/js`, built by Vite into `src/public/build` (not
 committed). After a change run `npm-footy run build`, or keep `npm-footy run build -- --watch` running.
-`npm-footy run typecheck` runs `vue-tsc`.
+`npm-footy run typecheck` runs `vue-tsc`. Plain CSS on design tokens (`src/resources/css/tokens.css`, `base.css`),
+dark only, no UI framework; motion-v (animation), @vueuse/core, canvas-confetti and lucide-vue-next (icons). The file
+layout and the frontend rules are in `CLAUDE.md`.
+
+Screens:
+
+- Home (`/`): "Continue match" with rounds done and score, or "Kick off"; New game; the last five results, the top
+  three of the leaderboard and the player's stats (played, best, average).
+- The match (`/play`): score bug, round rail (one pip per game plus Full Time), the board on the stage, status line,
+  main action and answer input in the dock; from 1024 px the round list and a side panel with the rule, tried guesses
+  and the top five. A round intro the first time a round opens, a result plate at its end, Full Time with the total,
+  one bar per round and confetti on a personal best.
+- Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
+  per game, 10 per page), Log in and Register.
+- Navigation: a bottom bar on phones (hidden during the match), a left rail from 1024 px; Account holds Log out and
+  the Sound switch (off by default).
+- `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
 
 - `test-footy`: Pest against `mysql-testing` (API, data layer, matching).
 - `./e2e.sh [playwright args]`: browser tests in `src/e2e` against the running app at
-  https://local-footy-knowledge.com, desktop and mobile Chromium. Each test registers its own `@e2e.test` account;
-  the script deletes them afterwards (`artisan e2e:prune`). Report: `src/storage/e2e/report/index.html`.
+  https://local-footy-knowledge.com, in the Playwright projects `chromium` (desktop) and `mobile` (Pixel 7), both with
+  reduced motion, and `motion` (Pixel 7, motion on). Each test registers its own `@e2e.test` account; the script
+  deletes them afterwards (`artisan e2e:prune`). Report: `src/storage/e2e/report/index.html`.
+- `./e2e.sh --update-snapshots --grep @visual`: regenerates the screenshot baselines
+  (`src/e2e/visual.spec.ts-snapshots/`, chromium).
 
 ## Data layer
 
