@@ -31,7 +31,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('games/{game}')->whereNumber('game')->group(function () {
         Route::get('/', [GameController::class, 'show']);
         Route::post('finish', [GameController::class, 'finish']);
-        Route::post('report', [ReportController::class, 'store']);
+        // Per player (the prefix keeps the count apart from other throttles): far above what a player files.
+        Route::post('report', [ReportController::class, 'store'])->middleware('throttle:10,1,report');
 
         Route::post('longest-word/stop', [LongestWordController::class, 'stop']);
         Route::post('longest-word/submit', [LongestWordController::class, 'submit']);

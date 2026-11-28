@@ -1,5 +1,5 @@
 import type { Page, Request } from '@playwright/test';
-import { expect, register, status, tab, test } from './support';
+import { DATA, expect, register, status, tab, test } from './support';
 
 const LINK = 'Report a problem';
 const THANKS = 'Thanks, we’ll look into it.';
@@ -63,6 +63,35 @@ test('every round page has a Report a problem link that sends a report', async (
 
     await tab(page, 'Associations');
     expect(await sendReport(page, 'Column B has two answers.')).toEqual({ round: 'associations', target: 'round', note: 'Column B has two answers.' });
+});
+
+test('with a word locked in, Longest Word lets the player report the computer’s word', async ({ page }) => {
+    await register(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(status(page)).toHaveText('Make your word');
+    const letters = await page.locator('button.lt').evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
+    const own = `${letters[0]}${letters[1]}`;
+    expect(DATA.words).not.toContain(own);
+    await page.locator('#slin').fill(own);
+    await page.getByRole('button', { name: 'Lock in' }).click();
+    await expect(status(page)).toHaveText('No points');
+    const computer = ((await page.locator('.wd.pc b').textContent()) ?? '').trim();
+    expect(computer).toMatch(/^[A-Z]+$/);
+    expect(computer).not.toBe(own);
+
+    // Both words are on screen: the form asks which one, the player's word first.
+    await page.getByRole('button', { name: LINK }).click();
+    await expect(page.getByRole('radio', { name: `Your word: ${own}`, exact: true })).toBeChecked();
+    await expect(page.getByLabel(`What’s wrong with the word ${own}?`)).toBeVisible();
+    await page.getByRole('radio', { name: `The computer’s word: ${computer}`, exact: true }).check();
+    await page.getByLabel(`What’s wrong with the word ${computer}?`).fill('Not a football word.');
+    const [response] = await Promise.all([
+        page.waitForResponse((r) => isReport(r.request())),
+        page.getByRole('button', { name: 'Send report' }).click(),
+    ]);
+    expect(response.status()).toBe(204);
+    expect(response.request().postDataJSON()).toEqual({ round: 'longest_word', target: `word:${computer}`, note: 'Not a football word.' });
+    await expect(page.getByText(THANKS)).toBeVisible();
 });
 
 test('cancel closes the form without sending', async ({ page }) => {

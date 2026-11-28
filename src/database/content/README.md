@@ -38,6 +38,10 @@ it never reads `drafts/`.
   the column keys A to D follow the order in the file.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
+- Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`), at least 1 puzzle in
+  `connections.json`, `step_by_step.json` and `associations.json`, and at least one word of 7 to 10 letters.
+- A QID already in the database keeps its kind: a pack that changes it is refused (also on `--dry-run` and in
+  `db:seed`).
 - `facts_as_of` (`YYYY-MM-DD` or `null`) older than `content.stale_after_days` (90) days is a warning, not an error.
 
 ### What a change does in the database
@@ -46,7 +50,8 @@ it never reads `drafts/`.
 - Only `facts_as_of` changed: the row is updated in place.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
-- Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept.
+- Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another
+  source that the pack lists becomes a seed word.
 
 ## Sources
 
@@ -80,7 +85,7 @@ Every content pull request is approved by a second person, who checks each chang
 - [ ] Aliases are reviewed like answers. An over-broad alias turns a wrong guess into a right one: a one-word alias
       matches any word of a guess, so a short or common alias (`Gigi`, `Kylian`) also accepts other players.
 - [ ] Entity QIDs: the Wikidata item's English label and "instance of" fit the name and `kind`
-      (`content:sync --check-qids` warns on a mismatch).
+      (`content:sync --check-qids` warns on a mismatch, and on a QID that Wikidata redirects to another item).
 - [ ] Clues and questions are written fresh in English. No text copied from Wikipedia (CC BY-SA 4.0) or any other
       site.
 - [ ] Facts that can change carry `facts_as_of`: active players' negative facts ("never won ..."), records held by

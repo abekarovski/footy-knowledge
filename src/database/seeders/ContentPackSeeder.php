@@ -4,12 +4,13 @@ namespace Database\Seeders;
 
 use App\Content\ContentPack;
 use App\Content\ContentSync;
+use Illuminate\Console\ManuallyFailedException;
 use Illuminate\Database\Seeder;
-use RuntimeException;
 
 /**
  * Syncs the content pack (config content.path, database/content) into the database: the same idempotent sync
- * as content:sync, run by db:seed on every deploy. A pack with errors stops the seed with every error listed.
+ * as content:sync, run by db:seed on every deploy. A pack with errors (ContentPack::checkDatabase included) stops the
+ * seed before anything is written: db:seed prints every error, without a stack trace, and exits non-zero.
  */
 class ContentPackSeeder extends Seeder
 {
@@ -19,8 +20,10 @@ class ContentPackSeeder extends Seeder
     {
         $path = (string) config('content.path');
         $pack = ContentPack::load($path);
+        $pack->checkDatabase();
         if ($pack->errors() !== []) {
-            throw new RuntimeException("The content pack in $path has errors:\n".implode("\n", $pack->errors()));
+            // Command::run() prints a ManuallyFailedException's message and returns FAILURE.
+            throw new ManuallyFailedException('The content pack in '.$path.' has '.count($pack->errors())." error(s); nothing was written:\n".implode("\n", $pack->errors()));
         }
 
         foreach ($pack->warnings() as $warning) {

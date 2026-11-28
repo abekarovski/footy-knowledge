@@ -14,17 +14,19 @@ use App\Models\EntityAlias;
 use App\Models\LexiconWord;
 use App\Models\Puzzle;
 use App\Puzzles\AssociationsSchema;
+use App\Puzzles\PuzzleLockedException;
 use App\Support\TextNormalizer;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Throwable;
+use LogicException;
 
 /**
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
- * back). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
+ * back), run again from the start after a deadlock (ATTEMPTS). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
  * case-sensitively), the current one being the newest row. A puzzle a round used keeps its content and solution: a change to them is a
  * new row that supersedes it, and it is retired. Seeded puzzles and words that left the pack are retired or
- * disabled, never deleted; other sources are never touched.
+ * disabled, never deleted; other sources are never touched, except a disabled word the pack lists: the pack enables
+ * it as a seed word, so it can disable it again.
  */
 class ContentSync
 {
@@ -36,38 +38,59 @@ class ContentSync
         'associations' => Game::Associations,
     ];
 
+    /**
+     * Attempts of the sync transaction. The sync holds row locks on the puzzles it processes until it commits, and a
+     * game start takes shared locks on the puzzles it picked (the round_puzzles foreign key check): MySQL can roll
+     * either side back as a deadlock victim. DB::transaction() then runs the whole sync again, but only as the
+     * outermost transaction: inside another one it rethrows, because MySQL rolled back the whole transaction.
+     */
+    private const int ATTEMPTS = 3;
+
     /** @var array<string, array{text: string, entity_id: int}> answer objects by QID */
     private array $answers = [];
 
     public function __construct(private readonly EntityWriter $writer) {}
 
     /**
+     * Runs ContentPack::checkDatabase() on the pack first.
+     *
      * @throws InvalidArgumentException when the pack has errors
      */
     public function run(ContentPack $pack, bool $dryRun = false): SyncReport
     {
+        $pack->checkDatabase();
         if ($pack->errors() !== []) {
             throw new InvalidArgumentException("The content pack has errors:\n".implode("\n", $pack->errors()));
         }
 
-        $report = new SyncReport;
-        $this->answers = [];
-        DB::beginTransaction();
+        // A dry run throws this sentinel at the end of the transaction, so DB::transaction() rolls it back; it is
+        // caught by identity below. It is no concurrency error, so it is never retried.
+        $dryRunRollback = new LogicException('Content sync dry run: roll back');
+        $report = null;
         try {
-            $this->entities($pack, $report);
-            $this->puzzles('quickfire', array_map($this->quickfire(...), $pack->quickfire()), $report);
-            $this->puzzles('connections', array_map($this->connections(...), $pack->connections()), $report);
-            $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
-            $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
-            $this->words($pack->words(), $report);
-        } catch (Throwable $e) {
-            DB::rollBack();
+            return DB::transaction(function () use ($pack, $dryRun, $dryRunRollback, &$report): SyncReport {
+                // Every attempt starts over: a retry runs against the rolled back database.
+                $report = new SyncReport;
+                $this->answers = [];
+                $this->entities($pack, $report);
+                $this->puzzles('quickfire', array_map($this->quickfire(...), $pack->quickfire()), $report);
+                $this->puzzles('connections', array_map($this->connections(...), $pack->connections()), $report);
+                $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
+                $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
+                $this->words($pack->words(), $report);
+                if ($dryRun) {
+                    throw $dryRunRollback;
+                }
 
-            throw $e;
+                return $report;
+            }, self::ATTEMPTS);
+        } catch (LogicException $e) {
+            if ($e !== $dryRunRollback || $report === null) {
+                throw $e;
+            }
+
+            return $report;
         }
-        $dryRun ? DB::rollBack() : DB::commit();
-
-        return $report;
     }
 
     private function entities(ContentPack $pack, SyncReport $report): void
@@ -201,7 +224,9 @@ class ContentSync
      */
     private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf): string
     {
-        // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()).
+        // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
+        // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
+        // shared lock on this row) until the sync commits.
         $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key)
             ->orderByDesc('id')->lockForUpdate()->get()
             ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
@@ -218,21 +243,35 @@ class ContentSync
             return SyncReport::UNCHANGED;
         }
 
-        if ($sameData || ! $current->roundPuzzles()->exists()) {
+        if ($sameData || ! $this->played($current)) {
             $current->fill($published);
             $current->published_at ??= now()->toImmutable();
             if (! $sameData) {
                 $current->fill(['content' => $content, 'solution' => $solution]);
             }
-            $current->save();
+            try {
+                $current->save();
 
-            return SyncReport::UPDATED;
+                return SyncReport::UPDATED;
+            } catch (PuzzleLockedException) {
+                // A round started using it after all (Puzzle::updating checks again): supersede it instead.
+                $current->discardChanges();
+            }
         }
 
         $this->create($game, $key, $content, $solution, [...$published, 'supersedes_id' => $current->id]);
         $current->update(['status' => PuzzleStatus::Retired]);
 
         return SyncReport::SUPERSEDED;
+    }
+
+    /**
+     * Whether a round uses the puzzle. A locking read: a plain one reads this transaction's snapshot and misses a
+     * round committed after the sync began.
+     */
+    private function played(Puzzle $puzzle): bool
+    {
+        return $puzzle->roundPuzzles()->sharedLock()->value('id') !== null;
     }
 
     /**
@@ -260,7 +299,7 @@ class ContentSync
                 LexiconWord::query()->create(['word' => $word, 'display' => $word, 'length' => mb_strlen($word), 'source' => LexiconSource::Seed, 'enabled' => true]);
                 $report->add('words', SyncReport::CREATED);
             } elseif (! $row->enabled) {
-                $row->update(['enabled' => true]);
+                $row->update(['enabled' => true, 'source' => LexiconSource::Seed]);
                 $report->add('words', SyncReport::ENABLED);
             } else {
                 $report->add('words', SyncReport::UNCHANGED);

@@ -141,6 +141,30 @@ it('leaves out a cached entity that Wikidata now reports as missing', function (
         ]);
 });
 
+it('keeps a redirected QID under the id asked for and serves it from the cache on the next run', function () {
+    // A real wbgetentities answer for a redirected item (checked on 2026-11-28): keyed by the id asked for, with
+    // the target's id, title and lastrevid and a redirects entry.
+    Http::fake(['https://www.wikidata.org/w/api.php*' => function (Request $request) {
+        $info = ['pageid' => 2, 'ns' => 0, 'title' => 'Q2', 'lastrevid' => 77, 'redirects' => ['from' => 'Q1', 'to' => 'Q2'], 'type' => 'item', 'id' => 'Q2'];
+
+        return Http::response(['entities' => ['Q1' => $request['props'] === 'info' ? $info
+            : [...$info, 'labels' => ['en' => ['language' => 'en', 'value' => 'Target']], 'claims' => [], 'sitelinks' => []]], 'success' => 1]);
+    }]);
+    $client = app(WikidataClient::class);
+
+    $first = $client->entities(['Q1']);
+    $second = $client->entities(['Q1']);
+
+    expect(array_keys($first))->toBe(['Q1'])
+        ->and($first['Q1']['redirects'])->toBe(['from' => 'Q1', 'to' => 'Q2'])
+        ->and(File::exists("{$this->cacheDir}/Q1-77.json"))->toBeTrue()
+        ->and($second)->toBe($first)
+        ->and(wbgetentitiesRequests())->toBe([
+            ['labels|aliases|claims|sitelinks|info', ['Q1']],
+            ['info', ['Q1']],
+        ]);
+});
+
 it('sends wbgetentities with a 30 s timeout and SPARQL with a 65 s timeout', function () {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {

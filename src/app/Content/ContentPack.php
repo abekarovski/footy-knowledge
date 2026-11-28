@@ -4,6 +4,7 @@ namespace App\Content;
 
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\EntityKind;
+use App\Models\Entity;
 use App\Puzzles\AssociationsSchema;
 use App\Puzzles\QuickfireSchema;
 use App\Support\TextNormalizer;
@@ -13,7 +14,8 @@ use JsonException;
 /**
  * The content pack (database/content, format in its README.md): six JSON files, each one top-level array. load()
  * reads them and checks everything in one pass, so errors() lists every problem of the pack at once; warnings()
- * are reported but don't stop a sync. drafts/ is never read.
+ * are reported but don't stop a sync. drafts/ is never read. checkDatabase() adds the errors that depend on what is
+ * stored; content:sync, ContentPackSeeder and ContentSync::run() call it before a sync.
  */
 final class ContentPack
 {
@@ -53,6 +55,9 @@ final class ContentPack
     /** @var array<string, array<string, mixed>> the first entity with each valid qid */
     private array $entities = [];
 
+    /** @var array<string, true> files that are missing or not one top-level array, by name */
+    private array $unreadable = [];
+
     private function __construct() {}
 
     public static function load(string $dir): self
@@ -68,6 +73,7 @@ final class ContentPack
         $pack->checkStepByStep();
         $pack->checkAssociations();
         $pack->checkWords();
+        $pack->checkMinimums();
 
         return $pack;
     }
@@ -137,9 +143,29 @@ final class ContentPack
     }
 
     /**
+     * Compares the entities with the ones stored: a QID stored with another kind is an error, because a synced
+     * entity keeps its kind (EntityWriter::syncByQid() refuses the change, which would stop the sync half way).
+     */
+    public function checkDatabase(): void
+    {
+        if ($this->entities === []) {
+            return;
+        }
+
+        foreach (Entity::query()->whereIn('wikidata_qid', array_keys($this->entities))->get(['wikidata_qid', 'kind']) as $stored) {
+            $qid = (string) $stored->wikidata_qid;
+            $kind = EntityKind::tryFrom(is_string($this->entities[$qid]['kind'] ?? null) ? $this->entities[$qid]['kind'] : '');
+            if ($kind !== null && $kind !== $stored->kind) {
+                $this->error('entities', "\"$qid\" ({$this->nameOf($qid)}) is a {$stored->kind->value} in the database, not a {$kind->value} (a synced entity keeps its kind)");
+            }
+        }
+    }
+
+    /**
      * Compares every entity with Wikidata: its name or one of its aliases must equal the English label or an
      * English Wikidata alias (after norm()), and it must be an instance of a class of its kind (INSTANCE_OF). A
-     * difference is a warning.
+     * difference is a warning, and so is a QID Wikidata redirects to another item (merged items); the redirect
+     * target's label and class are the ones compared.
      *
      * @throws Wikidata\MissingContactException when no contact email is configured, before any request
      */
@@ -150,6 +176,7 @@ final class ContentPack
         }
 
         $found = $client->entities(array_keys($this->entities));
+        /** @var array<string, string> $onWikidata the QID Wikidata keeps each pack QID's item under */
         $onWikidata = [];
         foreach ($this->entities as $qid => $entity) {
             $name = $this->nameOf($qid);
@@ -159,7 +186,15 @@ final class ContentPack
 
                 continue;
             }
-            $onWikidata[] = $qid;
+
+            // wbgetentities answers a redirected id under the id asked for, with redirects: {from, to}.
+            $target = $item['redirects']['to'] ?? null;
+            if (is_string($target) && $target !== $qid && preg_match(self::QID, $target) === 1) {
+                $this->warnings[] = "entities.json: \"$qid\" ($name) redirects to \"$target\" on Wikidata; use \"$target\"";
+                $onWikidata[$qid] = $target;
+            } else {
+                $onWikidata[$qid] = $qid;
+            }
 
             $label = $item['labels']['en']['value'] ?? null;
             if (! is_string($label)) {
@@ -169,11 +204,11 @@ final class ContentPack
             }
         }
 
-        foreach (array_chunk($onWikidata, self::QID_CHUNK) as $qids) {
+        foreach (array_chunk($onWikidata, self::QID_CHUNK, true) as $qids) {
             $pairs = [];
-            foreach ($qids as $qid) {
+            foreach ($qids as $qid => $item) {
                 foreach (array_keys($this->classesOf($qid)) as $class) {
-                    $pairs[] = "(wd:$qid wd:$class)";
+                    $pairs[] = "(wd:$item wd:$class)";
                 }
             }
             if ($pairs === []) {
@@ -189,9 +224,9 @@ final class ContentPack
                 }
             }
 
-            foreach ($qids as $qid) {
+            foreach ($qids as $qid => $item) {
                 $classes = $this->classesOf($qid);
-                if ($classes !== [] && ! in_array($qid, $matching, true)) {
+                if ($classes !== [] && ! in_array($item, $matching, true)) {
                     $names = implode(' or ', array_map(fn (string $class, string $label) => "$label ($class)", array_keys($classes), $classes));
                     $this->warnings[] = "entities.json: \"$qid\" ({$this->nameOf($qid)}) is not an instance of $names on Wikidata";
                 }
@@ -216,6 +251,7 @@ final class ContentPack
     {
         if (! is_file($path)) {
             $this->errors[] = "$name.json: missing";
+            $this->unreadable[$name] = true;
 
             return [];
         }
@@ -224,11 +260,13 @@ final class ContentPack
             $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             $this->errors[] = "$name.json: not valid JSON ({$e->getMessage()})";
+            $this->unreadable[$name] = true;
 
             return [];
         }
         if (! is_array($data) || ! array_is_list($data)) {
             $this->errors[] = "$name.json: must be one top-level array";
+            $this->unreadable[$name] = true;
 
             return [];
         }
@@ -439,6 +477,33 @@ final class ContentPack
                 $this->error('words', "duplicate word \"$word\"");
             }
             $seen[$word] = true;
+        }
+    }
+
+    /**
+     * Enough content for every round of a game: the sync retires what leaves the pack, so a pack with less would
+     * make every new game fail (NoContentException). A file that could not be read has its own error already.
+     */
+    private function checkMinimums(): void
+    {
+        $questions = (int) config('game.quickfire.questions');
+        $count = count($this->items('quickfire'));
+        if (! isset($this->unreadable['quickfire']) && $count < $questions) {
+            $this->error('quickfire', "has $count questions, a Quickfire round needs at least $questions");
+        }
+
+        foreach (['connections', 'step_by_step', 'associations'] as $file) {
+            if (! isset($this->unreadable[$file]) && $this->items($file) === []) {
+                $this->error($file, 'has no puzzles, its round needs at least 1');
+            }
+        }
+
+        $min = (int) config('game.longest_word.seed_min_length');
+        $max = (int) config('game.longest_word.seed_max_length');
+        $seeds = array_filter($this->words(), fn (string $word) => TextNormalizer::lexiconWord($word) === $word
+            && mb_strlen($word) >= $min && mb_strlen($word) <= $max);
+        if (! isset($this->unreadable['words']) && $seeds === []) {
+            $this->error('words', "has no word of $min to $max letters, a Longest Word round needs one to draw its letters from");
         }
     }
 

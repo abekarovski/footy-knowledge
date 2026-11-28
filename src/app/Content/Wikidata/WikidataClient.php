@@ -37,7 +37,8 @@ class WikidataClient
 
     /**
      * The full items, keyed by QID (raw wbgetentities entity arrays, including lastrevid), in the order asked. Ids
-     * Wikidata reports as missing are left out.
+     * Wikidata reports as missing are left out. A redirected id (a merged item) is kept and cached under the id
+     * asked for, as wbgetentities answers it: with the target's id, title and lastrevid and redirects: {from, to}.
      *
      * @param  list<string>  $qids
      * @return array<string, array<string, mixed>>
@@ -85,7 +86,7 @@ class WikidataClient
             }
         }
 
-        // The order asked; ids wbgetentities answered under another key (a redirect) come last.
+        // The order asked; an id answered under another key would come last.
         return array_replace(array_intersect_key(array_fill_keys($qids, []), $entities), $entities);
     }
 

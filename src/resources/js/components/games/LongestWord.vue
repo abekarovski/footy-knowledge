@@ -143,6 +143,16 @@ async function toggleAccept(): Promise<void> {
 
 /** The word on screen for a report: the player's, else the computer's once shown. */
 const reportWord = computed(() => view.value.word || view.value.computer_word || '-');
+/** With both words on screen (and different), the player picks which one the report is about. */
+const reportChoices = computed(() => {
+    const own = view.value.word;
+    const computer = view.value.computer_word;
+    if (!own || !computer || own === computer) return [];
+    return [
+        { target: `word:${own}`, about: `the word ${own}`, label: `Your word: ${own}` },
+        { target: `word:${computer}`, about: `the word ${computer}`, label: `The computer’s word: ${computer}` },
+    ];
+});
 </script>
 
 <template>
@@ -229,5 +239,10 @@ const reportWord = computed(() => view.value.word || view.value.computer_word ||
             <small>The computer’s word · {{ (view.computer_word ?? '').length }} letters</small>
         </div>
     </div>
-    <ReportProblem round="longest_word" :target="`word:${reportWord}`" :about="reportWord === '-' ? 'this round' : `the word ${reportWord}`" />
+    <ReportProblem
+        round="longest_word"
+        :target="`word:${reportWord}`"
+        :about="reportWord === '-' ? 'this round' : `the word ${reportWord}`"
+        :choices="reportChoices"
+    />
 </template>

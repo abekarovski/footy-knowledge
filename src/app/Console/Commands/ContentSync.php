@@ -11,9 +11,9 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Validates the content pack (database/content, or --path) and syncs it into the database. A pack with errors
- * is refused with every error listed; warnings are printed and the sync goes on. db:seed runs the same sync
- * (ContentPackSeeder) on every deploy.
+ * Validates the content pack (database/content, or --path), also against the database (ContentPack::checkDatabase),
+ * and syncs it into the database. A pack with errors is refused with every error listed, on a dry run too; warnings
+ * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy.
  */
 #[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); needs CONTENT_CONTACT_EMAIL}')]
 #[Description('Validate the content pack and sync it into the database')]
@@ -36,6 +36,7 @@ class ContentSync extends Command
         $path = $this->option('path');
         $path = is_string($path) && $path !== '' ? $path : (string) config('content.path');
         $pack = ContentPack::load($path);
+        $pack->checkDatabase();
         if ($pack->errors() !== []) {
             $this->error('The content pack in '.$path.' has '.count($pack->errors()).' error(s); nothing was written:');
             foreach ($pack->errors() as $error) {

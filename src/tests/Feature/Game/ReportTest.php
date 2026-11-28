@@ -99,6 +99,18 @@ it('refuses a target that does not fit the round', function (string $round, stri
     ['longest_word', 'word:'.str_repeat('A', 46), 'target'],
 ]);
 
+it('throttles reports to 10 a minute per player', function () {
+    foreach (range(1, 10) as $_) {
+        sendReport($this->id, 'steps', 'round')->assertNoContent();
+    }
+    sendReport($this->id, 'steps', 'round')->assertTooManyRequests();
+    expect(ContentReport::query()->count())->toBe(10);
+
+    // Another player has a limit of their own.
+    $game = startGame();
+    sendReport($game['id'], 'steps', 'round')->assertNoContent();
+});
+
 it('takes reports on a finished game', function () {
     play($this->id, 'finish')->assertOk();
 
