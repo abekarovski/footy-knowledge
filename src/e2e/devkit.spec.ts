@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectGameLoaded, register, test } from './support';
+import { expect, expectHomeWithoutGame, register, test } from './support';
 
 // /dev/kit is local only: the server writes <meta name="dev-kit"> only when APP_ENV is local (the e2e stack is),
 // and the router registers the page only when that meta is in the document.
@@ -58,6 +58,6 @@ test('without the dev-kit meta /dev/kit does not exist: a player lands on /', as
     await page.goto('/dev/kit');
 
     await expect(page).toHaveURL(/\/$/);
-    await expectGameLoaded(page);
+    await expectHomeWithoutGame(page);
     await expect(heading(page)).toHaveCount(0);
 });

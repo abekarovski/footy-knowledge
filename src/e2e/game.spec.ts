@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { bestWord, currentRound, DATA, expect, expectGameLoaded, outOf, register, status, tab, test } from './support';
+import { bestWord, currentRound, DATA, expect, expectGameLoaded, kickOff, outOf, register, status, tab, test } from './support';
 
 async function boardLetters(page: Page): Promise<string[]> {
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -98,6 +98,7 @@ async function guessAssociation(page: Page, target: 'A' | 'B' | 'C' | 'D' | 'F',
 test('a perfect game scores every round, finishes and reaches the leaderboard and history', async ({ page }) => {
     test.setTimeout(180_000);
     const player = await register(page);
+    await kickOff(page);
 
     const longest = await playLongestWord(page);
 
@@ -132,6 +133,9 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
     const row = page.getByTestId('leaderboard-row').filter({ hasText: player.name });
     await expect(row).toHaveCount(1);
     await expect(row.getByTestId('leaderboard-score')).toHaveText(outOf(total, 194));
+    // The caller's own row is marked, nobody else's is.
+    await expect(row.getByTestId('you-chip')).toHaveText('You');
+    await expect(page.getByTestId('you-chip')).toHaveCount(1);
 
     await page.goto('/history');
     await expect(page.getByTestId('game-card')).toHaveCount(1);
@@ -141,6 +145,7 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
 test('giving up everywhere scores nothing and still finishes the game', async ({ page }) => {
     test.setTimeout(180_000);
     await register(page);
+    await kickOff(page);
 
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(status(page)).toHaveText('Make your word');
@@ -180,6 +185,7 @@ test('giving up everywhere scores nothing and still finishes the game', async ({
 
 test('wrong answers are refused, listed and scored', async ({ page }) => {
     await register(page);
+    await kickOff(page);
 
     // Longest Word: letters that are not on the board are refused; a word outside the list counts only when the
     // player says so.
@@ -224,6 +230,7 @@ test('wrong answers are refused, listed and scored', async ({ page }) => {
 
 test('the game survives a reload', async ({ page }) => {
     await register(page);
+    await kickOff(page);
     await tab(page, 'Connections');
     const [left, right] = (await connectionsSet(page)).pairs[0];
     await link(page, left, right);
@@ -238,6 +245,7 @@ test('the game survives a reload', async ({ page }) => {
 
 test('Full Time finishes an unfinished game after a confirm, and New game starts over', async ({ page }) => {
     await register(page);
+    await kickOff(page);
     await tab(page, 'Step by Step');
     await page.getByRole('button', { name: 'Next step' }).click();
 

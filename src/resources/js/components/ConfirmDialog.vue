@@ -1,33 +1,31 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
 import { useConfirm } from '../stores/confirm';
+import BaseButton from '../ui/BaseButton.vue';
+import Sheet from '../ui/Sheet.vue';
+
+// The one confirm dialog of the app (stores/confirm.ts): a bottom sheet on phones, a centred dialog from 768 px
+// (ui/Sheet.vue). The question is the dialog's accessible name; the visible copy of it is hidden from assistive tech
+// so it is not read twice. The confirm button has the focus on open; Escape, the backdrop and Cancel answer no.
 
 const confirm = useConfirm();
-const yes = ref<HTMLButtonElement | null>(null);
-
-watch(
-    () => confirm.open,
-    async (open) => {
-        if (open) {
-            await nextTick();
-            yes.value?.focus();
-        }
-    },
-);
-
-function onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') confirm.answer(false);
-}
 </script>
 
 <template>
-    <div class="dlg" :class="{ open: confirm.open }" role="dialog" aria-modal="true" @keydown="onKey">
-        <div>
-            <p>{{ confirm.text }}</p>
-            <div style="display: flex; gap: 8px">
-                <button ref="yes" class="primary" @click="confirm.answer(true)">{{ confirm.okLabel }}</button>
-                <button @click="confirm.answer(false)">Cancel</button>
-            </div>
-        </div>
-    </div>
+    <Sheet :open="confirm.open" :title="confirm.text" hide-title :closable="false" @close="confirm.answer(false)">
+        <p class="confirm-question" aria-hidden="true">{{ confirm.text }}</p>
+        <template #actions>
+            <BaseButton data-autofocus @click="confirm.answer(true)">{{ confirm.okLabel }}</BaseButton>
+            <BaseButton variant="secondary" @click="confirm.answer(false)">Cancel</BaseButton>
+        </template>
+    </Sheet>
 </template>
+
+<style scoped>
+@layer kit {
+    .confirm-question {
+        margin: 0;
+        font: 600 var(--fs-20) / 1.3 var(--font-text);
+        color: var(--c-chalk);
+    }
+}
+</style>

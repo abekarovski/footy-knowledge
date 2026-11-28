@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ConnectionsController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LeaderboardController;
 use App\Http\Controllers\Api\LongestWordController;
+use App\Http\Controllers\Api\MeStatsController;
 use App\Http\Controllers\Api\MyGamesController;
 use App\Http\Controllers\Api\QuickfireController;
 use App\Http\Controllers\Api\StepsController;
@@ -23,6 +24,7 @@ Route::prefix('auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);
+    Route::get('me/stats', MeStatsController::class);
 
     Route::post('games', [GameController::class, 'store']);
     Route::get('games/current', [GameController::class, 'current']);

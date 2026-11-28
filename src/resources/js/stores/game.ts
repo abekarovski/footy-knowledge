@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, errorMessage, status } from '../api';
+import { push } from '../composables/toasts';
 import type { Game, RoundKey } from '../types';
 
 export const GAMES: { key: RoundKey | 'end'; title: string; description?: string }[] = [
@@ -111,7 +112,10 @@ export const useGame = defineStore('game', () => {
                     // keep what we have
                 }
             }
-            return { ok: false, message: errorMessage(e), status: code };
+            const message = errorMessage(e);
+            // A refused move (the rules said no) is also a toast; the board keeps its own status line.
+            if (code === 409 || code === 422) push(message, 'error');
+            return { ok: false, message, status: code };
         } finally {
             busy.value = false;
         }

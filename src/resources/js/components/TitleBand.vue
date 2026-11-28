@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
@@ -11,11 +11,22 @@ const auth = useAuth();
 const game = useGame();
 const confirm = useConfirm();
 const router = useRouter();
-const menu = ref<HTMLDetailsElement | null>(null);
+const menuOpen = ref(false);
 
 function close(): void {
-    if (menu.value) menu.value.open = false;
+    menuOpen.value = false;
 }
+
+function onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') close();
+}
+
+// The menu closes on Escape wherever the focus is.
+watch(menuOpen, (open) => {
+    if (open) document.addEventListener('keydown', onKey);
+    else document.removeEventListener('keydown', onKey);
+});
+onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
 
 async function startOver(): Promise<void> {
     if (await confirm.ask('Start a new game? Your score will be cleared and new letters drawn.', 'Start over')) {
@@ -38,15 +49,15 @@ async function logout(): Promise<void> {
             <h1>Footy Knowledge</h1>
             <div v-if="auth.user" class="tright">
                 <button v-if="props.newGame" @click="startOver">New game</button>
-                <details ref="menu" class="menu">
-                    <summary aria-label="Menu">Menu</summary>
-                    <nav class="drop" @click="close">
-                        <RouterLink to="/">Play</RouterLink>
+                <div class="menu">
+                    <button type="button" aria-label="Menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">Menu</button>
+                    <div v-if="menuOpen" class="drop" @click="close">
+                        <RouterLink to="/play">Play</RouterLink>
                         <RouterLink to="/leaderboard">Leaderboard</RouterLink>
                         <RouterLink to="/history">My games</RouterLink>
                         <button type="button" @click.stop="logout">Log out</button>
-                    </nav>
-                </details>
+                    </div>
+                </div>
             </div>
         </div>
     </header>

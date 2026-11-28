@@ -23,7 +23,8 @@ app.use(router);
 // A session that ended (401 on any API call) sends the player back to the login page.
 api.interceptors.response.use(undefined, (error) => {
     const own = (error as { config?: { url?: string } }).config?.url === '/auth/me';
-    if (status(error) === 401 && !own && router.currentRoute.value.meta.guest !== true) {
+    const meta = router.currentRoute.value.meta;
+    if (status(error) === 401 && !own && meta.guest !== true && meta.open !== true) {
         useAuth(pinia).forget();
         void router.push({ name: 'login' });
     }

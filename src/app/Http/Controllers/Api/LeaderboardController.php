@@ -6,16 +6,20 @@ use App\Enums\RoundSetKind;
 use App\Game\Rounds\Rounds;
 use App\Http\Controllers\Controller;
 use App\Models\Play;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
-/** The 20 best finished solo games, ties to the one finished first. */
+/** The 20 best finished solo games, ties to the one finished first; `is_me` marks the caller's rows. */
 class LeaderboardController extends Controller
 {
     private const int SIZE = 20;
 
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
         $max = Rounds::maxTotal();
         $rows = Play::query()
             ->with('user:id,name')
@@ -34,6 +38,7 @@ class LeaderboardController extends Controller
                 'score' => $play->total_score,
                 'max' => $max,
                 'finished_at' => $play->finished_at?->toIso8601String(),
+                'is_me' => $play->user_id === $user->id,
             ]);
 
         return response()->json(['data' => $rows]);

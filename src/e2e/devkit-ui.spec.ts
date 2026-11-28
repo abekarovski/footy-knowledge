@@ -76,7 +76,7 @@ test.describe('1280x800', () => {
         }
         for (const button of await section.getByRole('button').all()) {
             const box = await button.boundingBox();
-            expect(box, await button.textContent()).not.toBeNull();
+            expect(box, (await button.textContent()) ?? '').not.toBeNull();
             expect(box!.height, (await button.textContent()) ?? '').toBeGreaterThanOrEqual(48);
         }
         const primary = page.getByTestId('ui-button-primary');
