@@ -1,0 +1,20 @@
+{
+  "_comment": "Live GitHub Project identifiers the footy-* issue skills read to move an issue on the abekarovski/footy-knowledge board (user project #4). This is the ONLY file that changes when pointing the skills at a different board; the SKILL.md files go through _shared/issue-status-mapping.md, which points here. The gh project commands need the 'project' token scope (gh auth refresh -s project).",
+  "repo": "abekarovski/footy-knowledge",
+  "owner": "abekarovski",
+  "owner_type": "user",
+  "project_number": 4,
+  "project_id": "PVT_kwHOBLlqWs4Btl5s",
+  "status_field_id": "PVTSSF_lAHOBLlqWs4Btl5szhruqUk",
+  "status_options": {
+    "To Do": "717d02a4",
+    "In progress": "36a2b1ba",
+    "On hold": "26f984d0",
+    "Ready for merge": "0ba47dbc",
+    "Done": "8b883f89"
+  },
+  "commands": {
+    "add_issue_to_project": "gh project item-add {project_number} --owner {owner} --url <issue-url> --format json   # returns an 'id' field: the item id. Safe when the issue is already on the board (returns the existing item id)",
+    "set_status": "gh project item-edit --id <item-id> --project-id {project_id} --field-id {status_field_id} --single-select-option-id <option-id>"
+  }
+}
