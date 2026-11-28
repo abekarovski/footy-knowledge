@@ -27,8 +27,9 @@ const auth = useAuth();
 const confirm = useConfirm();
 
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-const previousBest = ref<number | null>(null);
-/** True only when this game finished while this page was open: Full Time then plays its sequence. */
+/** The best total before this game (null with no finished game); 'unknown' until /api/me/stats answers, or when it fails. */
+const previousBest = ref<number | null | 'unknown'>('unknown');
+/** True only when this game finished while this page was open, until Full Time is left: its sequence plays once. */
 const animate = ref(false);
 const introKey = ref<RoundKey | null>(null);
 /** Bumped by "Try again" on a board that failed to load, so the board is asked for again. */
@@ -84,25 +85,36 @@ onMounted(() => {
 });
 
 /** The best total of the player's finished games, read when a game opens (before it can finish). Null without one. */
-async function loadBest(): Promise<void> {
+async function loadBest(id: number): Promise<void> {
+    previousBest.value = 'unknown';
+    let best: number | null | 'unknown';
     try {
-        previousBest.value = (await api.get<{ best: number | null }>('/me/stats')).data.best ?? null;
+        best = (await api.get<{ best: number | null }>('/me/stats')).data.best ?? null;
     } catch {
-        previousBest.value = null;
+        best = 'unknown';
     }
+    if (store.game?.id === id) previousBest.value = best;
 }
 
 watch(
     () => store.game?.id,
     (id) => {
         animate.value = false;
-        if (id !== undefined) void loadBest();
+        if (id !== undefined) void loadBest(id);
     },
     { immediate: true },
 );
 
 const offFinished = on('gameFinished', () => (animate.value = true));
 onBeforeUnmount(offFinished);
+
+// Leaving Full Time ends its sequence: coming back shows the end state, without the roll-up and the confetti.
+watch(
+    () => store.tab,
+    (tab, old) => {
+        if (old === 'end' && tab !== 'end') animate.value = false;
+    },
+);
 
 // The round intro: the first time a round opens in a game. The rounds shown are remembered per game in
 // footy-intro-<game id>. Not under reduced motion, and never on Full Time.

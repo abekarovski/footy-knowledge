@@ -11,15 +11,16 @@ import { registry, roundOrder } from '../registry';
 // after a game finishes (`animate`) a short sequence plays: the total rolls up and the bars fill one after the other
 // in play order. Any tap or key jumps to the end state, and the button is there and enabled from the first frame.
 // A finished game that just loads, and reduced motion, show the end state at once. With a total above 0 that is
-// equal to or above the player's previous best (or the first game, `previousBest` null) confetti plays; it is
-// loaded only then, as its own chunk, and never with a game that merely loads. It stops, canvas and all, when Play
+// equal to or above the player's previous best (or the first game, `previousBest` null) confetti plays; never when
+// the previous best is 'unknown' (not read yet, or the read failed). It is loaded only then, as its own chunk, and
+// never with a game that merely loads. It stops, canvas and all, when Play
 // again is tapped or Full Time goes away, so it never falls over the next game.
 // The same data stays in a hidden table for assistive tech.
 
 const props = defineProps<{
     game: Game;
-    /** The best total of the player's finished games before this one (/api/me/stats), null with none. */
-    previousBest: number | null;
+    /** The best total of the player's finished games before this one (/api/me/stats), null with none, 'unknown' when not read. */
+    previousBest: number | null | 'unknown';
     /** True only right after the game finished: the sequence and the confetti run. False when a finished game loads. */
     animate: boolean;
 }>();
@@ -94,9 +95,14 @@ function stopListening(): void {
     window.removeEventListener('keydown', onTap, true);
 }
 
-/** Confetti for a personal best: equal to or above the previous best, or the first game; a total of 0 never. */
+/** Confetti for a personal best: equal to or above the previous best, or the first game; a total of 0 or an unknown best never. */
 const celebrates = computed(
-    () => props.animate && !reduced && props.game.total > 0 && (props.previousBest === null || props.game.total >= props.previousBest),
+    () =>
+        props.animate &&
+        !reduced &&
+        props.game.total > 0 &&
+        props.previousBest !== 'unknown' &&
+        (props.previousBest === null || props.game.total >= props.previousBest),
 );
 
 /** The confetti module once the burst played (a dynamic import: canvas-confetti is its own chunk). */

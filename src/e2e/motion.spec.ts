@@ -548,6 +548,43 @@ test.describe('stage 5', () => {
             expect(await canvases(page), 'canvases added').toBe(0);
             expect(chunks, 'confetti chunk requests').toEqual([]);
         });
+
+        test('leaving Full Time and coming back shows the final score at once, with no second burst', async ({ page }) => {
+            await finishGame(page, 30, null);
+            await expect.poll(() => canvases(page), 'canvases added by the burst').toBeGreaterThan(0);
+
+            await page.getByRole('tab', { name: 'Longest Word', exact: true }).click();
+            await expect(page.getByTestId('final-score')).toHaveCount(0);
+            const before = await canvases(page);
+            // Every text the final score shows from here on: a roll-up would start it at 0.
+            await page.evaluate(() => {
+                const w = window as unknown as { __scores: string[] };
+                w.__scores = [];
+                new MutationObserver(() => {
+                    const el = document.querySelector('[data-testid="final-score"]');
+                    const text = (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+                    if (text && w.__scores[w.__scores.length - 1] !== text) w.__scores.push(text);
+                }).observe(document, { childList: true, subtree: true, characterData: true });
+            });
+
+            await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+            await expect(page.getByTestId('final-score')).toHaveText(outOf(30, 194));
+            await page.waitForTimeout(CONFETTI_GRACE_MS);
+            const scores = await page.evaluate(() => (window as unknown as { __scores: string[] }).__scores);
+            expect(scores, 'the final score texts after coming back').toEqual(['30 / 194']);
+            expect(await canvases(page), 'canvases added after coming back').toBe(before);
+        });
+
+        test.describe('when the previous best could not be read', () => {
+            test.use({ allowProblems: [{ method: 'GET', path: '/api/me/stats', status: 500 }] });
+
+            test('a finished game with a total above 0 adds no canvas', async ({ page }) => {
+                const chunks = await finishGame(page, 30, null, { 'GET /api/me/stats': { status: 500, json: { message: 'Server Error' } } });
+                await page.waitForTimeout(CONFETTI_GRACE_MS);
+                expect(await canvases(page), 'canvases added').toBe(0);
+                expect(chunks, 'confetti chunk requests').toEqual([]);
+            });
+        });
     });
 
     test.describe('haptics', () => {

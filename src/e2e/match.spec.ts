@@ -1,9 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+    currentRound,
     expect,
     fixture,
     GUEST,
     kickOff,
+    login,
+    logout,
     outOf,
     playLongestWord,
     quickfireQuestion,
@@ -405,5 +408,47 @@ test.describe('stage 4', () => {
         await page.getByRole('button', { name: 'Guess column A' }).click();
         await expect(stage.getByRole('textbox')).toHaveCount(0);
         await expect(dock.getByLabel('Column A', { exact: true })).toBeVisible();
+    });
+});
+
+// The selected round is kept in localStorage (footy-tab). Full Time is only ever opened by finishing the game, so a
+// stored Full Time must never show a game in progress: its "Play again with new letters" would end that game unasked.
+test.describe('the stored round', () => {
+    test('a stored Full Time opens a game in progress on its first round', async ({ page }) => {
+        await register(page);
+        await kickOff(page);
+        await page.evaluate(() => localStorage.setItem('footy-tab', 'end'));
+
+        await page.reload();
+        await expect(currentRound(page, 'Longest Word')).toBeVisible();
+        await expect(page.getByTestId('final-score')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: /final score/ })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem('footy-tab'))).toBe('longest_word');
+    });
+
+    test('logging out forgets the round, so the next account does not open on Full Time', async ({ page }) => {
+        // B has a game in progress.
+        const b = await register(page);
+        await kickOff(page);
+        await logout(page);
+
+        // A finishes a game and stays on Full Time, then logs out.
+        await register(page);
+        await kickOff(page);
+        await rail(page, 'Full Time').click();
+        await page.getByRole('button', { name: 'Finish game' }).click();
+        await expect(page.getByTestId('final-score')).toBeVisible();
+        expect(await page.evaluate(() => localStorage.getItem('footy-tab'))).toBe('end');
+        await logout(page);
+        expect(await page.evaluate(() => localStorage.getItem('footy-tab')), 'footy-tab after logout').toBeNull();
+
+        // B logs in and opens the game in progress: the first round, not Full Time.
+        await login(page, b);
+        await expect(page).toHaveURL(/\/$/);
+        await page.goto('/play');
+        await expect(currentRound(page, 'Longest Word')).toBeVisible();
+        await expect(page.getByTestId('final-score')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
     });
 });

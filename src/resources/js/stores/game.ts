@@ -46,6 +46,11 @@ function storedTab(): TabKey {
     }
 }
 
+/** The first round of `g` in play order (the API's order of its rounds), else the first round the app knows. */
+function firstRound(g: Game): RoundKey {
+    return Object.keys(g.rounds).find((k): k is RoundKey => GAMES.some((x) => x.key !== 'end' && x.key === k)) ?? 'longest_word';
+}
+
 export type ActResult = { ok: true } | { ok: false; message: string; status?: number };
 
 export const useGame = defineStore('game', () => {
@@ -65,6 +70,8 @@ export const useGame = defineStore('game', () => {
         const prev = game.value;
         game.value = g;
         offset.value = g.now - Date.now();
+        // Full Time is opened only by finishing the game: a stored Full Time never shows a game in progress.
+        if (tab.value === 'end' && g.status !== 'finished') go(firstRound(g));
         emitChanges(prev, g);
     }
 
@@ -102,8 +109,9 @@ export const useGame = defineStore('game', () => {
         loading.value = true;
         error.value = '';
         try {
-            set((await api.post<Game>('/games')).data);
-            go(GAMES[0].key);
+            const g = (await api.post<Game>('/games')).data;
+            set(g);
+            go(firstRound(g));
         } catch (e) {
             error.value = errorMessage(e, 'Could not start a game.');
         } finally {
@@ -149,8 +157,15 @@ export const useGame = defineStore('game', () => {
         set((await api.get<Game>(`/games/${game.value.id}`)).data);
     }
 
+    /** Forgets the game and the selected round (logout, or no game in progress). */
     function clear(): void {
         game.value = null;
+        tab.value = GAMES[0].key;
+        try {
+            localStorage.removeItem(TAB_KEY);
+        } catch {
+            // storage blocked: nothing was kept
+        }
     }
 
     return { game, loading, error, offset, tab, busy, pending, finished, serverNow, go, loadCurrent, start, finish, act, reload, clear };
