@@ -1,0 +1,276 @@
+[
+  {
+    "key": "player-national-team-1",
+    "title": "Match the player to his country",
+    "facts_as_of": null,
+    "pairs": [
+      {
+        "left": "Q483837",
+        "right": "Q224",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Luka_Modri%C4%87&oldid=1388226686"
+          },
+          {
+            "url": "https://www.uefa.com/uefaeuro/history/news/026a-129b6da39865-6c64de9a581b-1000--all-hail-luka-modric/",
+            "note": "UEFA: Modrić capped for Croatia"
+          }
+        ]
+      },
+      {
+        "left": "Q1354960",
+        "right": "Q79",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Mohamed_Salah&oldid=1388258805"
+          },
+          {
+            "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/mohamed-salah-egypt-quotes-records",
+            "note": "FIFA: Salah capped for Egypt"
+          }
+        ]
+      },
+      {
+        "left": "Q151269",
+        "right": "Q36",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Robert_Lewandowski&oldid=1388057704"
+          },
+          {
+            "url": "https://www.laczynaspilka.pl/aktualnosci/caly-w-liczbach/robert-lewandowski-rekordzista-wszech-czasow",
+            "note": "Polish FA (PZPN): Lewandowski capped for Poland"
+          }
+        ]
+      },
+      {
+        "left": "Q28967995",
+        "right": "Q20",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Erling_Haaland&oldid=1388358698"
+          },
+          {
+            "url": "https://www.uefa.com/uefanationsleague/teams/players/250103758--erling-haaland/",
+            "note": "UEFA: Haaland capped for Norway"
+          }
+        ]
+      },
+      {
+        "left": "Q357984",
+        "right": "Q31",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Kevin_De_Bruyne&oldid=1388380781"
+          },
+          {
+            "url": "https://www.uefa.com/uefanationsleague/teams/players/250008901--kevin-de-bruyne/",
+            "note": "UEFA: De Bruyne capped for Belgium"
+          }
+        ]
+      },
+      {
+        "left": "Q133903",
+        "right": "Q55",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Virgil_van_Dijk&oldid=1387890118"
+          },
+          {
+            "url": "https://www.uefa.com/uefanationsleague/teams/players/50327420--virgil-van-dijk/",
+            "note": "UEFA: van Dijk capped for the Netherlands"
+          }
+        ]
+      },
+      {
+        "left": "Q439722",
+        "right": "Q884",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Son_Heung-min&oldid=1387851693"
+          },
+          {
+            "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/son-heungmin-stats-quotes-records",
+            "note": "FIFA: Son capped for Korea Republic"
+          }
+        ]
+      },
+      {
+        "left": "Q969725",
+        "right": "Q21",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Harry_Kane&oldid=1386946931"
+          },
+          {
+            "url": "https://www.englandfootball.com/england/mens-senior-team/squad/harry-kane",
+            "note": "The FA: Kane capped for England"
+          }
+        ]
+      },
+      {
+        "left": "Q455462",
+        "right": "Q142",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Antoine_Griezmann&oldid=1388481997"
+          },
+          {
+            "url": "https://www.fff.fr/equipe-nationale/joueur/8656-griezmann-antoine/fiche.html",
+            "note": "FFF: Griezmann capped for France"
+          }
+        ]
+      },
+      {
+        "left": "Q66606355",
+        "right": "Q29",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Pedri&oldid=1388153195"
+          },
+          {
+            "url": "https://rfef.es/es/noticias/el-truco-50-de-pedri",
+            "note": "RFEF: Pedri capped for Spain"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "stadium-club-1",
+    "title": "Match the stadium to its club",
+    "facts_as_of": "2026-11-28",
+    "pairs": [
+      {
+        "left": "Q45671",
+        "right": "Q1130849",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Anfield&oldid=1386695702"
+          },
+          {
+            "url": "https://www.liverpoolfc.com/accessibility/stadium-facilities-and-access",
+            "note": "Liverpool FC: Anfield is the club's stadium"
+          }
+        ]
+      },
+      {
+        "left": "Q159848",
+        "right": "Q7156",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Camp_Nou&oldid=1381738003"
+          },
+          {
+            "url": "https://www.fcbarcelona.com/en/club/facilities/spotify-camp-nou",
+            "note": "FC Barcelona: Spotify Camp Nou"
+          }
+        ]
+      },
+      {
+        "left": "Q164027",
+        "right": "Q8682",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Bernab%C3%A9u_(stadium)&oldid=1387847181"
+          },
+          {
+            "url": "https://bernabeu.realmadrid.com/en-US",
+            "note": "Real Madrid: Bernabéu official site"
+          }
+        ]
+      },
+      {
+        "left": "Q83457",
+        "right": "Q18656",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Old_Trafford&oldid=1381919688"
+          },
+          {
+            "url": "https://ir.manutd.com/company-information/history.aspx",
+            "note": "Manchester United: Old Trafford since 1910"
+          }
+        ]
+      },
+      {
+        "left": "Q150928",
+        "right": "Q41420",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Westfalenstadion&oldid=1383537766"
+          },
+          {
+            "url": "https://www.bvb.de/de/en/signal-iduna-park.html",
+            "note": "Borussia Dortmund: Signal Iduna Park"
+          }
+        ]
+      },
+      {
+        "left": "Q127429",
+        "right": "Q15789",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Allianz_Arena&oldid=1387826314"
+          },
+          {
+            "url": "https://fcbayern.com/en/club/allianz-arena",
+            "note": "FC Bayern: Allianz Arena, Bayern's home"
+          }
+        ]
+      },
+      {
+        "left": "Q171458",
+        "right": "Q9616",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Stamford_Bridge_(stadium)&oldid=1388472268"
+          },
+          {
+            "url": "https://www.chelseafc.com/en/stadium-history",
+            "note": "Chelsea FC: home at Stamford Bridge since 1905"
+          }
+        ]
+      },
+      {
+        "left": "Q193431",
+        "right": "Q483020",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Parc_des_Princes&oldid=1387263914"
+          },
+          {
+            "url": "https://www.psg.fr/en/the-club/facilities/parc-des-princes",
+            "note": "PSG: Parc des Princes, the club's stadium"
+          }
+        ]
+      },
+      {
+        "left": "Q163995",
+        "right": "Q9617",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Emirates_Stadium&oldid=1379957033"
+          },
+          {
+            "url": "https://www.arsenal.com/news/when-did-arsenal-move-emirates-stadium",
+            "note": "Arsenal: at Emirates Stadium since 2006"
+          }
+        ]
+      },
+      {
+        "left": "Q478000",
+        "right": "Q173009",
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Red_Star_Stadium&oldid=1381794029"
+          },
+          {
+            "url": "https://www.crvenazvezdafk.com/en/klub/stadion-rajko-mitic",
+            "note": "Red Star Belgrade: Stadium Rajko Mitić"
+          }
+        ]
+      }
+    ]
+  }
+]

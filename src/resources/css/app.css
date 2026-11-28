@@ -162,3 +162,12 @@ button.pl{cursor:pointer}
 .loading{text-align:center;color:var(--mute);padding:40px 0}
 .banner{max-width:680px;margin:0 auto 12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--yel);border-radius:14px;padding:10px 14px;font-size:15px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+/* Report a problem, under every round */
+.report{margin-top:12px}
+.report .form textarea{display:block;width:100%;font:inherit;font-size:16px;padding:8px 12px;border:2px solid #10231a33;border-radius:10px;background:#fff;color:#10231a;resize:vertical;min-height:88px;margin-bottom:8px}
+.report .form textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.report .hint{margin-top:0}
+.report .pick{border:0;padding:0;margin:0 0 8px;min-width:0}
+.report .pick legend{padding:0;font:700 16px "Barlow Condensed";margin-bottom:4px}
+.report .form .pick label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font:inherit;font-size:15px;overflow-wrap:anywhere}
+.report .pick input{width:20px;height:20px;flex:none;accent-color:var(--pitch)}

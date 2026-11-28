@@ -1,0 +1,233 @@
+[
+  {
+    "key": "fixture-question-one",
+    "question": "Which fixture option is right?",
+    "options": [
+      "Alpha",
+      "Beta",
+      "Gamma",
+      "Delta"
+    ],
+    "answer": "Beta",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q1/first"
+      },
+      {
+        "url": "https://example.com/q1/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-two",
+    "question": "Which fixture number is right?",
+    "options": [
+      "One",
+      "Two",
+      "Three",
+      "Four"
+    ],
+    "answer": "Four",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q2/first"
+      },
+      {
+        "url": "https://example.com/q2/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-three",
+    "question": "Which fixture answer 3 is right?",
+    "options": [
+      "Option 3A",
+      "Option 3B",
+      "Option 3C",
+      "Option 3D"
+    ],
+    "answer": "Option 3D",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q3/first"
+      },
+      {
+        "url": "https://example.com/q3/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-four",
+    "question": "Which fixture answer 4 is right?",
+    "options": [
+      "Option 4A",
+      "Option 4B",
+      "Option 4C",
+      "Option 4D"
+    ],
+    "answer": "Option 4A",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q4/first"
+      },
+      {
+        "url": "https://example.com/q4/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-five",
+    "question": "Which fixture answer 5 is right?",
+    "options": [
+      "Option 5A",
+      "Option 5B",
+      "Option 5C",
+      "Option 5D"
+    ],
+    "answer": "Option 5B",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q5/first"
+      },
+      {
+        "url": "https://example.com/q5/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-six",
+    "question": "Which fixture answer 6 is right?",
+    "options": [
+      "Option 6A",
+      "Option 6B",
+      "Option 6C",
+      "Option 6D"
+    ],
+    "answer": "Option 6C",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q6/first"
+      },
+      {
+        "url": "https://example.com/q6/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-seven",
+    "question": "Which fixture answer 7 is right?",
+    "options": [
+      "Option 7A",
+      "Option 7B",
+      "Option 7C",
+      "Option 7D"
+    ],
+    "answer": "Option 7D",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q7/first"
+      },
+      {
+        "url": "https://example.com/q7/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-eight",
+    "question": "Which fixture answer 8 is right?",
+    "options": [
+      "Option 8A",
+      "Option 8B",
+      "Option 8C",
+      "Option 8D"
+    ],
+    "answer": "Option 8A",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q8/first"
+      },
+      {
+        "url": "https://example.com/q8/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-nine",
+    "question": "Which fixture answer 9 is right?",
+    "options": [
+      "Option 9A",
+      "Option 9B",
+      "Option 9C",
+      "Option 9D"
+    ],
+    "answer": "Option 9B",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q9/first"
+      },
+      {
+        "url": "https://example.com/q9/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-ten",
+    "question": "Which fixture answer 10 is right?",
+    "options": [
+      "Option 10A",
+      "Option 10B",
+      "Option 10C",
+      "Option 10D"
+    ],
+    "answer": "Option 10C",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q10/first"
+      },
+      {
+        "url": "https://example.com/q10/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-eleven",
+    "question": "Which fixture answer 11 is right?",
+    "options": [
+      "Option 11A",
+      "Option 11B",
+      "Option 11C",
+      "Option 11D"
+    ],
+    "answer": "Option 11D",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q11/first"
+      },
+      {
+        "url": "https://example.com/q11/second",
+        "note": "fixture"
+      }
+    ]
+  }
+]

@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Content;
+
+/** What one ContentSync run did (or would do, on a dry run): per section, how many rows got each action. */
+final class SyncReport
+{
+    public const array SECTIONS = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words'];
+
+    public const string CREATED = 'created';
+
+    public const string UPDATED = 'updated';
+
+    public const string SUPERSEDED = 'superseded';
+
+    public const string RETIRED = 'retired';
+
+    public const string ENABLED = 'enabled';
+
+    public const string DISABLED = 'disabled';
+
+    public const string UNCHANGED = 'unchanged';
+
+    /** Report order of the actions. */
+    private const array ACTIONS = [
+        self::CREATED, self::UPDATED, self::SUPERSEDED, self::RETIRED, self::ENABLED, self::DISABLED, self::UNCHANGED,
+    ];
+
+    /** @var array<string, array<string, int>> */
+    private array $counts = [];
+
+    public function add(string $section, string $action, int $count = 1): void
+    {
+        if ($count > 0) {
+            $this->counts[$section][$action] = ($this->counts[$section][$action] ?? 0) + $count;
+        }
+    }
+
+    public function count(string $section, string $action): int
+    {
+        return $this->counts[$section][$action] ?? 0;
+    }
+
+    /** True when any row was (or on a dry run would be) written. */
+    public function changed(): bool
+    {
+        foreach ($this->counts as $actions) {
+            foreach ($actions as $action => $count) {
+                if ($action !== self::UNCHANGED && $count > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * One line per section, e.g. "quickfire: 2 created, 1 retired, 7 unchanged".
+     *
+     * @return list<string>
+     */
+    public function lines(): array
+    {
+        $lines = [];
+        foreach (self::SECTIONS as $section) {
+            $parts = [];
+            foreach (self::ACTIONS as $action) {
+                if ($this->count($section, $action) > 0) {
+                    $parts[] = $this->count($section, $action).' '.$action;
+                }
+            }
+            $lines[] = "$section: ".($parts === [] ? 'nothing' : implode(', ', $parts));
+        }
+
+        return $lines;
+    }
+}

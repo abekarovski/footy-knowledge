@@ -1,0 +1,1049 @@
+{
+  "Q900001": {
+    "pageid": 1,
+    "ns": 0,
+    "title": "Q900001",
+    "lastrevid": 2400000001,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900001",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Alex Example"
+      }
+    },
+    "claims": {
+      "P106": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P106",
+            "hash": "0000000000000000000000000000000000000001",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 937857,
+                "id": "Q937857"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P106$0000000000000000000000000000000000000002",
+          "rank": "normal"
+        }
+      ],
+      "P569": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P569",
+            "hash": "0000000000000000000000000000000000000003",
+            "datavalue": {
+              "value": {
+                "time": "+1987-06-24T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 11,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P569$0000000000000000000000000000000000000004",
+          "rank": "normal"
+        },
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P569",
+            "hash": "0000000000000000000000000000000000000005",
+            "datavalue": {
+              "value": {
+                "time": "+1988-01-01T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 11,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P569$0000000000000000000000000000000000000006",
+          "rank": "deprecated"
+        }
+      ],
+      "P27": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P27",
+            "hash": "0000000000000000000000000000000000000007",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 900101,
+                "id": "Q900101"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P27$0000000000000000000000000000000000000008",
+          "rank": "normal"
+        }
+      ],
+      "P413": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P413",
+            "hash": "0000000000000000000000000000000000000009",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 900201,
+                "id": "Q900201"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P413$000000000000000000000000000000000000000a",
+          "rank": "normal"
+        }
+      ],
+      "P54": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P54",
+            "hash": "000000000000000000000000000000000000000e",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 900301,
+                "id": "Q900301"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P54$000000000000000000000000000000000000000f",
+          "rank": "normal",
+          "qualifiers": {
+            "P580": [
+              {
+                "snaktype": "value",
+                "property": "P580",
+                "hash": "000000000000000000000000000000000000000b",
+                "datavalue": {
+                  "value": {
+                    "time": "+2004-00-00T00:00:00Z",
+                    "timezone": 0,
+                    "before": 0,
+                    "after": 0,
+                    "precision": 9,
+                    "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                  },
+                  "type": "time"
+                },
+                "datatype": "time"
+              }
+            ],
+            "P582": [
+              {
+                "snaktype": "value",
+                "property": "P582",
+                "hash": "000000000000000000000000000000000000000c",
+                "datavalue": {
+                  "value": {
+                    "time": "+2021-08-10T00:00:00Z",
+                    "timezone": 0,
+                    "before": 0,
+                    "after": 0,
+                    "precision": 11,
+                    "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                  },
+                  "type": "time"
+                },
+                "datatype": "time"
+              }
+            ],
+            "P9999": [
+              {
+                "snaktype": "value",
+                "property": "P9999",
+                "hash": "000000000000000000000000000000000000000d",
+                "datavalue": {
+                  "value": "qualifier-not-kept",
+                  "type": "string"
+                },
+                "datatype": "string"
+              }
+            ]
+          },
+          "qualifiers-order": [
+            "P580",
+            "P582",
+            "P9999"
+          ]
+        },
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P54",
+            "hash": "0000000000000000000000000000000000000010",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 900302,
+                "id": "Q900302"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P54$0000000000000000000000000000000000000011",
+          "rank": "deprecated"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki2": {
+        "site": "wiki2",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki3": {
+        "site": "wiki3",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki4": {
+        "site": "wiki4",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki5": {
+        "site": "wiki5",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki6": {
+        "site": "wiki6",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki7": {
+        "site": "wiki7",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki8": {
+        "site": "wiki8",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki9": {
+        "site": "wiki9",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki10": {
+        "site": "wiki10",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki11": {
+        "site": "wiki11",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki12": {
+        "site": "wiki12",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki13": {
+        "site": "wiki13",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki14": {
+        "site": "wiki14",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki15": {
+        "site": "wiki15",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki16": {
+        "site": "wiki16",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki17": {
+        "site": "wiki17",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki18": {
+        "site": "wiki18",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki19": {
+        "site": "wiki19",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki20": {
+        "site": "wiki20",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki21": {
+        "site": "wiki21",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki22": {
+        "site": "wiki22",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki23": {
+        "site": "wiki23",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki24": {
+        "site": "wiki24",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki25": {
+        "site": "wiki25",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki26": {
+        "site": "wiki26",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki27": {
+        "site": "wiki27",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki28": {
+        "site": "wiki28",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki29": {
+        "site": "wiki29",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki30": {
+        "site": "wiki30",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki31": {
+        "site": "wiki31",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki32": {
+        "site": "wiki32",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki33": {
+        "site": "wiki33",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki34": {
+        "site": "wiki34",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki35": {
+        "site": "wiki35",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki36": {
+        "site": "wiki36",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki37": {
+        "site": "wiki37",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki38": {
+        "site": "wiki38",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki39": {
+        "site": "wiki39",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki40": {
+        "site": "wiki40",
+        "title": "Alex Example",
+        "badges": []
+      },
+      "wiki41": {
+        "site": "wiki41",
+        "title": "Alex Example",
+        "badges": []
+      }
+    }
+  },
+  "Q900002": {
+    "pageid": 2,
+    "ns": 0,
+    "title": "Q900002",
+    "lastrevid": 2400000002,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900002",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Bea Sample"
+      }
+    },
+    "claims": {
+      "P106": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P106",
+            "hash": "0000000000000000000000000000000000000012",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 937857,
+                "id": "Q937857"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P106$0000000000000000000000000000000000000013",
+          "rank": "normal"
+        }
+      ],
+      "P569": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P569",
+            "hash": "0000000000000000000000000000000000000014",
+            "datavalue": {
+              "value": {
+                "time": "+1990-05-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 10,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P569$0000000000000000000000000000000000000015",
+          "rank": "normal"
+        }
+      ],
+      "P27": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P27",
+            "hash": "0000000000000000000000000000000000000016",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 900101,
+                "id": "Q900101"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P27$0000000000000000000000000000000000000017",
+          "rank": "preferred"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki2": {
+        "site": "wiki2",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki3": {
+        "site": "wiki3",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki4": {
+        "site": "wiki4",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki5": {
+        "site": "wiki5",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki6": {
+        "site": "wiki6",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki7": {
+        "site": "wiki7",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki8": {
+        "site": "wiki8",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki9": {
+        "site": "wiki9",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki10": {
+        "site": "wiki10",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki11": {
+        "site": "wiki11",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki12": {
+        "site": "wiki12",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki13": {
+        "site": "wiki13",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki14": {
+        "site": "wiki14",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki15": {
+        "site": "wiki15",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki16": {
+        "site": "wiki16",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki17": {
+        "site": "wiki17",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki18": {
+        "site": "wiki18",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki19": {
+        "site": "wiki19",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki20": {
+        "site": "wiki20",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki21": {
+        "site": "wiki21",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki22": {
+        "site": "wiki22",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki23": {
+        "site": "wiki23",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki24": {
+        "site": "wiki24",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki25": {
+        "site": "wiki25",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki26": {
+        "site": "wiki26",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki27": {
+        "site": "wiki27",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki28": {
+        "site": "wiki28",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki29": {
+        "site": "wiki29",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki30": {
+        "site": "wiki30",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki31": {
+        "site": "wiki31",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki32": {
+        "site": "wiki32",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki33": {
+        "site": "wiki33",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki34": {
+        "site": "wiki34",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki35": {
+        "site": "wiki35",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki36": {
+        "site": "wiki36",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki37": {
+        "site": "wiki37",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki38": {
+        "site": "wiki38",
+        "title": "Bea Sample",
+        "badges": []
+      },
+      "wiki39": {
+        "site": "wiki39",
+        "title": "Bea Sample",
+        "badges": []
+      }
+    }
+  },
+  "Q900003": {
+    "pageid": 3,
+    "ns": 0,
+    "title": "Q900003",
+    "lastrevid": 2400000003,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900003",
+    "labels": {},
+    "claims": {
+      "P106": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P106",
+            "hash": "0000000000000000000000000000000000000018",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 937857,
+                "id": "Q937857"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P106$0000000000000000000000000000000000000019",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki2": {
+        "site": "wiki2",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki3": {
+        "site": "wiki3",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki4": {
+        "site": "wiki4",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki5": {
+        "site": "wiki5",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki6": {
+        "site": "wiki6",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki7": {
+        "site": "wiki7",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki8": {
+        "site": "wiki8",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki9": {
+        "site": "wiki9",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki10": {
+        "site": "wiki10",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki11": {
+        "site": "wiki11",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki12": {
+        "site": "wiki12",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki13": {
+        "site": "wiki13",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki14": {
+        "site": "wiki14",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki15": {
+        "site": "wiki15",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki16": {
+        "site": "wiki16",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki17": {
+        "site": "wiki17",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki18": {
+        "site": "wiki18",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki19": {
+        "site": "wiki19",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki20": {
+        "site": "wiki20",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki21": {
+        "site": "wiki21",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki22": {
+        "site": "wiki22",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki23": {
+        "site": "wiki23",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki24": {
+        "site": "wiki24",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki25": {
+        "site": "wiki25",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki26": {
+        "site": "wiki26",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki27": {
+        "site": "wiki27",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki28": {
+        "site": "wiki28",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki29": {
+        "site": "wiki29",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki30": {
+        "site": "wiki30",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki31": {
+        "site": "wiki31",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki32": {
+        "site": "wiki32",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki33": {
+        "site": "wiki33",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki34": {
+        "site": "wiki34",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki35": {
+        "site": "wiki35",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki36": {
+        "site": "wiki36",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki37": {
+        "site": "wiki37",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki38": {
+        "site": "wiki38",
+        "title": "Q900003",
+        "badges": []
+      },
+      "wiki39": {
+        "site": "wiki39",
+        "title": "Q900003",
+        "badges": []
+      }
+    }
+  },
+  "Q900101": {
+    "pageid": 101,
+    "ns": 0,
+    "title": "Q900101",
+    "lastrevid": 2400000101,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900101",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Examplia"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Examplia",
+        "badges": []
+      }
+    }
+  },
+  "Q900201": {
+    "pageid": 201,
+    "ns": 0,
+    "title": "Q900201",
+    "lastrevid": 2400000201,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900201",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "forward"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "forward",
+        "badges": []
+      }
+    }
+  },
+  "Q900301": {
+    "pageid": 301,
+    "ns": 0,
+    "title": "Q900301",
+    "lastrevid": 2400000301,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900301",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Example United"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Example United",
+        "badges": []
+      }
+    }
+  },
+  "Q900302": {
+    "pageid": 302,
+    "ns": 0,
+    "title": "Q900302",
+    "lastrevid": 2400000302,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q900302",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Deprecated FC"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Deprecated FC",
+        "badges": []
+      }
+    }
+  }
+}

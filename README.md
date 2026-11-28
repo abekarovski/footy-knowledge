@@ -4,8 +4,9 @@ A football quiz in five games (Longest Word, Connections, Quickfire, Step by Ste
 and leaderboards, plus 1v1 duels. Laravel 13 API with a Vue 3 single-page app, MySQL 9.5, all in Docker behind the
 shared Traefik at https://local-footy-knowledge.com.
 
-Status: accounts, the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards) and solo play (all five
-games, leaderboard, my games) work. Duels, the daily set and the leaderboard_entries boards are not built yet.
+Status: accounts, the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards), solo play (all five
+games, leaderboard, my games), the content pack with its sync and "Report a problem" work. Duels, the daily set and
+the leaderboard_entries boards are not built yet.
 
 `footy-knowledge.com` is the public domain. Locally the app runs on `local-footy-knowledge.com`, so the public site
 stays reachable from a development machine.
@@ -32,7 +33,7 @@ run again: env files, keys and data are never overwritten. A local run:
    connects Traefik to it,
 6. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
 7. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
-   seeds the prototype content (idempotent),
+   seeds (`db:seed` syncs the content pack, idempotent),
 8. starts the stack and checks `http://localhost:$NGINX_HTTP_PORT/up` and `https://local-footy-knowledge.com/up`.
 
 Traefik serves its default certificate, so the browser shows a certificate warning for local-footy-knowledge.com: accept it
@@ -105,6 +106,82 @@ Rules enforced in code:
 
 ## Content
 
+The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
+puzzles, Longest Word words) is the content pack in `src/database/content/`: `entities.json`, `quickfire.json`,
+`connections.json`, `step_by_step.json`, `associations.json`, `words.json`. Its `README.md` has the file format, the
+source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
+edit puzzles or words in the database by hand.
+
+```bash
+docker compose run --rm artisan content:sync --dry-run                # validate, print what would change, write nothing
+docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare every entity with Wikidata
+docker compose run --rm artisan content:sync                          # write the changes
+docker compose run --rm artisan content:sync --path=<dir>             # sync another pack directory
+```
+
+`--path` is a path inside the container, where `src/` is `/var/www/html`.
+
+`content:sync` validates the whole pack first: a pack with errors is refused with every error listed and nothing is
+written; warnings (a `facts_as_of` older than `content.stale_after_days`, 90; a Wikidata mismatch) are printed and
+the sync goes on. Then, in one transaction, it brings the database in line with the pack and prints one line per
+section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`, `words`), e.g.
+`quickfire: 2 created, 1 retired, 7 unchanged`:
+
+- entities are matched by `wikidata_qid` (`EntityWriter::syncByQid()`): created, or name and aliases updated;
+- a new puzzle key is created and published; a changed `facts_as_of`, or a changed content or answer of a puzzle no
+  round has used, updates the row in place; a changed content or answer of a played puzzle creates a new published
+  row with `supersedes_id` and retires the old one; a key that left the pack is retired, never deleted;
+- a new word is created (`source` `seed`), a disabled one that is back in the pack is enabled, a word that left the
+  pack is disabled and its row kept.
+
+A second run with the same pack reports only `unchanged` and writes nothing. `--check-qids` sends requests to
+Wikidata and needs `CONTENT_CONTACT_EMAIL` (the contact in the User-Agent Wikimedia asks for) in the git-ignored
+`docker/env/artisan.env`; with it empty the command refuses to run and exits non-zero. Never put an address in the
+repository: `artisan.env.example` keeps it empty.
+
+Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder`, the same
+sync; a pack with errors stops the seed.
+
+### Report a problem
+
+Every round has a "Report a problem" link. It sends `POST /api/games/{game}/report` (`round`, `target`, `note` of at
+most 500 characters), which stores a `pending` row in `content_reports` and answers 204 with an empty body, so a
+report never tells the player anything about the answer. The puzzle is the reported Quickfire question or the
+round's puzzle; for Longest Word there is none and the word is at the start of the note. To read them:
+
+```bash
+docker compose run --rm artisan content:reports                   # pending reports, oldest first, with the puzzle key
+docker compose run --rm artisan content:reports --status=fixed    # another status: pending, fixed or rejected
+```
+
+### Drafting (local only)
+
+The draft commands help write new content; run them locally, never on a server. They write only into
+`src/database/content/drafts/` (a draft of the same name is replaced), never into a live pack file, and
+`content:sync` never reads `drafts/`. Moving an item from a draft into the live pack is a person's work, described in
+`src/database/content/README.md`.
+
+```bash
+docker compose run --rm artisan content:draft-people --min-sitelinks=40   # drafts/people-<date>.json
+docker compose run --rm artisan content:draft-winners Q19317              # drafts/winners-Q19317.json
+docker compose run --rm artisan content:draft-results fjelstul 2022       # drafts/results-fjelstul-2022.json
+```
+
+- `content:draft-people` drafts footballers with at least `--min-sitelinks` (default 40) Wikidata sitelinks,
+  `content:draft-winners` "Who won ...?" Quickfire items, `content:draft-results` World Cup match scores.
+- `content:draft-people` and `content:draft-winners` call Wikidata and need `CONTENT_CONTACT_EMAIL`, like
+  `--check-qids`. Wikidata items are cached by QID and revision in `src/storage/app/content-cache/` (git-ignored).
+- `content:draft-winners` accepts only `Q19317` (FIFA World Cup), the one competition with datasets to cross-check
+  against. `content:draft-results` accepts the source `fjelstul` or `worldcup` (openfootball) and a men's World Cup
+  year from 1930 to 2022; it calls no Wikidata.
+- The datasets (Fjelstul World Cup Database, openfootball, martj42/international_results) are read at the commits
+  pinned in `App\Content\Drafting\Datasets`. Winners and results are cross-checked: a winner against Fjelstul
+  `tournaments.csv` and the final against Fjelstul `matches.csv` and martj42 `results.csv`; a `fjelstul` score
+  against martj42, a `worldcup` score against Fjelstul. A disagreement is left out of the draft and printed in the
+  command output only, for a person to check.
+
+### Prototype fixture
+
 `src/database/seeders/data/prototype.json` is the prototype's `DATA` object verbatim, extracted by evaluating it from
 `docs/reference/artifact.html`:
 
@@ -113,5 +190,6 @@ docker compose run --rm -T --no-deps --entrypoint node npm -e "$(cat docs/refere
     < docs/reference/artifact.html > src/database/seeders/data/prototype.json
 ```
 
-`PrototypeContentSeeder` (run by `db:seed`) imports it: 49 entities with 70 aliases,
-16 published puzzles and 101 Longest Word words. It is idempotent: a second run changes no row.
+`PrototypeContentSeeder` imports it, but only as the Pest fixture behind `seedContent()` in `src/tests/Pest.php`;
+`db:seed` does not run it, and it is not edited for content. On a database seeded with it, the next sync retires
+its 16 puzzles.

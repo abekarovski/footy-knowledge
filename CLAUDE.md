@@ -10,6 +10,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
+- Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
+  `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
+  `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
@@ -26,7 +29,8 @@ docker compose run --rm --no-deps --entrypoint ./vendor/bin/pint artisan    # Pi
 docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G   # Larastan level 6
 docker compose run --rm npm run build                                       # Vite build into src/public/build
 docker compose run --rm npm run typecheck                                   # vue-tsc
-docker compose run --rm artisan db:seed --force                             # prototype content (idempotent)
+docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
+docker compose run --rm artisan db:seed --force                             # content pack sync (idempotent)
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ```
 
@@ -34,23 +38,32 @@ docker compose run --rm artisan db:seed --force                             # pr
 
 - `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
 - `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
-  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`), play
-  (`RoundSet`, `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
-- `src/app/Catalogue/EntityWriter.php`: `create()` and `findOrCreate()` (merges aliases).
+  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
+  `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
+  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
+- `src/app/Catalogue/EntityWriter.php`: `create()`, `findOrCreate()` (merges aliases) and `syncByQid()` (the pack sync).
+- `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
+  transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client,
+  `CONTENT_CONTACT_EMAIL` User-Agent), `Drafting/` (Phase 2 drafters, write only into `database/content/drafts/`).
+  Commands `content:sync`, `content:reports`, `content:draft-people|winners|results` in `src/app/Console/Commands/`.
 - `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
   game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
   `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
   Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, leaderboard, my games),
-  `Requests/Game/`, `Resources/GameResource` (the whole game as the player may see it), `Policies/PlayPolicy`.
+- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
+  problem", leaderboard, my games), `Requests/Game/`, `Resources/GameResource` (the whole game as the player may
+  see it), `Policies/PlayPolicy`.
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/e2e/`: Playwright specs (`auth`, `game`) and `support.ts` (accounts on `@e2e.test`, answers read from
-  `prototype.json`, a fixture that fails a test on console errors, unexpected API errors or "Something went wrong").
+- `src/e2e/`: Playwright specs (`auth`, `game`, `content`, `report`) and `support.ts` (accounts on `@e2e.test`,
+  answers read from the pack files in `src/database/content/`, a fixture that fails a test on console errors,
+  unexpected API errors or "Something went wrong").
   `e2e.sh` builds the frontend, runs them in the `e2e` compose service (desktop and mobile Chromium) and then
   `artisan e2e:prune` deletes the test accounts.
-- `src/database/seeders/`: `PrototypeContentSeeder` (from `data/prototype.json`), `PlaytestUserSeeder` (a local test
+- `src/database/content/`: the content pack (six JSON files, `README.md`, `drafts/` that `content:sync` never reads).
+- `src/database/seeders/`: `ContentPackSeeder` (run by `db:seed`: the `content:sync` sync), `PrototypeContentSeeder`
+  (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/resources/js`: the Vue app from the first version (`api.ts`, `router.ts`, `stores/`, `pages/`,
   `components/games/`). `resources/css/app.css` is the original CSS plus the

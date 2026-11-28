@@ -1,0 +1,99 @@
+[
+  {
+    "key": "fixture-association",
+    "columns": [
+      {
+        "clues": [
+          "A clue 1",
+          "A clue 2",
+          "A clue 3",
+          "A clue 4"
+        ],
+        "answer": "Q900001",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://example.org/colA/first"
+          },
+          {
+            "url": "https://example.com/colA/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "B clue 1",
+          "B clue 2",
+          "B clue 3",
+          "B clue 4"
+        ],
+        "answer": "Q900002",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://example.org/colB/first"
+          },
+          {
+            "url": "https://example.com/colB/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "C clue 1",
+          "C clue 2",
+          "C clue 3",
+          "C clue 4"
+        ],
+        "answer": "Q900003",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://example.org/colC/first"
+          },
+          {
+            "url": "https://example.com/colC/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "D clue 1",
+          "D clue 2",
+          "D clue 3",
+          "D clue 4"
+        ],
+        "answer": "Q900004",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://example.org/colD/first"
+          },
+          {
+            "url": "https://example.com/colD/second",
+            "note": "fixture"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Fixture players",
+      "accept": [
+        "fixture men"
+      ],
+      "keyword_groups": [
+        [
+          "fixture"
+        ],
+        [
+          "player",
+          "men"
+        ]
+      ]
+    },
+    "facts_as_of": null
+  }
+]
