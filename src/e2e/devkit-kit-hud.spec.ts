@@ -1,0 +1,382 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, outOf, test } from './support';
+
+// The HUD parts of kit/ on /dev/kit (issue #13, stage 1e): ScoreBug, RoundRail, StatusLine, RoundResult, RoundIntro
+// and PointsFly from pages/devkit/KitHudDemos.vue. The chromium and mobile projects run with reduced motion; the
+// "motion on" blocks switch it off for their tests. /dev/kit is open without a login on a local stack.
+
+/** Every state element of pages/devkit/KitHudDemos.vue. */
+const STATES = [
+    'kit-scorebug-default',
+    'kit-scorebug-plain',
+    'kit-scorebug-add',
+    'kit-scorebug-subtract',
+    'kit-rail-rail',
+    'kit-rail-list',
+    'kit-status-neutral',
+    'kit-status-right',
+    'kit-status-wrong',
+    'kit-result-plate',
+    'kit-intro-play',
+    'kit-points-plus',
+    'kit-points-minus',
+];
+
+/** The rail's tabs in play order, their kit colour token and the demo's done state and score. */
+const ROUNDS: { title: string; token: string; score: number | null }[] = [
+    { title: 'Longest Word', token: '--kit-longest-word', score: 18 },
+    { title: 'Connections', token: '--kit-connections', score: 14 },
+    { title: 'Quickfire', token: '--kit-quickfire', score: 35 },
+    { title: 'Step by Step', token: '--kit-steps', score: null },
+    { title: 'Associations', token: '--kit-associations', score: null },
+    { title: 'Full Time', token: '--c-floodlight', score: null },
+];
+
+/** The demo ScoreBug's start: the done rounds' scores. */
+const START_TOTAL = 18 + 14 + 35;
+const MAX = 194;
+
+/** Keyframe keys an animation may carry: the bookkeeping ones plus transform and opacity. */
+const ALLOWED_KEYS = ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'];
+
+async function openHud(page: Page): Promise<Locator> {
+    await page.goto('/dev/kit');
+    const section = page.getByTestId('devkit-kit-hud');
+    await expect(section).toBeVisible();
+    return section;
+}
+
+/** The computed colour of a probe element coloured with the token, e.g. "rgb(255, 159, 28)". */
+function tokenColour(page: Page, token: string): Promise<string> {
+    return page.evaluate((name) => {
+        const probe = document.createElement('span');
+        probe.style.color = `var(${name})`;
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+    }, token);
+}
+
+/** The text of the ScoreBug's score element (textContent, which is what outOf matches). */
+function scoreOf(page: Page): Locator {
+    return page.getByTestId('kit-scorebug-default').getByTestId('score');
+}
+
+/** Records, from the first paint on, whether an element with the test id was ever added to the document. */
+async function watchFor(page: Page, testId: string): Promise<void> {
+    await page.addInitScript((id) => {
+        const w = window as unknown as { __seen: Record<string, boolean> };
+        w.__seen = w.__seen ?? {};
+        w.__seen[id] = false;
+        new MutationObserver(() => {
+            if (document.querySelector(`[data-testid="${id}"]`)) w.__seen[id] = true;
+        }).observe(document, { childList: true, subtree: true });
+    }, testId);
+}
+
+function seen(page: Page, testId: string): Promise<boolean> {
+    return page.evaluate((id) => (window as unknown as { __seen: Record<string, boolean> }).__seen[id], testId);
+}
+
+test('the HUD section shows every part in every state', async ({ page }) => {
+    const section = await openHud(page);
+    await expect(section.getByRole('heading', { level: 2 })).toBeVisible();
+    for (const id of STATES) await expect(section.getByTestId(id), id).toBeVisible();
+});
+
+test('the score bug shows the name and the total out of the maximum, and rolls to a new total', async ({ page }) => {
+    const section = await openHud(page);
+    const bug = section.getByTestId('kit-scorebug-default');
+    await expect(bug.getByTestId('player-name')).toHaveText('Floodlight Fan');
+    await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL, MAX));
+    await expect(bug.getByTestId('scorebug-label')).toHaveText('Quickfire: 35 of 100');
+    await expect(bug.getByTestId('scorebug-label')).toHaveCSS('color', await tokenColour(page, '--kit-quickfire'));
+    await expect(section.getByTestId('kit-scorebug-plain').getByTestId('score')).toHaveText(outOf(0, MAX));
+    await expect(section.getByTestId('kit-scorebug-plain').getByTestId('scorebug-label')).toHaveCount(0);
+
+    await section.getByTestId('kit-scorebug-add').click();
+    await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 10, MAX));
+    await section.getByTestId('kit-scorebug-subtract').click();
+    await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 5, MAX));
+    // NumberRoll holds the plain value once it is not rolling.
+    await expect(scoreOf(page).locator('.ui-roll')).toHaveText(String(START_TOTAL + 5), { useInnerText: false });
+});
+
+test('each rail layout is one tablist named Rounds whose tabs are named exactly the six game titles', async ({ page }) => {
+    const section = await openHud(page);
+    for (const layout of ['kit-rail-rail', 'kit-rail-list']) {
+        const rail = section.getByTestId(layout);
+        await expect(rail.getByRole('tablist')).toHaveCount(1);
+        await expect(rail.getByRole('tablist')).toHaveAccessibleName('Rounds');
+        const tabs = rail.getByRole('tab');
+        await expect(tabs).toHaveCount(ROUNDS.length);
+        for (const [i, r] of ROUNDS.entries()) {
+            const tab = tabs.nth(i);
+            await expect(tab).toHaveAccessibleName(r.title);
+            expect(await tab.evaluate((el) => el.tagName)).toBe('BUTTON');
+            const controls = await tab.getAttribute('aria-controls');
+            expect(controls, `${r.title} controls a panel`).toBeTruthy();
+            await expect(page.locator(`[id="${controls}"]`)).toHaveCount(1);
+            // The glyph is decorative.
+            for (const svg of await tab.locator('svg').all()) await expect(svg).toHaveAttribute('aria-hidden', 'true');
+        }
+        await expect(rail.getByRole('tab', { selected: true })).toHaveAccessibleName('Quickfire');
+        await expect(rail.getByRole('tab', { name: 'Quickfire', exact: true })).toHaveAttribute('data-current', 'true');
+    }
+});
+
+test('a done round shows its score in its kit colour pip, linked as a description', async ({ page }) => {
+    const section = await openHud(page);
+    for (const layout of ['kit-rail-rail', 'kit-rail-list']) {
+        const rail = section.getByTestId(layout);
+        for (const r of ROUNDS) {
+            const tab = rail.getByRole('tab', { name: r.title, exact: true });
+            const colour = await tokenColour(page, r.token);
+            expect(colour, `${r.token} is defined`).toMatch(/^rgb\(/);
+            await expect(tab.getByTestId('pip'), `${layout} ${r.title} pip`).toHaveCSS('border-top-color', colour);
+            if (r.score === null) {
+                await expect(tab).toHaveAttribute('data-done', 'false');
+                await expect(tab.getByTestId('pip-score')).toHaveCount(0);
+                continue;
+            }
+            await expect(tab).toHaveAttribute('data-done', 'true');
+            await expect(tab.getByTestId('pip')).toHaveCSS('background-color', colour);
+            const pipScore = tab.getByTestId('pip-score');
+            await expect(pipScore).toHaveText(String(r.score));
+            await expect(pipScore).toHaveAttribute('aria-hidden', 'true');
+            await expect(tab).toHaveAccessibleDescription(`${r.score} points`);
+        }
+    }
+});
+
+test('arrow keys move between the tabs (roving tabindex) and Enter selects one', async ({ page }) => {
+    const section = await openHud(page);
+    for (const layout of ['kit-rail-rail', 'kit-rail-list']) {
+        const rail = section.getByTestId(layout);
+        const tab = (name: string) => rail.getByRole('tab', { name, exact: true });
+        const [next, prev] = layout === 'kit-rail-rail' ? ['ArrowRight', 'ArrowLeft'] : ['ArrowDown', 'ArrowUp'];
+
+        // Only the selected tab is in the tab order.
+        await expect(rail.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+        await expect(tab('Quickfire')).toHaveAttribute('tabindex', '0');
+
+        await tab('Quickfire').focus();
+        await page.keyboard.press(next);
+        await expect(tab('Step by Step')).toBeFocused();
+        await page.keyboard.press(next);
+        await expect(tab('Associations')).toBeFocused();
+        await page.keyboard.press(prev);
+        await expect(tab('Step by Step')).toBeFocused();
+        await page.keyboard.press('End');
+        await expect(tab('Full Time')).toBeFocused();
+        await page.keyboard.press(next);
+        await expect(tab('Longest Word')).toBeFocused();
+        await page.keyboard.press(prev);
+        await expect(tab('Full Time')).toBeFocused();
+        await page.keyboard.press('Home');
+        await expect(tab('Longest Word')).toBeFocused();
+        await page.keyboard.press(next);
+        await expect(tab('Connections')).toBeFocused();
+        // Moving focus does not select (opening a round, or Full Time's confirm, waits for Enter or a tap).
+        await expect(tab('Quickfire')).toHaveAttribute('aria-selected', 'true');
+
+        await page.keyboard.press('Enter');
+        await expect(tab('Connections')).toHaveAttribute('aria-selected', 'true');
+        await expect(tab('Connections')).toHaveAttribute('tabindex', '0');
+        await expect(tab('Quickfire')).toHaveAttribute('aria-selected', 'false');
+        await expect(tab('Quickfire')).toHaveAttribute('tabindex', '-1');
+        await expect(rail.getByTestId('kit-rail-selected')).toHaveText('connections');
+
+        await tab('Step by Step').click();
+        await expect(tab('Step by Step')).toHaveAttribute('aria-selected', 'true');
+        await expect(rail.getByTestId('kit-rail-selected')).toHaveText('steps');
+    }
+});
+
+test('the status line and the result plate speak politely; right and wrong carry an icon and text', async ({ page }) => {
+    const section = await openHud(page);
+    for (const id of ['kit-status-neutral', 'kit-status-right', 'kit-status-wrong', 'kit-result-plate']) {
+        const head = section.getByTestId(id).getByTestId('status-head');
+        await expect(head, id).toHaveCount(1);
+        await expect(head).not.toHaveText('');
+        await expect(head.locator('xpath=ancestor-or-self::*[@aria-live="polite"]'), id).toHaveCount(1);
+    }
+    for (const [id, word] of [
+        ['kit-status-right', 'Right'],
+        ['kit-status-wrong', 'Wrong'],
+    ] as const) {
+        const line = section.getByTestId(id);
+        await expect(line).toHaveAttribute('data-state', word.toLowerCase());
+        await expect(line.getByTestId('status-state')).toHaveText(word);
+        await expect(line.getByTestId('status-state').locator('svg')).toHaveCount(1);
+    }
+    await expect(section.getByTestId('kit-status-neutral').getByTestId('status-state')).toHaveCount(0);
+    await expect(section.getByTestId('kit-status-neutral')).toHaveAttribute('data-state', 'neutral');
+
+    const plate = section.getByTestId('kit-result-plate');
+    await expect(plate.getByTestId('status-head')).toHaveText('Round over');
+    await expect(plate.getByTestId('result-points')).toHaveText(/14\s*of\s*20/);
+    await expect(plate.getByRole('button', { name: 'Next: Quickfire' })).toBeVisible();
+});
+
+test('under reduced motion the round intro never shows and reports done at once', async ({ page }) => {
+    await watchFor(page, 'round-intro');
+    const section = await openHud(page);
+    await section.getByTestId('kit-intro-play').click();
+    await expect(section.getByTestId('kit-intro-state')).toHaveText('done');
+    await expect(section.getByTestId('kit-intro-reason')).toHaveText('reduced');
+    expect(await seen(page, 'round-intro')).toBe(false);
+});
+
+test('under reduced motion points fade in at the score bug instead of flying', async ({ page }) => {
+    const section = await openHud(page);
+    await section.getByTestId('kit-points-plus').click();
+    const fly = page.getByTestId('points-fly');
+    await expect(fly).toHaveText('+10');
+    // Measured after the click, which may have scrolled the page.
+    const target = (await scoreOf(page).boundingBox())!;
+    const chip = (await fly.locator('[data-sign]').boundingBox())!;
+    const [cx, cy] = [chip.x + chip.width / 2, chip.y + chip.height / 2];
+    expect(Math.abs(cx - (target.x + target.width / 2))).toBeLessThan(2);
+    expect(Math.abs(cy - (target.y + target.height / 2))).toBeLessThan(2);
+    const keys = await fly.evaluate((el) =>
+        el.getAnimations({ subtree: true }).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)),
+    );
+    expect(keys).toContain('opacity');
+    expect(keys).not.toContain('transform');
+    await expect(fly).toHaveCount(0);
+    await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 10, MAX));
+});
+
+test.describe('motion on', () => {
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('the round intro shows its kit, name, rule and maximum and ends by itself after about 900 ms', async ({
+        page,
+    }) => {
+        const section = await openHud(page);
+        await section.getByTestId('kit-intro-play').click();
+        const intro = page.getByTestId('round-intro');
+        await expect(intro).toBeVisible();
+        await expect(intro).toContainText('Quickfire');
+        await expect(intro).toContainText('Ten questions. Right is +10, wrong is −5, skipping is 0.');
+        await expect(intro).toContainText('100');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        await expect(section.getByTestId('kit-intro-state')).toHaveText('done', { timeout: 3_000 });
+        await expect(section.getByTestId('kit-intro-reason')).toHaveText('timeout');
+        const ms = Number(await section.getByTestId('kit-intro-ms').textContent());
+        expect(ms).toBeGreaterThanOrEqual(880);
+        expect(ms).toBeLessThan(1_400);
+        await expect(intro).toHaveCount(0);
+    });
+
+    test('a tap skips the round intro at once and still reaches the board under it', async ({ page }) => {
+        const section = await openHud(page);
+        await section.getByTestId('kit-intro-play').click();
+        const intro = page.getByTestId('round-intro');
+        await expect(intro).toBeVisible();
+
+        await section.getByTestId('kit-intro-board').click();
+        await expect(intro).toHaveCount(0, { timeout: 200 });
+        await expect(section.getByTestId('kit-intro-reason')).toHaveText('skip');
+        await expect(section.getByTestId('kit-intro-taps')).toHaveText('1');
+
+        // A key skips it too.
+        await section.getByTestId('kit-intro-play').click();
+        await expect(intro).toBeVisible();
+        await page.keyboard.press('Shift');
+        await expect(intro).toHaveCount(0, { timeout: 200 });
+        await expect(section.getByTestId('kit-intro-reason')).toHaveText('skip');
+    });
+
+    test('points fly into the score bug: +10 in Turf, then -5 in Red card, hidden from assistive tech', async ({
+        page,
+    }) => {
+        const section = await openHud(page);
+        const fly = page.getByTestId('points-fly');
+
+        await section.getByTestId('kit-points-plus').click();
+        await expect(fly).toHaveText('+10');
+        await expect(fly).toHaveAttribute('aria-hidden', 'true');
+        expect(await fly.evaluate((el) => el.parentElement === document.body)).toBe(true);
+        await expect(fly.locator('[data-sign="plus"]')).toHaveCSS('background-color', await tokenColour(page, '--c-turf'));
+        const keys = await fly.evaluate((el) =>
+            el.getAnimations({ subtree: true }).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)),
+        );
+        expect(keys).toContain('transform');
+        await expect(fly).toHaveCount(0);
+        await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 10, MAX));
+
+        await section.getByTestId('kit-points-minus').click();
+        await expect(fly).toHaveText('-5');
+        await expect(fly.locator('[data-sign="minus"]')).toHaveCSS('background-color', await tokenColour(page, '--c-red'));
+        await expect(fly).toHaveCount(0);
+        await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 5, MAX));
+    });
+
+    test('flights overlap and the score rolls down for minus points', async ({ page }) => {
+        const section = await openHud(page);
+        // The second click one frame after the first, so its flight starts while the first is in the air.
+        const direction = await page.evaluate(async () => {
+            (document.querySelector('[data-testid="kit-points-plus"]') as HTMLElement).click();
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
+            (document.querySelector('[data-testid="kit-points-minus"]') as HTMLElement).click();
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
+            return {
+                chips: document.querySelectorAll('[data-testid="points-fly"] [data-sign]').length,
+                roll: (document.querySelector('[data-testid="kit-scorebug-default"] .ui-roll') as HTMLElement).dataset.roll,
+            };
+        });
+        expect(direction.chips).toBe(2);
+        expect(direction.roll).toBe('down');
+        await expect(page.getByTestId('points-fly')).toHaveCount(0);
+        await expect(scoreOf(page)).toHaveText(outOf(START_TOTAL + 5, MAX));
+    });
+
+    test('the HUD animations move transform and opacity only', async ({ page }) => {
+        // Samples document.getAnimations() every frame from the first paint on, so short animations are seen too.
+        await page.addInitScript(() => {
+            const seen: Record<string, string[]> = {};
+            (window as unknown as { __animKeys: Record<string, string[]> }).__animKeys = seen;
+            const sample = () => {
+                for (const a of document.getAnimations()) {
+                    const effect = a.effect as KeyframeEffect | null;
+                    if (!effect) continue;
+                    const target = effect.target as Element | null;
+                    const name =
+                        (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'script';
+                    const where = target ? `${target.tagName.toLowerCase()}.${target.getAttribute('class') ?? ''}` : '?';
+                    const keys = new Set<string>();
+                    for (const frame of effect.getKeyframes()) for (const k of Object.keys(frame)) keys.add(k);
+                    seen[`${name} on ${where}`] = [...keys];
+                }
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+        });
+        const section = await openHud(page);
+
+        await section.getByTestId('kit-intro-play').click();
+        await expect(section.getByTestId('kit-intro-state')).toHaveText('done', { timeout: 3_000 });
+        await section.getByTestId('kit-points-plus').click();
+        await section.getByTestId('kit-points-minus').click();
+        await expect(page.getByTestId('points-fly')).toHaveCount(0);
+        await section.getByTestId('kit-scorebug-add').click();
+        await section.getByTestId('kit-scorebug-subtract').click();
+        await section.getByTestId('kit-rail-rail').getByRole('tab', { name: 'Associations', exact: true }).click();
+        await page.waitForTimeout(600);
+
+        const seenKeys = await page.evaluate(
+            () => (window as unknown as { __animKeys: Record<string, string[]> }).__animKeys,
+        );
+        const names = Object.keys(seenKeys).join('\n');
+        expect(names, 'the intro animated').toContain('kit-intro');
+        expect(names, 'a flight animated').toContain('script on span.kit-fly');
+        const offending = Object.entries(seenKeys)
+            .filter(([, keys]) => keys.some((k) => !ALLOWED_KEYS.includes(k)))
+            .map(([what, keys]) => `${what}: ${keys.join(', ')}`);
+        expect(offending).toEqual([]);
+    });
+});

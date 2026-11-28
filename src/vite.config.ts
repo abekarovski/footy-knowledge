@@ -23,6 +23,8 @@ export default defineConfig({
     // preserveEntrySignatures false (Vite already sets it for the client build) and output.strictExecutionOrder with
     // it. strictExecutionOrder stays off: a motion-v component loaded from the lazy chunk ran on the entry's Vue
     // without it, and it adds about 2.4 kB gzip to the entry and 3.2 kB to the motion chunk.
+    // @vueuse/core (fx/motion.ts) gets a group too: without one it lands in the first lazy chunk that uses it
+    // (DevKit) and motion-*.js imports back from that chunk.
     build: {
         rolldownOptions: {
             output: {
@@ -34,6 +36,7 @@ export default defineConfig({
                             test: /node_modules[\\/](motion-v|framer-motion|motion-dom|motion-utils|hey-listen)[\\/]/,
                         },
                         { name: 'confetti', test: /node_modules[\\/]canvas-confetti[\\/]/ },
+                        { name: 'vueuse', test: /node_modules[\\/]@vueuse[\\/]/ },
                     ],
                 },
             },
