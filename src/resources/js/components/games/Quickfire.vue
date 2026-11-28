@@ -80,10 +80,10 @@ const head = computed(() => {
             <template v-else>{{ msg ? msg + ' ' : '' }}Pick an answer, or skip if you don’t know.</template>
         </StatusBox>
         <div class="brd">
-            <div class="qbox">
-                <small>Question {{ shown.i + 1 }} of {{ view.count }}</small>{{ shown.question }}
+            <div class="qbox" data-testid="question">
+                <small data-testid="question-number">Question {{ shown.i + 1 }} of {{ view.count }}</small><span data-testid="question-text">{{ shown.question }}</span>
             </div>
-            <div class="opts">
+            <div class="opts" data-testid="options">
                 <button
                     v-for="(o, j) in shown.options"
                     :key="`${shown.i}-${j}`"

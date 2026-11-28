@@ -55,10 +55,10 @@ onMounted(() => load());
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="g in page.data" :key="g.id">
+                            <tr v-for="g in page.data" :key="g.id" data-testid="game-card">
                                 <td>{{ date(g.finished_at) }}</td>
                                 <td v-for="c in columns" :key="c.key">{{ g.rounds[c.key] ?? 0 }}</td>
-                                <td><b>{{ g.score }}</b> / {{ g.max }}</td>
+                                <td data-testid="game-score"><b>{{ g.score }}</b> / {{ g.max }}</td>
                             </tr>
                         </tbody>
                     </table>

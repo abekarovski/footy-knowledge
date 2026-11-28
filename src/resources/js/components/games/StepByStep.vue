@@ -62,14 +62,14 @@ async function submit(): Promise<void> {
         <ol class="steps">
             <template v-for="(points, i) in view.step_points" :key="i">
                 <li v-if="i < view.clues.length" :class="{ flip: flashStep && i === view.step - 1 }">
-                    <b>{{ points }}</b><span>{{ view.clues[i] }}</span>
+                    <b>{{ points }}</b><span data-testid="clue">{{ view.clues[i] }}</span>
                 </li>
                 <li v-else class="lock">
                     <b>{{ points }}</b><span>Step {{ i + 1 }}</span>
                 </li>
             </template>
         </ol>
-        <div v-if="view.done" class="sol-k" :class="view.win ? ['ok', 'pop'] : ['miss']">{{ view.answer }}</div>
+        <div v-if="view.done" class="sol-k" data-testid="steps-answer" :class="view.win ? ['ok', 'pop'] : ['miss']">{{ view.answer }}</div>
         <div v-else-if="view.guessed_this_step" class="sol-k">?</div>
         <form v-else class="form" @submit.prevent="submit">
             <label for="kpin">Your guess</label>
@@ -80,6 +80,6 @@ async function submit(): Promise<void> {
         </form>
     </div>
     <ul v-if="view.tried.length" class="tried">
-        <li v-for="(t, k) in view.tried" :key="k"><s>{{ t }}</s></li>
+        <li v-for="(t, k) in view.tried" :key="k" data-testid="tried"><s>{{ t }}</s></li>
     </ul>
 </template>

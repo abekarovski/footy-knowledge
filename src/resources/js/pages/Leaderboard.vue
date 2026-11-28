@@ -38,10 +38,10 @@ onMounted(async () => {
                     <tr><th>#</th><th style="text-align: left">Player</th><th>Score</th><th>Date</th></tr>
                 </thead>
                 <tbody>
-                    <tr v-for="r in rows" :key="r.game_id">
+                    <tr v-for="r in rows" :key="r.game_id" data-testid="leaderboard-row">
                         <td>{{ r.rank }}</td>
                         <td style="text-align: left">{{ r.name }}</td>
-                        <td><b>{{ r.score }}</b> / {{ r.max }}</td>
+                        <td data-testid="leaderboard-score"><b>{{ r.score }}</b> / {{ r.max }}</td>
                         <td>{{ date(r.finished_at) }}</td>
                     </tr>
                 </tbody>

@@ -1,4 +1,4 @@
-import { expect, expectGameLoaded, login, logout, newPlayer, register, status, tab, test } from './support';
+import { currentRound, expect, expectGameLoaded, login, logout, newPlayer, outOf, register, status, tab, test } from './support';
 
 test('a guest is sent to the login page, from any page', async ({ page }) => {
     await page.goto('/');
@@ -13,9 +13,9 @@ test('a new player registers and gets a game right away', async ({ page }) => {
     const player = await register(page);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.who-name')).toHaveText(player.name);
-    await expect(page.locator('.score')).toContainText('0/ 194');
-    await expect(page.locator('.ghead h2')).toHaveText('Longest Word');
+    await expect(page.getByTestId('player-name')).toHaveText(player.name);
+    await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+    await expect(currentRound(page, 'Longest Word')).toBeVisible();
     await expect(status(page)).toHaveText('Pick the letters');
 });
 
@@ -58,7 +58,7 @@ test('login sends the player back to the page they asked for', async ({ page }) 
     await page.goto('/history');
     await expect(page).toHaveURL(/\/login\?next=\/history$/);
     await page.getByLabel('Email').fill(player.email);
-    await page.getByLabel('Password').fill(player.password);
+    await page.getByLabel('Password', { exact: true }).fill(player.password);
     await page.getByRole('button', { name: 'Log in' }).click();
 
     await expect(page).toHaveURL(/\/history$/);

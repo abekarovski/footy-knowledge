@@ -118,10 +118,11 @@ const rows = [1, 2, 3, 4];
                     v-if="tileText(c, i) !== undefined"
                     class="f open"
                     :class="[col(c).solved ?? '', { flip: fresh.has(c + i) }]"
+                    :data-testid="`field-${c}${i}`"
                 >
                     {{ tileText(c, i) }}
                 </div>
-                <button v-else class="f" :aria-label="`Open field ${c}${i}`" :disabled="store.busy || done" @click="open(c + i)">{{ c }}{{ i }}</button>
+                <button v-else class="f" :aria-label="`Open field ${c}${i}`" :data-testid="`field-${c}${i}`" :disabled="store.busy || done" @click="open(c + i)">{{ c }}{{ i }}</button>
             </template>
         </template>
         <template v-for="c in (['A', 'B'] as Letter[])" :key="`sol${c}`">
@@ -136,7 +137,7 @@ const rows = [1, 2, 3, 4];
                 <button type="button" @click="sel = null">Cancel</button>
             </div>
         </form>
-        <div v-if="done" :class="`fin ${view.final.result}${fx('F')}`">{{ view.final.connection }}</div>
+        <div v-if="done" :class="`fin ${view.final.result}${fx('F')}`" data-testid="association-final">{{ view.final.connection }}</div>
         <button v-else :class="`fin${sel === 'F' ? ' sel' : ''}${fx('F')}`" @click="choose('F')">Final answer</button>
         <form v-if="sel === 'F'" class="form" @submit.prevent="submit">
             <label for="asin">Final answer: what links all four?</label>
@@ -164,16 +165,17 @@ const rows = [1, 2, 3, 4];
                     v-if="tileText(c, i) !== undefined"
                     class="f open"
                     :class="[col(c).solved ?? '', { flip: fresh.has(c + i) }]"
+                    :data-testid="`field-${c}${i}`"
                 >
                     {{ tileText(c, i) }}
                 </div>
-                <button v-else class="f" :aria-label="`Open field ${c}${i}`" :disabled="store.busy || done" @click="open(c + i)">{{ c }}{{ i }}</button>
+                <button v-else class="f" :aria-label="`Open field ${c}${i}`" :data-testid="`field-${c}${i}`" :disabled="store.busy || done" @click="open(c + i)">{{ c }}{{ i }}</button>
             </template>
         </template>
     </div>
     <p v-if="!done" class="hint">{{ hint }}</p>
     <ul v-if="view.tried.length" class="tried">
-        <li v-for="(x, k) in view.tried" :key="k">{{ x.target === 'F' ? 'Final' : x.target }}: <s>{{ x.guess }}</s></li>
+        <li v-for="(x, k) in view.tried" :key="k" data-testid="tried">{{ x.target === 'F' ? 'Final' : x.target }}: <s>{{ x.guess }}</s></li>
     </ul>
     <p v-if="!done" class="center" style="margin-top: 12px">
         <button class="link" @click="giveUp">Give up and reveal the answers</button>

@@ -19,8 +19,24 @@ export default defineConfig({
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
+    // chromium and mobile run with reduced motion, so no animation decides a result. Layout, visual and budget
+    // checks run in chromium only (they set their own viewports); motion.spec.ts runs with motion on, alone.
     projects: [
-        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'mobile', use: { ...devices['Pixel 7'] } },
+        {
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'], reducedMotion: 'reduce' },
+            testIgnore: ['motion.spec.ts'],
+        },
+        {
+            name: 'mobile',
+            use: { ...devices['Pixel 7'], reducedMotion: 'reduce' },
+            testIgnore: ['motion.spec.ts', 'layout.spec.ts', 'budget.spec.ts'],
+            grepInvert: /@visual/,
+        },
+        {
+            name: 'motion',
+            use: { ...devices['Pixel 7'], reducedMotion: 'no-preference' },
+            testMatch: 'motion.spec.ts',
+        },
     ],
 });

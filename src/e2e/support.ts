@@ -93,7 +93,7 @@ export async function register(page: Page, player: Player = newPlayer()): Promis
 export async function login(page: Page, player: Player): Promise<void> {
     await page.goto('/login');
     await page.getByLabel('Email').fill(player.email);
-    await page.getByLabel('Password').fill(player.password);
+    await page.getByLabel('Password', { exact: true }).fill(player.password);
     await page.getByRole('button', { name: 'Log in' }).click();
 }
 
@@ -103,21 +103,27 @@ export async function logout(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/login/);
 }
 
-/** The Play page shows a game (and no error box). */
+/** The Play page shows a game (a round's status or the final score, and no error box). */
 export async function expectGameLoaded(page: Page): Promise<void> {
     await expect(page.getByRole('tab', { name: 'Longest Word' })).toBeVisible();
-    await expect(page.locator('.ghead h2, .final h2').first()).toBeVisible();
+    await expect(page.getByRole('tab', { selected: true })).toBeVisible();
+    await expect(page.getByTestId('status-head').or(page.getByTestId('final-score')).first()).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
-    await expect(page.getByText('Loading your game…')).toHaveCount(0);
+    await expect(page.getByTestId('loading')).toHaveCount(0);
 }
 
 export function status(page: Page) {
-    return page.locator('.status .who').first();
+    return page.getByTestId('status-head');
+}
+
+/** The round the Play page shows: its tab is the selected one. */
+export function currentRound(page: Page, name: string) {
+    return page.getByRole('tab', { name, exact: true, selected: true });
 }
 
 export async function tab(page: Page, name: string): Promise<void> {
-    await page.getByRole('tab', { name }).click();
-    await expect(page.locator('.ghead h2')).toHaveText(name);
+    await page.getByRole('tab', { name, exact: true }).click();
+    await expect(currentRound(page, name)).toBeVisible();
 }
 
 /** The longest seeded word the letters make (what the server's computer word is). */
@@ -139,6 +145,15 @@ function canMake(word: string, letters: string[]): boolean {
     return true;
 }
 
+function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function exact(text: string): RegExp {
-    return new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    return new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`);
+}
+
+/** A score "total / max", whatever the whitespace around the slash ("0/ 194", "0 / 194"). */
+export function outOf(total: number, max: number): RegExp {
+    return new RegExp(`^\\s*${escapeRegExp(String(total))}\\s*/\\s*${max}\\s*$`);
 }

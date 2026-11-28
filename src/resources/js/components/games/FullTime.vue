@@ -19,7 +19,7 @@ const rows = computed(() =>
 <template>
     <div class="final">
         <h2 style="font-size: 40px">{{ auth.user?.name ? `${auth.user.name}, your` : 'Your' }} final score</h2>
-        <p class="big">{{ game.total }}<span> / {{ game.max }}</span></p>
+        <p class="big" data-testid="final-score">{{ game.total }}<span> / {{ game.max }}</span></p>
         <table class="tbl">
             <thead>
                 <tr><th>Game</th><th>Points</th><th>Max</th></tr>

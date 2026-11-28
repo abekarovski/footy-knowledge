@@ -132,16 +132,17 @@ const linkedCount = computed(() => props.round.score / 2);
     </StatusBox>
 
     <div class="brd">
-        <p style="margin: 0 0 8px; font: 700 18px 'Barlow Condensed'; text-align: center">{{ view.title }}</p>
+        <p style="margin: 0 0 8px; font: 700 18px 'Barlow Condensed'; text-align: center" data-testid="connections-title">{{ view.title }}</p>
         <div ref="wrap" class="pwrap">
             <div class="pairs">
-                <div class="pcol">
+                <div class="pcol" data-testid="connections-left">
                     <template v-for="l in view.left" :key="l.id">
                         <div
                             v-if="l.result !== null || view.done"
                             class="pi pl"
                             :class="[l.result ?? 'miss', { shake: flash === l.id }]"
                             :data-li="l.id"
+                            :data-testid="l.result === 'ok' ? 'connections-linked' : 'connections-missed'"
                             :style="l.result === 'ok' ? { '--c': LINK[l.id % LINK.length] } : undefined"
                         >
                             <i>{{ l.id + 1 }}</i><span>{{ l.text }}</span>
@@ -158,7 +159,7 @@ const linkedCount = computed(() => props.round.score / 2);
                         </button>
                     </template>
                 </div>
-                <div class="pcol">
+                <div class="pcol" data-testid="connections-right">
                     <template v-for="r in view.right" :key="r.id">
                         <div v-if="r.linked !== null" class="pi pr ok" :data-ri="r.id" :style="{ '--c': LINK[r.linked % LINK.length] }">
                             <span>{{ r.text }}</span>

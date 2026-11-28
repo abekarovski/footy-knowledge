@@ -39,7 +39,7 @@ async function select(index: number): Promise<void> {
     <GameTabs @select="select" />
     <p class="note">Sample questions for now; the Associations puzzle is yours.</p>
     <main>
-        <p v-if="store.loading && !store.game" class="loading">Loading your game…</p>
+        <p v-if="store.loading && !store.game" class="loading" data-testid="loading">Loading your game…</p>
         <div v-else-if="store.error" class="status end">
             <div class="who">Something went wrong</div>
             <div class="btns"><button class="primary" @click="store.loadCurrent()">Try again</button></div>

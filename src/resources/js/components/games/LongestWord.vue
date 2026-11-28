@@ -210,7 +210,7 @@ async function toggleAccept(): Promise<void> {
 
     <div v-if="view.phase === 'done'" class="words">
         <div class="wd">
-            <b>{{ view.word || '—' }}</b>
+            <b data-testid="your-word">{{ view.word || '—' }}</b>
             <span class="pts">{{ scored ? `+${scored}` : '0' }}</span>
             <small>Your word · {{ (view.word ?? '').length }} letters · {{ note }}</small>
             <div v-if="view.word && view.letters_ok && !view.in_dictionary" class="acc">
@@ -220,7 +220,7 @@ async function toggleAccept(): Promise<void> {
             </div>
         </div>
         <div class="wd pc">
-            <b>{{ view.computer_word || '—' }}</b>
+            <b data-testid="computer-word">{{ view.computer_word || '—' }}</b>
             <span class="pts"></span>
             <small>The computer’s word · {{ (view.computer_word ?? '').length }} letters</small>
         </div>

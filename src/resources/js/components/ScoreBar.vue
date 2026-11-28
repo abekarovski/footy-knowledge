@@ -19,8 +19,8 @@ const sub = computed(() => {
 <template>
     <div class="top">
         <div class="bar">
-            <div class="who-name">{{ auth.user?.name }}</div>
-            <div class="score">{{ store.game?.total ?? 0 }}<span>/ {{ store.game?.max ?? 194 }}</span></div>
+            <div class="who-name" data-testid="player-name">{{ auth.user?.name }}</div>
+            <div class="score" data-testid="score">{{ store.game?.total ?? 0 }}<span>/ {{ store.game?.max ?? 194 }}</span></div>
             <small>{{ sub }}</small>
         </div>
     </div>
