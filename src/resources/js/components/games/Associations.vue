@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue';
 import { useConfirm } from '../../stores/confirm';
 import { useGame } from '../../stores/game';
 import type { AssociationsView, Letter, RoundBase } from '../../types';
+import ReportProblem from '../ReportProblem.vue';
 import StatusBox from '../StatusBox.vue';
 
 const props = defineProps<{ round: RoundBase<AssociationsView> }>();
@@ -178,4 +179,5 @@ const rows = [1, 2, 3, 4];
     <p v-if="!done" class="center" style="margin-top: 12px">
         <button class="link" @click="giveUp">Give up and reveal the answers</button>
     </p>
+    <ReportProblem round="associations" target="round" about="this round" />
 </template>

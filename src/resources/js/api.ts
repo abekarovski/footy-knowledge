@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import type { RoundKey } from './types';
 
 // Same-origin SPA: Sanctum authenticates with the session cookie; axios copies the XSRF-TOKEN cookie into the
 // X-XSRF-TOKEN header on every request.
@@ -36,4 +37,9 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong. T
 
 export function status(error: unknown): number | undefined {
     return error instanceof AxiosError ? error.response?.status : undefined;
+}
+
+/** "Report a problem" on a round: target is q:<n> (Quickfire), word:<WORD> (Longest Word) or round. The API answers 204. */
+export async function reportProblem(gameId: number, report: { round: RoundKey; target: string; note: string }): Promise<void> {
+    await api.post(`/games/${gameId}/report`, report);
 }

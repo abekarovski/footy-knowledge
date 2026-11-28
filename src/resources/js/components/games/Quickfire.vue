@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useGame } from '../../stores/game';
 import type { QuickfireView, RoundBase } from '../../types';
+import ReportProblem from '../ReportProblem.vue';
 import StatusBox from '../StatusBox.vue';
 
 const props = defineProps<{ round: RoundBase<QuickfireView> }>();
@@ -59,6 +60,9 @@ const head = computed(() => {
     if (s.chosen === s.correct) return `Right, +${RIGHT}`;
     return s.chosen === null ? 'Skipped' : `Wrong, ${WRONG}`;
 });
+
+/** The question on screen, numbered from 1 (the round's q:<n>). */
+const reportNumber = computed(() => (shown.value ? shown.value.i + 1 : view.value.count));
 </script>
 
 <template>
@@ -98,4 +102,5 @@ const head = computed(() => {
             <div v-if="shown.revealed" :key="`bar-${shown.i}`" class="kzbar"><span></span></div>
         </div>
     </template>
+    <ReportProblem round="quickfire" :target="`q:${reportNumber}`" :about="`question ${reportNumber}`" :available="shown !== null" />
 </template>

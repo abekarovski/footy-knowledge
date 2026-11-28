@@ -1,0 +1,139 @@
+[
+  {
+    "key": "fixture-player-nation",
+    "title": "Match the fixture player to his nation",
+    "pairs": [
+      {
+        "left": "Q900001",
+        "right": "Q800001",
+        "sources": [
+          {
+            "url": "https://example.org/pair1/first"
+          },
+          {
+            "url": "https://example.com/pair1/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900002",
+        "right": "Q800002",
+        "sources": [
+          {
+            "url": "https://example.org/pair2/first"
+          },
+          {
+            "url": "https://example.com/pair2/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900003",
+        "right": "Q800003",
+        "sources": [
+          {
+            "url": "https://example.org/pair3/first"
+          },
+          {
+            "url": "https://example.com/pair3/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900004",
+        "right": "Q800004",
+        "sources": [
+          {
+            "url": "https://example.org/pair4/first"
+          },
+          {
+            "url": "https://example.com/pair4/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900005",
+        "right": "Q800005",
+        "sources": [
+          {
+            "url": "https://example.org/pair5/first"
+          },
+          {
+            "url": "https://example.com/pair5/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900006",
+        "right": "Q800006",
+        "sources": [
+          {
+            "url": "https://example.org/pair6/first"
+          },
+          {
+            "url": "https://example.com/pair6/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900007",
+        "right": "Q800007",
+        "sources": [
+          {
+            "url": "https://example.org/pair7/first"
+          },
+          {
+            "url": "https://example.com/pair7/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900008",
+        "right": "Q800008",
+        "sources": [
+          {
+            "url": "https://example.org/pair8/first"
+          },
+          {
+            "url": "https://example.com/pair8/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900009",
+        "right": "Q800009",
+        "sources": [
+          {
+            "url": "https://example.org/pair9/first"
+          },
+          {
+            "url": "https://example.com/pair9/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "left": "Q900010",
+        "right": "Q800010",
+        "sources": [
+          {
+            "url": "https://example.org/pair10/first"
+          },
+          {
+            "url": "https://example.com/pair10/second",
+            "note": "fixture"
+          }
+        ]
+      }
+    ],
+    "facts_as_of": null
+  }
+]

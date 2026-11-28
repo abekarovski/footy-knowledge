@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useTicker } from '../../composables/ticker';
 import { useGame } from '../../stores/game';
 import type { LongestWordView, RoundBase } from '../../types';
+import ReportProblem from '../ReportProblem.vue';
 import StatusBox from '../StatusBox.vue';
 
 const props = defineProps<{ round: RoundBase<LongestWordView> }>();
@@ -139,6 +140,9 @@ async function toggleAccept(): Promise<void> {
     const r = await store.act('longest-word/accept', { accept: !view.value.accepted });
     if (!r.ok) msg.value = r.message;
 }
+
+/** The word on screen for a report: the player's, else the computer's once shown. */
+const reportWord = computed(() => view.value.word || view.value.computer_word || '-');
 </script>
 
 <template>
@@ -225,4 +229,5 @@ async function toggleAccept(): Promise<void> {
             <small>The computer’s word · {{ (view.computer_word ?? '').length }} letters</small>
         </div>
     </div>
+    <ReportProblem round="longest_word" :target="`word:${reportWord}`" :about="reportWord === '-' ? 'this round' : `the word ${reportWord}`" />
 </template>

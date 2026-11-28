@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\LeaderboardController;
 use App\Http\Controllers\Api\LongestWordController;
 use App\Http\Controllers\Api\MyGamesController;
 use App\Http\Controllers\Api\QuickfireController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\StepsController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('games/{game}')->whereNumber('game')->group(function () {
         Route::get('/', [GameController::class, 'show']);
         Route::post('finish', [GameController::class, 'finish']);
+        Route::post('report', [ReportController::class, 'store']);
 
         Route::post('longest-word/stop', [LongestWordController::class, 'stop']);
         Route::post('longest-word/submit', [LongestWordController::class, 'submit']);

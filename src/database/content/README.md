@@ -1,0 +1,112 @@
+# Content pack
+
+The live quiz content: every question, puzzle, catalogue entity and Longest Word word that is published. It is
+synced into the database by `content:sync` (and by `db:seed`, which runs it through `ContentPackSeeder` on every
+deploy). Content changes go only through this directory and a reviewed pull request; never edit puzzles in the
+database by hand.
+
+## Files
+
+All files are UTF-8 JSON, 2-space indent, one top-level array. `content:sync` reads only the six JSON files below;
+it never reads `drafts/`.
+
+| File | One entry is |
+|------|--------------|
+| `entities.json` | a catalogue entity: `qid`, `kind`, `name`, `aliases` |
+| `quickfire.json` | a question: `key`, `question`, 4 `options`, `answer`, `facts_as_of`, `sources` |
+| `connections.json` | a set: `key`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `step_by_step.json` | a puzzle: `key`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
+| `associations.json` | a puzzle: `key`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
+| `words.json` | a Longest Word word, e.g. `"GOAL"` |
+| `drafts/` | Phase 2 output of `content:draft-*`; not live |
+
+### Rules the sync enforces
+
+- `entities.json`: `qid` matches `Q[1-9][0-9]*` and is unique in the file. `kind` is one of `person`, `club`,
+  `nation`, `stadium`, `competition`. `name` is at most 150 characters. Each alias has a `type` of `nickname`,
+  `short`, `spelling` or `former`; the `name` alias is derived from `name`. No child attributes (no nation, spells,
+  honours or club stadiums).
+- Puzzle `key`: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), at most 150 characters, unique within its file. The key is
+  the puzzle's identity in the database (`puzzles.label`): renaming a key retires the old puzzle and creates a new
+  one.
+- Every QID used in a puzzle file exists in `entities.json`.
+- Every item has at least 2 `sources`, each `{ "url": "https://...", "note": "optional" }`. An item is one Quickfire
+  question, one Connections pair, one Step by Step step or one Associations column.
+- Quickfire: exactly 4 `options`; `answer` is the text of exactly one option (compared after normalisation). The
+  sync stores the option's index.
+- Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
+  the column keys A to D follow the order in the file.
+- Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
+  ones.
+- `facts_as_of` (`YYYY-MM-DD` or `null`) older than `content.stale_after_days` (90) days is a warning, not an error.
+
+### What a change does in the database
+
+- New key: a published puzzle is created.
+- Only `facts_as_of` changed: the row is updated in place.
+- Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
+  supersedes the old one, which is retired.
+- Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept.
+
+## Sources
+
+Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2).
+
+- Tier 1, the organiser: FIFA, UEFA, the league bodies, France Football (Ballon d'Or).
+- Tier 2: the club or the national federation.
+- Derived group, counts as one source between them because they copy from each other: Wikidata, Wikipedia,
+  openfootball, martj42/international_results, the Fjelstul World Cup Database. Link a Wikidata revision
+  (`https://www.wikidata.org/w/index.php?title=<QID>&oldid=<revision>`) or a Wikipedia revision
+  (`https://en.wikipedia.org/w/index.php?title=<Article>&oldid=<revision>`), not the moving article.
+- Facts that are not organiser data (a hairstyle, a nickname in the press) use a dated report from a reliable outlet
+  or a dated photo page; say so in the source `note`.
+
+How a source may be used:
+
+- Fetched by script (the source URL is stored): Wikidata (CC0), openfootball and martj42 at a pinned commit (CC0),
+  the Fjelstul database's GitHub copy (CC-BY-SA 4.0, attribution required; the worldcups.ai download is
+  CC-BY-NC-SA and is not used).
+- Read by a person only, URL stored, nothing copied, never fetched by a script or tool: UEFA, FIFA, FBref, RSSSF,
+  club and federation sites.
+- Never used: Transfermarkt, StatsBomb, Sportmonks, football-data.org, football-data.co.uk, engsoccerdata.
+
+## Reviewer checklist
+
+Every content pull request is approved by a second person, who checks each changed item:
+
+- [ ] Two independent sources, one of them tier 1 or tier 2. Open the tier 1 or 2 page yourself and confirm it says
+      what the item claims; Wikidata and Wikipedia together are one source.
+- [ ] Quickfire: the answer is right and the other three options are wrong.
+- [ ] Aliases are reviewed like answers. An over-broad alias turns a wrong guess into a right one: a one-word alias
+      matches any word of a guess, so a short or common alias (`Gigi`, `Kylian`) also accepts other players.
+- [ ] Entity QIDs: the Wikidata item's English label and "instance of" fit the name and `kind`
+      (`content:sync --check-qids` warns on a mismatch).
+- [ ] Clues and questions are written fresh in English. No text copied from Wikipedia (CC BY-SA 4.0) or any other
+      site.
+- [ ] Facts that can change carry `facts_as_of`: active players' negative facts ("never won ..."), records held by
+      active players, current clubs and stadiums, growing counts ("most titles").
+- [ ] Associations keyword groups are English, lowercase and as narrow as they can be.
+- [ ] `content:sync --dry-run` passes and its report shows only the expected changes.
+
+### Moving an item from `drafts/` into a live file
+
+1. Open the tier 1 or tier 2 page for the item yourself and add its URL to `sources` next to the Wikidata or dataset
+   source the draft carries.
+2. Write the question, clue or step fresh in English.
+3. Review the entity's aliases; add only aliases that can't be mistaken for someone or something else.
+4. Add `facts_as_of` when the fact can change.
+5. Move the item into the live file under a new kebab-case key, add any new entity to `entities.json`, and delete
+   it from the draft.
+6. Run `content:sync --dry-run`, then open a pull request (the template has the checklist).
+
+## Commands
+
+```bash
+docker compose run --rm artisan content:sync --dry-run                # validate, print what would change, write nothing
+docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare entities with Wikidata
+docker compose run --rm artisan content:sync                          # write the changes
+docker compose run --rm artisan db:seed --force                       # what a deploy runs (includes the sync)
+```
+
+`--check-qids` sends requests to Wikidata and refuses to run while `CONTENT_CONTACT_EMAIL` in
+`docker/env/artisan.env` is empty. `--path=<dir>` syncs another pack directory instead of this one.

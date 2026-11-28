@@ -1,0 +1,44 @@
+[
+  {
+    "key": "fixture-question-one",
+    "question": "Which fixture option is right?",
+    "options": [
+      "Alpha",
+      "Beta",
+      "Gamma",
+      "Delta"
+    ],
+    "answer": "Beta",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q1/first"
+      },
+      {
+        "url": "https://example.com/q1/second",
+        "note": "fixture"
+      }
+    ]
+  },
+  {
+    "key": "fixture-question-one",
+    "question": "Which fixture number is right?",
+    "options": [
+      "One",
+      "Two",
+      "Three",
+      "Four"
+    ],
+    "answer": "Four",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://example.org/q2/first"
+      },
+      {
+        "url": "https://example.com/q2/second",
+        "note": "fixture"
+      }
+    ]
+  }
+]

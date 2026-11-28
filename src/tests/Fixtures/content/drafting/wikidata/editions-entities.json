@@ -1,0 +1,803 @@
+{
+  "Q166121": {
+    "pageid": 66121,
+    "ns": 0,
+    "title": "Q166121",
+    "lastrevid": 2500000001,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q166121",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "1974 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "000000000000000000000000000000000000001a",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$000000000000000000000000000000000000001b",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "000000000000000000000000000000000000001c",
+            "datavalue": {
+              "value": {
+                "time": "+1974-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$000000000000000000000000000000000000001d",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "000000000000000000000000000000000000001e",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 43310,
+                "id": "Q43310"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$000000000000000000000000000000000000001f",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "1974 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "1974 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q46938": {
+    "pageid": 46938,
+    "ns": 0,
+    "title": "Q46938",
+    "lastrevid": 2500000002,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q46938",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "1986 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "0000000000000000000000000000000000000020",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$0000000000000000000000000000000000000021",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "0000000000000000000000000000000000000022",
+            "datavalue": {
+              "value": {
+                "time": "+1986-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$0000000000000000000000000000000000000023",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "0000000000000000000000000000000000000024",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 83459,
+                "id": "Q83459"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$0000000000000000000000000000000000000025",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "1986 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "1986 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q170645": {
+    "pageid": 70645,
+    "ns": 0,
+    "title": "Q170645",
+    "lastrevid": 2500000003,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q170645",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "2018 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "0000000000000000000000000000000000000026",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$0000000000000000000000000000000000000027",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "0000000000000000000000000000000000000028",
+            "datavalue": {
+              "value": {
+                "time": "+2018-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$0000000000000000000000000000000000000029",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "000000000000000000000000000000000000002a",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 47774,
+                "id": "Q47774"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$000000000000000000000000000000000000002b",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "2018 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "2018 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q284163": {
+    "pageid": 84163,
+    "ns": 0,
+    "title": "Q284163",
+    "lastrevid": 2547887431,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q284163",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "2022 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "000000000000000000000000000000000000002e",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$000000000000000000000000000000000000002f",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "0000000000000000000000000000000000000030",
+            "datavalue": {
+              "value": {
+                "time": "+2022-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$0000000000000000000000000000000000000031",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "0000000000000000000000000000000000000032",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 79800,
+                "id": "Q79800"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$0000000000000000000000000000000000000033",
+          "rank": "normal"
+        },
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "000000000000000000000000000000000000002c",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 47774,
+                "id": "Q47774"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$000000000000000000000000000000000000002d",
+          "rank": "deprecated"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "2022 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "2022 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q132515": {
+    "pageid": 32515,
+    "ns": 0,
+    "title": "Q132515",
+    "lastrevid": 2500000005,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q132515",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "1950 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "0000000000000000000000000000000000000034",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$0000000000000000000000000000000000000035",
+          "rank": "normal"
+        }
+      ],
+      "P580": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P580",
+            "hash": "0000000000000000000000000000000000000036",
+            "datavalue": {
+              "value": {
+                "time": "+1950-06-24T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 11,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P580$0000000000000000000000000000000000000037",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "0000000000000000000000000000000000000038",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 134916,
+                "id": "Q134916"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$0000000000000000000000000000000000000039",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "1950 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "1950 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q5020214": {
+    "pageid": 20214,
+    "ns": 0,
+    "title": "Q5020214",
+    "lastrevid": 2500000006,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q5020214",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "2026 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "000000000000000000000000000000000000003a",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$000000000000000000000000000000000000003b",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "000000000000000000000000000000000000003c",
+            "datavalue": {
+              "value": {
+                "time": "+2026-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$000000000000000000000000000000000000003d",
+          "rank": "normal"
+        }
+      ],
+      "P1346": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P1346",
+            "hash": "000000000000000000000000000000000000003e",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 42267,
+                "id": "Q42267"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P1346$000000000000000000000000000000000000003f",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "2026 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "2026 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q203851": {
+    "pageid": 3851,
+    "ns": 0,
+    "title": "Q203851",
+    "lastrevid": 2500000007,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q203851",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "1942 FIFA World Cup"
+      }
+    },
+    "claims": {
+      "P3450": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P3450",
+            "hash": "0000000000000000000000000000000000000040",
+            "datavalue": {
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19317,
+                "id": "Q19317"
+              },
+              "type": "wikibase-entityid"
+            },
+            "datatype": "wikibase-item"
+          },
+          "type": "statement",
+          "id": "P3450$0000000000000000000000000000000000000041",
+          "rank": "normal"
+        }
+      ],
+      "P585": [
+        {
+          "mainsnak": {
+            "snaktype": "value",
+            "property": "P585",
+            "hash": "0000000000000000000000000000000000000042",
+            "datavalue": {
+              "value": {
+                "time": "+1942-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              },
+              "type": "time"
+            },
+            "datatype": "time"
+          },
+          "type": "statement",
+          "id": "P585$0000000000000000000000000000000000000043",
+          "rank": "normal"
+        }
+      ]
+    },
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "1942 FIFA World Cup",
+        "badges": []
+      },
+      "wiki1": {
+        "site": "wiki1",
+        "title": "1942 FIFA World Cup",
+        "badges": []
+      }
+    }
+  },
+  "Q43310": {
+    "pageid": 43310,
+    "ns": 0,
+    "title": "Q43310",
+    "lastrevid": 2600000001,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q43310",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Germany men's national association football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Germany men's national association football team",
+        "badges": []
+      }
+    }
+  },
+  "Q83459": {
+    "pageid": 83459,
+    "ns": 0,
+    "title": "Q83459",
+    "lastrevid": 2600000002,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q83459",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Brazil men's national football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Brazil men's national football team",
+        "badges": []
+      }
+    }
+  },
+  "Q47774": {
+    "pageid": 47774,
+    "ns": 0,
+    "title": "Q47774",
+    "lastrevid": 2600000003,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q47774",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "France men's national association football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "France men's national association football team",
+        "badges": []
+      }
+    }
+  },
+  "Q79800": {
+    "pageid": 79800,
+    "ns": 0,
+    "title": "Q79800",
+    "lastrevid": 2600000004,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q79800",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Argentina national football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Argentina national football team",
+        "badges": []
+      }
+    }
+  },
+  "Q134916": {
+    "pageid": 34916,
+    "ns": 0,
+    "title": "Q134916",
+    "lastrevid": 2600000005,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q134916",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Uruguay men's national football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Uruguay men's national football team",
+        "badges": []
+      }
+    }
+  },
+  "Q42267": {
+    "pageid": 42267,
+    "ns": 0,
+    "title": "Q42267",
+    "lastrevid": 2600000006,
+    "modified": "2026-09-20T07:08:43Z",
+    "type": "item",
+    "id": "Q42267",
+    "labels": {
+      "en": {
+        "language": "en",
+        "value": "Spain men's national football team"
+      }
+    },
+    "claims": {},
+    "sitelinks": {
+      "wiki0": {
+        "site": "wiki0",
+        "title": "Spain men's national football team",
+        "badges": []
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useConfirm } from '../../stores/confirm';
 import { useGame } from '../../stores/game';
 import type { ConnectionsView, RoundBase } from '../../types';
+import ReportProblem from '../ReportProblem.vue';
 import StatusBox from '../StatusBox.vue';
 
 const props = defineProps<{ round: RoundBase<ConnectionsView> }>();
@@ -194,4 +195,5 @@ const linkedCount = computed(() => props.round.score / 2);
             </svg>
         </div>
     </div>
+    <ReportProblem round="connections" target="round" about="this round" />
 </template>

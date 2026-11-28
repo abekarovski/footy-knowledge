@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { useGame } from '../../stores/game';
 import type { RoundBase, StepsView } from '../../types';
+import ReportProblem from '../ReportProblem.vue';
 import StatusBox from '../StatusBox.vue';
 
 const props = defineProps<{ round: RoundBase<StepsView> }>();
@@ -82,4 +83,5 @@ async function submit(): Promise<void> {
     <ul v-if="view.tried.length" class="tried">
         <li v-for="(t, k) in view.tried" :key="k"><s>{{ t }}</s></li>
     </ul>
+    <ReportProblem round="steps" target="round" about="this round" />
 </template>

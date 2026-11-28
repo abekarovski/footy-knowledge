@@ -1,0 +1,633 @@
+<?php
+
+namespace App\Content;
+
+use App\Content\Wikidata\WikidataClient;
+use App\Enums\EntityKind;
+use App\Puzzles\AssociationsSchema;
+use App\Puzzles\QuickfireSchema;
+use App\Support\TextNormalizer;
+use Carbon\CarbonImmutable;
+use JsonException;
+
+/**
+ * The content pack (database/content, format in its README.md): six JSON files, each one top-level array. load()
+ * reads them and checks everything in one pass, so errors() lists every problem of the pack at once; warnings()
+ * are reported but don't stop a sync. drafts/ is never read.
+ */
+final class ContentPack
+{
+    public const array FILES = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words'];
+
+    /** Alias types a pack may give; the name alias comes from the entity's name. */
+    public const array ALIAS_TYPES = ['nickname', 'short', 'spelling', 'former'];
+
+    /**
+     * Wikidata classes an entity of each kind is an instance of (P31, directly or through subclass of, P279), any
+     * one of them. Checked against Wikidata on 2026-11-28.
+     */
+    public const array INSTANCE_OF = [
+        'person' => ['Q5' => 'human'],
+        'club' => ['Q476028' => 'association football club'],
+        'nation' => ['Q6256' => 'country', 'Q6979593' => 'national association football team'],
+        'stadium' => ['Q483110' => 'stadium'],
+        'competition' => ['Q13406554' => 'sports competition', 'Q618779' => 'award'],
+    ];
+
+    private const string KEY = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+
+    private const string QID = '/^Q[1-9][0-9]*$/';
+
+    /** Entities per Wikidata query of checkQids(). */
+    private const int QID_CHUNK = 50;
+
+    /** @var list<string> */
+    private array $errors = [];
+
+    /** @var list<string> */
+    private array $warnings = [];
+
+    /** @var array<string, list<mixed>> decoded files by name */
+    private array $files = [];
+
+    /** @var array<string, array<string, mixed>> the first entity with each valid qid */
+    private array $entities = [];
+
+    private function __construct() {}
+
+    public static function load(string $dir): self
+    {
+        $pack = new self;
+        foreach (self::FILES as $name) {
+            $pack->files[$name] = $pack->read(mb_rtrim($dir, '/')."/$name.json", $name);
+        }
+
+        $pack->checkEntities();
+        $pack->checkQuickfire();
+        $pack->checkConnections();
+        $pack->checkStepByStep();
+        $pack->checkAssociations();
+        $pack->checkWords();
+
+        return $pack;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function errors(): array
+    {
+        return array_values(array_unique($this->errors));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        return array_values(array_unique($this->warnings));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function entities(): array
+    {
+        return $this->items('entities');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function quickfire(): array
+    {
+        return $this->items('quickfire');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function connections(): array
+    {
+        return $this->items('connections');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function stepByStep(): array
+    {
+        return $this->items('step_by_step');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function associations(): array
+    {
+        return $this->items('associations');
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function words(): array
+    {
+        return array_values(array_filter($this->files['words'], is_string(...)));
+    }
+
+    /**
+     * Compares every entity with Wikidata: its name or one of its aliases must equal the English label or an
+     * English Wikidata alias (after norm()), and it must be an instance of a class of its kind (INSTANCE_OF). A
+     * difference is a warning.
+     *
+     * @throws Wikidata\MissingContactException when no contact email is configured, before any request
+     */
+    public function checkQids(WikidataClient $client): void
+    {
+        if ($this->entities === []) {
+            return;
+        }
+
+        $found = $client->entities(array_keys($this->entities));
+        $onWikidata = [];
+        foreach ($this->entities as $qid => $entity) {
+            $name = $this->nameOf($qid);
+            $item = $found[$qid] ?? null;
+            if (! is_array($item) || array_key_exists('missing', $item)) {
+                $this->warnings[] = "entities.json: \"$qid\" ($name) is not on Wikidata";
+
+                continue;
+            }
+            $onWikidata[] = $qid;
+
+            $label = $item['labels']['en']['value'] ?? null;
+            if (! is_string($label)) {
+                $this->warnings[] = "entities.json: \"$qid\" ($name) has no English label on Wikidata";
+            } elseif (array_intersect($this->wikidataNames($label, $item), $this->acceptedNames($entity)) === []) {
+                $this->warnings[] = "entities.json: \"$qid\" ($name) is labelled \"$label\" on Wikidata";
+            }
+        }
+
+        foreach (array_chunk($onWikidata, self::QID_CHUNK) as $qids) {
+            $pairs = [];
+            foreach ($qids as $qid) {
+                foreach (array_keys($this->classesOf($qid)) as $class) {
+                    $pairs[] = "(wd:$qid wd:$class)";
+                }
+            }
+            if ($pairs === []) {
+                continue;
+            }
+
+            $matching = [];
+            $query = 'SELECT DISTINCT ?item WHERE { VALUES (?item ?class) { '.implode(' ', $pairs).' } ?item wdt:P31/wdt:P279* ?class . }';
+            foreach ($client->sparql($query) as $binding) {
+                $uri = $binding['item']['value'] ?? null;
+                if (is_string($uri)) {
+                    $matching[] = mb_substr($uri, (int) mb_strrpos($uri, '/') + 1);
+                }
+            }
+
+            foreach ($qids as $qid) {
+                $classes = $this->classesOf($qid);
+                if ($classes !== [] && ! in_array($qid, $matching, true)) {
+                    $names = implode(' or ', array_map(fn (string $class, string $label) => "$label ($class)", array_keys($classes), $classes));
+                    $this->warnings[] = "entities.json: \"$qid\" ({$this->nameOf($qid)}) is not an instance of $names on Wikidata";
+                }
+            }
+        }
+    }
+
+    /** A YYYY-MM-DD string as a date, null when it is not one. */
+    private static function date(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) !== 1 || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromFormat('!Y-m-d', $value) ?: null;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function read(string $path, string $name): array
+    {
+        if (! is_file($path)) {
+            $this->errors[] = "$name.json: missing";
+
+            return [];
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            $this->errors[] = "$name.json: not valid JSON ({$e->getMessage()})";
+
+            return [];
+        }
+        if (! is_array($data) || ! array_is_list($data)) {
+            $this->errors[] = "$name.json: must be one top-level array";
+
+            return [];
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function items(string $name): array
+    {
+        return array_values(array_filter($this->files[$name], is_array(...)));
+    }
+
+    private function checkEntities(): void
+    {
+        foreach ($this->files['entities'] as $i => $entity) {
+            if (! is_array($entity)) {
+                $this->error('entities', 'item '.($i + 1).' is not an object');
+
+                continue;
+            }
+
+            $qid = $entity['qid'] ?? null;
+            if (! is_string($qid) || preg_match(self::QID, $qid) !== 1) {
+                $this->error('entities', 'item '.($i + 1).' has an invalid qid '.$this->show($qid));
+                $label = 'item '.($i + 1);
+            } elseif (isset($this->entities[$qid])) {
+                $this->error('entities', "duplicate qid \"$qid\"");
+                $label = "\"$qid\"";
+            } else {
+                $this->entities[$qid] = $entity;
+                $label = "\"$qid\"";
+            }
+
+            $kind = $entity['kind'] ?? null;
+            if (! is_string($kind) || EntityKind::tryFrom($kind) === null) {
+                $this->error('entities', "$label has unknown kind ".$this->show($kind));
+            } elseif ($kind === EntityKind::Competition->value) {
+                // competitions.type is NOT NULL; syncing one would fail in the middle of the sync.
+                $this->error('entities', (is_string($qid) ? $qid : 'item '.($i + 1)).': kind "competition" is not supported yet (competitions.type has no value in the pack format)');
+            }
+            if (! $this->isText($entity['name'] ?? null, 150)) {
+                $this->error('entities', "$label needs a name of at most 150 characters");
+            }
+
+            $aliases = $entity['aliases'] ?? [];
+            if (! is_array($aliases) || ! array_is_list($aliases)) {
+                $this->error('entities', "$label aliases must be a list");
+
+                continue;
+            }
+            foreach ($aliases as $alias) {
+                $text = is_array($alias) ? ($alias['alias'] ?? null) : null;
+                if (! $this->isText($text, 150)) {
+                    $this->error('entities', "$label has an alias that is not text of at most 150 characters");
+
+                    continue;
+                }
+                $type = $alias['type'] ?? null;
+                if (! in_array($type, self::ALIAS_TYPES, true)) {
+                    $this->error('entities', "$label alias \"$text\" has unknown type ".$this->show($type));
+                }
+            }
+        }
+    }
+
+    private function checkQuickfire(): void
+    {
+        foreach ($this->puzzles('quickfire') as [$label, $item]) {
+            if (! $this->isText($item['question'] ?? null, 255)) {
+                $this->error('quickfire', "$label needs a question of at most 255 characters");
+            }
+
+            $options = $item['options'] ?? null;
+            if (! $this->isTextList($options, QuickfireSchema::OPTIONS)) {
+                $this->error('quickfire', "$label needs exactly ".QuickfireSchema::OPTIONS.' options');
+            } elseif (count(array_unique($options)) !== count($options)) {
+                $this->error('quickfire', "$label has the same option twice");
+            }
+
+            $answer = $item['answer'] ?? null;
+            if (! is_string($answer)) {
+                $this->error('quickfire', "$label needs an answer");
+            } elseif (is_array($options)) {
+                $matches = count(array_filter($options, fn (mixed $o) => is_string($o) && TextNormalizer::norm($o) === TextNormalizer::norm($answer)));
+                if ($matches === 0) {
+                    $this->error('quickfire', "$label answer \"$answer\" matches no option");
+                } elseif ($matches > 1) {
+                    $this->error('quickfire', "$label answer \"$answer\" matches $matches options");
+                }
+            }
+
+            $this->checkSources('quickfire', $label, $item['sources'] ?? null);
+        }
+    }
+
+    private function checkConnections(): void
+    {
+        $pairs = (int) config('game.connections.pairs');
+        foreach ($this->puzzles('connections') as [$label, $item]) {
+            if (! $this->isText($item['title'] ?? null, 150)) {
+                $this->error('connections', "$label needs a title of at most 150 characters");
+            }
+
+            $list = $item['pairs'] ?? null;
+            if (! is_array($list) || ! array_is_list($list) || count($list) !== $pairs) {
+                $this->error('connections', "$label needs exactly $pairs pairs");
+            }
+
+            $rights = [];
+            foreach (is_array($list) ? array_values($list) : [] as $i => $pair) {
+                $where = "$label pair ".($i + 1);
+                if (! is_array($pair)) {
+                    $this->error('connections', "$where is not an object");
+
+                    continue;
+                }
+                $this->checkQidRef('connections', $label, $pair['left'] ?? null, "$where left");
+                $right = $this->checkQidRef('connections', $label, $pair['right'] ?? null, "$where right");
+                if ($right !== null) {
+                    $norm = TextNormalizer::norm($this->nameOf($right));
+                    if (isset($rights[$norm])) {
+                        $this->error('connections', "$where right \"{$this->nameOf($right)}\" is the same as pair {$rights[$norm]} after normalising");
+                    }
+                    $rights[$norm] ??= $i + 1;
+                }
+                $this->checkSources('connections', $where, $pair['sources'] ?? null);
+            }
+        }
+    }
+
+    private function checkStepByStep(): void
+    {
+        $steps = count((array) config('game.points.steps'));
+        foreach ($this->puzzles('step_by_step') as [$label, $item]) {
+            $this->checkQidRef('step_by_step', $label, $item['answer'] ?? null, "$label answer");
+            $this->checkTextList('step_by_step', "$label extra_aliases", $item['extra_aliases'] ?? []);
+
+            $list = $item['steps'] ?? null;
+            if (! is_array($list) || ! array_is_list($list) || count($list) !== $steps) {
+                $this->error('step_by_step', "$label needs exactly $steps steps");
+            }
+            foreach (is_array($list) ? array_values($list) : [] as $i => $step) {
+                $where = "$label step ".($i + 1);
+                if (! is_array($step) || ! $this->isText($step['text'] ?? null)) {
+                    $this->error('step_by_step', "$where needs a text");
+
+                    continue;
+                }
+                $this->checkSources('step_by_step', $where, $step['sources'] ?? null);
+            }
+        }
+    }
+
+    private function checkAssociations(): void
+    {
+        $keys = AssociationsSchema::KEYS;
+        foreach ($this->puzzles('associations') as [$label, $item]) {
+            $columns = $item['columns'] ?? null;
+            if (! is_array($columns) || ! array_is_list($columns) || count($columns) !== count($keys)) {
+                $this->error('associations', "$label needs exactly ".count($keys).' columns');
+            }
+            foreach (is_array($columns) ? array_values($columns) : [] as $i => $column) {
+                $where = "$label column ".($keys[$i] ?? $i + 1);
+                if (! is_array($column)) {
+                    $this->error('associations', "$where is not an object");
+
+                    continue;
+                }
+                if (! $this->isTextList($column['clues'] ?? null, AssociationsSchema::CLUES)) {
+                    $this->error('associations', "$where needs exactly ".AssociationsSchema::CLUES.' clues');
+                }
+                $this->checkQidRef('associations', $label, $column['answer'] ?? null, "$where answer");
+                $this->checkTextList('associations', "$where extra_aliases", $column['extra_aliases'] ?? []);
+                $this->checkSources('associations', $where, $column['sources'] ?? null);
+            }
+
+            $final = $item['final'] ?? null;
+            if (! is_array($final) || ! $this->isText($final['text'] ?? null, 255)) {
+                $this->error('associations', "$label needs a final text of at most 255 characters");
+
+                continue;
+            }
+            $this->checkTextList('associations', "$label final accept", $final['accept'] ?? []);
+            $groups = $final['keyword_groups'] ?? [];
+            if (! is_array($groups) || ! array_is_list($groups)
+                || array_filter($groups, fn (mixed $g) => ! is_array($g) || $g === [] || ! $this->isTextList($g)) !== []) {
+                $this->error('associations', "$label final keyword_groups must be a list of non-empty lists of text");
+            }
+        }
+    }
+
+    private function checkWords(): void
+    {
+        $seen = [];
+        foreach ($this->files['words'] as $i => $word) {
+            if (! is_string($word)) {
+                $this->error('words', 'item '.($i + 1).' is not a word');
+
+                continue;
+            }
+            if (TextNormalizer::lexiconWord($word) !== $word) {
+                $this->error('words', "\"$word\" is not 2 to 12 letters A to Z");
+            }
+            if (isset($seen[$word])) {
+                $this->error('words', "duplicate word \"$word\"");
+            }
+            $seen[$word] = true;
+        }
+    }
+
+    /**
+     * The puzzle file's objects with a label for messages ("key", or item n when the key is unusable), after
+     * checking the key and facts_as_of.
+     *
+     * @return list<array{string, array<string, mixed>}>
+     */
+    private function puzzles(string $file): array
+    {
+        $puzzles = [];
+        $keys = [];
+        $staleAfter = (int) config('content.stale_after_days');
+        foreach ($this->files[$file] as $i => $item) {
+            if (! is_array($item)) {
+                $this->error($file, 'item '.($i + 1).' is not an object');
+
+                continue;
+            }
+
+            $key = $item['key'] ?? null;
+            if (! is_string($key) || preg_match(self::KEY, $key) !== 1 || mb_strlen($key) > 150) {
+                $this->error($file, 'item '.($i + 1).' has an invalid key '.$this->show($key).' (lowercase letters, digits and single hyphens, at most 150)');
+                $label = 'item '.($i + 1);
+            } else {
+                if (isset($keys[$key])) {
+                    $this->error($file, "duplicate key \"$key\"");
+                }
+                $keys[$key] = true;
+                $label = "\"$key\"";
+            }
+
+            $factsAsOf = $item['facts_as_of'] ?? null;
+            if ($factsAsOf !== null) {
+                $date = self::date($factsAsOf);
+                if ($date === null) {
+                    $this->error($file, "$label facts_as_of ".$this->show($factsAsOf).' is not a YYYY-MM-DD date');
+                } elseif ($date->lt(CarbonImmutable::today()->subDays($staleAfter))) {
+                    $this->warnings[] = "$file.json: $label facts_as_of {$date->format('Y-m-d')} is older than $staleAfter days";
+                }
+            }
+
+            $puzzles[] = [$label, $item];
+        }
+
+        return $puzzles;
+    }
+
+    /** Checks a QID reference; returns the QID when it is in entities.json. */
+    private function checkQidRef(string $file, string $label, mixed $qid, string $where): ?string
+    {
+        if (! is_string($qid) || $qid === '') {
+            $this->error($file, "$where needs a qid");
+
+            return null;
+        }
+        if (! isset($this->entities[$qid])) {
+            $this->error($file, "$label uses unknown qid \"$qid\"");
+
+            return null;
+        }
+
+        return $qid;
+    }
+
+    private function checkSources(string $file, string $where, mixed $sources): void
+    {
+        $sources = is_array($sources) && array_is_list($sources) ? $sources : [];
+        if (count($sources) < 2) {
+            $this->error($file, "$where needs at least 2 sources, has ".count($sources));
+        }
+
+        $hosts = [];
+        foreach ($sources as $i => $source) {
+            $source = is_array($source) ? $source : [];
+            $url = $source['url'] ?? null;
+            $host = is_string($url) && filter_var($url, FILTER_VALIDATE_URL) !== false && parse_url($url, PHP_URL_SCHEME) === 'https'
+                ? parse_url($url, PHP_URL_HOST) : null;
+            if (! is_string($host)) {
+                $this->error($file, "$where source ".($i + 1).' needs an https url');
+
+                continue;
+            }
+            if (array_key_exists('note', $source) && ! is_string($source['note'])) {
+                $this->error($file, "$where source ".($i + 1).' note must be text');
+            }
+            $hosts[] = mb_strtolower($host);
+        }
+
+        $primary = array_map(mb_strtolower(...), (array) config('content.primary_domains'));
+        if ($primary === [] || $hosts === []) {
+            return;
+        }
+        foreach ($hosts as $host) {
+            foreach ($primary as $domain) {
+                if ($host === $domain || str_ends_with($host, ".$domain")) {
+                    return;
+                }
+            }
+        }
+        $this->error($file, "$where has no source on a primary domain (".implode(', ', $primary).')');
+    }
+
+    private function checkTextList(string $file, string $where, mixed $value): void
+    {
+        if (! $this->isTextList($value)) {
+            $this->error($file, "$where must be a list of text");
+        }
+    }
+
+    private function isText(mixed $value, ?int $max = null): bool
+    {
+        return is_string($value) && mb_trim($value) !== '' && ($max === null || mb_strlen($value) <= $max);
+    }
+
+    /**
+     * @phpstan-assert-if-true list<string> $value
+     */
+    private function isTextList(mixed $value, ?int $size = null): bool
+    {
+        return is_array($value) && array_is_list($value) && ($size === null || count($value) === $size)
+            && array_filter($value, fn (mixed $v) => ! $this->isText($v)) === [];
+    }
+
+    private function nameOf(string $qid): string
+    {
+        $name = $this->entities[$qid]['name'] ?? null;
+
+        return is_string($name) ? $name : '';
+    }
+
+    /**
+     * The INSTANCE_OF classes for the entity's kind, none when the kind is unknown.
+     *
+     * @return array<string, string>
+     */
+    private function classesOf(string $qid): array
+    {
+        $kind = $this->entities[$qid]['kind'] ?? null;
+
+        return is_string($kind) ? (self::INSTANCE_OF[$kind] ?? []) : [];
+    }
+
+    /**
+     * The norm() of a Wikidata item's English label and English aliases (aliases are there only when the request
+     * asked for them).
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function wikidataNames(string $label, array $item): array
+    {
+        $names = [TextNormalizer::norm($label)];
+        $aliases = $item['aliases']['en'] ?? [];
+        foreach (is_array($aliases) ? $aliases : [] as $alias) {
+            if (is_array($alias) && is_string($alias['value'] ?? null)) {
+                $names[] = TextNormalizer::norm($alias['value']);
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * The norm() of an entity's name and aliases.
+     *
+     * @param  array<string, mixed>  $entity
+     * @return list<string>
+     */
+    private function acceptedNames(array $entity): array
+    {
+        $names = [TextNormalizer::norm(is_string($entity['name'] ?? null) ? $entity['name'] : '')];
+        foreach (is_array($entity['aliases'] ?? null) ? $entity['aliases'] : [] as $alias) {
+            if (is_array($alias) && is_string($alias['alias'] ?? null)) {
+                $names[] = TextNormalizer::norm($alias['alias']);
+            }
+        }
+
+        return $names;
+    }
+
+    private function show(mixed $value): string
+    {
+        return is_string($value) ? "\"$value\"" : (string) json_encode($value);
+    }
+
+    private function error(string $file, string $message): void
+    {
+        $this->errors[] = "$file.json: $message";
+    }
+}

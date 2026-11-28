@@ -1,0 +1,378 @@
+[
+  {
+    "qid": "Q483837",
+    "kind": "person",
+    "name": "Luka Modrić",
+    "aliases": []
+  },
+  {
+    "qid": "Q1354960",
+    "kind": "person",
+    "name": "Mohamed Salah",
+    "aliases": []
+  },
+  {
+    "qid": "Q151269",
+    "kind": "person",
+    "name": "Robert Lewandowski",
+    "aliases": []
+  },
+  {
+    "qid": "Q28967995",
+    "kind": "person",
+    "name": "Erling Haaland",
+    "aliases": []
+  },
+  {
+    "qid": "Q357984",
+    "kind": "person",
+    "name": "Kevin De Bruyne",
+    "aliases": []
+  },
+  {
+    "qid": "Q133903",
+    "kind": "person",
+    "name": "Virgil van Dijk",
+    "aliases": []
+  },
+  {
+    "qid": "Q439722",
+    "kind": "person",
+    "name": "Son Heung-min",
+    "aliases": []
+  },
+  {
+    "qid": "Q969725",
+    "kind": "person",
+    "name": "Harry Kane",
+    "aliases": []
+  },
+  {
+    "qid": "Q455462",
+    "kind": "person",
+    "name": "Antoine Griezmann",
+    "aliases": [
+      {
+        "alias": "Griezmann",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q66606355",
+    "kind": "person",
+    "name": "Pedri",
+    "aliases": []
+  },
+  {
+    "qid": "Q1835",
+    "kind": "person",
+    "name": "Zinedine Zidane",
+    "aliases": [
+      {
+        "alias": "Zidane",
+        "type": "short"
+      },
+      {
+        "alias": "Zizou",
+        "type": "nickname"
+      }
+    ]
+  },
+  {
+    "qid": "Q615",
+    "kind": "person",
+    "name": "Lionel Messi",
+    "aliases": [
+      {
+        "alias": "Leo Messi",
+        "type": "nickname"
+      },
+      {
+        "alias": "Messi",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q142794",
+    "kind": "person",
+    "name": "Neymar",
+    "aliases": [
+      {
+        "alias": "Neymar Jr",
+        "type": "spelling"
+      }
+    ]
+  },
+  {
+    "qid": "Q129027",
+    "kind": "person",
+    "name": "Paul Pogba",
+    "aliases": [
+      {
+        "alias": "Pogba",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q46896",
+    "kind": "person",
+    "name": "Zlatan Ibrahimović",
+    "aliases": [
+      {
+        "alias": "Ibrahimović",
+        "type": "short"
+      },
+      {
+        "alias": "Zlatan",
+        "type": "short"
+      },
+      {
+        "alias": "Ibra",
+        "type": "nickname"
+      }
+    ]
+  },
+  {
+    "qid": "Q68060",
+    "kind": "person",
+    "name": "Gianluigi Buffon",
+    "aliases": [
+      {
+        "alias": "Gigi Buffon",
+        "type": "nickname"
+      },
+      {
+        "alias": "Buffon",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q17499",
+    "kind": "person",
+    "name": "Cesc Fàbregas",
+    "aliases": [
+      {
+        "alias": "Francesc Fàbregas",
+        "type": "spelling"
+      },
+      {
+        "alias": "Fàbregas",
+        "type": "short"
+      },
+      {
+        "alias": "Cesc",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q20110",
+    "kind": "person",
+    "name": "Francesco Totti",
+    "aliases": [
+      {
+        "alias": "Totti",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q224",
+    "kind": "nation",
+    "name": "Croatia",
+    "aliases": []
+  },
+  {
+    "qid": "Q79",
+    "kind": "nation",
+    "name": "Egypt",
+    "aliases": []
+  },
+  {
+    "qid": "Q36",
+    "kind": "nation",
+    "name": "Poland",
+    "aliases": []
+  },
+  {
+    "qid": "Q20",
+    "kind": "nation",
+    "name": "Norway",
+    "aliases": []
+  },
+  {
+    "qid": "Q31",
+    "kind": "nation",
+    "name": "Belgium",
+    "aliases": []
+  },
+  {
+    "qid": "Q55",
+    "kind": "nation",
+    "name": "Netherlands",
+    "aliases": []
+  },
+  {
+    "qid": "Q884",
+    "kind": "nation",
+    "name": "South Korea",
+    "aliases": []
+  },
+  {
+    "qid": "Q21",
+    "kind": "nation",
+    "name": "England",
+    "aliases": []
+  },
+  {
+    "qid": "Q142",
+    "kind": "nation",
+    "name": "France",
+    "aliases": []
+  },
+  {
+    "qid": "Q29",
+    "kind": "nation",
+    "name": "Spain",
+    "aliases": []
+  },
+  {
+    "qid": "Q45671",
+    "kind": "stadium",
+    "name": "Anfield",
+    "aliases": []
+  },
+  {
+    "qid": "Q159848",
+    "kind": "stadium",
+    "name": "Camp Nou",
+    "aliases": []
+  },
+  {
+    "qid": "Q164027",
+    "kind": "stadium",
+    "name": "Santiago Bernabéu",
+    "aliases": []
+  },
+  {
+    "qid": "Q83457",
+    "kind": "stadium",
+    "name": "Old Trafford",
+    "aliases": []
+  },
+  {
+    "qid": "Q150928",
+    "kind": "stadium",
+    "name": "Signal Iduna Park",
+    "aliases": []
+  },
+  {
+    "qid": "Q127429",
+    "kind": "stadium",
+    "name": "Allianz Arena",
+    "aliases": []
+  },
+  {
+    "qid": "Q171458",
+    "kind": "stadium",
+    "name": "Stamford Bridge",
+    "aliases": []
+  },
+  {
+    "qid": "Q193431",
+    "kind": "stadium",
+    "name": "Parc des Princes",
+    "aliases": []
+  },
+  {
+    "qid": "Q163995",
+    "kind": "stadium",
+    "name": "Emirates Stadium",
+    "aliases": []
+  },
+  {
+    "qid": "Q478000",
+    "kind": "stadium",
+    "name": "Rajko Mitić Stadium",
+    "aliases": []
+  },
+  {
+    "qid": "Q1130849",
+    "kind": "club",
+    "name": "Liverpool",
+    "aliases": []
+  },
+  {
+    "qid": "Q7156",
+    "kind": "club",
+    "name": "Barcelona",
+    "aliases": []
+  },
+  {
+    "qid": "Q8682",
+    "kind": "club",
+    "name": "Real Madrid",
+    "aliases": []
+  },
+  {
+    "qid": "Q18656",
+    "kind": "club",
+    "name": "Manchester United",
+    "aliases": []
+  },
+  {
+    "qid": "Q41420",
+    "kind": "club",
+    "name": "Borussia Dortmund",
+    "aliases": []
+  },
+  {
+    "qid": "Q15789",
+    "kind": "club",
+    "name": "Bayern Munich",
+    "aliases": []
+  },
+  {
+    "qid": "Q9616",
+    "kind": "club",
+    "name": "Chelsea",
+    "aliases": []
+  },
+  {
+    "qid": "Q483020",
+    "kind": "club",
+    "name": "Paris Saint-Germain",
+    "aliases": []
+  },
+  {
+    "qid": "Q9617",
+    "kind": "club",
+    "name": "Arsenal",
+    "aliases": []
+  },
+  {
+    "qid": "Q173009",
+    "kind": "club",
+    "name": "Red Star Belgrade",
+    "aliases": []
+  },
+  {
+    "qid": "Q81888",
+    "kind": "club",
+    "name": "Ajax",
+    "aliases": [
+      {
+        "alias": "AFC Ajax",
+        "type": "spelling"
+      },
+      {
+        "alias": "Ajax Amsterdam",
+        "type": "spelling"
+      }
+    ]
+  }
+]

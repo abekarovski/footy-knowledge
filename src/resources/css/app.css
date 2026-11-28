@@ -162,3 +162,8 @@ button.pl{cursor:pointer}
 .loading{text-align:center;color:var(--mute);padding:40px 0}
 .banner{max-width:680px;margin:0 auto 12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--yel);border-radius:14px;padding:10px 14px;font-size:15px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+/* Report a problem, under every round */
+.report{margin-top:12px}
+.report .form textarea{display:block;width:100%;font:inherit;font-size:16px;padding:8px 12px;border:2px solid #10231a33;border-radius:10px;background:#fff;color:#10231a;resize:vertical;min-height:88px;margin-bottom:8px}
+.report .form textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.report .hint{margin-top:0}
