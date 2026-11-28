@@ -20,3 +20,12 @@ it('has the dev-kit meta in the local environment', function () {
 
     $this->get('/')->assertOk()->assertSee('<meta name="dev-kit" content="1">', false);
 });
+
+// The page shell for phones: dark browser bar, edge to edge under the notch, installable through the web manifest.
+it('has theme-color, viewport-fit=cover and the web manifest link', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('<meta name="theme-color" content="#0a0e1a">', false)
+        ->assertSee('viewport-fit=cover', false)
+        ->assertSee('<link rel="manifest" href="/manifest.webmanifest">', false);
+});

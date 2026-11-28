@@ -25,12 +25,12 @@ export default defineConfig({
         {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'], reducedMotion: 'reduce' },
-            testIgnore: ['motion.spec.ts'],
+            testIgnore: ['motion.spec.ts', 'tools/**'],
         },
         {
             name: 'mobile',
             use: { ...devices['Pixel 7'], reducedMotion: 'reduce' },
-            testIgnore: ['motion.spec.ts', 'layout.spec.ts', 'budget.spec.ts'],
+            testIgnore: ['motion.spec.ts', 'layout.spec.ts', 'budget.spec.ts', 'tools/**'],
             grepInvert: /@visual/,
         },
         {
@@ -38,5 +38,10 @@ export default defineConfig({
             use: { ...devices['Pixel 7'], reducedMotion: 'no-preference' },
             testMatch: 'motion.spec.ts',
         },
+        // Build tools, not tests: renders the app icons (e2e/tools/icons.ts). Only with E2E_TOOLS=1, so a normal run
+        // never sees it.
+        ...(process.env.E2E_TOOLS === '1'
+            ? [{ name: 'tools', use: { ...devices['Desktop Chrome'] }, testMatch: 'tools/*.ts' }]
+            : []),
     ],
 });

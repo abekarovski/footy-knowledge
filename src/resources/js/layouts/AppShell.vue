@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { push } from '../composables/toasts';
 import { useAuth } from '../stores/auth';
 import { useGame } from '../stores/game';
+import { useSettings } from '../stores/settings';
 import BaseButton from '../ui/BaseButton.vue';
 import Icon, { type IconName } from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
@@ -14,11 +15,13 @@ import Sheet from '../ui/Sheet.vue';
 
 const auth = useAuth();
 const game = useGame();
+const settings = useSettings();
 const route = useRoute();
 const router = useRouter();
 
 const match = computed(() => route.meta.match === true);
 const accountOpen = ref(false);
+const soundLabelId = useId();
 const loggingOut = ref(false);
 // Browsers without view transitions fade the page with a Vue <Transition> instead.
 const fallback = typeof document.startViewTransition !== 'function';
@@ -72,6 +75,18 @@ async function logout(): Promise<void> {
         <Sheet :open="accountOpen" title="Account" @close="accountOpen = false">
             <p class="account-label">Signed in as</p>
             <p class="account-name t-display" data-testid="account-name">{{ auth.user?.name }}</p>
+            <button
+                type="button"
+                role="switch"
+                class="sound-switch"
+                :aria-checked="settings.sound"
+                :aria-labelledby="soundLabelId"
+                @click="settings.setSound(!settings.sound)"
+            >
+                <Icon :name="settings.sound ? 'Volume2' : 'VolumeX'" :size="24" />
+                <span :id="soundLabelId" class="sound-label">Sound</span>
+                <span class="sound-state" aria-hidden="true">{{ settings.sound ? 'On' : 'Off' }}</span>
+            </button>
             <template #actions>
                 <BaseButton variant="secondary" icon="LogOut" :busy="loggingOut" @click="logout">Log out</BaseButton>
             </template>
@@ -85,7 +100,6 @@ async function logout(): Promise<void> {
         --nav-h: 64px;
         --rail-w: 112px;
         min-height: 100dvh;
-        color: var(--c-chalk);
     }
 
     /* Bottom bar below 1024 px: on the bottom edge, above the home indicator. */
@@ -114,7 +128,6 @@ async function logout(): Promise<void> {
         align-items: center;
         justify-content: center;
         gap: 2px;
-        min-width: 0;
         min-height: var(--nav-h);
         margin: 0;
         padding: 6px 4px;
@@ -138,10 +151,8 @@ async function logout(): Promise<void> {
         white-space: nowrap;
     }
 
-    /* Room for the bar; the legacy `main` rule (max-width 680 px) is overridden here. */
+    /* Room for the bar. */
     .shell-page {
-        display: block;
-        width: 100%;
         max-width: 960px;
         margin: 0 auto;
         padding: 16px max(16px, env(safe-area-inset-right)) calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px)
@@ -165,6 +176,42 @@ async function logout(): Promise<void> {
         margin: 4px 0 0;
         font-size: var(--fs-28);
         overflow-wrap: anywhere;
+    }
+
+    .sound-switch {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 48px;
+        margin: 16px 0 0;
+        padding: 8px 14px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-tile);
+        background: transparent;
+        color: var(--c-chalk);
+        font: 600 var(--fs-16) / 1.2 var(--font-text);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .sound-label {
+        flex: 1 1 auto;
+    }
+
+    .sound-state {
+        color: var(--c-mute);
+        font: 800 italic var(--fs-14) / 1 var(--font-display);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .sound-switch[aria-checked='true'] {
+        border-color: var(--c-floodlight);
+    }
+
+    .sound-switch[aria-checked='true'] .sound-state {
+        color: var(--c-floodlight);
     }
 
     .shell-fade-enter-active,
