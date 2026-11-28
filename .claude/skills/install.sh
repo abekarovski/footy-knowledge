@@ -3,8 +3,10 @@
 # install.sh — make this repo's footy-* issue skills and their agents available on this machine.
 #
 # Claude Code already loads .claude/skills/ and .claude/agents/ while it runs inside this checkout.
-# This script also links each skill folder into ~/.claude/skills/ and each agent file into
-# ~/.claude/agents/, so /footy-work-issue, /footy-create-issue etc. work from any directory. The
+# This script also links each skill folder into ~/.claude/skills/ and each footy-*.md agent into
+# ~/.claude/agents/, so /footy-work-issue, /footy-create-issue etc. work from any directory. Other
+# agents in .claude/agents/ (e.g. investigator) stay project-only: they load inside this checkout
+# and are never linked, so a generic name doesn't leak into every other project. The
 # skills always target abekarovski/footy-knowledge and find this checkout through the link,
 # whatever the current directory is.
 #
@@ -91,7 +93,7 @@ for skill_path in "$SRC_DIR"/*/; do
 done
 
 if [ -n "$AGENTS_SRC_DIR" ]; then
-  for agent in "$AGENTS_SRC_DIR"/*.md; do
+  for agent in "$AGENTS_SRC_DIR"/footy-*.md; do
     [ -f "$agent" ] || continue
     name="$(basename "$agent")"
     link_one "agent ${name%.md}" "$agent" "$AGENTS_DEST_DIR/$name"
