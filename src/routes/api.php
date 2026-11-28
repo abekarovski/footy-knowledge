@@ -1,0 +1,51 @@
+<?php
+
+use App\Http\Controllers\Api\AssociationsController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ConnectionsController;
+use App\Http\Controllers\Api\GameController;
+use App\Http\Controllers\Api\LeaderboardController;
+use App\Http\Controllers\Api\LongestWordController;
+use App\Http\Controllers\Api\MyGamesController;
+use App\Http\Controllers\Api\QuickfireController;
+use App\Http\Controllers\Api\StepsController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('auth')->group(function () {
+    Route::post('register', [AuthController::class, 'register']);
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::get('me', [AuthController::class, 'me']);
+    });
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('leaderboard', LeaderboardController::class);
+    Route::get('me/games', MyGamesController::class);
+
+    Route::post('games', [GameController::class, 'store']);
+    Route::get('games/current', [GameController::class, 'current']);
+
+    Route::prefix('games/{game}')->whereUuid('game')->group(function () {
+        Route::get('/', [GameController::class, 'show']);
+        Route::post('finish', [GameController::class, 'finish']);
+
+        Route::post('longest-word/stop', [LongestWordController::class, 'stop']);
+        Route::post('longest-word/submit', [LongestWordController::class, 'submit']);
+        Route::post('longest-word/accept', [LongestWordController::class, 'accept']);
+
+        Route::post('connections/match', [ConnectionsController::class, 'match']);
+        Route::post('connections/finish', [ConnectionsController::class, 'finish']);
+
+        Route::post('quickfire/answer', [QuickfireController::class, 'answer']);
+
+        Route::post('steps/next', [StepsController::class, 'next']);
+        Route::post('steps/guess', [StepsController::class, 'guess']);
+        Route::post('steps/give-up', [StepsController::class, 'giveUp']);
+
+        Route::post('associations/open', [AssociationsController::class, 'open']);
+        Route::post('associations/guess', [AssociationsController::class, 'guess']);
+        Route::post('associations/give-up', [AssociationsController::class, 'giveUp']);
+    });
+});

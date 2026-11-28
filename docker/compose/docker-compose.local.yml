@@ -1,0 +1,153 @@
+name: footy-knowledge
+
+networks:
+  footy-knowledge:
+    name: footy-knowledge
+    external: true
+
+x-html-volume: &html-volume "./src:/var/www/html"
+x-php-log-volume: &php-log-volume "./../logs/footy-knowledge/php:/var/log/php"
+x-nginx-log-volume: &nginx-log-volume "./../logs/footy-knowledge/nginx:/var/log/nginx"
+x-mysql-log-volume: &mysql-log-volume "./../logs/footy-knowledge/mysql:/var/log/mysql"
+
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx.dockerfile
+    restart: unless-stopped
+    depends_on:
+      php:
+        condition: service_healthy
+    ports:
+      - name: http
+        target: 8080
+        published: "${NGINX_HTTP_PORT:-8090}"
+        app_protocol: http
+    volumes:
+      - *html-volume
+      - *nginx-log-volume
+    label_file:
+      - ./docker/labels/traefik.labels
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/up || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  php:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+      args:
+        INSTALL_XDEBUG: "true"
+    restart: unless-stopped
+    init: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ./docker/env/php.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - *html-volume
+      - *php-log-volume
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "php-fpm-healthcheck" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  mysql:
+    build:
+      context: .
+      dockerfile: mysql.dockerfile
+    restart: unless-stopped
+    volumes:
+      - *mysql-log-volume
+      - footy-knowledge-db:/var/lib/mysql
+    ports:
+      - name: db
+        target: 3306
+        published: "${MYSQL_PORT:-3309}"
+    env_file:
+      - ./docker/env/mysql.env
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mysql-testing:
+    build:
+      context: .
+      dockerfile: mysql.dockerfile
+    restart: unless-stopped
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - *mysql-log-volume
+    env_file:
+      - ./docker/env/mysql.testing.env
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  composer:
+    build:
+      context: .
+      dockerfile: composer.dockerfile
+    volumes:
+      - *html-volume
+    entrypoint: [ 'composer', '--ignore-platform-reqs' ]
+    networks:
+      - footy-knowledge
+
+  artisan:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+      args:
+        INSTALL_XDEBUG: "true"
+    env_file:
+      - ./docker/env/artisan.env
+    volumes:
+      - *html-volume
+      - *php-log-volume
+    entrypoint: [ 'php', '/var/www/html/artisan' ]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-testing:
+        condition: service_healthy
+    networks:
+      - footy-knowledge
+
+  npm:
+    image: node:22.22.1
+    user: node
+    working_dir: /var/www/html
+    volumes:
+      - *html-volume
+    entrypoint: [ 'npm' ]
+    networks:
+      - footy-knowledge
+
+volumes:
+  footy-knowledge-db:
+    name: footy-knowledge-db

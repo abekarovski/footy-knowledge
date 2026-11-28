@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Footy Knowledge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: TV quiz-show energy for one player chasing a score
+   IDEA: Slagalica's studio board rebuilt on a mown football pitch
+   PICTURE: the live score bar plus each game's own board (letters, pairs, question, steps, tiles)
+   COLOUR and TYPE: pitch green, chalk white, card yellow, the player in blue; Barlow Condensed + Barlow
+   LAYOUT: title band, sticky score bar, game tabs, one centred column per game */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f1,#0b1a12);--card:light-dark(#fff,#132a1d);--ink:light-dark(#10231a,#eaf3ec);--mute:light-dark(#5a6d61,#9db5a5);--line:light-dark(#d9e3db,#24412f);--pitch:#1b6b3a;--yel:#ffd21f;--me:#1f6fd6;--miss:#5f6e64;--board:#0d3b22;--stripes:repeating-linear-gradient(90deg,#1b6b3a 0 60px,#1f7a43 60px 120px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.primary{background:var(--pitch);color:#fff;border-color:var(--pitch)}
+.title{background:var(--stripes);color:#fff}
+.title>div{max-width:1000px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px max(4vw,14px) 2px}
+.title h1{font-size:clamp(24px,4vw,34px)}
+.title button{background:#ffffff1f;border-color:#ffffff55;color:#fff;min-height:40px;font-size:14px}
+.top{position:sticky;top:0;z-index:5;background:var(--stripes);color:#fff;padding:8px max(4vw,14px) 12px;box-shadow:0 6px 16px #0003}
+.bar{max-width:680px;margin:0 auto;background:#071a0f;border:2px solid #ffffff22;border-radius:14px;padding:8px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.bar input{background:transparent;border:0;border-bottom:1.5px dashed #ffffff44;font-size:17px;font-weight:600;color:#fff;padding:4px 0;width:100%}
+.bar small{font-size:13px;color:#ffffffaa}
+.score{grid-row:1/span 2;grid-column:2;font:800 clamp(40px,9vw,60px)/1 "Barlow Condensed";color:#6aaeff;font-variant-numeric:tabular-nums;text-align:right}
+.score span{font-size:.4em;color:#ffffff88;margin-left:4px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px max(4vw,14px) 6px;max-width:1040px;margin:0 auto;scrollbar-width:thin}
+.tabs button{flex:none;font:700 17px "Barlow Condensed";white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--pitch);color:#fff;border-color:var(--pitch)}
+.note{max-width:1040px;margin:0 auto;padding:0 max(4vw,14px);font-size:13px;color:var(--mute)}
+main{max-width:680px;margin:0 auto;padding:10px max(4vw,14px) 60px}
+.ghead{margin:6px 0 14px}.ghead h2{font-size:clamp(32px,6vw,46px)}
+.ghead .en{font:600 18px "Barlow Condensed";color:var(--mute);margin-left:6px}
+.ghead p{color:var(--mute);margin:8px 0 0}
+.gscore{display:inline-block;margin-top:10px;font-weight:600;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 14px}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;font:700 19px "Barlow Condensed";display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px}
+.seg small{font:500 12px Barlow;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:#fff}
+.seg button[aria-pressed=true] small{color:#d4eedc}
+.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--me);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.status.end{border-left-color:var(--yel)}
+.status .who{font:700 22px "Barlow Condensed"}
+.status p{margin:0;grid-column:1;color:var(--mute);font-size:15px}
+.status p b{color:var(--ink)}
+.status .btns{grid-column:2;grid-row:1/span 2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.brd{background:var(--board);border-radius:18px;padding:10px;color:#fff;box-shadow:inset 0 0 0 2px #ffffff14,0 10px 30px #0d3b2233}
+.hint{font-size:14px;color:var(--mute);text-align:center;margin:10px 0 0}
+.form{background:#fff;color:#10231a;border-radius:12px;padding:10px;margin-top:10px}
+.form label{display:block;font:700 16px "Barlow Condensed";margin-bottom:6px}
+.form .row{display:flex;gap:8px}
+.form input{flex:1;font-size:16px;padding:8px 12px;border:2px solid #10231a33;border-radius:10px;background:#fff;color:#10231a;min-height:44px}
+.form button:not(.primary){background:#fff;color:#10231a;border-color:#10231a33}
+.form .err{color:#b3261e;font-size:14px;margin:6px 0 0}
+.tried{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tried li{font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.tried s{text-decoration-color:#d63a40aa}
+.link{background:transparent;border:0;color:var(--mute);text-decoration:underline;font-weight:500}
+.center{text-align:center}
+/* Slagalica letters */
+.letters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.lt{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font:800 clamp(24px,6vw,34px) "Barlow Condensed";background:#f4f8f2;color:#10231a;transition:background .15s}
+.lt.off{background:linear-gradient(#2c8a52,#1e6a3d);color:#ffffff55}
+.lt.spin{background:var(--yel);color:#1a1a00}
+.lt.used{background:var(--me);color:#fff}
+button.lt{border:0;padding:0;min-height:0;cursor:pointer;box-shadow:inset 0 -3px 0 #0002}
+button.lt:active{transform:scale(.94)}
+.clock{font:800 44px "Barlow Condensed";text-align:center;margin:8px 0 0;font-variant-numeric:tabular-nums}
+.clock.low{color:var(--yel)}
+.words{display:grid;gap:8px;margin-top:10px}
+.wd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--me);border-radius:12px;padding:10px 14px}
+.wd.pc{border-left-color:var(--yel)}
+.wd b{font:700 24px "Barlow Condensed";letter-spacing:1px;overflow-wrap:anywhere}
+.wd small{grid-column:1;color:var(--mute);font-size:13px}
+.wd .pts{grid-row:1/span 2;grid-column:2;font:800 26px "Barlow Condensed"}
+.wd .acc{grid-column:1/-1}
+/* Spojnice */
+.pwrap{position:relative}.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(34px,9vw,70px)}.pcol{display:grid;gap:6px;align-content:start;position:relative;z-index:1}
+.plines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+.plines .new{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .45s ease forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.pl.sel{background:var(--yel);color:#1a1a00;box-shadow:0 0 0 3px #ffd21f66}
+button.pl{cursor:pointer}
+.pi{min-height:46px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:6px 10px;text-align:left;line-height:1.15;font-weight:600;border:0;margin:0}
+.pi i{font:700 15px "Barlow Condensed";font-style:normal;opacity:.65;flex:none;width:1.4em}
+.pl{background:#f4f8f2;color:#10231a}
+.pr{background:linear-gradient(#2c8a52,#1e6a3d);color:#fff}
+.pi.ok{background:var(--me);color:#fff}.pl.ok{box-shadow:inset -6px 0 0 var(--c)}.pr.ok{box-shadow:inset 6px 0 0 var(--c)}.pi.miss{background:var(--miss);color:#fff}
+.pl small{display:block;font-weight:500;font-size:12px;opacity:.85}
+/* Ko zna zna */
+.qbox{background:#f4f8f2;color:#10231a;border-radius:12px;padding:14px;font-size:19px;font-weight:600;line-height:1.3;margin-bottom:8px}
+.qbox small{display:block;font:700 15px "Barlow Condensed";color:#1f7a43;margin-bottom:4px}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.op{min-height:54px;border:0;border-radius:10px;background:linear-gradient(#2c8a52,#1e6a3d);color:#fff;font-weight:600;line-height:1.2;box-shadow:inset 0 -3px 0 #0003}
+.op.right{background:#f4f8f2;color:#10231a;box-shadow:inset 0 0 0 3px var(--yel)}
+.op.wrong{background:var(--miss);text-decoration:line-through}
+.op.faded{opacity:.5}
+.kzbar{height:6px;border-radius:3px;background:#ffffff22;margin-top:10px;overflow:hidden}.kzbar span{display:block;height:100%;background:var(--yel);animation:drain 2.2s linear forwards}@keyframes drain{from{width:100%}to{width:0}}
+/* Korak po korak */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:10px;align-items:center;min-height:46px;border-radius:10px;padding:6px 10px;background:#f4f8f2;color:#10231a;font-weight:600;line-height:1.25}
+.steps li b{font:800 20px "Barlow Condensed";color:#1f7a43;text-align:center}
+.steps li.lock{background:linear-gradient(#2c8a52,#1e6a3d);color:#ffffff88;font-weight:500}
+.steps li.lock b{color:#fff}
+.sol-k{margin-top:8px;border-radius:12px;padding:12px;text-align:center;font:700 22px "Barlow Condensed";background:#0a2c18;border:2px dashed #ffd21f80;color:#ffd21f}
+.sol-k.ok{background:var(--me);border:0;color:#fff}.sol-k.miss{background:var(--miss);border:0;color:#fff}
+/* Asocijacije */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+.f,.sol,.fin{min-height:48px;border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 8px;line-height:1.15;color:#fff;margin:0}
+.f{background:linear-gradient(#2c8a52,#1e6a3d);font:700 20px "Barlow Condensed";box-shadow:inset 0 -3px 0 #0003,inset 0 1px 0 #ffffff30}
+.f.open{background:#f4f8f2;color:#10231a;font:600 15px Barlow;box-shadow:none}
+.f.ok{background:#d9e7fd;color:#0b2a5c}.f.miss{background:#e2e7e3;color:#34443a}
+.sol{background:#0a2c18;border:2px solid var(--yel);color:var(--yel);font:700 22px "Barlow Condensed"}
+.sol.sel,.fin.sel{background:var(--yel);color:#1a1a00}
+.sol.ok,.sol.miss,.fin.ok,.fin.miss{border:0;font:700 16px Barlow;color:#fff}
+.sol.ok,.fin.ok{background:var(--me)}.sol.miss,.fin.miss{background:var(--miss)}
+.fin{grid-column:1/-1;min-height:58px;background:#0a2c18;border:2px solid var(--yel);color:var(--yel);font:700 22px "Barlow Condensed"}
+.fin.ok,.fin.miss{font-size:18px;padding:10px 14px}
+.grid .form{grid-column:1/-1;margin:0}
+/* Kraj */
+.final{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 16px}
+.big{font:800 72px/1 "Barlow Condensed";color:var(--me);margin:10px 0 0}
+.big span{font-size:.4em;color:var(--mute)}
+.tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px;text-align:left}
+.tbl td,.tbl th{padding:8px 6px;border-bottom:1px solid var(--line)}
+.tbl td:not(:first-child),.tbl th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{font-size:18px;font-weight:700;border:0}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:20;padding:16px}
+.dlg.open{display:grid}.dlg>div{background:var(--card);border-radius:16px;padding:20px;max-width:380px}
+.dlg p{margin:0 0 16px}
+.flip{animation:flip .35s ease}@keyframes flip{from{transform:perspective(400px) rotateX(90deg)}}
+.pop{animation:pop .4s ease}@keyframes pop{40%{transform:scale(1.05)}}
+.shake{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.flip,.pop,.shake{animation:none}.plines .new{animation:none;stroke-dashoffset:0}}
+@media(max-width:600px){.brd{padding:8px}.grid{gap:6px}.f.open,.pi{font-size:14px}.status .who{font-size:20px}.qbox{font-size:17px}}
+</style></head><body>
+<header class="title"><div><h1>Footy Knowledge</h1><button id="reset">New game</button></div></header>
+<div class="top"><div class="bar"><input id="name" aria-label="Your name" maxlength="20"><div class="score" id="score">0</div><small id="sub"></small></div></div>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<p class="note">Sample questions for now; the Associations puzzle is yours.</p>
+<main id="main"></main>
+<div class="dlg" id="dlg"><div><p id="dlgt"></p><div style="display:flex;gap:8px"><button class="primary" id="yes"></button><button id="no">Cancel</button></div></div></div>
+<script>
+{
+// ===================== DATA (replace with real content later) =====================
+const DATA={
+ // Slagalica: accepted football words (letters only). The computer's word comes from this list.
+ words:"GOAL GOALS NET POST BAR BALL KIT CAP FAN FANS WIN DRAW LOSS SAVE PASS SHOT CROSS CLUB TEAM COACH PITCH FOUL CARD REFEREE STRIKER DEFENDER KEEPER GOALKEEPER WINGER CAPTAIN MANAGER OFFSIDE PENALTY CORNER HEADER VOLLEY TACKLE DRIBBLE STADIUM TROPHY LEAGUE DERBY HATTRICK FREEKICK KICKOFF SHOOTOUT CHIP NUTMEG ASSIST SUBSTITUTE BENCH TRANSFER LOAN SCOUT ACADEMY ULTRAS TERRACE BOOTS GLOVES WHISTLE LINESMAN REDCARD STRIKE SCORE SCORER STRIPE MESSI PELE KANE SALAH MODRIC RONALDO NEYMAR KAKA ZIDANE POGBA DROGBA TOTTI PIRLO XAVI INIESTA RAMOS CHELSEA ARSENAL SPURS ROMA MILAN INTER AJAX PORTO BENFICA CELTIC NAPOLI LAZIO PARMA LYON SEVILLA VALENCIA PARTIZAN ZVEZDA VARDAR".split(" "),
+ spojnice:[
+  {title:"Match the player to his country",pairs:[["Luka Modrić","Croatia"],["Mohamed Salah","Egypt"],["Robert Lewandowski","Poland"],["Erling Haaland","Norway"],["Kevin De Bruyne","Belgium"],["Virgil van Dijk","Netherlands"],["Son Heung-min","South Korea"],["Harry Kane","England"],["Antoine Griezmann","France"],["Pedri","Spain"]]},
+  {title:"Match the stadium to its club",pairs:[["Anfield","Liverpool"],["Camp Nou","Barcelona"],["Santiago Bernabéu","Real Madrid"],["Old Trafford","Manchester United"],["Signal Iduna Park","Borussia Dortmund"],["Allianz Arena","Bayern Munich"],["Stamford Bridge","Chelsea"],["Parc des Princes","Paris Saint-Germain"],["Emirates Stadium","Arsenal"],["Rajko Mitić Stadium","Red Star Belgrade"]]}],
+ kzz:[
+  {q:"Which country won the 2022 World Cup?",o:["France","Argentina","Croatia","Brazil"],a:1},
+  {q:"Who has won the most Ballon d’Or awards?",o:["Cristiano Ronaldo","Michel Platini","Lionel Messi","Johan Cruyff"],a:2},
+  {q:"Which club has won the most European Cups / Champions Leagues?",o:["AC Milan","Real Madrid","Bayern Munich","Liverpool"],a:1},
+  {q:"Which country hosted the 2014 World Cup?",o:["Brazil","Germany","South Africa","Russia"],a:0},
+  {q:"Which club is nicknamed “The Old Lady”?",o:["Inter","Roma","Juventus","Napoli"],a:2},
+  {q:"Who won Euro 2016?",o:["France","Germany","Spain","Portugal"],a:3},
+  {q:"Which club did Luka Modrić leave to join Real Madrid?",o:["Tottenham","Dinamo Zagreb","Inter","Liverpool"],a:0},
+  {q:"Which country won the first World Cup in 1930?",o:["Brazil","Italy","Uruguay","Argentina"],a:2},
+  {q:"Which club did Erling Haaland leave to join Manchester City?",o:["Salzburg","Borussia Dortmund","Molde","RB Leipzig"],a:1},
+  {q:"How many players does each team have on the pitch at kick-off?",o:["10","11","12","9"],a:1}],
+ korak:[
+  {a:"Zinedine Zidane",al:["zinedine zidane","zidane","zizou"],steps:["Born in Marseille in 1972","Began his career at Cannes","Played for Bordeaux before moving to Italy","Scored twice in a World Cup final","Sent off for a headbutt in the 2006 final","Won three Champions Leagues in a row as Real Madrid coach","Nicknamed Zizou"]},
+  {a:"Ajax",al:["ajax","ajax amsterdam","afc ajax"],steps:["Founded in 1900","Its youth academy is called De Toekomst","Johan Cruyff came through its ranks","Won three European Cups in a row, 1971–73","Plays at the Johan Cruyff Arena","Amsterdam’s most famous club","Wears white with a broad red stripe"]}],
+ asoc:[
+  {cols:[["Technical","Lefty","Record breaker","Adidas","Lionel Messi",["lionel messi","leo messi","messi"]],["Flair","Hoffenheim","Brazil","Na slepo","Roberto Firmino",["roberto firmino","bobby firmino","firmino"]],["Finesse shot","La Liga","Red and white","Good passer","Antoine Griezmann",["antoine griezmann","griezmann"]],["Juve","Long balls","Big transfer","Shapes","Paul Pogba",["paul pogba","pogba"]]],
+   conn:"Footballers who dyed their hair blonde",keys:[["blond","bleach","dye","peroxid","platinum","plav","rusa kos","farb"]]},
+  {cols:[["Pace","Trans","Monaco","World Cup hat-trick","Kylian Mbappé",["kylian mbappe","mbappe","kylian"]],["Strong","Ignorant","Bicycle","Goalscorer","Zlatan Ibrahimović",["zlatan ibrahimovic","ibrahimovic","zlatan","ibra"]],["Black & white","World Cup winner","Serie A","Longevity","Gianluigi Buffon",["gianluigi buffon","gigi buffon","buffon","gigi"]],["Arsenal","Midfield maestro","Spain","Assist king","Cesc Fàbregas",["cesc fabregas","francesc fabregas","fabregas","cesc"]]],
+   conn:"Players who have never won the UEFA Champions League",keys:[["champions league","ucl"," cl ","european cup","sampion","prvaka"],[" never "," no "," not ","dont","didnt","doesnt","havent","hasnt","without"," nikad","nikogas"," nisu"," bez "," ne "]]}]
+};
+// ===================== SCORING =====================
+const PTS={letter:2,pair:2,kzRight:10,kzWrong:-5,korak:[20,18,16,14,12,10,8],asocFinal:10,asocPerCol:5,slTime:60};
+const GAMES=[
+ {k:"sl",t:"Longest Word",en:"",d:"Stop the 12 letters, then make the longest footballer, club or football word you can in 60 seconds. 2 points a letter."},
+ {k:"sp",t:"Connections",en:"",d:"Link each item on the left to its match on the right. One try per item, 2 points a link."},
+ {k:"kz",t:"Quickfire",en:"",d:"Ten questions. Right is +10, wrong is −5, skipping is 0."},
+ {k:"kp",t:"Step by Step",en:"",d:"Seven clues, hardest first. One guess per step: 20 points on step 1 down to 8 on step 7."},
+ {k:"as",t:"Associations",en:"",d:"Open fields and guess columns or the final whenever you like. Columns 5 / 4 / 3 / 2 by fields opened; the final is 10 plus 5 for each unsolved column."},
+ {k:"end",t:"Full Time",en:""}];
+// ===================== helpers =====================
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const CY={"а":"a","б":"b","в":"v","г":"g","ѓ":"g","д":"d","ђ":"dj","е":"e","ё":"e","ж":"z","з":"z","ѕ":"dz","и":"i","й":"j","ј":"j","к":"k","ќ":"c","л":"l","љ":"lj","м":"m","н":"n","њ":"nj","о":"o","п":"p","р":"r","с":"s","т":"t","ћ":"c","у":"u","ф":"f","х":"h","ц":"c","ч":"c","џ":"dz","ш":"s","щ":"s","ы":"y","э":"e","ю":"ju","я":"ja"};
+const norm=s=>String(s||"").toLowerCase().replace(/[Ѐ-џ]/g,c=>CY[c]??"").replace(/đ/g,"dj").replace(/ß/g,"ss").replace(/æ/g,"ae").replace(/[øœ]/g,"o").replace(/ł/g,"l").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/['’‘`´]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]};
+const near=(g,t)=>lev(g,t)<=(t.length>=8?2:t.length>=5?1:0);
+const isName=(g,al)=>{const w=g.split(" ");return w.length<=4&&al.some(a=>near(g,a)||(!a.includes(" ")&&w.some(x=>near(x,a))))};
+const hasKeys=(g,keys)=>{const s=" "+g+" ";return keys.every(grp=>grp.some(k=>s.includes(k)))};
+const WORDS=[...new Set(DATA.words)];
+const canMake=(w,bag)=>{const b=bag.slice();for(const ch of w){const i=b.indexOf(ch);if(i<0)return false;b.splice(i,1)}return true};
+const bestWord=bag=>WORDS.filter(w=>canMake(w,bag)).sort((a,b)=>b.length-a.length)[0]||"";
+function makeBag(){const pool=WORDS.filter(w=>w.length>=7&&w.length<=10),t=pool[rnd(pool.length)],V="AEIOU",C="BCDFGHKLMNPRSTVZ";let b=t.split("");while(b.length<12)b.push(Math.random()<.4?V[rnd(5)]:C[rnd(C.length)]);return shuffle(b)}
+const MAX={sl:12*PTS.letter,sp:10*PTS.pair,kz:DATA.kzz.length*PTS.kzRight,kp:PTS.korak[0],as:PTS.asocFinal+4*PTS.asocPerCol};
+// ===================== state =====================
+const fresh=n=>({name:n||"",tab:0,
+ sl:[0].map(()=>({bag:makeBag(),got:0,ph:"pick",w:"",acc:0,t0:0})),slr:0,
+ sp:DATA.spojnice.slice(0,1).map(()=>({ord:shuffle([...Array(10).keys()]),m:{},done:false})),spr:0,
+ kz:{i:0,ans:{}},
+ kp:DATA.korak.slice(0,1).map(()=>({step:1,g:{},done:false,win:false,pt:0,tr:[]})),kpr:0,
+ as:DATA.asoc.slice(0,1).map(()=>({op:{},sv:{},fn:null,tr:[],pt:0,msg:""})),asr:0});
+let AUTO=null,KZT=null,SPSEL=null,LAST=null,RO=null,S=fresh(),SEL=null,FOCUS=0,FLASH=null,NEW=null,ASK=null,MSG="";
+try{const x=JSON.parse(localStorage.getItem("fslag-solo2"));if(x&&x.sl&&x.as)S=x}catch(e){}
+const save=()=>{try{localStorage.setItem("fslag-solo2",JSON.stringify(S))}catch(e){}};
+const statusBox=(head,msg,btns,end)=>`<div class="status${end?" end":""}" aria-live="polite"><div class="who">${head}</div>${btns?`<div class="btns">${btns}</div>`:""}<p>${msg}</p></div>`;
+const seg=(key,labels,states)=>`<div class="seg">${labels.map((l,i)=>`<button data-rnd="${key}" data-i="${i}" aria-pressed="${S[key]===i}">${l}<small>${states[i]}</small></button>`).join("")}</div>`;
+const nextBtn=(label,tab)=>`<button class="primary" data-tab="${tab}">${label}</button>`;
+// ===================== SLAGALICA =====================
+const slWord=r=>{const w=r.w,letters=canMake(w,r.bag),list=WORDS.includes(w);return{w,letters,list,ok:!!w&&letters&&(list||!!r.acc)}};
+const slScore=ri=>{const r=S.sl[ri];if(r.ph!=="done")return 0;const x=slWord(r);return x.ok?PTS.letter*x.w.length:0};
+function slView(){const ri=S.slr,r=S.sl[ri];let h="";
+ const tiles=r.bag.map((c,i)=>r.ph==="play"?`<button type="button" class="lt" data-lt="${i}" data-l="${i}" aria-label="Letter ${c}">${c}</button>`:i<r.got?`<div class="lt${i===r.got-1&&r.ph==="pick"?" pop":""}" data-l="${i}">${c}</div>`:i===r.got&&r.ph==="pick"?`<div class="lt spin" id="spin">?</div>`:`<div class="lt off">?</div>`).join("");
+ if(r.ph==="pick")h+=statusBox(r.auto?"Stopping the letters…":"Pick the letters",r.auto?`${12-r.got} to go. The clock starts when the last one lands.`:"Tap Stop once and the letters lock in one by one. Then the 60-second clock starts.",`<button class="primary" data-sl="stop" ${r.auto?"disabled":""}>Stop</button>`);
+ if(r.ph==="play")h+=statusBox("Make your word","Tap the letters or type to make a footballer, club or football word. Tap a lit letter to take it back.",`<button data-sl="none">No word</button>`);
+ if(r.ph==="done"){const sc=slScore(ri);h+=statusBox(sc?`+${sc} points`:"No points",sc?"Nice one.":"Better luck in the next round.",nextBtn("Next: Connections",1),true)}
+ h+=`<div class="brd"><div class="letters" id="letters">${tiles}</div>`;
+ if(r.ph==="play")h+=`<p class="clock" id="clock">${PTS.slTime}</p><form class="form" id="slform"><label for="slin">Your word</label><div class="row"><input id="slin" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="12"><button class="primary" type="submit">Lock in</button></div><div class="row" style="margin-top:8px"><button type="button" data-sl="del" style="flex:1">Delete</button><button type="button" data-sl="clr" style="flex:1">Clear</button></div>${MSG?`<p class="err">${esc(MSG)}</p>`:""}</form>`;
+ h+=`</div>`;
+ if(r.ph==="done"){const x=slWord(r),best=bestWord(r.bag),note=!x.w?"No word":!x.letters?"Uses letters that aren’t on the board":x.list?"Football word":x.ok?"Counted by you":"Not in the football list";
+  h+=`<div class="words"><div class="wd"><b>${esc(x.w||"—")}</b><span class="pts">${slScore(ri)?"+"+slScore(ri):"0"}</span><small>Your word · ${x.w.length} letters · ${note}</small>${x.w&&x.letters&&!x.list?`<div class="acc"><button data-sl="acc">${r.acc?"Don’t count it":"It’s a football word, count it"}</button></div>`:""}</div>
+  <div class="wd pc"><b>${esc(best||"—")}</b><span class="pts"></span><small>The computer’s word · ${best.length} letters</small></div></div>`}
+ return h}
+function slUsed(){const r=S.sl[S.slr],inp=$("slin");if(!inp)return;const w=inp.value.toUpperCase().replace(/[^A-Z]/g,""),left=r.bag.map((c,i)=>[c,i]);document.querySelectorAll("#letters .lt").forEach(t=>t.classList.remove("used"));
+ for(const ch of w){const k=left.findIndex(x=>x[0]===ch);if(k<0)continue;const el=document.querySelector(`#letters [data-l="${left[k][1]}"]`);if(el)el.classList.add("used");left.splice(k,1)}}
+function slAuto(){const r=S.sl[0];if(r.ph!=="pick"||AUTO)return;AUTO=setInterval(()=>{const q=S.sl[0];if(q.ph!=="pick"){clearInterval(AUTO);AUTO=null;return}q.got++;if(q.got>=12){q.ph="play";q.t0=Date.now();q.auto=0;clearInterval(AUTO);AUTO=null}if(GAMES[S.tab].k==="sl")render();else save()},250)}
+function slFinish(w){const r=S.sl[S.slr];r.w=w;r.ph="done";MSG="";render()}
+function slSubmit(v){const r=S.sl[S.slr],w=String(v).toUpperCase().replace(/[^A-Z]/g,"");if(r.ph!=="play"||!w)return;
+ if(!canMake(w,r.bag)){MSG="That word uses letters that aren’t on the board.";FOCUS=1;render();return}slFinish(w)}
+function slAct(a){const r=S.sl[S.slr];
+ if(a==="stop"&&r.ph==="pick"&&!r.auto){r.auto=1;render();slAuto()}
+ else if(a==="none"&&r.ph==="play")slFinish("");
+ else if(a==="acc"){r.acc=r.acc?0:1;render()}
+ else if((a==="del"||a==="clr")&&$("slin")){const inp=$("slin");inp.value=a==="clr"?"":inp.value.slice(0,-1);slUsed()}}
+function slTap(i){const r=S.sl[0],inp=$("slin");if(r.ph!=="play"||!inp)return;const t=document.querySelector(`#letters [data-l="${i}"]`),c=r.bag[i];
+ let w=inp.value.toUpperCase().replace(/[^A-Z]/g,"");
+ if(t&&t.classList.contains("used")){const k=w.lastIndexOf(c);if(k>=0)w=w.slice(0,k)+w.slice(k+1)}else if(w.length<12)w+=c;
+ inp.value=w;slUsed()}
+// ===================== SPOJNICE =====================
+const spScore=ri=>Object.values(S.sp[ri].m).filter(Boolean).length*PTS.pair;
+function spView(){const r=S.sp[0],D=DATA.spojnice[0],left=10-Object.keys(r.m).length;
+ let h=r.done?statusBox(`+${spScore(0)} points`,`${spScore(0)/PTS.pair} of 10 linked. Dashed lines show the ones you missed.`,nextBtn("Next: Quickfire",2),true)
+  :statusBox(`${left} left to link`,`${MSG?esc(MSG)+" ":""}${SPSEL==null?"Tap any item on the left, then its match on the right.":`Now pick the match for <b>${esc(D.pairs[SPSEL][0])}</b>.`}`,`<button data-sp="finish">Finish</button>`);
+ const linked=new Set(Object.keys(r.m).filter(k=>r.m[k]).map(Number));
+ const L=D.pairs.map((p,i)=>{const res=r.m[i],cls=res===true?" ok":res===false||(r.done&&res==null)?" miss":SPSEL===i?" sel":"",fx=FLASH===i?" shake":"";
+  return res!=null||r.done?`<div class="pi pl${cls}${fx}" data-li="${i}"${res===true?` style="--c:${LINK[i%LINK.length]}"`:""}><i>${i+1}</i><span>${esc(p[0])}</span></div>`:`<button class="pi pl${cls}" data-spl="${i}" data-li="${i}" aria-pressed="${SPSEL===i}"><i>${i+1}</i><span>${esc(p[0])}</span></button>`}).join("");
+ const R=r.ord.map(k=>linked.has(k)?`<div class="pi pr ok" data-ri="${k}" style="--c:${LINK[k%LINK.length]}"><span>${esc(D.pairs[k][1])}</span></div>`:`<button class="pi pr${r.done?" miss":""}" data-spr="${k}" data-ri="${k}" ${r.done?"disabled":""}><span>${esc(D.pairs[k][1])}</span></button>`).join("");
+ return h+`<div class="brd"><p style="margin:0 0 8px;font:700 18px 'Barlow Condensed';text-align:center">${esc(D.title)}</p><div class="pwrap" id="pwrap"><div class="pairs"><div class="pcol">${L}</div><div class="pcol">${R}</div></div><svg class="plines" id="plines" aria-hidden="true"></svg></div></div>`}
+const LINK=["#ffd21f","#ff7a7f","#6aaeff","#c792ff","#ff9f43","#4dd8e8","#ff6bd6","#b8f15a","#ffffff","#f5b58c"];
+function spLines(){const wrap=$("pwrap"),svg=$("plines");if(!wrap||!svg)return;const r=S.sp[0],o=wrap.getBoundingClientRect();let out="";
+ for(let i=0;i<10;i++){const ok=r.m[i]===true;if(!ok&&!r.done)continue;const a=wrap.querySelector(`[data-li="${i}"]`),b=wrap.querySelector(`[data-ri="${i}"]`);if(!a||!b)continue;
+  const A=a.getBoundingClientRect(),B=b.getBoundingClientRect(),x1=A.right-o.left,y1=A.top+A.height/2-o.top,x2=B.left-o.left,y2=B.top+B.height/2-o.top,mx=(x1+x2)/2;
+  const col=ok?LINK[i%LINK.length]:"#ffffff80",dash=ok?"":' stroke-dasharray="5 5"';
+  out+=`<path d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="${ok?4:3}" stroke-linecap="round"${dash}${ok&&LAST===i?' pathLength="1" class="new"':""}/><circle cx="${x1}" cy="${y1}" r="4" fill="${col}"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col}"/>`}
+ svg.innerHTML=out}
+function spEnd(r){r.done=true;SPSEL=null;MSG=""}
+function spPick(k){const r=S.sp[0],D=DATA.spojnice[0];if(r.done)return;
+ if(SPSEL==null){MSG="Pick an item on the left first.";render();return}
+ const i=SPSEL,ok=k===i;r.m[i]=ok;SPSEL=null;
+ if(ok){LAST=i;MSG="Right!"}else{FLASH=i;MSG=`Wrong: ${D.pairs[i][0]} doesn’t go with ${D.pairs[k][1]}.`}
+ if(Object.keys(r.m).length>=10)spEnd(r);render()}
+// ===================== KO ZNA ZNA =====================
+const kzScore=()=>Object.entries(S.kz.ans).reduce((s,[i,a])=>s+(a<0?0:a===DATA.kzz[i].a?PTS.kzRight:PTS.kzWrong),0);
+function kzView(){const z=S.kz,n=DATA.kzz.length;
+ if(z.i>=n){const right=Object.entries(z.ans).filter(([i,a])=>a===DATA.kzz[i].a).length;return statusBox(`${kzScore()} points`,`${right} of ${n} right.`,nextBtn("Next: Step by Step",3),true)}
+ const Q=DATA.kzz[z.i],a=z.ans[z.i],rv=a!=null;
+ let h=statusBox(rv?(a===Q.a?`Right, +${PTS.kzRight}`:a<0?"Skipped":`Wrong, ${PTS.kzWrong}`):`Question ${z.i+1} of ${n}`,rv?`The answer is <b>${esc(Q.o[Q.a])}</b>. ${z.i<n-1?"Next question coming up…":"That was the last one…"}`:"Pick an answer, or skip if you don’t know.",rv?"":`<button data-kz="skip">Skip</button>`);
+ h+=`<div class="brd"><div class="qbox"><small>Question ${z.i+1} of ${n}</small>${esc(Q.q)}</div><div class="opts">${Q.o.map((o,j)=>{const cls=rv?(j===Q.a?" right":j===a?" wrong":" faded"):"";return `<button class="op${cls}${rv&&j===a?(j===Q.a?" pop":" shake"):""}" data-op="${j}" ${rv?"disabled":""}>${esc(o)}</button>`}).join("")}</div>${rv?`<div class="kzbar"><span></span></div>`:""}</div>`;
+ return h}
+// ===================== KORAK PO KORAK =====================
+function kpView(){const ri=S.kpr,r=S.kp[ri],D=DATA.korak[ri],worth=PTS.korak[r.step-1],guessed=r.g[r.step];
+ let h="";
+ const after=ri<S.kp.length-1?`<button class="primary" data-rnd="kpr" data-i="${ri+1}">Round ${ri+2}</button>`:nextBtn("Next: Associations",4);
+ if(r.done)h+=statusBox(r.win?`+${r.pt} points`:"Not solved",r.win?`Solved on step ${r.step}.`:"No points this round.",after,true);
+ else h+=statusBox(`Step ${r.step} · worth ${worth}`,`${MSG?esc(MSG)+" ":""}${guessed?"You’ve guessed on this step. Open the next one.":"Guess, or open the next step."}`,r.step<7?`<button data-kp="next">Next step</button>`:`<button data-kp="giveup">Give up</button>`);
+ h+=`<div class="brd"><ol class="steps">${D.steps.map((s,i)=>i<r.step||r.done?`<li class="${i===r.step-1&&FLASH==="step"?"flip":""}"><b>${PTS.korak[i]}</b><span>${esc(s)}</span></li>`:`<li class="lock"><b>${PTS.korak[i]}</b><span>Step ${i+1}</span></li>`).join("")}</ol>
+ ${r.done?`<div class="sol-k ${r.win?"ok pop":"miss"}">${esc(D.a)}</div>`:guessed?`<div class="sol-k">?</div>`:`<form class="form" id="kpform"><label for="kpin">Your guess</label><div class="row"><input id="kpin" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="primary" type="submit">Guess</button></div></form>`}</div>`;
+ if(r.tr.length)h+=`<ul class="tried">${r.tr.map(x=>`<li><s>${esc(x)}</s></li>`).join("")}</ul>`;
+ return h}
+function kpGuess(v){const ri=S.kpr,r=S.kp[ri],g=norm(v),txt=String(v).trim().slice(0,40);if(!g||r.done||r.g[r.step])return;
+ if(isName(g,DATA.korak[ri].al)){r.pt=PTS.korak[r.step-1];r.win=true;r.done=true;MSG=""}
+ else{r.g[r.step]=1;r.tr.push(txt);MSG=`“${txt}” is wrong.`;if(r.step===7){r.done=true;MSG=""}}
+ render()}
+// ===================== ASOCIJACIJE =====================
+const COLS=["A","B","C","D"];
+const opened=(P,c)=>[1,2,3,4].filter(i=>P.op[c+i]).length;
+const worthC=(P,c)=>Math.max(2,Math.min(5,6-opened(P,c)));
+const unsolved=P=>COLS.filter(c=>P.sv[c]==null);
+const hidden=(P,cs)=>cs.flatMap(c=>[1,2,3,4].map(i=>c+i).filter(id=>!P.op[id]));
+function asView(){const pi=S.asr,P=S.as[pi],D=DATA.asoc[pi],done=P.fn!=null,col=c=>D.cols[COLS.indexOf(c)];
+ const fx=t=>FLASH&&FLASH.t===t?(FLASH.k==="ok"?" pop":" shake"):"",nw=id=>NEW&&NEW.includes(id)?" flip":"",sel=t=>SEL&&SEL.p===pi&&SEL.t===t;
+ const tile=(c,i)=>{const id=c+i,sv=P.sv[c];return P.op[id]||sv!=null?`<div class="f open${sv!=null?" "+sv:""}${nw(id)}">${esc(col(c)[i-1])}</div>`:`<button class="f" data-af="${id}" aria-label="Open field ${id}">${id}</button>`};
+ const sol=c=>P.sv[c]!=null?`<div class="sol ${P.sv[c]}${fx(c)}">${esc(col(c)[4])}</div>`:`<button class="sol${sel(c)?" sel":""}${fx(c)}" data-ag="${c}" aria-label="Guess column ${c}">${c}</button>`;
+ const fin=()=>done?`<div class="fin ${P.fn}${fx("F")}">${esc(D.conn)}</div>`:`<button class="fin${sel("F")?" sel":""}${fx("F")}" data-ag="F">Final answer</button>`;
+ const form=ts=>SEL&&SEL.p===pi&&ts.includes(SEL.t)?`<form class="form" id="asform"><label for="asin">${SEL.t==="F"?"Final answer: what links all four?":"Column "+SEL.t}</label><div class="row"><input id="asin" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="60"><button class="primary" type="submit">Guess</button><button type="button" data-acancel="1">Cancel</button></div></form>`:"";
+ let g="";for(let i=1;i<=4;i++)g+=tile("A",i)+tile("B",i);g+=sol("A")+sol("B")+form("AB")+fin()+form("F")+sol("C")+sol("D")+form("CD");for(let i=4;i>=1;i--)g+=tile("C",i)+tile("D",i);
+ const u=unsolved(P),after=pi<S.as.length-1?`<button class="primary" data-rnd="asr" data-i="${pi+1}">Round ${pi+2}</button>`:nextBtn("See your result",5);
+ return (done?"":"")+(done?statusBox(P.fn==="ok"?`Solved, ${P.pt} points`:`Revealed, ${P.pt} points`,P.msg?esc(P.msg):"",after,true)
+  :statusBox(`${P.pt} points so far`,`${P.msg?esc(P.msg)+" ":""}Open any field, or tap A, B, C, D or the final answer to guess.`,""))
+ +`<div class="brd grid">${g}</div>${done?"":`<p class="hint">Worth now: ${u.map(c=>c+" "+worthC(P,c)).join(" · ")}${u.length?" · ":""}final ${PTS.asocFinal+PTS.asocPerCol*u.length}</p>`}
+ ${P.tr.length?`<ul class="tried">${P.tr.slice(-12).reverse().map(x=>`<li>${x.t==="F"?"Final":x.t}: <s>${esc(x.g)}</s></li>`).join("")}</ul>`:""}
+ ${done?"":`<p class="center" style="margin-top:12px"><button class="link" data-agive="1">Give up and reveal the answers</button></p>`}`}
+function asOpen(id){const P=S.as[S.asr];if(P.fn!=null||P.op[id]||P.sv[id[0]]!=null)return;P.op[id]=1;P.msg="";NEW=[id];render()}
+function asGuess(raw){const pi=S.asr,P=S.as[pi],D=DATA.asoc[pi],t=SEL&&SEL.p===pi?SEL.t:null,g=norm(raw),txt=String(raw).trim().slice(0,40);
+ if(!t||!g||P.fn!=null)return;SEL=null;
+ const right=t==="F"?hasKeys(g,D.keys)||g===norm(D.conn):isName(g,D.cols[COLS.indexOf(t)][5]);
+ if(right&&t==="F"){const u=unsolved(P),v=PTS.asocFinal+PTS.asocPerCol*u.length;NEW=hidden(P,u);P.pt+=v;u.forEach(c=>P.sv[c]="ok");P.fn="ok";P.msg=`Final answer: +${v}.`}
+ else if(right){const v=worthC(P,t);NEW=hidden(P,[t]);P.pt+=v;P.sv[t]="ok";P.msg=`Right, it’s ${D.cols[COLS.indexOf(t)][4]}! +${v}.`}
+ else{P.tr.push({t,g:txt});P.msg=`“${txt}” is wrong.`}
+ FLASH={t,k:right?"ok":"bad"};render()}
+function asGiveUp(){const P=S.as[S.asr];if(P.fn!=null)return;const u=unsolved(P);NEW=hidden(P,u);u.forEach(c=>P.sv[c]="miss");P.fn="miss";P.msg="No points for the unsolved parts.";SEL=null;render()}
+// ===================== totals & render =====================
+const gameScores=()=>({sl:slScore(0),sp:S.sp.reduce((s,_,i)=>s+spScore(i),0),kz:kzScore(),kp:S.kp.reduce((s,r)=>s+r.pt,0),as:S.as.reduce((s,r)=>s+r.pt,0)});
+const MAXT=Object.values(MAX).reduce((a,b)=>a+b,0);
+function endView(sc,t){return `<div class="final"><h2 style="font-size:40px">${S.name?esc(S.name)+", your":"Your"} final score</h2><p class="big">${t}<span> / ${MAXT}</span></p>
+ <table class="tbl"><thead><tr><th>Game</th><th>Points</th><th>Max</th></tr></thead><tbody>${GAMES.slice(0,5).map(g=>`<tr><td>${g.t}</td><td><b>${sc[g.k]}</b></td><td>${MAX[g.k]}</td></tr>`).join("")}<tr><td>Total</td><td>${t}</td><td>${MAXT}</td></tr></tbody></table>
+ <p style="margin:18px 0 0"><button class="primary" id="again">Play again with new letters</button></p></div>`}
+function render(){
+ const keepId=["slin","kpin","asin"].find(id=>$(id)),keep=keepId?$(keepId).value:"";
+ if($("name").value!==S.name)$("name").value=S.name||"";
+ const sc=gameScores(),t=Object.values(sc).reduce((a,b)=>a+b,0);$("score").innerHTML=`${t}<span>/ ${MAXT}</span>`;
+ const G=GAMES[S.tab];$("sub").textContent=G.k==="end"?"Full time":`${G.t}: ${sc[G.k]} of ${MAX[G.k]}`;
+ $("tabs").innerHTML=GAMES.map((g,i)=>`<button role="tab" aria-selected="${S.tab===i}" data-tab="${i}">${g.t}</button>`).join("");
+ let h="";if(G.k!=="end")h=`<div class="ghead"><h2>${G.t}</h2><p>${G.d}</p></div>`;
+ h+=G.k==="sl"?slView():G.k==="sp"?spView():G.k==="kz"?kzView():G.k==="kp"?kpView():G.k==="as"?asView():endView(sc,t);
+ $("main").innerHTML=h;
+ const inp=$("slin")||$("kpin")||$("asin");if(inp){if(keep&&inp.id===keepId)inp.value=keep;if(FOCUS)inp.focus()}
+ if($("slin"))slUsed();
+ if(RO){RO.disconnect();RO=null}if($("pwrap")){spLines();RO=new ResizeObserver(spLines);RO.observe($("pwrap"))}LAST=null;
+ if(G.k==="kz"&&S.kz.i<DATA.kzz.length&&S.kz.ans[S.kz.i]!=null&&KZT!==S.kz.i){KZT=S.kz.i;const at=S.kz.i;setTimeout(()=>{if(S.kz.i===at){S.kz.i++;if(GAMES[S.tab].k==="kz")render();else save()}KZT=null},2200)}
+ FOCUS=0;FLASH=null;NEW=null;save()}
+// ===================== events =====================
+const go=tab=>{S.tab=tab;SEL=null;SPSEL=null;MSG="";render();window.scrollTo({top:0})};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.closest(".dlg"))return;const d=b.dataset;
+ if(b.id==="again"){S=fresh(S.name);go(0);return}
+ if(d.tab!=null){go(+d.tab);return}
+ if(d.rnd){S[d.rnd]=+d.i;SEL=null;MSG="";render();return}
+ if(d.lt!=null){slTap(+d.lt);return}
+ if(d.sl){slAct(d.sl);return}
+ if(d.spr!=null){spPick(+d.spr);return}
+ if(d.spl!=null){const i=+d.spl;SPSEL=SPSEL===i?null:i;MSG="";render();return}
+ if(d.sp==="finish"){ask("Finish Connections? Anything not linked counts as missed.","Finish",()=>{spEnd(S.sp[0]);render()});return}
+ if(d.op!=null){const z=S.kz;if(z.ans[z.i]==null){z.ans[z.i]=+d.op;render()}return}
+ if(d.kz==="skip"){S.kz.ans[S.kz.i]=-1;render();return}
+ if(d.kz==="next"){S.kz.i++;render();return}
+ if(d.kp==="next"){const r=S.kp[S.kpr];if(!r.done&&r.step<7){r.step++;MSG="";FLASH="step";render()}return}
+ if(d.kp==="giveup"){const r=S.kp[S.kpr];r.done=true;MSG="";render();return}
+ if(d.af){asOpen(d.af);return}
+ if(d.ag){const P=S.as[S.asr];if(P.fn==null&&(d.ag==="F"||P.sv[d.ag]==null)){SEL={p:S.asr,t:d.ag};FOCUS=1;render()}return}
+ if(d.acancel){SEL=null;render();return}
+ if(d.agive){ask("Reveal every answer in this round? Unsolved parts score nothing.","Reveal answers",asGiveUp);return}});
+document.addEventListener("submit",e=>{e.preventDefault();const id=e.target.id;if(id==="slform")slSubmit($("slin").value);if(id==="kpform")kpGuess($("kpin").value);if(id==="asform")asGuess($("asin").value)});
+document.addEventListener("input",e=>{if(e.target.id==="slin")slUsed();if(e.target.id==="name"){S.name=e.target.value;save()}});
+function ask(text,ok,fn){$("dlgt").textContent=text;$("yes").textContent=ok;ASK=fn;$("dlg").classList.add("open");$("yes").focus()}
+$("yes").onclick=()=>{$("dlg").classList.remove("open");const f=ASK;ASK=null;if(f)f()};
+$("no").onclick=()=>{$("dlg").classList.remove("open");ASK=null};
+$("reset").onclick=()=>ask("Start a new game? Your score will be cleared and new letters drawn.","Start over",()=>{S=fresh(S.name);go(0)});
+$("name").placeholder="Your name";
+// letter spinner and Slagalica clock (time up locks in what you typed)
+const AZ="ABCDEFGHIJKLMNOPRSTUVZ";
+setInterval(()=>{const sp=$("spin");if(sp)sp.textContent=AZ[rnd(AZ.length)];const c=$("clock");if(c){const r=S.sl[S.slr];if(r.ph!=="play")return;const left=Math.max(0,PTS.slTime-Math.floor((Date.now()-r.t0)/1000));c.textContent=left;c.classList.toggle("low",left<=10);
+ if(!left){const w=($("slin")?.value||"").toUpperCase().replace(/[^A-Z]/g,"");slFinish(canMake(w,r.bag)?w:"")}}},90);
+if(S.sl[0].ph==="pick"&&S.sl[0].auto)slAuto();
+render();
+}
+</script></body></html>

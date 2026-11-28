@@ -1,0 +1,50 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { api, csrf, status } from '../api';
+import type { User } from '../types';
+
+export const useAuth = defineStore('auth', () => {
+    const user = ref<User | null>(null);
+    const loaded = ref(false);
+
+    async function load(): Promise<void> {
+        if (loaded.value) return;
+        try {
+            user.value = (await api.get<{ user: User }>('/auth/me')).data.user;
+        } catch (e) {
+            if (status(e) !== 401) throw e;
+            user.value = null;
+        }
+        loaded.value = true;
+    }
+
+    async function login(email: string, password: string, remember: boolean): Promise<void> {
+        await csrf();
+        user.value = (await api.post<{ user: User }>('/auth/login', { email, password, remember })).data.user;
+        loaded.value = true;
+    }
+
+    async function register(name: string, email: string, password: string, passwordConfirmation: string): Promise<void> {
+        await csrf();
+        user.value = (
+            await api.post<{ user: User }>('/auth/register', {
+                name,
+                email,
+                password,
+                password_confirmation: passwordConfirmation,
+            })
+        ).data.user;
+        loaded.value = true;
+    }
+
+    async function logout(): Promise<void> {
+        await api.post('/auth/logout');
+        user.value = null;
+    }
+
+    function forget(): void {
+        user.value = null;
+    }
+
+    return { user, loaded, load, login, register, logout, forget };
+});

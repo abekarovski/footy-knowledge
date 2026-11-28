@@ -1,0 +1,29 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite",
+        "typecheck": "vue-tsc --noEmit"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.7",
+        "@vitejs/plugin-vue": "^6.0.11",
+        "laravel-vite-plugin": "^3.1",
+        "typescript": "^6.0.3",
+        "vite": "^8.0.0",
+        "vue-tsc": "^3.3.14"
+    },
+    "optionalDependencies": {
+        "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@fontsource/barlow": "^5.3.0",
+        "@fontsource/barlow-condensed": "^5.3.0",
+        "axios": "^1.21.1",
+        "pinia": "^4.1.0",
+        "vue": "^3.5.46",
+        "vue-router": "^5.5.3"
+    }
+}

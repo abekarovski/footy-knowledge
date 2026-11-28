@@ -1,0 +1,92 @@
+[
+  {
+    "title": "Match the player to his country",
+    "pairs": [
+      {
+        "left": "Luka Modrić",
+        "right": "Croatia"
+      },
+      {
+        "left": "Mohamed Salah",
+        "right": "Egypt"
+      },
+      {
+        "left": "Robert Lewandowski",
+        "right": "Poland"
+      },
+      {
+        "left": "Erling Haaland",
+        "right": "Norway"
+      },
+      {
+        "left": "Kevin De Bruyne",
+        "right": "Belgium"
+      },
+      {
+        "left": "Virgil van Dijk",
+        "right": "Netherlands"
+      },
+      {
+        "left": "Son Heung-min",
+        "right": "South Korea"
+      },
+      {
+        "left": "Harry Kane",
+        "right": "England"
+      },
+      {
+        "left": "Antoine Griezmann",
+        "right": "France"
+      },
+      {
+        "left": "Pedri",
+        "right": "Spain"
+      }
+    ]
+  },
+  {
+    "title": "Match the stadium to its club",
+    "pairs": [
+      {
+        "left": "Anfield",
+        "right": "Liverpool"
+      },
+      {
+        "left": "Camp Nou",
+        "right": "Barcelona"
+      },
+      {
+        "left": "Santiago Bernabéu",
+        "right": "Real Madrid"
+      },
+      {
+        "left": "Old Trafford",
+        "right": "Manchester United"
+      },
+      {
+        "left": "Signal Iduna Park",
+        "right": "Borussia Dortmund"
+      },
+      {
+        "left": "Allianz Arena",
+        "right": "Bayern Munich"
+      },
+      {
+        "left": "Stamford Bridge",
+        "right": "Chelsea"
+      },
+      {
+        "left": "Parc des Princes",
+        "right": "Paris Saint-Germain"
+      },
+      {
+        "left": "Emirates Stadium",
+        "right": "Arsenal"
+      },
+      {
+        "left": "Rajko Mitić Stadium",
+        "right": "Red Star Belgrade"
+      }
+    ]
+  }
+]

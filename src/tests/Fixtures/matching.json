@@ -1,0 +1,4593 @@
+{
+  "norm": [
+    [
+      "Zinedine Zidane",
+      "zinedine zidane"
+    ],
+    [
+      "  ZIDANE!! ",
+      "zidane"
+    ],
+    [
+      "Kylian Mbappé",
+      "kylian mbappe"
+    ],
+    [
+      "Cesc Fàbregas",
+      "cesc fabregas"
+    ],
+    [
+      "Zlatan Ibrahimović",
+      "zlatan ibrahimovic"
+    ],
+    [
+      "Martin Ødegaard",
+      "martin odegaard"
+    ],
+    [
+      "Łukasz Piszczek",
+      "lukasz piszczek"
+    ],
+    [
+      "Kevin Großkreutz",
+      "kevin grosskreutz"
+    ],
+    [
+      "Đorđe Petrović",
+      "djordje petrovic"
+    ],
+    [
+      "Æ Æsir",
+      "ae aesir"
+    ],
+    [
+      "œuvre",
+      "ouvre"
+    ],
+    [
+      "D'Alessandro",
+      "dalessandro"
+    ],
+    [
+      "O’Neil",
+      "oneil"
+    ],
+    [
+      "Didn`t",
+      "didnt"
+    ],
+    [
+      "Mesut Özil",
+      "mesut ozil"
+    ],
+    [
+      "São Paulo",
+      "sao paulo"
+    ],
+    [
+      "Зинедин Зидан",
+      "zinedin zidan"
+    ],
+    [
+      "Ибрахимовиќ",
+      "ibrahimovic"
+    ],
+    [
+      "Џеко",
+      "dzeko"
+    ],
+    [
+      "Ђоковић",
+      "djokovic"
+    ],
+    [
+      "Љубљана",
+      "ljubljana"
+    ],
+    [
+      "Њујорк",
+      "njujork"
+    ],
+    [
+      "Щука",
+      "suka"
+    ],
+    [
+      "Юрий Ярослав",
+      "jurij jaroslav"
+    ],
+    [
+      "Ѕвезда",
+      "dzvezda"
+    ],
+    [
+      "Їжак",
+      "zak"
+    ],
+    [
+      "Real Madrid C.F.",
+      "real madrid c f"
+    ],
+    [
+      "Paris Saint-Germain",
+      "paris saint germain"
+    ],
+    [
+      "champions-league",
+      "champions league"
+    ],
+    [
+      "ucl",
+      "ucl"
+    ],
+    [
+      "",
+      ""
+    ],
+    [
+      "   ",
+      ""
+    ],
+    [
+      "1. FC Köln",
+      "1 fc koln"
+    ],
+    [
+      "Atlético_Madrid",
+      "atletico madrid"
+    ],
+    [
+      "Ñandú",
+      "nandu"
+    ],
+    [
+      "Ça va",
+      "ca va"
+    ]
+  ],
+  "lev": [
+    [
+      "",
+      "",
+      0
+    ],
+    [
+      "abc",
+      "",
+      3
+    ],
+    [
+      "kitten",
+      "sitting",
+      3
+    ],
+    [
+      "flaw",
+      "lawn",
+      2
+    ],
+    [
+      "messi",
+      "mesi",
+      1
+    ],
+    [
+      "zidane",
+      "zidan",
+      1
+    ],
+    [
+      "ibrahimovic",
+      "ibrahimovich",
+      1
+    ]
+  ],
+  "near": [
+    [
+      "kak",
+      "kaka",
+      false
+    ],
+    [
+      "kaka",
+      "kaka",
+      true
+    ],
+    [
+      "xavi",
+      "xav",
+      false
+    ],
+    [
+      "messi",
+      "mesi",
+      false
+    ],
+    [
+      "mesi",
+      "messi",
+      true
+    ],
+    [
+      "mess",
+      "messi",
+      true
+    ],
+    [
+      "mes",
+      "messi",
+      false
+    ],
+    [
+      "zidan",
+      "zidane",
+      true
+    ],
+    [
+      "zidn",
+      "zidane",
+      false
+    ],
+    [
+      "griezman",
+      "griezmann",
+      true
+    ],
+    [
+      "grizman",
+      "griezmann",
+      true
+    ],
+    [
+      "grezmn",
+      "griezmann",
+      false
+    ],
+    [
+      "ibrahimovich",
+      "ibrahimovic",
+      true
+    ],
+    [
+      "ibrahmovich",
+      "ibrahimovic",
+      true
+    ],
+    [
+      "ibrahmvich",
+      "ibrahimovic",
+      false
+    ],
+    [
+      "ajax",
+      "ajx",
+      false
+    ],
+    [
+      "ajx",
+      "ajax",
+      false
+    ]
+  ],
+  "isName": [
+    [
+      "Zidane",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      true
+    ],
+    [
+      "zidan",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      true
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      true
+    ],
+    [
+      "Zizou",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      true
+    ],
+    [
+      "zz",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      true
+    ],
+    [
+      "it is zidane i think",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "zinedine zidane",
+        "zidane",
+        "zizou"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      true
+    ],
+    [
+      "AFC Ajax",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      true
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      true
+    ],
+    [
+      "ajx",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "ajax",
+        "ajax amsterdam",
+        "afc ajax"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      true
+    ],
+    [
+      "Leo Mesi",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      true
+    ],
+    [
+      "Lionel",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "lionel messi",
+        "leo messi",
+        "messi"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      true
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      true
+    ],
+    [
+      "Griezmann",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "roberto firmino",
+        "bobby firmino",
+        "firmino"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      true
+    ],
+    [
+      "Grizman",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      true
+    ],
+    [
+      "Pogba",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "antoine griezmann",
+        "griezmann"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      true
+    ],
+    [
+      "Paul Pogba",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      true
+    ],
+    [
+      "Pgba",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      true
+    ],
+    [
+      "Roberto",
+      [
+        "paul pogba",
+        "pogba"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      true
+    ],
+    [
+      "Kylian",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      true
+    ],
+    [
+      "Mbape",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      true
+    ],
+    [
+      "Ibrahimović",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "kylian mbappe",
+        "mbappe",
+        "kylian"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      true
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      true
+    ],
+    [
+      "Ibra",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      true
+    ],
+    [
+      "Zlatan",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      true
+    ],
+    [
+      "Buffon",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "zlatan ibrahimovic",
+        "ibrahimovic",
+        "zlatan",
+        "ibra"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      true
+    ],
+    [
+      "Gigi",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      true
+    ],
+    [
+      "Bufon",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      true
+    ],
+    [
+      "Fàbregas",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Cesc",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Fabrigas",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Firmino",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "gianluigi buffon",
+        "gigi buffon",
+        "buffon",
+        "gigi"
+      ],
+      false
+    ],
+    [
+      "Zidane",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "zidan",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Zinedine Zidan",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Zizou",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "zz",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Zinedine Yazid Zidane",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "it is zidane i think",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "its zidane maybe ok then",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Ajax",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "AFC Ajax",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Ajax Amsterdam",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "ajx",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Amsterdam",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Messi",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Leo Mesi",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Lionel",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Mbappé",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Kylian",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Mbape",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Ibrahimović",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Ибрахимовиќ",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Ibra",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Zlatan",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Buffon",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Gigi",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Bufon",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Fàbregas",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      true
+    ],
+    [
+      "Cesc",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      true
+    ],
+    [
+      "Fabrigas",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      true
+    ],
+    [
+      "Firmino",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Bobby Firmino",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Griezmann",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Grizman",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Pogba",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Paul Pogba",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Pgba",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ],
+    [
+      "Roberto",
+      [
+        "cesc fabregas",
+        "francesc fabregas",
+        "fabregas",
+        "cesc"
+      ],
+      false
+    ]
+  ],
+  "hasKeys": [
+    [
+      "Footballers who dyed their hair blonde",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      true
+    ],
+    [
+      "blonde hair",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "bleached",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "plavi",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "peroxide",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "farbali kosu",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      true,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "they never won the champions league",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "never won the UCL",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "no CL",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "didnt win cl",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "Champions League",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "never won",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "won the Champions League",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "Нису освојили лигу шампиона",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "without a european cup",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "nikad sampioni",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "cl winners",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "ucl",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "hair",
+      [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum",
+          "plav",
+          "rusa kos",
+          "farb"
+        ]
+      ],
+      false,
+      "Footballers who dyed their hair blonde",
+      false
+    ],
+    [
+      "Footballers who dyed their hair blonde",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "blonde hair",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "bleached",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "plavi",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "peroxide",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "farbali kosu",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "they never won the champions league",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "never won the UCL",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "no CL",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "didnt win cl",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "Champions League",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "never won",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "won the Champions League",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "Нису освојили лигу шампиона",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "without a european cup",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "nikad sampioni",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      true,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "cl winners",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "ucl",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ],
+    [
+      "hair",
+      [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup",
+          "sampion",
+          "prvaka"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without",
+          " nikad",
+          "nikogas",
+          " nisu",
+          " bez ",
+          " ne "
+        ]
+      ],
+      false,
+      "Players who have never won the UEFA Champions League",
+      false
+    ]
+  ]
+}

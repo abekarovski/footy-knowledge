@@ -1,0 +1,67 @@
+name: footy-knowledge-testing
+
+networks:
+  footy-knowledge-testing:
+    name: footy-knowledge-testing
+    external: true
+
+x-html-volume: &html-volume "./src:/var/www/html"
+x-php-log-volume: &php-log-volume "./../logs/footy-knowledge/php:/var/log/php"
+x-mysql-log-volume: &mysql-log-volume "./../logs/footy-knowledge/mysql:/var/log/mysql"
+
+services:
+  mysql-testing:
+    build:
+      context: .
+      dockerfile: mysql.dockerfile
+    restart: unless-stopped
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - *mysql-log-volume
+    env_file:
+      - ./docker/env/mysql.testing.env
+    networks:
+      - footy-knowledge-testing
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  composer:
+    build:
+      context: .
+      dockerfile: composer.dockerfile
+    volumes:
+      - *html-volume
+    entrypoint: [ 'composer', '--ignore-platform-reqs' ]
+    networks:
+      - footy-knowledge-testing
+
+  artisan:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+    env_file:
+      - ./docker/env/artisan.env
+    volumes:
+      - *html-volume
+      - *php-log-volume
+    entrypoint: [ 'php', '/var/www/html/artisan' ]
+    depends_on:
+      mysql-testing:
+        condition: service_healthy
+    networks:
+      - footy-knowledge-testing
+
+  npm:
+    image: node:22.22.1
+    user: node
+    working_dir: /var/www/html
+    volumes:
+      - *html-volume
+    entrypoint: [ 'npm' ]
+    networks:
+      - footy-knowledge-testing
