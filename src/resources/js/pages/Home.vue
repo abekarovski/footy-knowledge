@@ -94,8 +94,10 @@ async function load(): Promise<void> {
         ]);
         if (mine !== loads) return;
         game.value = current;
-        // No game in progress: a finished game left in the store must not be what "Kick off" opens at /play.
-        if (!current) store.clear();
+        // /play opens the game in the store when there is one. With no game in progress, or another game than the one
+        // in the store (started in another tab), the store is cleared, so "Kick off" and "Continue match" open the game
+        // Home shows (read again at /play), never a finished game left behind.
+        if (!current || (store.game && store.game.id !== current.id)) store.clear();
         recent.value = games.data.data.slice(0, 5);
         top.value = board.data.data.slice(0, 3);
         stats.value = mineStats.data;

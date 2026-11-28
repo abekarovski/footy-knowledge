@@ -1,11 +1,24 @@
 import type { Page } from '@playwright/test';
-import { expect, fixture, gameWithRoundsDone, outOf, signedInNoGameStubs, signedInStubs, stubApi, test } from './support';
+import {
+    currentRound,
+    expect,
+    fixture,
+    gameWithRoundsDone,
+    kickOff,
+    outOf,
+    register,
+    signedInNoGameStubs,
+    signedInStubs,
+    stubApi,
+    test,
+} from './support';
 
 // Home (/) for issue #13 stage 2. Every API call is stubbed with fixtures from src/e2e/fixtures (the real API's
 // shapes), so each test names the exact answers Home gets. The real flow (register, Kick off, Continue match after a
-// login) is in auth.spec.ts.
+// login) is in auth.spec.ts; "the game Home shows" below runs on the real API.
 
 const NEW_GAME_QUESTION = 'Start a new game? Your score will be cleared and new letters drawn.';
+const FINISH_NOW = 'Finish the game now? Anything you haven’t played scores nothing.';
 
 async function openHome(page: Page): Promise<void> {
     await page.goto('/');
@@ -70,6 +83,72 @@ test.describe('with a game in progress', () => {
         await started;
         await expect(page).toHaveURL(/\/play$/);
         expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+});
+
+/** The Home link the match page shows (the HUD's on a phone, the app rail's on a wide screen): a client-side navigation. */
+function homeLink(page: Page) {
+    return page.getByRole('link', { name: 'Home', exact: true }).filter({ visible: true }).first();
+}
+
+// "Continue match" opens the game Home shows. The match keeps the game it last showed in memory (Pinia), so a game
+// started elsewhere, or a session that ended, must not leave an old game for /play to open: on a finished game's
+// Full Time, "Play again with new letters" would end the game in progress unasked.
+test.describe('the game Home shows is the game /play opens', () => {
+    test('after a new game was started in another tab, "Continue match" opens it, not the finished game', async ({ page }) => {
+        await register(page);
+        await kickOff(page);
+        await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+        await expect(page.getByRole('dialog')).toContainText(FINISH_NOW);
+        await page.getByRole('button', { name: 'Finish game' }).click();
+        await expect(page.getByTestId('final-score')).toBeVisible();
+
+        // A second tab of the same browser (same session) kicks off a new game.
+        const other = await page.context().newPage();
+        await other.goto('/');
+        await kickOff(other);
+        await other.close();
+
+        // Back in the first tab, Full Time of the finished game is still on screen; Home is a client-side navigation.
+        await homeLink(page).click();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByTestId('home-rounds-done')).toHaveText(/^\s*0 of 5 rounds\s*$/);
+        await page.getByRole('link', { name: 'Continue match' }).click();
+
+        await expect(page).toHaveURL(/\/play$/);
+        await expect(currentRound(page, 'Longest Word')).toBeVisible();
+        await expect(page.getByTestId('final-score')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
+    });
+
+    test('a session that ends (401) forgets the game: after logging in again, /play reads the game from the server', async ({ page }) => {
+        const player = await register(page);
+        await kickOff(page);
+
+        // Home's read of the leaderboard finds the session ended (once): the app goes to the login page.
+        let ended = false;
+        await page.route('**/api/leaderboard', async (route) => {
+            if (ended) return route.fallback();
+            ended = true;
+            await route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } });
+        });
+        await homeLink(page).click();
+        await expect(page).toHaveURL(/\/login/);
+
+        // Log in again on that page (no reload: the app keeps what it had in memory).
+        await page.getByLabel('Email').fill(player.email);
+        await page.getByLabel('Password', { exact: true }).fill(player.password);
+        await page.getByRole('button', { name: 'Log in' }).click();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
+        await expect(page.getByTestId('loading')).toHaveCount(0);
+
+        const read = page.waitForRequest((r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/games/current', { timeout: 10_000 });
+        await page.getByRole('link', { name: 'Continue match' }).click();
+        await read;
+        await expect(page).toHaveURL(/\/play$/);
+        await expect(currentRound(page, 'Longest Word')).toBeVisible();
+        await expect(page.getByTestId('final-score')).toHaveCount(0);
     });
 });
 
