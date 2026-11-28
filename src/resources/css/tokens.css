@@ -1,0 +1,59 @@
+/* Design tokens of the floodlit night-match look (issue #13). Dark only. The names carry a prefix (--c-, --kit-,
+   --fs-, --r-, --dur-, --ease-, --font-) so they never collide with the old app.css variables (--bg, --line, --mute).
+   The layer order is repeated here because this file is imported before base.css: the first statement that names
+   the layers fixes their order, and legacy (app.css) stays the first and lowest layer. */
+@layer reset, tokens, base, kit, game;
+
+@layer tokens {
+    :root {
+        color-scheme: dark;
+
+        /* Colours */
+        --c-night: #0a0e1a; /* ground */
+        --c-night-2: #121829; /* surfaces */
+        --c-line: #252e48;
+        --c-chalk: #f2f5ee; /* text, open tiles */
+        --c-mute: #8e9ab8;
+        --c-floodlight: #ffd21f; /* main action, selection, focus ring */
+        --c-you: #4d94ff; /* the player's score */
+        --c-turf: #19d97b; /* right */
+        --c-red: #ff4d5e; /* wrong (red card) */
+
+        /* Kit colour per game */
+        --kit-longest-word: #ff9f1c;
+        --kit-connections: #2ed3e6;
+        --kit-quickfire: #ff5ca8;
+        --kit-steps: #a78bff;
+        --kit-associations: #b8f15a;
+
+        /* Type: Barlow Condensed 800/900 italic uppercase (titles, buttons, numbers); Barlow 400 to 600 (text) */
+        --font-display: 'Barlow Condensed', Barlow, system-ui, sans-serif;
+        --font-text: Barlow, system-ui, sans-serif;
+        --fs-12: 12px;
+        --fs-14: 14px;
+        --fs-16: 16px;
+        --fs-20: 20px;
+        --fs-28: 28px;
+        --fs-40: 40px;
+        --fs-64: 64px;
+
+        /* Radii */
+        --r-chip: 10px;
+        --r-tile: 14px; /* tiles, buttons */
+        --r-card: 22px; /* cards, sheets */
+
+        /* Motion */
+        --dur-instant: 90ms; /* press */
+        --dur-quick: 160ms; /* selection */
+        --dur-move: 260ms; /* letter to slot, sheets, route and round changes; with --ease-spring */
+        --dur-reveal: 420ms; /* flips, right and wrong washes, line draws */
+        --dur-show: 900ms; /* round intro, Full Time; skipped by any tap */
+        --dur-fade: 120ms; /* what flips and flights become under prefers-reduced-motion */
+        --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+        /* A damped spring (damping ratio 0.7), about 4.5 % overshoot, settled at the end of the duration. */
+        --ease-spring: linear(
+            0, 0.071, 0.231, 0.42, 0.601, 0.753, 0.871, 0.953, 1.005, 1.033, 1.045, 1.045, 1.04, 1.032, 1.023, 1.015,
+            1.009, 1.004, 1.001, 0.999, 0.998, 0.998, 0.998, 0.998, 1
+        );
+    }
+}

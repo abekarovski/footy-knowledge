@@ -1,4 +1,7 @@
-/* Ported unchanged from the original quiz (docs/reference/artifact.html). Fonts are self-hosted. */
+/* The first version's styles, ported from the original quiz. Not the source of the look any more: tokens.css and
+   base.css are (issue #13). The whole file sits in the lowest layer, legacy, so every new layered rule wins over it,
+   and it goes when the last old screen is rebuilt. Fonts are self-hosted. */
+@layer legacy {
 /* VOICE: TV quiz-show energy for one player chasing a score
    IDEA: Slagalica's studio board rebuilt on a mown football pitch
    PICTURE: the live score bar plus each game's own board (letters, pairs, question, steps, tiles)
@@ -162,3 +165,4 @@ button.pl{cursor:pointer}
 .loading{text-align:center;color:var(--mute);padding:40px 0}
 .banner{max-width:680px;margin:0 auto 12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--yel);border-radius:14px;padding:10px 14px;font-size:15px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+}

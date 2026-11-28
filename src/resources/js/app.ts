@@ -8,6 +8,8 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import '../css/app.css';
+import '../css/tokens.css';
+import '../css/base.css';
 import { api, status } from './api';
 import App from './App.vue';
 import router from './router';
