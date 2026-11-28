@@ -4,9 +4,8 @@ A football quiz in five games (Longest Word, Connections, Quickfire, Step by Ste
 and leaderboards, plus 1v1 duels. Laravel 13 API with a Vue 3 single-page app, MySQL 9.5, all in Docker behind the
 shared Traefik at https://local-footy-knowledge.com.
 
-Status: accounts (register, log in) and the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards) are
-in place. The game API (serving rounds, checking answers, scoring) is not built yet, so the Vue game, leaderboard and
-history pages get 404s from the API until it is.
+Status: accounts, the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards) and solo play (all five
+games, leaderboard, my games) work. Duels, the daily set and the leaderboard_entries boards are not built yet.
 
 `footy-knowledge.com` is the public domain. Locally the app runs on `local-footy-knowledge.com`, so the public site
 stays reachable from a development machine.
@@ -49,6 +48,7 @@ once. Log in only works on https://local-footy-knowledge.com (the session cookie
 | `mysql` | MySQL 9.5, data in the `footy-knowledge-db` volume. Host port `MYSQL_PORT`. |
 | `mysql-testing` | MySQL for the test suite, data in tmpfs. |
 | `composer`, `artisan`, `npm` | One-off tool containers (`docker compose run --rm <service> ...`). |
+| `e2e` | Playwright (Chromium) for the browser tests; profile `e2e`, started by `./e2e.sh`. |
 
 ## Aliases
 
@@ -70,6 +70,13 @@ Installed by `init.sh` (open a new terminal or `source ~/.bash_aliases`):
 Vue 3 + TypeScript + vue-router + pinia + axios in `src/resources/js`, built by Vite into `src/public/build` (not
 committed). After a change run `npm-footy run build`, or keep `npm-footy run build -- --watch` running.
 `npm-footy run typecheck` runs `vue-tsc`.
+
+## Tests
+
+- `test-footy`: Pest against `mysql-testing` (API, data layer, matching).
+- `./e2e.sh [playwright args]`: browser tests in `src/e2e` against the running app at
+  https://local-footy-knowledge.com, desktop and mobile Chromium. Each test registers its own `@e2e.test` account;
+  the script deletes them afterwards (`artisan e2e:prune`). Report: `src/storage/e2e/report/index.html`.
 
 ## Data layer
 

@@ -48,6 +48,11 @@ class Play extends Model
         return $this->hasMany(PlayRound::class);
     }
 
+    public function isFinished(): bool
+    {
+        return $this->finished_at !== null;
+    }
+
     protected function casts(): array
     {
         return [

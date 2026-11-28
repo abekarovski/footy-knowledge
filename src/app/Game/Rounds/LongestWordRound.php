@@ -1,0 +1,191 @@
+<?php
+
+namespace App\Game\Rounds;
+
+use App\Enums\Game;
+use App\Enums\SuggestionStatus;
+use App\Game\NoContentException;
+use App\Game\RoundActionException;
+use App\Game\Support\Dictionary;
+use App\Models\PlayRound;
+use App\Models\WordSuggestion;
+use Random\Randomizer;
+
+/**
+ * Longest Word: 12 letters (a lexicon word of 7 to 10 letters padded with random ones), revealed one every
+ * 250 ms after Stop, then 60 seconds to lock in a word. 2 points a letter.
+ *
+ * rounds.payload: letters. rounds.secret: seed_word, best_word.
+ * state: phase pick|play|done, stopped_at and play_ends_at (epoch ms), word (null until done, '' for no word),
+ * accepted (the player counts a word that is not in the lexicon; it becomes a pending word suggestion).
+ */
+class LongestWordRound extends Round
+{
+    public function __construct(private readonly Dictionary $dictionary) {}
+
+    public function game(): Game
+    {
+        return Game::LongestWord;
+    }
+
+    public function key(): string
+    {
+        return 'longest_word';
+    }
+
+    public function prepare(): array
+    {
+        return [
+            'payload' => ['letters' => ($draw = $this->draw())['letters']],
+            'secret' => ['seed_word' => $draw['seed_word'], 'best_word' => $draw['best_word']],
+            'puzzle_ids' => [],
+            'state' => ['phase' => 'pick', 'stopped_at' => null, 'play_ends_at' => null, 'word' => null, 'accepted' => false],
+        ];
+    }
+
+    /**
+     * @return array{letters: list<string>, seed_word: string, best_word: string}
+     */
+    public function draw(): array
+    {
+        $config = config('game.longest_word');
+        $pool = array_values(array_filter(
+            $this->dictionary->words(),
+            fn (string $w) => mb_strlen($w) >= $config['seed_min_length'] && mb_strlen($w) <= $config['seed_max_length'],
+        ));
+        if ($pool === []) {
+            throw new NoContentException('No lexicon word of 7 to 10 letters: run the database seeder.');
+        }
+
+        $random = new Randomizer;
+        $seed = $pool[$random->getInt(0, count($pool) - 1)];
+        $letters = mb_str_split($seed);
+        while (count($letters) < $config['letters']) {
+            $set = $random->nextFloat() < $config['vowel_chance'] ? $config['vowels'] : $config['consonants'];
+            $letters[] = $set[$random->getInt(0, mb_strlen($set) - 1)];
+        }
+        $letters = $random->shuffleArray($letters);
+
+        return ['letters' => $letters, 'seed_word' => $seed, 'best_word' => $this->dictionary->bestWord($letters)];
+    }
+
+    public function stop(PlayRound $round): void
+    {
+        if ($round->state['phase'] !== 'pick') {
+            throw RoundActionException::conflict('The letters are already stopped.');
+        }
+        $config = config('game.longest_word');
+        $now = now()->getTimestampMs();
+        $this->update($round, [
+            'phase' => 'play',
+            'stopped_at' => $now,
+            'play_ends_at' => $now + $config['letters'] * $config['reveal_ms'] + $config['seconds'] * 1000,
+        ]);
+    }
+
+    /**
+     * null is "No word". A word with letters that are not on the board is refused and the clock keeps running.
+     */
+    public function submit(PlayRound $round, ?string $input): void
+    {
+        if ($round->state['phase'] !== 'play') {
+            throw RoundActionException::conflict('The round is over.');
+        }
+        if ($input === null) {
+            $this->update($round, ['phase' => 'done', 'word' => '']);
+
+            return;
+        }
+        $word = (string) preg_replace('/[^A-Z]/', '', mb_strtoupper($input));
+        if ($word === '') {
+            throw RoundActionException::invalid('Type a word, or choose No word.');
+        }
+        if (! $this->dictionary->canMake($word, $this->letters($round))) {
+            throw RoundActionException::invalid('That word uses letters that aren’t on the board.');
+        }
+        $this->update($round, ['phase' => 'done', 'word' => $word]);
+
+        $points = $this->score($round);
+        $this->record($round, 'word', $input, $word, $this->dictionary->has($word), $points);
+    }
+
+    public function accept(PlayRound $round, bool $accept): void
+    {
+        $word = $round->state['word'];
+        if ($round->state['phase'] !== 'done' || ! $word || ! $this->dictionary->canMake($word, $this->letters($round))
+            || $this->dictionary->has($word)) {
+            throw RoundActionException::conflict('Only a locked-in word that is not in the football list can be counted.');
+        }
+        $this->update($round, ['accepted' => $accept]);
+
+        $suggestion = ['user_id' => $round->play->user_id, 'round_id' => $round->round_id, 'word' => $word];
+        if ($accept) {
+            WordSuggestion::query()->firstOrCreate($suggestion, ['status' => SuggestionStatus::Pending]);
+        } else {
+            WordSuggestion::query()->where($suggestion)->where('status', SuggestionStatus::Pending)->delete();
+        }
+    }
+
+    /** The clock ran out (plus the grace period) without a submit: the round ends with no word. */
+    public function tick(PlayRound $round): bool
+    {
+        $grace = config('game.longest_word.grace_seconds') * 1000;
+        if ($round->state['phase'] === 'play' && now()->getTimestampMs() > $round->state['play_ends_at'] + $grace) {
+            $this->update($round, ['phase' => 'done', 'word' => '']);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public function view(PlayRound $round): array
+    {
+        $state = $round->state;
+        $word = $state['word'];
+        $hasWord = is_string($word) && $word !== '';
+        $done = $state['phase'] === 'done';
+
+        return [
+            'phase' => $state['phase'],
+            'bag' => $state['phase'] === 'pick' ? null : $this->letters($round),
+            'stopped_at' => $state['stopped_at'],
+            'play_ends_at' => $state['play_ends_at'],
+            'word' => $word,
+            'accepted' => (bool) $state['accepted'],
+            'in_dictionary' => $hasWord ? $this->dictionary->has($word) : null,
+            'letters_ok' => $hasWord ? $this->dictionary->canMake($word, $this->letters($round)) : null,
+            'computer_word' => $done ? (string) $round->round->secret['best_word'] : null,
+        ];
+    }
+
+    public function score(PlayRound $round): int
+    {
+        $state = $round->state;
+        $word = $state['word'];
+        if ($state['phase'] !== 'done' || ! is_string($word) || $word === '') {
+            return 0;
+        }
+        $counts = $this->dictionary->has($word) || $state['accepted'];
+
+        return $counts && $this->dictionary->canMake($word, $this->letters($round)) ? $this->points('letter') * mb_strlen($word) : 0;
+    }
+
+    public function max(): int
+    {
+        return config('game.longest_word.letters') * $this->points('letter');
+    }
+
+    public function isCompleted(PlayRound $round): bool
+    {
+        return $round->state['phase'] === 'done';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function letters(PlayRound $round): array
+    {
+        return $round->round->payload['letters'];
+    }
+}

@@ -5,7 +5,7 @@ import TitleBand from '../components/TitleBand.vue';
 
 interface Row {
     rank: number;
-    game_id: string;
+    game_id: number;
     name: string;
     score: number;
     max: number;

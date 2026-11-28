@@ -148,6 +148,26 @@ services:
     networks:
       - footy-knowledge
 
+  # Browser tests (src/e2e) against the running app through Traefik: ./e2e.sh
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: [ "e2e" ]
+    # The host user (as the npm service), so test results in src/ stay writable.
+    user: "1000:1000"
+    working_dir: /var/www/html
+    init: true
+    ipc: host
+    environment:
+      E2E_BASE_URL: "https://local-footy-knowledge.com"
+      HOME: /tmp
+    extra_hosts:
+      - "local-footy-knowledge.com:host-gateway"
+    volumes:
+      - *html-volume
+    entrypoint: [ 'npx', 'playwright', 'test' ]
+    networks:
+      - footy-knowledge
+
 volumes:
   footy-knowledge-db:
     name: footy-knowledge-db

@@ -6,7 +6,7 @@ import { GAMES } from '../stores/game';
 import type { RoundKey } from '../types';
 
 interface Item {
-    id: string;
+    id: number;
     score: number;
     max: number;
     finished_at: string | null;

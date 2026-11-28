@@ -89,7 +89,7 @@ export interface Rounds {
 export type RoundKey = keyof Rounds;
 
 export interface Game {
-    id: string;
+    id: number;
     status: 'in_progress' | 'finished';
     total: number;
     max: number;

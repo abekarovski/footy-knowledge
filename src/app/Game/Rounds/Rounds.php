@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Game\Rounds;
+
+use App\Enums\Game;
+use LogicException;
+
+/**
+ * The five round handlers, in the order a game plays them.
+ */
+final class Rounds
+{
+    /** @var list<class-string<Round>> */
+    private const array ORDER = [
+        LongestWordRound::class,
+        ConnectionsRound::class,
+        QuickfireRound::class,
+        StepsRound::class,
+        AssociationsRound::class,
+    ];
+
+    /**
+     * @return list<Round>
+     */
+    public static function all(): array
+    {
+        return array_map(fn (string $class) => app($class), self::ORDER);
+    }
+
+    public static function for(Game $game): Round
+    {
+        foreach (self::all() as $handler) {
+            if ($handler->game() === $game) {
+                return $handler;
+            }
+        }
+
+        throw new LogicException("No round handler for {$game->value}.");
+    }
+
+    public static function maxTotal(): int
+    {
+        return array_sum(array_map(fn (Round $r) => $r->max(), self::all()));
+    }
+}
