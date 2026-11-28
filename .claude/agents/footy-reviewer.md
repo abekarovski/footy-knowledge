@@ -26,8 +26,8 @@ calling skill posts them.
 - Correctness bugs against the issue and its plan.
 - The answer rule: no new field, endpoint or resource lets `Puzzle::$solution`, `Round::$secret`
   or any unrevealed answer reach the browser, and a test proves it.
-- Differences from `docs/reference/artifact.html` (rules, texts, scoring, CSS) that CLAUDE.md
-  doesn't list as a decision.
+- Differences from `docs/reference/artifact.html` (rules, texts, scoring; not look and CSS, which
+  follow the issue) that CLAUDE.md doesn't list as a decision.
 - Catalogue writes outside `App\Catalogue\EntityWriter`; hand-written `puzzle_entities`.
 - Security: authorisation (policies), validation (form requests), mass assignment, SQL built
   from input.

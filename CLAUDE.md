@@ -5,8 +5,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 
 ## Rules
 
-- `docs/reference/artifact.html` (the original single-file quiz) is the source of truth for rules, texts, scoring and
-  CSS. A difference from it is a bug unless written down as a decision here.
+- `docs/reference/artifact.html` (the original single-file quiz) is the source of truth for rules, texts and scoring,
+  not for look and CSS (those follow the issue that changes them). A difference from it in rules, texts or scoring is a
+  bug unless written down as a decision here.
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
@@ -64,3 +65,39 @@ docker compose run --rm artisan db:seed --force                             # pr
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.
 - The name in the score bar is the account name, not an input.
+
+## Frontend spikes (#13)
+
+Measured on the issue branch with motion-v 2.13.0, Vite 8.4.0 (rolldown 1.3.4), gzip -9 in the `npm` container. Test
+import: `<LazyMotion :features="domAnimation"><m.div :animate="{ opacity: 1 }" /></LazyMotion>` in the lazy
+`pages/Leaderboard.vue`, removed again.
+
+- motion-v weight:
+  - Without motion-v: entry `app-Cmh85zWH.js` 60 420 B, `Leaderboard-CQlZbjLf.js` 911 B.
+  - Today's `vite.config.ts` (no chunk groups): motion-v is inlined into the lazy page, `Leaderboard-U-yBwGQN.js`
+    32 150 B (+31 239 B). Entry `app-Bbcb1gzd.js` 60 482 B; motion-v is not in the entry closure.
+  - The planned group as is,
+    `{ name: 'motion', test: /node_modules[\\/](motion-v|framer-motion|motion-dom|motion-utils|hey-listen)[\\/]/ }`:
+    `motion-C2ZNGgnW.js` 54 270 B and it is in the entry closure (entry `app-Bzh6L-Zi.js` 38 062 B imports
+    it; closure 92 332 B). `includeDependenciesRecursively` defaults to `true` (rolldown typings), so the group also
+    takes `@vue/runtime-core`, `@vue/reactivity` and `@vue/shared` (seen in the sourcemaps).
+  - The same group with `codeSplitting.includeDependenciesRecursively: false`: `motion-YSzUHvRl.js` 31 307 B
+    (motion-v, framer-motion, motion-dom, motion-utils, hey-listen only), not in the entry closure; entry
+    `app-Cs51EC8o.js` 60 502 B. The rolldown typings recommend `preserveEntrySignatures: false | 'allow-extension'`
+    and `output.strictExecutionOrder: true` with it. Only the build was checked, not the page running.
+  - `:features="() => import('motion-v').then((x) => x.domAnimation)"` (with that config) gives no separate features
+    chunk: `motion-Cz0MTgYB.js` 31 320 B. `domAnimation` comes from the same `motion-v` module.
+  - `@vueuse/core` was in no chunk of these builds. Vite's own build report shows other gzip numbers than gzip -9
+    (baseline entry: 61.32 kB in the report, 60 420 B with gzip -9).
+- View transitions:
+  - vue-router 5.5.3: `RouterLink` and `useLink` take `viewTransition?: boolean` (`dist/index-IHOZ_27k.d.ts:1960`,
+    `:2052`). Only the link's `navigate(e)` uses it (`dist/RouterLink-TyasWdjU.js:356-360`): it calls `router.push`
+    (or `replace`) and, when `"startViewTransition" in document`, `document.startViewTransition(() => p)` with the
+    push promise. That covers link clicks and `navigate` from `<RouterLink custom v-slot>`. `router.push` itself
+    has no view transition (`dist/vue-router.js`: no `startViewTransition`) and the link does not check reduced
+    motion. Programmatic `router.push` and round changes need the `fx/viewTransition.ts` wrapper.
+  - Playwright 1.65.1 Chromium 159.0.8154.6 (`chromium` and `mobile` projects): `typeof document.startViewTransition`
+    is `'function'`; a transition ran its update and `finished` resolved. With `reducedMotion: 'reduce'` the API is
+    still there, so the wrapper checks reduced motion itself.
+- Real devices: open: owner to check the dock above the keyboard and the frame rate on a real iPhone and a real
+  Android phone.

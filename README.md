@@ -11,7 +11,7 @@ games, leaderboard, my games) work. Duels, the daily set and the leaderboard_ent
 stays reachable from a development machine.
 
 The original single-file version is kept in `docs/reference/artifact.html`; it is the reference for rules, texts and
-look.
+scoring, not for look.
 
 ## Setup
 

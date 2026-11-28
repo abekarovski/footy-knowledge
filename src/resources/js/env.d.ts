@@ -5,3 +5,16 @@ declare module '*.vue' {
     const component: DefineComponent<object, object, unknown>;
     export default component;
 }
+
+// canvas-confetti ships no types; only the options the app uses are typed.
+declare module 'canvas-confetti' {
+    interface Options {
+        particleCount?: number;
+        spread?: number;
+        origin?: { x?: number; y?: number };
+        colors?: string[];
+        disableForReducedMotion?: boolean;
+    }
+    function confetti(options?: Options): Promise<void> | null;
+    export default confetti;
+}
