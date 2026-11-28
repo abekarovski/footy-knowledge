@@ -19,11 +19,11 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * @return HasMany<Game, $this>
+     * @return HasMany<Play, $this>
      */
-    public function games(): HasMany
+    public function plays(): HasMany
     {
-        return $this->hasMany(Game::class);
+        return $this->hasMany(Play::class);
     }
 
     /**

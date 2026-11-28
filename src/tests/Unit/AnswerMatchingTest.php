@@ -1,7 +1,7 @@
 <?php
 
-use App\Game\Support\AnswerMatcher;
-use App\Game\Support\AnswerNormalizer;
+use App\Support\AnswerMatcher;
+use App\Support\TextNormalizer;
 
 // Expected values were produced by running the original quiz's JavaScript (norm, lev, near, isName, hasKeys)
 // in Node on the same inputs: tests/Fixtures/matching.json.
@@ -20,7 +20,7 @@ function answerMatcher(): AnswerMatcher
 }
 
 it('normalizes like the original', function (string $input, string $expected) {
-    expect((new AnswerNormalizer)->normalize($input))->toBe($expected);
+    expect(TextNormalizer::norm($input))->toBe($expected);
 })->with(fn () => matchingFixture('norm'));
 
 it('computes the Levenshtein distance like the original', function (string $a, string $b, int $expected) {
@@ -32,13 +32,12 @@ it('allows typos by length like the original', function (string $guess, string $
 })->with(fn () => matchingFixture('near'));
 
 it('matches names like the original', function (string $raw, array $aliases, bool $expected) {
-    $guess = (new AnswerNormalizer)->normalize($raw);
+    $guess = TextNormalizer::norm($raw);
     expect(answerMatcher()->isName($guess, $aliases))->toBe($expected);
 })->with(fn () => matchingFixture('isName'));
 
 it('matches key groups like the original', function (string $raw, array $keys, bool $expected, string $connection, bool $exact) {
-    $normalizer = new AnswerNormalizer;
-    $guess = $normalizer->normalize($raw);
+    $guess = TextNormalizer::norm($raw);
     expect(answerMatcher()->hasKeys($guess, $keys))->toBe($expected)
-        ->and($guess === $normalizer->normalize($connection))->toBe($exact);
+        ->and($guess === TextNormalizer::norm($connection))->toBe($exact);
 })->with(fn () => matchingFixture('hasKeys'));

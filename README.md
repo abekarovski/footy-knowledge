@@ -1,8 +1,12 @@
 # Footy Knowledge
 
-A single-player football quiz in five games (Longest Word, Connections, Quickfire, Step by Step, Associations) with a
-running score out of 194, accounts, saved games and a leaderboard. Laravel 13 API with a Vue 3 single-page app, MySQL
-9.5, all in Docker behind the shared Traefik at https://local-footy-knowledge.com.
+A football quiz in five games (Longest Word, Connections, Quickfire, Step by Step, Associations): solo with accounts
+and leaderboards, plus 1v1 duels. Laravel 13 API with a Vue 3 single-page app, MySQL 9.5, all in Docker behind the
+shared Traefik at https://local-footy-knowledge.com.
+
+Status: accounts (register, log in) and the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards) are
+in place. The game API (serving rounds, checking answers, scoring) is not built yet, so the Vue game, leaderboard and
+history pages get 404s from the API until it is.
 
 `footy-knowledge.com` is the public domain. Locally the app runs on `local-footy-knowledge.com`, so the public site
 stays reachable from a development machine.
@@ -29,7 +33,7 @@ run again: env files, keys and data are never overwritten. A local run:
    connects Traefik to it,
 6. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
 7. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
-   seeds the game content when the `words` table is empty,
+   seeds the prototype content (idempotent),
 8. starts the stack and checks `http://localhost:$NGINX_HTTP_PORT/up` and `https://local-footy-knowledge.com/up`.
 
 Traefik serves its default certificate, so the browser shows a certificate warning for local-footy-knowledge.com: accept it
@@ -67,16 +71,40 @@ Vue 3 + TypeScript + vue-router + pinia + axios in `src/resources/js`, built by 
 committed). After a change run `npm-footy run build`, or keep `npm-footy run build -- --watch` running.
 `npm-footy run typecheck` runs `vue-tsc`.
 
-## Game content
+## Data layer
 
-The words, Connections sets, quiz questions, Step by Step and Associations puzzles are JSON files in
-`src/database/seeders/data/`. `artisan-footy db:seed --force` loads them; it is idempotent (rows are matched on the
-word, title, question, answer or connection and updated in place). Every new game picks one set or puzzle per game at
-random.
+Three layers of tables (migrations in `src/database/migrations/`):
 
-## How a game works
+- **Catalogue**: `entities` (person, club, nation, stadium, competition) with one child table per kind (`people`,
+  `clubs`, `nations`, `stadiums`, `competitions`). A child row can only point at an entity of its kind: its `kind`
+  column is a stored generated constant inside a composite foreign key to `entities (id, kind)`. `entity_aliases`
+  holds every accepted spelling of an entity (one alias of type `name` per entity), shared by all games. Facts:
+  `spells`, `club_stadiums`, `honours`. Nothing in the catalogue cascades on delete.
+- **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
+  `content` (what a player sees) and `solution` (never serialised); `puzzle_entities` is derived from the solution on
+  every save. `lexicon_words` is the Longest Word word list; `word_suggestions` are player-suggested words for review.
+- **Play**: `round_sets` (solo, duel, daily) with `rounds` and `round_puzzles`; `plays`, `play_rounds`, `guesses`;
+  `duels`; `leaderboard_entries`.
 
-The server holds all answers and checks every move; the browser only ever gets what the player may see. Each move is a
-`POST /api/games/{game}/<round>/<action>` that returns the whole game, which the app shows as is. Rules and scores are
-in `src/app/Game/Rounds/*Round.php`, scoring constants in `src/config/game.php`, answer matching (typos, Cyrillic,
-accents) in `src/app/Game/Support/`.
+Rules enforced in code:
+
+- `App\Catalogue\EntityWriter` is the only way to write entities: the entity, its child row and its name alias go in
+  one transaction.
+- `App\Puzzles\*Schema` validate `content` and `solution` per game on every save (`ValidationException`).
+- A puzzle used by a round is frozen: changing its `content` or `solution` throws `PuzzleLockedException`; save the
+  edit as a new puzzle with `supersedes_id` and retire the old one.
+- `App\Support\TextNormalizer::norm()` is the prototype's `norm()`; `lexiconWord()` gives the 2 to 12 letter A-Z
+  form Longest Word uses.
+
+## Content
+
+`src/database/seeders/data/prototype.json` is the prototype's `DATA` object verbatim, extracted by evaluating it from
+`docs/reference/artifact.html`:
+
+```bash
+docker compose run --rm -T --no-deps --entrypoint node npm -e "$(cat docs/reference/extract-data.cjs)" \
+    < docs/reference/artifact.html > src/database/seeders/data/prototype.json
+```
+
+`PrototypeContentSeeder` (run by `db:seed`) imports it: 49 entities with 70 aliases,
+16 published puzzles and 101 Longest Word words. It is idempotent: a second run changes no row.

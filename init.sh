@@ -6,8 +6,8 @@
 # and only when the line is missing.
 #
 # local:   env files, log directories, /etc/hosts, shell aliases, shared Traefik, network (Traefik attached), ports,
-#          build, composer install, npm ci + build, app keys (only when empty), migrations, seeding (only on an
-#          empty words table), up, health checks.
+#          build, composer install, npm ci + build, app keys (only when empty), migrations, seeding (idempotent), up,
+#          health checks.
 # testing: env files + images for running the test suite on its own network.
 # Safe to run any number of times: existing env files, keys, data and volumes are never touched.
 
@@ -253,16 +253,8 @@ bootstrap_app() {
 
     artisan migrate --force
 
-    # Seed only while the content tables are empty, so a re-run never duplicates or resets anything.
-    local words
-    words="$(artisan tinker --execute="echo \\Illuminate\\Support\\Facades\\DB::table('words')->count();" 2>/dev/null | tr -d '[:space:]')"
-    if [ "$words" = 0 ]; then
-        artisan db:seed --force
-    elif [[ "$words" =~ ^[0-9]+$ ]]; then
-        echo "database already seeded ($words words)"
-    else
-        die "could not count the words table (got '$words'); check: docker compose run --rm artisan migrate:status"
-    fi
+    # The seeders are idempotent: a re-run changes nothing (tests/Feature/DataLayer/PrototypeContentSeederTest.php).
+    artisan db:seed --force
 }
 
 http_code() { curl -s -o /dev/null -w '%{http_code}' "$@" 2>/dev/null || true; }

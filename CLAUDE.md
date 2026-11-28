@@ -7,8 +7,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 
 - `docs/reference/artifact.html` (the original single-file quiz) is the source of truth for rules, texts, scoring and
   CSS. A difference from it is a bug unless written down as a decision here.
-- Answers never reach the browser before they are revealed. Every round `view()` returns only what the player may see;
-  the feature tests assert it. Keep it that way for every new field.
+- Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
+  serialisation (tested). Keep it that way for every new field and endpoint.
+- Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
+- Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
@@ -21,24 +23,29 @@ docker compose run --rm --no-deps --entrypoint ./vendor/bin/pint artisan    # Pi
 docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G   # Larastan level 6
 docker compose run --rm npm run build                                       # Vite build into src/public/build
 docker compose run --rm npm run typecheck                                   # vue-tsc
-docker compose run --rm artisan db:seed --force                             # game content (idempotent)
+docker compose run --rm artisan db:seed --force                             # prototype content (idempotent)
 ```
 
 ## Layout
 
-- `src/app/Game/Rounds/{LongestWord,Connections,Quickfire,Steps,Associations}Round.php`: one class per game:
-  `start()` picks content and the empty state, action methods change `state` and throw `RoundActionException`
-  (409 conflict, 422 invalid), `view()`, `score()`, `max()`, `isCompleted()`, `tick()` (Longest Word's clock).
-- `src/app/Game/GameService.php`: start (finishes the game in progress), refresh (lazy clock expiry), act (lock, tick,
-  action, score sync, auto-finish when all five rounds are completed), finish.
-- `src/app/Game/Support/`: `AnswerNormalizer` (norm), `AnswerMatcher` (lev, near, isName, hasKeys), `Dictionary`.
-  Their expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/config/game.php`: the scoring constants.
-- `src/app/Http/Controllers/Api/`: thin controllers; FormRequests in `src/app/Http/Requests/`.
-- `src/resources/js`: `api.ts`, `router.ts`, `stores/` (auth, game, confirm), `pages/`, `components/`,
-  `components/games/`. `resources/css/app.css` is the original CSS plus the app-only part at its end.
+- `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
+- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
+  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`), play
+  (`RoundSet`, `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
+- `src/app/Catalogue/EntityWriter.php`: `create()` and `findOrCreate()` (merges aliases).
+- `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
+- `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
+  expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
+- `src/database/seeders/`: `PrototypeContentSeeder` (from `data/prototype.json`), `PlaytestUserSeeder` (a local test
+  account for browser checks; not run by `db:seed`).
+- `src/resources/js`: the Vue app from the first version (`api.ts`, `router.ts`, `stores/`, `pages/`,
+  `components/games/`); its game calls wait for the game API. `resources/css/app.css` is the original CSS plus the
+  app-only part at its end.
 
 ## Decisions that differ from the original
+
+The game decisions below came from the first version of the game API and carry over when it is rebuilt.
+
 
 - Content lives in MySQL and every game picks one set or puzzle per game at random (the original always used the
   first); Quickfire asks its 10 questions in random order.

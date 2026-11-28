@@ -56,11 +56,7 @@ it('answers 401 to guests', function (string $method, string $uri) {
     $this->json($method, $uri)->assertUnauthorized();
 })->with([
     ['GET', '/api/auth/me'],
-    ['POST', '/api/games'],
-    ['GET', '/api/games/current'],
-    ['GET', '/api/leaderboard'],
-    ['GET', '/api/me/games'],
-    ['POST', '/api/games/9d0f1e7a-1111-4a2b-8c3d-000000000000/steps/next'],
+    ['POST', '/api/auth/logout'],
 ]);
 
 it('serves the SPA shell on any path but not on the API', function () {
