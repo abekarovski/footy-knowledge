@@ -1,7 +1,7 @@
 # Footy Knowledge
 
 Single-player football quiz: Laravel 13 (PHP 8.5) API + Vue 3 SPA (inside Laravel, `src/resources/js`), MySQL 9.5,
-Docker, served by the shared Traefik at https://footy-knowledge.com. Setup and aliases: `README.md`.
+Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup and aliases: `README.md`.
 
 ## Rules
 

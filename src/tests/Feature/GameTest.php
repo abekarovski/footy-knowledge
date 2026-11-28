@@ -75,8 +75,11 @@ it('finishes on its own when all five rounds are done', function () {
 
 it('never sends an answer of an unrevealed round', function () {
     $game = startGame();
-    $json = json_encode($game, JSON_UNESCAPED_UNICODE);
     $rounds = $game['rounds'];
+    // An answer can also be visible text of another round (Antoine Griezmann is an Associations column and a
+    // Connections item), so each round's answers are checked against that round and the game fields outside rounds.
+    $outside = array_diff_key($game, ['rounds' => true]);
+    $json = json_encode([$outside, $rounds['steps']], JSON_UNESCAPED_UNICODE);
 
     $steps = roundOf($game['id'], RoundType::Steps);
     $puzzle = App\Models\StepPuzzle::find($steps->content['puzzle_id']);
@@ -85,6 +88,7 @@ it('never sends an answer of an unrevealed round', function () {
         expect($json)->not->toContain('"'.$alias.'"');
     }
 
+    $json = json_encode([$outside, $rounds['associations']], JSON_UNESCAPED_UNICODE);
     $assoc = App\Models\AssociationPuzzle::with('columns')->find(roundOf($game['id'], RoundType::Associations)->content['puzzle_id']);
     expect($json)->not->toContain($assoc->connection);
     foreach ($assoc->columns as $column) {
@@ -103,7 +107,7 @@ it('never sends an answer of an unrevealed round', function () {
 
     expect($rounds['quickfire']['view'])->not->toHaveKey('correct')
         ->and($rounds['quickfire']['view']['answers'])->toBe([])
-        ->and($json)->not->toContain('correct_option');
+        ->and(json_encode($game))->not->toContain('correct_option');
 
     expect($rounds['connections']['view']['solution'])->toBeNull();
     foreach ($rounds['connections']['view']['right'] as $right) {

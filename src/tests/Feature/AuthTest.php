@@ -3,8 +3,8 @@
 use App\Models\User;
 
 beforeEach(function () {
-    // Sanctum treats requests from footy-knowledge.com as the SPA (session + CSRF).
-    $this->withHeader('Referer', 'https://footy-knowledge.com');
+    // Sanctum treats requests from local-footy-knowledge.com as the SPA (session + CSRF).
+    $this->withHeader('Referer', 'https://local-footy-knowledge.com');
 });
 
 it('registers and logs the player in', function () {

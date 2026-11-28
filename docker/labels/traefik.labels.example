@@ -1,5 +1,5 @@
 traefik.enable=true
-traefik.http.routers.footy-knowledge.rule=Host(`footy-knowledge.com`)
+traefik.http.routers.footy-knowledge.rule=Host(`local-footy-knowledge.com`)
 traefik.http.routers.footy-knowledge.entrypoints=websecure
 traefik.http.routers.footy-knowledge.tls=true
 traefik.docker.network=footy-knowledge

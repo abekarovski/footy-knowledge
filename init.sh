@@ -2,7 +2,7 @@
 #
 # One command to a working checkout:  bash init.sh [local|testing]   (default: local)
 #
-# Run it as your normal user, never with sudo: it calls sudo itself, only to add footy-knowledge.com to /etc/hosts
+# Run it as your normal user, never with sudo: it calls sudo itself, only to add local-footy-knowledge.com to /etc/hosts
 # and only when the line is missing.
 #
 # local:   env files, log directories, /etc/hosts, shell aliases, shared Traefik, network (Traefik attached), ports,
@@ -15,7 +15,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MARKER="footy-knowledge"
-DOMAIN="footy-knowledge.com"
+DOMAIN="local-footy-knowledge.com"
+# Overridable only to test install_hosts against a scratch file.
+HOSTS_FILE="${HOSTS_FILE:-/etc/hosts}"
 TRAEFIK_DIR="${TRAEFIK_DIR:-$HOME/Projects/traefik}"
 
 LOG_ROOT="$SCRIPT_DIR/../logs/footy-knowledge"
@@ -105,18 +107,29 @@ ensure_directories() {
 }
 
 install_hosts() {
-    if grep -Eq "^[[:space:]]*127\.0\.0\.1[[:space:]]+([^#]*[[:space:]])?${DOMAIN//./\\.}([[:space:]]|$)" /etc/hosts; then
-        echo "/etc/hosts already has $DOMAIN"
+    local want="127.0.0.1 $DOMAIN" stale
+    # A block this script wrote for an older domain (e.g. footy-knowledge.com, the public domain, before the local one
+    # got its own name) is rewritten in place, so the old name stops pointing at this machine.
+    stale="$(awk -v m="# $MARKER" -v want="$want" 'prev == m && $0 != want { print; exit } { prev = $0 }' "$HOSTS_FILE")"
+    if [ -n "$stale" ]; then
+        echo "sudo is needed to replace '$stale' with '$want' in $HOSTS_FILE"
+        as_root sed -i "/^# ${MARKER}\$/{n;s/^.*\$/${want}/}" "$HOSTS_FILE" \
+            || die "could not write $HOSTS_FILE. Replace '$stale' with '$want' yourself."
+        echo "replaced in $HOSTS_FILE: '$stale' -> '$want'"
         return
     fi
-    if grep -Eq "^[[:space:]]*[0-9a-fA-F:.]+[[:space:]]+([^#]*[[:space:]])?${DOMAIN//./\\.}([[:space:]]|$)" /etc/hosts; then
-        warn "$DOMAIN is already in /etc/hosts with another address; leaving it (127.0.0.1 is what this project expects)."
+    if grep -Eq "^[[:space:]]*127\.0\.0\.1[[:space:]]+([^#]*[[:space:]])?${DOMAIN//./\\.}([[:space:]]|$)" "$HOSTS_FILE"; then
+        echo "$HOSTS_FILE already has $DOMAIN"
         return
     fi
-    echo "sudo is needed to add $DOMAIN to /etc/hosts"
-    printf '\n# %s\n127.0.0.1 %s\n' "$MARKER" "$DOMAIN" | as_root tee -a /etc/hosts >/dev/null \
-        || die "could not write /etc/hosts. Add this line yourself: 127.0.0.1 $DOMAIN"
-    echo "added to /etc/hosts: 127.0.0.1 $DOMAIN"
+    if grep -Eq "^[[:space:]]*[0-9a-fA-F:.]+[[:space:]]+([^#]*[[:space:]])?${DOMAIN//./\\.}([[:space:]]|$)" "$HOSTS_FILE"; then
+        warn "$DOMAIN is already in $HOSTS_FILE with another address; leaving it (127.0.0.1 is what this project expects)."
+        return
+    fi
+    echo "sudo is needed to add $DOMAIN to $HOSTS_FILE"
+    printf '\n# %s\n%s\n' "$MARKER" "$want" | as_root tee -a "$HOSTS_FILE" >/dev/null \
+        || die "could not write $HOSTS_FILE. Add this line yourself: $want"
+    echo "added to $HOSTS_FILE: $want"
 }
 
 # ~/.bash_aliases gets one managed block that sources this repo's .bash_aliases (rewritten each run).
@@ -322,7 +335,7 @@ docker compose up -d
 log "Health check"
 WEB_PORT="$(dotenv_value NGINX_HTTP_PORT .env)"
 wait_for_site "http://localhost:$WEB_PORT/up"
-# -k: Traefik serves its default certificate, which does not cover footy-knowledge.com.
+# -k: Traefik serves its default certificate, which does not cover local-footy-knowledge.com.
 traefik_code="$(http_code -k "https://$DOMAIN/up")"
 if [ "$traefik_code" = 200 ]; then
     via_traefik="ok"
