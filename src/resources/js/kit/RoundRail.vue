@@ -103,11 +103,13 @@ function onKeydown(event: KeyboardEvent, index: number): void {
                 <component :is="r.glyph" v-if="r.glyph" :size="layout === 'list' ? 24 : 20" />
                 <Icon v-else name="Trophy" :size="layout === 'list' ? 24 : 20" />
             </span>
-            <span class="kit-rail-title t-display" :class="{ 'sr-only': layout === 'rail' }">{{ r.title }}</span>
-            <span class="kit-rail-pip" data-testid="pip" aria-hidden="true"
-                ><span v-if="r.done" class="kit-rail-score t-number" data-testid="pip-score" aria-hidden="true">{{
-                    r.score
-                }}</span></span
+            <span class="kit-rail-title t-display" :class="{ 'sr-only': layout === 'rail' }" data-testid="round-name">{{ r.title }}</span>
+            <span class="kit-rail-pip-slot" aria-hidden="true"
+                ><span class="kit-rail-pip" data-testid="pip" aria-hidden="true"
+                    ><span v-if="r.done" class="kit-rail-score t-number" data-testid="pip-score" aria-hidden="true">{{
+                        r.score
+                    }}</span></span
+                ></span
             >
             <span v-if="layout === 'list'" class="kit-rail-max t-number" aria-hidden="true">/ {{ r.max }}</span>
             <span v-if="r.done" :id="`${uid}-desc-${r.key}`" class="sr-only" aria-hidden="true"
@@ -122,7 +124,6 @@ function onKeydown(event: KeyboardEvent, index: number): void {
     .kit-rail {
         display: flex;
         gap: 4px;
-        min-width: 0;
     }
 
     .kit-rail--list {
@@ -135,16 +136,13 @@ function onKeydown(event: KeyboardEvent, index: number): void {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
         min-width: 44px;
         min-height: 48px;
         margin: 0;
-        padding: 4px 6px;
         border: 1px solid transparent;
         border-radius: var(--r-chip);
         background: transparent;
         color: var(--c-mute);
-        font: inherit;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
     }
@@ -156,9 +154,11 @@ function onKeydown(event: KeyboardEvent, index: number): void {
         padding: 4px 2px 6px;
     }
 
+    /* The gaps and the name's size leave room for the longest name next to a three-digit pip and "/ 194" in the
+       264 px round list column. */
     .kit-rail--list .kit-rail-tab {
         justify-content: flex-start;
-        gap: 12px;
+        gap: 8px;
         padding: 8px 12px;
         border-color: var(--c-line);
         background: var(--c-night-2);
@@ -178,11 +178,26 @@ function onKeydown(event: KeyboardEvent, index: number): void {
 
     .kit-rail-title {
         flex: 1 1 auto;
-        min-width: 0;
         overflow: hidden;
-        font-size: var(--fs-20);
+        font-size: var(--fs-16);
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* The pip's slot is as tall as a done pip from the start, so the tab (and the HUD) keeps its height when a round
+       ends and the pip fills in. */
+    .kit-rail-pip-slot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        min-width: 26px;
+        height: 22px;
+    }
+
+    .kit-rail--list .kit-rail-pip-slot {
+        min-width: 36px;
+        height: 28px;
     }
 
     /* The pip: a ring in the kit colour; filled, with the score, once the round is done. */
@@ -195,7 +210,6 @@ function onKeydown(event: KeyboardEvent, index: number): void {
         height: 14px;
         border: 2px solid var(--rail-kit);
         border-radius: 999px;
-        background: transparent;
     }
 
     .kit-rail-tab[data-done='true'] .kit-rail-pip {

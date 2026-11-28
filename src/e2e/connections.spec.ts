@@ -1,0 +1,312 @@
+import type { Locator, Page } from '@playwright/test';
+import { DATA, expect, kickOff, register, status, tab, test, type Prototype } from './support';
+
+// The Connections board of issue #13 (stage 4): two columns of ten, a right pick draws a line in the pair's colour
+// (a transform-scaled mask), a wrong pick shakes and is refused with the existing text, missed lines are dashed at
+// the end, a tapped tile is aria-busy while the server checks it, and the status and the result live in the dock
+// (the stage holds nothing but the board). The rules and texts are the original's (game.spec.ts covers the flow).
+// The motion-on checks run in `test.describe` blocks with reducedMotion 'no-preference' (chromium and mobile).
+
+/** The pair colours of the board (LINK), by the left item's id modulo ten. */
+const LINK = ['#ffd21f', '#ff7a7f', '#6aaeff', '#c792ff', '#ff9f43', '#4dd8e8', '#ff6bd6', '#b8f15a', '#ffffff', '#f5b58c'];
+
+function rgb(hex: string): string {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
+type Set_ = Prototype['spojnice'][number];
+
+async function openConnections(page: Page): Promise<Set_> {
+    await register(page);
+    await kickOff(page);
+    await tab(page, 'Connections');
+    const title = page.getByTestId('connections-title');
+    await expect(title).toBeVisible();
+    const text = (await title.textContent())?.trim();
+    const set = DATA.spojnice.find((s) => s.title === text);
+    expect(set, `Connections set "${text}"`).toBeTruthy();
+    return set!;
+}
+
+function item(page: Page, side: 'left' | 'right', text: string): Locator {
+    return page.getByTestId(`connections-${side}`).getByRole('button').filter({ has: page.getByText(text, { exact: true }) });
+}
+
+/** Links one pair; returns the id of the left item (its `data-li`). */
+async function link(page: Page, left: string, right: string): Promise<number> {
+    const tile = item(page, 'left', left);
+    const id = Number(await tile.getAttribute('data-li'));
+    await tile.click();
+    await item(page, 'right', right).click();
+    return id;
+}
+
+/** What the page's animations did, recorded from before the first script runs (animationstart bubbles in capture). */
+type Anim = { name: string; keys: string[] };
+
+async function recordAnimations(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const w = window as unknown as { __anims: Anim[] };
+        w.__anims = [];
+        document.addEventListener(
+            'animationstart',
+            (e) => {
+                const target = e.target as Element;
+                const anim = target.getAnimations().find((a) => (a as CSSAnimation).animationName === e.animationName);
+                const keys = new Set<string>();
+                for (const frame of (anim?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? []) {
+                    for (const key of Object.keys(frame)) keys.add(key);
+                }
+                w.__anims.push({ name: e.animationName, keys: [...keys] });
+            },
+            true,
+        );
+    });
+}
+
+function animations(page: Page): Promise<Anim[]> {
+    return page.evaluate(() => (window as unknown as { __anims: Anim[] }).__anims);
+}
+
+const ALLOWED_KEYS = ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'];
+
+test.describe('the board', () => {
+    test('shows two columns of ten and keeps the pressed semantics of the left items', async ({ page }) => {
+        const set = await openConnections(page);
+        const left = page.getByTestId('connections-left');
+        const right = page.getByTestId('connections-right');
+        await expect(left.getByRole('button')).toHaveCount(10);
+        await expect(right.getByRole('button')).toHaveCount(10);
+        await expect(page.getByTestId('board').getByTestId('connections-title')).toHaveText(set.title);
+
+        const first = item(page, 'left', set.pairs[0][0]);
+        await expect(first).toHaveAttribute('aria-pressed', 'false');
+        await first.click();
+        await expect(first).toHaveAttribute('aria-pressed', 'true');
+        await first.click();
+        await expect(first).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('a right pick draws a line in the pair colour and links both items', async ({ page }) => {
+        const set = await openConnections(page);
+        const [left, right] = set.pairs[0];
+        const id = await link(page, left, right);
+
+        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(1);
+        const line = page.getByTestId('connections-line');
+        await expect(line).toHaveCount(1);
+        await expect(line).toHaveAttribute('data-kind', 'linked');
+        await expect(line).toHaveAttribute('data-left', String(id));
+        const style = await line.evaluate((el) => {
+            const s = getComputedStyle(el);
+            return { stroke: s.stroke, dash: s.strokeDasharray };
+        });
+        expect(style.stroke).toBe(rgb(LINK[id % LINK.length]));
+        expect(style.dash).toBe('none');
+        await expect(page.getByTestId('dock')).toContainText('Right!');
+    });
+
+    test('a wrong pick is refused with the existing text and marks the item missed', async ({ page }) => {
+        const set = await openConnections(page);
+        const [left] = set.pairs[0];
+        const [, wrongRight] = set.pairs[1];
+        await item(page, 'left', left).click();
+        await item(page, 'right', wrongRight).click();
+
+        await expect(page.getByTestId('dock')).toContainText(`Wrong: ${left} doesn’t go with ${wrongRight}.`);
+        const missed = page.getByTestId('connections-left').getByTestId('connections-missed');
+        await expect(missed).toHaveCount(1);
+        await expect(missed).toHaveAttribute('data-state', 'wrong');
+        await expect(missed).toContainText(left);
+        await expect(page.getByTestId('connections-linked')).toHaveCount(0);
+        await expect(page.getByTestId('connections-line')).toHaveCount(0);
+        // The right item stays open for another pair.
+        await expect(item(page, 'right', wrongRight)).toBeEnabled();
+    });
+
+    test('picking on the right first asks for an item on the left', async ({ page }) => {
+        const set = await openConnections(page);
+        await item(page, 'right', set.pairs[0][1]).click();
+        await expect(page.getByTestId('dock')).toContainText('Pick an item on the left first.');
+    });
+
+    test('finishing draws the missed lines dashed and the result plate in the dock', async ({ page }) => {
+        const set = await openConnections(page);
+        const id = await link(page, set.pairs[0][0], set.pairs[0][1]);
+        await expect(page.getByTestId('connections-linked')).toHaveCount(1);
+
+        await page.getByTestId('dock').getByRole('button', { name: 'Finish' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Finish Connections? Anything not linked counts as missed.');
+        await dialog.getByRole('button', { name: 'Finish' }).click();
+
+        const dock = page.getByTestId('dock');
+        await expect(dock.getByTestId('status-head')).toHaveText('+2 points');
+        await expect(dock).toContainText('1 of 10 linked. Dashed lines show the ones you missed.');
+        await expect(dock.getByRole('button', { name: 'Next: Quickfire' })).toBeVisible();
+
+        const lines = page.getByTestId('connections-line');
+        await expect(lines).toHaveCount(10);
+        await expect(page.getByTestId('connections-line').and(page.locator('[data-kind="missed"]'))).toHaveCount(9);
+        const dashes = await lines.evaluateAll((els) =>
+            els.map((el) => ({ kind: el.getAttribute('data-kind'), left: el.getAttribute('data-left'), dash: getComputedStyle(el).strokeDasharray })),
+        );
+        for (const d of dashes) {
+            if (d.kind === 'missed') expect(d.dash, `missed line of item ${d.left} is dashed`).not.toBe('none');
+            else expect(d.dash, 'the linked line is solid').toBe('none');
+        }
+        await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(9);
+        await expect(page.getByTestId('connections-left').getByRole('button')).toHaveCount(0);
+        await expect(page.getByTestId('connections-right').getByRole('button')).toHaveCount(9);
+        await expect(page.getByTestId('connections-right').getByRole('button').first()).toBeDisabled();
+        expect(id).toBeGreaterThanOrEqual(0);
+    });
+});
+
+test.describe('the dock and the stage', () => {
+    test('the status, the action and the result are in the dock, the stage holds only the board', async ({ page }) => {
+        const set = await openConnections(page);
+        const stage = page.getByTestId('stage');
+        const dock = page.getByTestId('dock');
+
+        await expect(dock.getByTestId('status-head')).toHaveText('10 left to link');
+        await expect(dock).toContainText('Tap any item on the left, then its match on the right.');
+        await expect(dock.getByRole('button', { name: 'Finish' })).toBeVisible();
+        await expect(stage.getByTestId('status-head')).toHaveCount(0);
+        await expect(stage.getByRole('textbox')).toHaveCount(0);
+        await expect(stage.getByRole('button', { name: 'Finish' })).toHaveCount(0);
+        await expect(page.getByTestId('status-head')).toHaveCount(1);
+        // The rule is not above the board.
+        await expect(stage).not.toContainText('Link each item on the left to its match on the right.');
+
+        await item(page, 'left', set.pairs[0][0]).click();
+        await expect(dock).toContainText(`Now pick the match for ${set.pairs[0][0]}.`);
+        await expect(stage.getByTestId('status-head')).toHaveCount(0);
+    });
+
+    test('a full round ends in the dock with the next round button', async ({ page }) => {
+        test.setTimeout(120_000);
+        const set = await openConnections(page);
+        for (const [k, [left, right]] of set.pairs.entries()) {
+            await link(page, left, right);
+            await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
+        }
+        const dock = page.getByTestId('dock');
+        await expect(dock.getByTestId('status-head')).toHaveText('+20 points');
+        await expect(dock).toContainText('10 of 10 linked.');
+        await expect(page.getByTestId('connections-line')).toHaveCount(10);
+        await expect(page.getByTestId('stage').getByTestId('status-head')).toHaveCount(0);
+        await dock.getByRole('button', { name: 'Next: Quickfire' }).click();
+        await expect(page.getByRole('tab', { name: 'Quickfire', exact: true, selected: true })).toBeVisible();
+        await expect(status(page)).toHaveCount(1);
+    });
+});
+
+test.describe('checking state', () => {
+    test('the tapped tile is aria-busy within 100 ms while the match request is delayed', async ({ page }) => {
+        const set = await openConnections(page);
+        await page.route('**/connections/match', async (route) => {
+            await new Promise((done) => setTimeout(done, 1500));
+            await route.continue();
+        });
+        const [left, right] = set.pairs[0];
+        await item(page, 'left', left).click();
+        const target = item(page, 'right', right);
+        await target.click();
+        await expect(target).toHaveAttribute('aria-busy', 'true', { timeout: 100 });
+        // No second pick goes out while the first is with the server.
+        await item(page, 'right', set.pairs[1][1]).click();
+        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(1);
+        await expect(page.getByTestId('connections-linked')).toHaveCount(1);
+        await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(0);
+        await expect(page.getByTestId('connections-line')).toHaveCount(1);
+    });
+});
+
+test.describe('motion on', () => {
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('a right pick draws the line with a transform-only animation', async ({ page }) => {
+        await recordAnimations(page);
+        const set = await openConnections(page);
+        await link(page, set.pairs[0][0], set.pairs[0][1]);
+        await expect(page.getByTestId('connections-line')).toHaveCount(1);
+        await expect.poll(async () => (await animations(page)).some((a) => a.name.startsWith('connections-draw'))).toBe(true);
+        for (const anim of (await animations(page)).filter((a) => a.name.startsWith('connections-draw'))) {
+            expect(anim.keys, 'the line draw animates transform').toContain('transform');
+            expect(anim.keys.filter((k) => !ALLOWED_KEYS.includes(k)), 'only transform and opacity keyframes').toEqual([]);
+        }
+    });
+
+    test('a wrong pick shakes the tile', async ({ page }) => {
+        await recordAnimations(page);
+        const set = await openConnections(page);
+        await link(page, set.pairs[0][0], set.pairs[1][1]);
+        await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(1);
+        await expect.poll(async () => (await animations(page)).some((a) => a.name === 'fx-shake')).toBe(true);
+        await expect(page.getByTestId('dock')).toContainText(`Wrong: ${set.pairs[0][0]} doesn’t go with ${set.pairs[1][1]}.`);
+    });
+
+    test('the missed lines draw in when the round ends', async ({ page }) => {
+        await recordAnimations(page);
+        await openConnections(page);
+        await page.getByTestId('dock').getByRole('button', { name: 'Finish' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+        await expect(page.getByTestId('connections-line')).toHaveCount(10);
+        await expect(page.getByTestId('connections-line').first()).toHaveAttribute('data-kind', 'missed');
+        await expect.poll(async () => (await animations(page)).filter((a) => a.name.startsWith('connections-draw')).length).toBeGreaterThanOrEqual(10);
+        for (const anim of await animations(page)) {
+            expect(anim.keys.filter((k) => !ALLOWED_KEYS.includes(k)), `keyframes of ${anim.name}`).toEqual([]);
+        }
+    });
+
+    test('the next left item clicked during the line draw still registers', async ({ page }) => {
+        const set = await openConnections(page);
+        await link(page, set.pairs[0][0], set.pairs[0][1]);
+        const next = item(page, 'left', set.pairs[1][0]);
+        await next.click();
+        await expect(next).toHaveAttribute('aria-pressed', 'true');
+        await item(page, 'right', set.pairs[1][1]).click();
+        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(2);
+    });
+});
+
+test.describe('360x640', () => {
+    test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+    test('nothing overflows sideways and every item is a full touch target', async ({ page }) => {
+        const set = await openConnections(page);
+        await link(page, set.pairs[0][0], set.pairs[0][1]);
+        await expect(page.getByTestId('connections-line')).toHaveCount(1);
+
+        const metrics = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth, y: document.documentElement.scrollHeight, h: window.innerHeight }));
+        expect(metrics.scroll, 'document scrollWidth').toBeLessThanOrEqual(metrics.inner);
+        expect(metrics.y, 'document scrollHeight').toBeLessThanOrEqual(metrics.h);
+
+        const board = (await page.getByTestId('board').boundingBox())!;
+        for (const side of ['left', 'right'] as const) {
+            const tiles = page.getByTestId(`connections-${side}`).locator('> *');
+            await expect(tiles).toHaveCount(10);
+            for (let i = 0; i < 10; i++) {
+                const box = (await tiles.nth(i).boundingBox())!;
+                expect(box.x, `${side} ${i} left edge`).toBeGreaterThanOrEqual(board.x - 1);
+                expect(box.x + box.width, `${side} ${i} right edge`).toBeLessThanOrEqual(board.x + board.width + 1);
+                expect(box.x + box.width, `${side} ${i} inside the viewport`).toBeLessThanOrEqual(metrics.inner);
+                expect(box.height, `${side} ${i} height`).toBeGreaterThanOrEqual(44);
+            }
+        }
+        // The columns are side by side and do not overlap.
+        const l = (await page.getByTestId('connections-left').boundingBox())!;
+        const r = (await page.getByTestId('connections-right').boundingBox())!;
+        expect(l.x + l.width).toBeLessThanOrEqual(r.x);
+    });
+
+    test('the dock stays in view while the board scrolls inside the stage', async ({ page }) => {
+        await openConnections(page);
+        const dock = (await page.getByTestId('dock').boundingBox())!;
+        const inner = await page.evaluate(() => window.innerHeight);
+        expect(dock.y + dock.height, 'dock bottom').toBeLessThanOrEqual(inner);
+        await expect(page.getByTestId('dock').getByRole('button', { name: 'Finish' })).toBeVisible();
+    });
+});

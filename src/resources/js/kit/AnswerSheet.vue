@@ -119,7 +119,6 @@ defineExpose({ focus });
 
     .kit-answer-input {
         flex: 1 1 auto;
-        min-width: 0;
         min-height: 52px;
         margin: 0;
         padding: 0 14px;

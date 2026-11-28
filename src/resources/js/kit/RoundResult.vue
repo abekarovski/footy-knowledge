@@ -2,6 +2,8 @@
 // The round result plate, shown in the dock when a round ends: the board's end heading (data-testid="status-head"),
 // its detail text (the `detail` prop or the default slot), the round's points and the "Next: …" or "See your result"
 // buttons in the `actions` slot (BaseButton). The edge carries the round's kit colour. It is a polite live region.
+// In the dock it fills the box of the status line and the action row it replaces (ActionDock), the buttons at the
+// bottom, so the dock keeps its height when a round ends.
 
 withDefaults(
     defineProps<{
@@ -36,10 +38,10 @@ withDefaults(
 @layer kit {
     .kit-result {
         position: relative;
-        display: grid;
-        gap: 8px;
-        min-width: 0;
-        padding: 12px 14px 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 14px 10px 18px;
         border: 1px solid var(--c-line);
         border-radius: var(--r-card);
         overflow: hidden;
@@ -69,7 +71,6 @@ withDefaults(
     }
 
     .kit-result-head {
-        min-width: 0;
         margin: 0;
         font-size: var(--fs-28);
         overflow-wrap: anywhere;
@@ -97,13 +98,16 @@ withDefaults(
         margin: 0;
         color: var(--c-mute);
         font-size: var(--fs-14);
+        line-height: 1.5;
         overflow-wrap: anywhere;
     }
 
+    /* At the bottom of the plate, whatever height the dock gives it. */
     .kit-result-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
+        margin-top: auto;
     }
 }
 </style>

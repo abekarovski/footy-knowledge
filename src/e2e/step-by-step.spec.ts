@@ -1,0 +1,290 @@
+import type { Page } from '@playwright/test';
+import { expect, kickOff, register, status, stepPuzzle, tab, test } from './support';
+
+// The Step by Step board of issue #13 (stage 4): a ladder of seven clue cards on the stage, and everything the player
+// types or taps in the dock: the "Your guess" input, "Next step" / "Give up" and, once the round is over, the result
+// plate with its "Next: …" button. Tried guesses are chips (in the side panel from 1024 px, else in the dock's chip
+// row), the worth counter rolls down as steps open. game.spec.ts keeps the rules (scores, texts, one guess per step);
+// this file is what the redesign adds. chromium and mobile run it with reduced motion; the last block turns motion on.
+
+const FULL = { viewport: { width: 1280, height: 800 }, hasTouch: false };
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true };
+const NARROW = { viewport: { width: 360, height: 640 }, hasTouch: true };
+
+/** A fresh player on Step by Step. */
+async function openSteps(page: Page): Promise<void> {
+    await register(page);
+    await kickOff(page);
+    await tab(page, 'Step by Step');
+    await expect(page.getByTestId('clue')).toHaveCount(1);
+}
+
+/** The worth the status line names: "Step 3 · worth 16". */
+async function statusWorth(page: Page): Promise<string> {
+    const head = (await status(page).textContent()) ?? '';
+    const match = /worth (\d+)/.exec(head);
+    expect(match, `status head "${head}"`).not.toBeNull();
+    return match![1];
+}
+
+/** A wrong guess on the current step. */
+async function guessWrong(page: Page, text = 'Nobody At All'): Promise<void> {
+    await page.getByLabel('Your guess').fill(text);
+    await page.getByTestId('dock').getByRole('button', { name: 'Guess' }).click();
+    await expect(page.getByTestId('tried').last()).toHaveText(text);
+}
+
+test.describe('ladder and dock', () => {
+    test.use(PHONE);
+
+    test('the ladder has seven cards; only the opened steps carry a clue', async ({ page }) => {
+        await openSteps(page);
+        const board = page.getByTestId('board');
+
+        await expect(board.getByTestId('step-card')).toHaveCount(7);
+        await expect(board.getByTestId('clue')).toHaveCount(1);
+        await expect(board.getByTestId('step-card').first()).toHaveAttribute('data-state', 'current');
+        await expect(board.getByTestId('step-card').nth(1)).toHaveAttribute('data-state', 'locked');
+
+        for (let step = 2; step <= 7; step++) {
+            await page.getByTestId('dock').getByRole('button', { name: 'Next step' }).click();
+            await expect(status(page)).toHaveText(new RegExp(`^Step ${step} · `));
+            await expect(board.getByTestId('clue')).toHaveCount(step);
+            await expect(board.getByTestId('step-card').nth(step - 1)).toHaveAttribute('data-state', 'current');
+            await expect(board.getByTestId('step-card').nth(step - 2)).toHaveAttribute('data-state', 'open');
+            // Every card names its points; a locked one names its step.
+            if (step < 7) await expect(board.getByTestId('step-card').nth(step)).toContainText(`Step ${step + 1}`);
+        }
+        await expect(board.getByTestId('step-card')).toHaveCount(7);
+    });
+
+    test('the guess input is in the dock, not on the stage, and goes away once the step is guessed', async ({ page }) => {
+        await openSteps(page);
+        const dock = page.getByTestId('dock');
+
+        await expect(dock.getByLabel('Your guess')).toBeVisible();
+        await expect(page.getByTestId('stage').getByRole('textbox')).toHaveCount(0);
+        await expect(page.getByTestId('stage').getByRole('button')).toHaveCount(0);
+        await expect(page.getByTestId('stage').getByTestId('status-head')).toHaveCount(0);
+
+        await guessWrong(page);
+        // Removed, not hidden: game.spec.ts counts it.
+        await expect(page.getByLabel('Your guess')).toHaveCount(0);
+        await expect(page.getByRole('textbox')).toHaveCount(0);
+        await expect(page.getByText('You’ve guessed on this step. Open the next one.')).toBeVisible();
+
+        await dock.getByRole('button', { name: 'Next step' }).click();
+        await expect(status(page)).toHaveText(/^Step 2 · /);
+        await expect(dock.getByLabel('Your guess')).toBeVisible();
+    });
+
+    test('"Next step" is in the dock; Give up replaces it on the last step', async ({ page }) => {
+        await openSteps(page);
+        const dock = page.getByTestId('dock');
+
+        await expect(dock.getByRole('button', { name: 'Next step' })).toBeVisible();
+        await expect(page.getByTestId('stage').getByRole('button', { name: 'Next step' })).toHaveCount(0);
+        for (let step = 2; step <= 7; step++) await dock.getByRole('button', { name: 'Next step' }).click();
+        await expect(status(page)).toHaveText(/^Step 7 · /);
+        await expect(dock.getByRole('button', { name: 'Next step' })).toHaveCount(0);
+        await dock.getByRole('button', { name: 'Give up' }).click();
+        await expect(status(page)).toHaveText('Not solved');
+        await expect(page.getByText('No points this round.')).toBeVisible();
+        await expect(page.getByTestId('steps-answer')).toHaveText(/\S/);
+        await expect(page.getByTestId('board').getByTestId('clue')).toHaveCount(7);
+        await expect(dock.getByRole('button', { name: 'Next: Associations' })).toBeVisible();
+    });
+
+    test('the worth counter shows the worth of the status line and ticks down with every step', async ({ page }) => {
+        await openSteps(page);
+        const worth = page.getByTestId('steps-worth');
+
+        await expect(worth).toHaveText('20');
+        expect(await statusWorth(page)).toBe('20');
+        const seen = ['20'];
+        for (let step = 2; step <= 7; step++) {
+            await page.getByRole('button', { name: 'Next step' }).click();
+            await expect(status(page)).toHaveText(new RegExp(`^Step ${step} · `));
+            const now = await statusWorth(page);
+            await expect(worth).toHaveText(now);
+            seen.push(now);
+        }
+        expect(seen).toEqual(['20', '18', '16', '14', '12', '10', '8']);
+    });
+
+    test('with the guess endpoint slow, the Guess button shows busy and repeats are ignored', async ({ page }) => {
+        await openSteps(page);
+        let guesses = 0;
+        await page.route('**/steps/guess', async (route) => {
+            guesses++;
+            await new Promise((done) => setTimeout(done, 1500));
+            await route.continue();
+        });
+
+        await page.getByLabel('Your guess').fill('Nobody At All');
+        const button = page.getByTestId('dock').getByRole('button', { name: 'Guess' });
+        await button.click();
+        await expect(button).toHaveAttribute('aria-busy', 'true', { timeout: 100 });
+        await button.click({ force: true });
+        await expect(page.getByTestId('tried')).toHaveText(['Nobody At All']);
+        await expect(page.getByLabel('Your guess')).toHaveCount(0);
+        expect(guesses).toBe(1);
+    });
+
+    test('with the next-step endpoint slow, "Next step" shows busy', async ({ page }) => {
+        await openSteps(page);
+        await page.route('**/steps/next', async (route) => {
+            await new Promise((done) => setTimeout(done, 1500));
+            await route.continue();
+        });
+
+        const button = page.getByTestId('dock').getByRole('button', { name: 'Next step' });
+        await button.click();
+        await expect(button).toHaveAttribute('aria-busy', 'true', { timeout: 100 });
+        await expect(status(page)).toHaveText(/^Step 2 · /);
+        await expect(page.getByTestId('clue')).toHaveCount(2);
+    });
+
+    test('a right guess ends the round: the answer card, the result plate and the next round in the dock', async ({ page }) => {
+        await openSteps(page);
+        const puzzle = await stepPuzzle(page);
+        expect(await statusWorth(page)).toBe('20');
+
+        await page.getByLabel('Your guess').fill(puzzle.a);
+        await page.getByTestId('dock').getByRole('button', { name: 'Guess' }).click();
+
+        await expect(status(page)).toHaveText('+20 points');
+        await expect(page.getByTestId('status-head')).toHaveCount(1);
+        await expect(page.getByTestId('board').getByTestId('steps-answer')).toHaveText(puzzle.a);
+        await expect(page.getByTestId('board').getByTestId('clue')).toHaveCount(7);
+        await expect(page.getByText('Solved on step 1.')).toBeVisible();
+        await expect(page.getByTestId('dock').getByRole('button', { name: 'Next: Associations' })).toBeVisible();
+        await expect(page.getByLabel('Your guess')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Next step' })).toHaveCount(0);
+        await expect(page.getByTestId('steps-answer')).toHaveCount(1);
+    });
+
+    test('there is no steps-answer while the round is open', async ({ page }) => {
+        await openSteps(page);
+        await expect(page.getByTestId('steps-answer')).toHaveCount(0);
+        await guessWrong(page);
+        await expect(page.getByTestId('steps-answer')).toHaveCount(0);
+    });
+});
+
+test.describe('tried guesses on a wide screen', () => {
+    test.use(FULL);
+
+    test('they are chips in the side panel, rendered once', async ({ page }) => {
+        await openSteps(page);
+        await guessWrong(page, 'Nobody At All');
+
+        const side = page.locator('#side-tried');
+        await expect(side.getByTestId('tried')).toHaveText(['Nobody At All']);
+        await expect(page.getByTestId('tried')).toHaveCount(1);
+        await expect(page.getByTestId('dock').getByTestId('tried')).toHaveCount(0);
+        await expect(page.getByTestId('stage').getByTestId('tried')).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Next step' }).click();
+        await guessWrong(page, 'Somebody Else');
+        await expect(side.getByTestId('tried')).toHaveText(['Nobody At All', 'Somebody Else']);
+        await expect(page.getByTestId('tried')).toHaveCount(2);
+    });
+
+    test('the three columns: round list, board and side panel, with the input in the dock under the board', async ({ page }) => {
+        await openSteps(page);
+        await expect(page.getByTestId('round-list')).toBeVisible();
+        await expect(page.getByTestId('board')).toBeVisible();
+        await expect(page.getByTestId('side-panel')).toBeVisible();
+        await expect(page.getByTestId('dock').getByLabel('Your guess')).toBeVisible();
+        await expect(page.getByTestId('step-card')).toHaveCount(7);
+    });
+});
+
+test.describe('tried guesses on a phone', () => {
+    test.use(PHONE);
+
+    test('they are chips in the dock row, rendered once', async ({ page }) => {
+        await openSteps(page);
+        await guessWrong(page, 'Nobody At All');
+
+        const row = page.getByTestId('dock').locator('#dock-tried');
+        await expect(row.getByTestId('tried')).toHaveText(['Nobody At All']);
+        await expect(page.getByTestId('tried')).toHaveCount(1);
+        await expect(page.getByTestId('stage').getByTestId('tried')).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Next step' }).click();
+        await guessWrong(page, 'Somebody Else');
+        await expect(row.getByTestId('tried')).toHaveText(['Nobody At All', 'Somebody Else']);
+        await expect(page.getByTestId('tried')).toHaveCount(2);
+    });
+
+    test('the document does not scroll at 390x844 and the board keeps its box when the input is focused', async ({ page }) => {
+        await openSteps(page);
+        for (let step = 2; step <= 4; step++) await page.getByRole('button', { name: 'Next step' }).click();
+        await expect(page.getByTestId('clue')).toHaveCount(4);
+
+        const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+        expect(await scrolls()).toBeLessThanOrEqual(0);
+        const before = await page.getByTestId('board').boundingBox();
+        await page.getByLabel('Your guess').focus();
+        const after = await page.getByTestId('board').boundingBox();
+        expect(after).toEqual(before);
+        expect(await scrolls()).toBeLessThanOrEqual(0);
+    });
+});
+
+test.describe('narrow screen', () => {
+    test.use(NARROW);
+
+    test('nothing overflows sideways at 360x640 with all seven clues open, and the dock stays visible', async ({ page }) => {
+        await openSteps(page);
+        for (let step = 2; step <= 7; step++) await page.getByRole('button', { name: 'Next step' }).click();
+        await expect(page.getByTestId('clue')).toHaveCount(7);
+        await guessWrong(page, 'A very long wrong guess that is forty ch');
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        const box = await page.getByTestId('board').boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+        await expect(page.getByTestId('dock')).toBeVisible();
+        // Every card is reachable: the stage scrolls inside itself when the ladder is taller than it.
+        await page.getByTestId('step-card').last().scrollIntoViewIfNeeded();
+        await expect(page.getByTestId('step-card').last()).toBeVisible();
+        const dockBox = await page.getByTestId('dock').boundingBox();
+        expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(640);
+    });
+});
+
+test.describe('motion on', () => {
+    test.use({ ...PHONE, reducedMotion: 'no-preference' });
+
+    test('the worth counter rolls down and the new card comes in with a transform and opacity animation', async ({ page }) => {
+        await page.clock.install();
+        await openSteps(page);
+        await expect(page.getByTestId('round-intro')).toHaveCount(0);
+        await page.evaluate(() => {
+            const w = window as unknown as { __anims: string[] };
+            w.__anims = [];
+            document.addEventListener('animationstart', (e) => w.__anims.push((e as AnimationEvent).animationName), true);
+        });
+        await page.clock.pauseAt(new Date(Date.now() + 60_000));
+
+        await page.getByRole('button', { name: 'Next step' }).click();
+        await expect(page.getByTestId('steps-worth')).toHaveAttribute('data-roll', 'down');
+        await expect(page.getByTestId('clue')).toHaveCount(2);
+        const names = await page.evaluate(() => (window as unknown as { __anims: string[] }).__anims);
+        expect(names.some((n) => n.startsWith('steps-card'))).toBe(true);
+
+        // Only transform and opacity animate on the card.
+        const props = await page.getByTestId('step-card').nth(1).evaluate((el) =>
+            el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))),
+        );
+        for (const p of new Set(props)) expect(['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity']).toContain(p);
+
+        await page.clock.runFor(1000);
+        await expect(page.getByTestId('steps-worth')).not.toHaveAttribute('data-roll', /.+/);
+        await expect(page.getByTestId('steps-worth')).toHaveText('18');
+    });
+});

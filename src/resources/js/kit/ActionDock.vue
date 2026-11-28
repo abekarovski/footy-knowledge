@@ -6,6 +6,10 @@ import { computed, onMounted, ref } from 'vue';
 // below 1024 px (#dock-tried, a chip row; from 1024 px they go to the side panel), the status line (#dock-status),
 // the main action (#dock-action) and the answer input (#dock-input). An empty target takes no room.
 //
+// The status and the action keep their size while a round runs: the status line reserves its height
+// (--dock-status-h: StatusLine's padding, heading and two detail lines), the action row --dock-action-h (one
+// BaseButton), and a round result plate that takes the place of both fills exactly that box (status, gap, action).
+//
 // The dock follows the visual viewport: when the on-screen keyboard covers the bottom of the layout viewport, the
 // dock is lifted by that much with a transform, so the input sits above the keyboard and the stage and the board
 // neither move nor resize. useWindowSize({ type: 'visual' }) of @vueuse/core has no offsetTop and does not listen to
@@ -51,10 +55,16 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
 <style scoped>
 @layer kit {
     .kit-dock {
+        /* StatusLine: 8 + 8 padding, a 20 px heading, 2 px gap, two 21 px detail lines. */
+        --dock-status-h: 80px;
+        /* One BaseButton (52 px). */
+        --dock-action-h: 52px;
+        --dock-gap: 10px;
+
         position: relative;
         z-index: 2;
         display: grid;
-        gap: 10px;
+        gap: var(--dock-gap);
         padding: 12px 16px max(12px, env(safe-area-inset-bottom));
         padding-left: max(16px, env(safe-area-inset-left));
         padding-right: max(16px, env(safe-area-inset-right));
@@ -77,15 +87,22 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         scrollbar-width: none;
     }
 
+    /* A grid, so the status line or the result plate stretches to the reserved height. */
     .kit-dock-status {
-        min-width: 0;
+        display: grid;
+        min-height: var(--dock-status-h);
+    }
+
+    /* The result plate stands in for the status line and the action row (the boards leave #dock-action empty then). */
+    .kit-dock-status:has(> .kit-result) {
+        min-height: calc(var(--dock-status-h) + var(--dock-gap) + var(--dock-action-h));
     }
 
     .kit-dock-action {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-        min-height: 52px;
+        min-height: var(--dock-action-h);
     }
 
     .kit-dock-action > :deep(*) {

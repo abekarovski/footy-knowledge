@@ -212,7 +212,6 @@ const pressed = computed(() => {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-width: 0;
         padding: 8px 10px;
         border: 2px solid var(--tile-edge);
         border-radius: var(--r-tile);
@@ -222,7 +221,6 @@ const pressed = computed(() => {
     }
 
     .kit-tile-label {
-        min-width: 0;
         overflow-wrap: anywhere;
     }
 

@@ -39,7 +39,6 @@ const style = computed(() => ({ '--kit': TONE_VAR[props.kit] }));
         grid-template: minmax(0, 1fr) / minmax(0, 1fr);
         height: 100%;
         min-height: 0;
-        min-width: 0;
     }
 
     .kit-stage {

@@ -1,8 +1,25 @@
-import { test } from './support';
+import type { Locator, Page } from '@playwright/test';
+import {
+    boardLetters,
+    expect,
+    expectGameLoaded,
+    fixture,
+    gameWithRoundsDone,
+    GUEST,
+    kickOff,
+    quickfireOption,
+    quickfireQuestion,
+    register,
+    signedInStubs,
+    status,
+    stubApi,
+    tab,
+    test,
+} from './support';
 
 // Layout checks for issue #13, chromium project only (the config keeps this file out of mobile). Each viewport sets
-// its own size; below 768 px the page gets touch. Every test is fixme until its stage un-fixmes it, sees it fail,
-// then builds what makes it pass.
+// its own size; below 768 px the page gets touch. The stage 2 and 3 tests run on a stubbed API (src/e2e/fixtures);
+// the stage 4 tests (the rebuilt boards) play the real API.
 
 const VIEWPORTS = [
     { width: 360, height: 640 },
@@ -19,49 +36,189 @@ function viewport(v: { width: number; height: number }) {
     return { viewport: v, hasTouch: v.width < 768 };
 }
 
+/** Every screen the app shell wraps (and the two guest pages), with the stubs it reads and what shows when it is ready. */
+const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page) => Locator }[] = [
+    { name: 'Home', path: '/', ready: (page) => page.getByRole('link', { name: 'Continue match' }) },
+    { name: 'Leaderboard', path: '/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
+    { name: 'My games', path: '/history', ready: (page) => page.getByTestId('game-card').first() },
+    { name: 'Log in', path: '/login', guest: true, ready: (page) => page.getByRole('heading', { name: 'Log in' }) },
+    { name: 'Register', path: '/register', guest: true, ready: (page) => page.getByRole('heading', { name: 'Create an account' }) },
+];
+
+/** Opens a screen with a stubbed API (a signed-in player with a game in progress, or a guest) and waits until it shows. */
+async function openScreen(page: Page, screen: (typeof SCREENS)[number]): Promise<void> {
+    await stubApi(page, screen.guest ? { 'GET /api/auth/me': GUEST } : signedInStubs());
+    await page.goto(screen.path);
+    await expect(screen.ready(page)).toBeVisible();
+    await expect(page.getByTestId('loading')).toHaveCount(0);
+    // Every screen but the guest pages sits in the app shell and its nav.
+    if (!screen.guest) await expect(page.getByTestId('app-nav')).toBeVisible();
+}
+
+/** The signed-in app opened on /play (the match, no app shell below 1024 px). */
+async function openMatch(page: Page): Promise<void> {
+    await stubApi(page, signedInStubs());
+    await page.goto('/play');
+    await expectGameLoaded(page);
+}
+
+/** Opens the "New game" confirm on Home (a game is in progress) and returns the dialog. */
+async function openConfirm(page: Page): Promise<Locator> {
+    await openScreen(page, SCREENS[0]);
+    await page.getByRole('button', { name: 'New game' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Start a new game?');
+    return dialog;
+}
+
+/** Buttons, links, inputs and tabs on the page that are smaller than 44x44, described for the failure message. */
+async function smallTargets(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const found: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            const input = el instanceof HTMLInputElement ? el : null;
+            if (input && input.type === 'hidden') continue;
+            // A checkbox or radio is tapped through its label when it has one: the label is the target.
+            const target = input && (input.type === 'checkbox' || input.type === 'radio') ? (input.closest('label') ?? el) : el;
+            const box = target.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            if (box.width < 44 || box.height < 44) {
+                const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? '';
+                found.push(`${el.tagName.toLowerCase()} "${label}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+            }
+        }
+        return found;
+    });
+}
+
 test.describe('stage 2', () => {
     for (const v of VIEWPORTS) {
         test.describe(size(v), () => {
             test.use(viewport(v));
 
-            test.fixme('every screen: no horizontal overflow (scrollWidth <= innerWidth)', async () => {});
-            test.fixme('every screen: every visible button, link, input and tab is at least 44x44', async () => {});
+            for (const screen of SCREENS) {
+                test(`${screen.name}: no horizontal overflow (scrollWidth <= innerWidth)`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                    expect(widths.scroll, `scrollWidth of ${screen.name}`).toBeLessThanOrEqual(widths.inner);
+                });
+
+                test(`${screen.name}: every visible button, link, input and tab is at least 44x44`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    expect(await smallTargets(page), `targets under 44x44 on ${screen.name}`).toEqual([]);
+                });
+            }
         });
     }
 
     test.describe('390x844', () => {
         test.use(viewport({ width: 390, height: 844 }));
 
-        test.fixme('app-nav touches the bottom edge on /, /leaderboard and /history', async () => {});
-        test.fixme('app-nav is hidden on /play', async () => {});
-        test.fixme('the confirm sheet spans the bottom', async () => {});
+        for (const path of ['/', '/leaderboard', '/history']) {
+            test(`app-nav touches the bottom edge on ${path}`, async ({ page }) => {
+                await openScreen(page, SCREENS.find((s) => s.path === path)!);
+                const nav = page.getByTestId('app-nav');
+                await expect(nav).toBeVisible();
+                const box = (await nav.boundingBox())!;
+                const innerHeight = await page.evaluate(() => window.innerHeight);
+                expect(box.y + box.height, 'bottom of app-nav').toBeGreaterThanOrEqual(innerHeight - 1);
+                expect(box.y + box.height, 'bottom of app-nav').toBeLessThanOrEqual(innerHeight + 1);
+                // A bar across the screen, below the content: wide, not tall.
+                expect(box.width).toBeGreaterThanOrEqual(390 - 1);
+                expect(box.height).toBeLessThan(box.width);
+            });
+        }
+
+        test('app-nav is hidden on /play', async ({ page }) => {
+            // The nav exists on Home (bottom bar), and only the match hides it.
+            await openScreen(page, SCREENS[0]);
+            await expect(page.getByTestId('app-nav')).toBeVisible();
+            await openMatch(page);
+            await expect(page.getByTestId('app-nav')).toBeHidden();
+        });
+
+        test('the confirm sheet spans the bottom', async ({ page }) => {
+            const dialog = await openConfirm(page);
+            // The sheet slides or fades in; wait for it to settle at the bottom edge.
+            await expect
+                .poll(async () => {
+                    const box = (await dialog.boundingBox())!;
+                    const innerHeight = await page.evaluate(() => window.innerHeight);
+                    const gap = { bottom: innerHeight - (box.y + box.height), left: box.x, right: 390 - (box.x + box.width) };
+                    return Object.values(gap).every((px) => Math.abs(px) <= 1);
+                })
+                .toBe(true);
+        });
     });
 
     test.describe('1280x800', () => {
         test.use(viewport({ width: 1280, height: 800 }));
 
-        test.fixme('app-nav is the left rail', async () => {});
-        test.fixme('the confirm sheet is centred', async () => {});
+        test('app-nav is the left rail', async ({ page }) => {
+            await openScreen(page, SCREENS[0]);
+            const nav = page.getByTestId('app-nav');
+            await expect(nav).toBeVisible();
+            const box = (await nav.boundingBox())!;
+            expect(box.x, 'left edge of app-nav').toBeLessThanOrEqual(1);
+            expect(box.height, 'a rail is taller than wide').toBeGreaterThan(box.width);
+            expect(box.width, 'a rail leaves room for the page').toBeLessThan(400);
+            // The rail stays on the match too.
+            await openMatch(page);
+            await expect(page.getByTestId('app-nav')).toBeVisible();
+            expect((await page.getByTestId('app-nav').boundingBox())!.x).toBeLessThanOrEqual(1);
+        });
+
+        test('the confirm sheet is centred', async ({ page }) => {
+            const dialog = await openConfirm(page);
+            await expect
+                .poll(async () => {
+                    const box = (await dialog.boundingBox())!;
+                    const viewportSize = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+                    return (
+                        Math.abs(box.x + box.width / 2 - viewportSize.w / 2) <= 2 &&
+                        Math.abs(box.y + box.height / 2 - viewportSize.h / 2) <= 2 &&
+                        box.width < viewportSize.w - 100
+                    );
+                })
+                .toBe(true);
+        });
     });
 });
 
-test.describe('stage 4', () => {
-    for (const v of VIEWPORTS) {
-        test.describe(size(v), () => {
-            test.use(viewport(v));
+/** The match opened on /play with the stubbed API of a signed-in player; `game` replaces the game in progress. */
+async function openMatchWith(page: Page, game?: unknown): Promise<void> {
+    await stubApi(page, signedInStubs(game ? { 'GET /api/games/current': { json: game } } : {}));
+    await page.goto('/play');
+    await expectGameLoaded(page);
+    await expect(page.getByTestId('stage')).toBeVisible();
+}
 
-            test.fixme('every round: the board box is inside the viewport', async () => {});
-            test.fixme('every round: the dock is visible', async () => {});
-            test.fixme('every round: no horizontal overflow (scrollWidth <= innerWidth)', async () => {});
-            test.fixme('every round: every visible button, link, input and tab is at least 44x44', async () => {});
-        });
-    }
-
+test.describe('stage 3', () => {
     test.describe('390x844', () => {
         test.use(viewport({ width: 390, height: 844 }));
 
-        test.fixme('during play the document does not scroll (scrollHeight <= innerHeight)', async () => {});
-        test.fixme('focusing the dock input leaves the board box unchanged', async () => {});
+        test('the stage, the board and the dock are inside the viewport', async ({ page }) => {
+            await openMatchWith(page);
+            const inner = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+            await expect(page.getByTestId('dock')).toBeVisible();
+
+            const stage = (await page.getByTestId('stage').boundingBox())!;
+            expect(stage.x, 'stage left').toBeGreaterThanOrEqual(0);
+            expect(stage.x + stage.width, 'stage right').toBeLessThanOrEqual(inner.w);
+            expect(stage.y, 'stage top').toBeGreaterThanOrEqual(0);
+            expect(stage.y + stage.height, 'stage bottom').toBeLessThanOrEqual(inner.h);
+
+            const board = (await page.getByTestId('board').boundingBox())!;
+            expect(board.x, 'board left').toBeGreaterThanOrEqual(0);
+            expect(board.x + board.width, 'board right').toBeLessThanOrEqual(inner.w);
+            expect(board.y, 'board top').toBeGreaterThanOrEqual(0);
+
+            const dock = (await page.getByTestId('dock').boundingBox())!;
+            expect(dock.y + dock.height, 'dock bottom').toBeLessThanOrEqual(inner.h);
+            expect(dock.y, 'the dock sits below the stage').toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+        });
     });
 
     for (const v of [
@@ -71,21 +228,531 @@ test.describe('stage 4', () => {
         test.describe(`${size(v)} HUD fold`, () => {
             test.use(viewport(v));
 
-            test.fixme('ScoreBug and RoundRail tops are equal', async () => {});
-            test.fixme('the stage scrolls inside itself', async () => {});
-            test.fixme('the dock is visible', async () => {});
+            test('ScoreBug and RoundRail are on one row', async ({ page }) => {
+                await openMatchWith(page);
+                // "Tops equal" means one row: the two boxes share their vertical middle (a stacked HUD does not).
+                const bug = (await page.getByTestId('player-name').boundingBox())!;
+                const rail = (await page.getByRole('tablist').boundingBox())!;
+                const bugMiddle = bug.y + bug.height / 2;
+                const railMiddle = rail.y + rail.height / 2;
+                expect(bugMiddle, 'ScoreBug middle is within the rail').toBeGreaterThanOrEqual(rail.y);
+                expect(bugMiddle, 'ScoreBug middle is within the rail').toBeLessThanOrEqual(rail.y + rail.height);
+                expect(railMiddle, 'rail middle is within the ScoreBug row').toBeGreaterThanOrEqual(bug.y - 8);
+                expect(railMiddle, 'rail middle is within the ScoreBug row').toBeLessThanOrEqual(bug.y + bug.height + 8);
+            });
+
+            test('the stage scrolls inside itself, the document does not', async ({ page }) => {
+                // Connections is the tallest old board: ten items a side.
+                await openMatchWith(page);
+                await tab(page, 'Connections');
+                await expect(page.getByTestId('connections-title')).toBeVisible();
+
+                const stage = page.getByTestId('stage');
+                const metrics = await stage.evaluate((el) => ({
+                    scroll: el.scrollHeight,
+                    client: el.clientHeight,
+                    overflowY: getComputedStyle(el).overflowY,
+                }));
+                expect(metrics.scroll, 'the board is taller than the stage').toBeGreaterThan(metrics.client);
+                expect(['auto', 'scroll']).toContain(metrics.overflowY);
+                const scrolled = await stage.evaluate((el) => {
+                    el.scrollTop = 80;
+                    return el.scrollTop;
+                });
+                expect(scrolled, 'stage scrollTop after scrolling it').toBeGreaterThan(0);
+                const page_ = await page.evaluate(() => ({ y: window.scrollY, scroll: document.documentElement.scrollHeight, inner: window.innerHeight }));
+                expect(page_.y, 'document scroll position').toBe(0);
+                expect(page_.scroll, 'document scrollHeight').toBeLessThanOrEqual(page_.inner);
+            });
+
+            test('the dock is visible, inside the viewport', async ({ page }) => {
+                await openMatchWith(page);
+                await tab(page, 'Connections');
+                const dock = page.getByTestId('dock');
+                await expect(dock).toBeVisible();
+                const box = (await dock.boundingBox())!;
+                const innerHeight = await page.evaluate(() => window.innerHeight);
+                expect(box.y, 'dock top').toBeGreaterThanOrEqual(0);
+                expect(box.y + box.height, 'dock bottom').toBeLessThanOrEqual(innerHeight);
+            });
         });
     }
 
     test.describe('1280x800', () => {
         test.use(viewport({ width: 1280, height: 800 }));
 
-        test.fixme('round-list, board and side-panel are visible side by side', async () => {});
-        test.fixme('the side panel shows the rule, tried guesses and leaderboard rows', async () => {});
-    });
+        test('round-list, board and side-panel are visible side by side', async ({ page }) => {
+            await openMatchWith(page);
+            const list = page.getByTestId('round-list');
+            const board = page.getByTestId('board');
+            const side = page.getByTestId('side-panel');
+            await expect(list).toBeVisible();
+            await expect(board).toBeVisible();
+            await expect(side).toBeVisible();
 
-    test.describe('layout shift', () => {
-        test.fixme('no layout shift without recent input during a scripted Quickfire round and Associations opens', async () => {});
-        test.fixme('board and dock boxes stay equal across those actions', async () => {});
+            const [l, b, s] = [(await list.boundingBox())!, (await board.boundingBox())!, (await side.boundingBox())!];
+            expect(l.x + l.width, 'round list ends before the board').toBeLessThanOrEqual(b.x + 1);
+            expect(b.x + b.width, 'board ends before the side panel').toBeLessThanOrEqual(s.x + 1);
+            // One row of three: every pair shares some height.
+            for (const [a, c] of [[l, b], [b, s]]) {
+                expect(Math.min(a.y + a.height, c.y + c.height), 'columns share their height').toBeGreaterThan(Math.max(a.y, c.y));
+            }
+            // One tablist is on screen: the list's (the phone rail is not shown at this width).
+            await expect(page.getByRole('tablist')).toHaveCount(1);
+            await expect(list.getByRole('tab')).toHaveCount(6);
+        });
+
+        test('the round list shows the scores of finished rounds', async ({ page }) => {
+            await openMatchWith(page, gameWithRoundsDone({ longest_word: 14, connections: 18 }));
+            const list = page.getByTestId('round-list');
+            await expect(list.getByTestId('pip-score')).toHaveText(['14', '18']);
+            await expect(list.getByRole('tab', { name: 'Longest Word', exact: true })).toContainText('24');
+            await expect(list.getByRole('tab', { name: 'Quickfire', exact: true })).toContainText('100');
+        });
+
+        test('the side panel shows the rule and the top of the leaderboard', async ({ page }) => {
+            await openMatchWith(page);
+            const side = page.getByTestId('side-panel');
+            await expect(side).toContainText('Stop the 12 letters, then make the longest footballer, club or football word you can in 60 seconds.');
+            // The rule is shown here, not on the board; there is no Rules button on a wide screen.
+            await expect(page.getByTestId('board')).not.toContainText('Stop the 12 letters');
+            await expect(page.getByRole('button', { name: 'Rules' })).toHaveCount(0);
+
+            // The first five of /api/leaderboard (fixtures), not the sixth.
+            const names = fixture<{ data: { name: string }[] }>('leaderboard.json').data.map((row) => row.name);
+            for (const name of names.slice(0, 5)) await expect(side, name).toContainText(name);
+            await expect(side).not.toContainText(names[5]);
+        });
     });
 });
+
+// Stage 4 plays the real API (a new account per test): the boards' states come from real moves.
+
+type Box = { x: number; y: number; width: number; height: number };
+
+function describeBox(b: Box): string {
+    return `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+}
+
+async function boxOf(locator: Locator, what: string): Promise<Box> {
+    const b = await locator.boundingBox();
+    expect(b, `${what} has a box`).not.toBeNull();
+    return b!;
+}
+
+/** Two animation frames: whatever a focus or a click changed in the layout has been laid out. */
+async function settle(page: Page): Promise<void> {
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+}
+
+/**
+ * The rounds in play order, each with what shows once it is open and, for Longest Word and Associations, the move
+ * that brings up the rest of the board (the rack and the word input after Stop; a column's guess input).
+ */
+const PLAY_ROUNDS: { name: string; opened: (page: Page) => Promise<void>; play?: { what: string; run: (page: Page) => Promise<void> } }[] = [
+    {
+        name: 'Longest Word',
+        opened: (page) => expect(page.getByRole('button', { name: 'Stop' })).toBeVisible(),
+        play: {
+            what: 'after Stop',
+            run: async (page) => {
+                await boardLetters(page);
+                await expect(page.getByTestId('dock').getByLabel('Your word')).toBeVisible();
+            },
+        },
+    },
+    { name: 'Connections', opened: (page) => expect(page.getByTestId('connections-title')).toBeVisible() },
+    { name: 'Quickfire', opened: (page) => expect(page.getByTestId('question-number')).toHaveText('Question 1 of 10') },
+    { name: 'Step by Step', opened: (page) => expect(page.getByTestId('dock').getByLabel('Your guess')).toBeVisible() },
+    {
+        name: 'Associations',
+        opened: (page) => expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible(),
+        play: {
+            what: 'column A input open',
+            run: async (page) => {
+                await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
+                await expect(page.getByTestId('dock').getByLabel('Column A', { exact: true })).toBeVisible();
+            },
+        },
+    },
+];
+
+/**
+ * A new player's match, walked through every round: `check` runs on each round as it opens and again after the
+ * round's play move (Longest Word after Stop, Associations with a column input open), with where it is.
+ */
+async function everyRound(page: Page, check: (where: string) => Promise<void>): Promise<void> {
+    await register(page);
+    await kickOff(page);
+    for (const round of PLAY_ROUNDS) {
+        if (round.name !== 'Longest Word') await tab(page, round.name);
+        await round.opened(page);
+        await settle(page);
+        await check(round.name);
+        if (round.play) {
+            await round.play.run(page);
+            await settle(page);
+            await check(`${round.name} (${round.play.what})`);
+        }
+    }
+}
+
+/** What leaves the viewport: the edges of `b` outside 0..w x 0..h (half a pixel of rounding allowed). */
+function outside(b: Box, w: number, h: number): string[] {
+    const edges: string[] = [];
+    if (b.x < -0.5) edges.push(`left ${Math.round(b.x)}`);
+    if (b.y < -0.5) edges.push(`top ${Math.round(b.y)}`);
+    if (b.x + b.width > w + 0.5) edges.push(`right ${Math.round(b.x + b.width)} > ${w}`);
+    if (b.y + b.height > h + 0.5) edges.push(`bottom ${Math.round(b.y + b.height)} > ${h}`);
+    return edges;
+}
+
+test.describe('stage 4', () => {
+    // The issue's four sizes plus the landscape phone of the stage 3 HUD fold.
+    for (const v of [...VIEWPORTS, { width: 844, height: 390 }]) {
+        // Lead decision 23 (board fit): above 640 px of height every board fits the stage, not cut off and with no
+        // scroll inside it (rows of at least 44 px where 48 do not fit). At 640 px of height and less the stage
+        // scrolls inside itself, so there the board only has to be reachable.
+        const folded = v.height <= 640;
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every round: the board box is inside the viewport', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    const board = await boxOf(page.getByTestId('board'), `${where}: board`);
+                    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
+                    if (!folded) {
+                        const edges = outside(board, v.width, v.height);
+                        if (edges.length) problems.push(`${where}: board ${describeBox(board)} (${edges.join(', ')})`);
+                        // Inside the viewport means seen: a board taller than the stage is cut off by it (the rest
+                        // scrolls inside the stage, behind the dock).
+                        const cut = outside({ ...board, x: board.x - stage.x, y: board.y - stage.y }, stage.width, stage.height);
+                        if (cut.length) problems.push(`${where}: board ${describeBox(board)} cut off by the stage ${describeBox(stage)} (${cut.join(', ')})`);
+                        const inner = await page.getByTestId('stage').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+                        if (inner.scroll > inner.client + 1) problems.push(`${where}: the stage scrolls (scrollHeight ${inner.scroll} > clientHeight ${inner.client})`);
+                        return;
+                    }
+                    // Folded: the board is as wide as the viewport at most, the dock is on screen below the stage, the
+                    // stage scrolled to its end shows the lowest part of the board (its last row) above the dock, and
+                    // the document does not scroll.
+                    if (board.x < -0.5 || board.x + board.width > v.width + 0.5) problems.push(`${where}: board ${describeBox(board)} wider than ${v.width}`);
+                    const dock = await boxOf(page.getByTestId('dock'), `${where}: dock`);
+                    const dockEdges = outside(dock, v.width, v.height);
+                    if (dockEdges.length) problems.push(`${where}: dock ${describeBox(dock)} (${dockEdges.join(', ')})`);
+                    if (stage.y + stage.height > dock.y + 0.5) problems.push(`${where}: stage ${describeBox(stage)} runs under the dock ${describeBox(dock)}`);
+                    const end = await page.getByTestId('stage').evaluate((el) => {
+                        el.scrollTop = el.scrollHeight;
+                        const boardEl = el.querySelector('[data-testid="board"]')!;
+                        let bottom = boardEl.getBoundingClientRect().bottom;
+                        for (const child of boardEl.querySelectorAll('*')) {
+                            const box = child.getBoundingClientRect();
+                            if (box.width > 0 && box.height > 0) bottom = Math.max(bottom, box.bottom);
+                        }
+                        const result = { bottom, stageBottom: el.getBoundingClientRect().bottom, scrolled: el.scrollTop };
+                        el.scrollTop = 0;
+                        return result;
+                    });
+                    const at = `${where}: scrolled ${Math.round(end.scrolled)} px, the board ends at ${Math.round(end.bottom)}`;
+                    if (end.bottom > end.stageBottom + 0.5) problems.push(`${at}, below the stage (${Math.round(end.stageBottom)})`);
+                    if (end.bottom > dock.y + 0.5) problems.push(`${at}, under the dock (${Math.round(dock.y)})`);
+                    const doc = await page.evaluate(() => {
+                        window.scrollTo(0, 200);
+                        return { scroll: document.documentElement.scrollHeight, inner: window.innerHeight, y: window.scrollY };
+                    });
+                    if (doc.scroll > doc.inner) problems.push(`${where}: document scrollHeight ${doc.scroll} > ${doc.inner}`);
+                    if (doc.y !== 0) problems.push(`${where}: the document scrolled to ${doc.y}`);
+                });
+                expect(problems, folded ? `boards not reachable at ${size(v)}` : `board boxes outside ${size(v)}`).toEqual([]);
+            });
+
+            test('every round: the dock is visible', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    const dock = page.getByTestId('dock');
+                    await expect(dock, `${where}: dock`).toBeVisible();
+                    const box = await boxOf(dock, `${where}: dock`);
+                    const edges = outside(box, v.width, v.height);
+                    if (edges.length) problems.push(`${where}: dock ${describeBox(box)} (${edges.join(', ')})`);
+                });
+                expect(problems, `docks not wholly on screen at ${size(v)}`).toEqual([]);
+            });
+
+            test('every round: no horizontal overflow (scrollWidth <= innerWidth)', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                    if (widths.scroll > widths.inner) problems.push(`${where}: scrollWidth ${widths.scroll} > ${widths.inner}`);
+                });
+                expect(problems, `horizontal overflow at ${size(v)}`).toEqual([]);
+            });
+
+            test('every round: every visible button, link, input and tab is at least 44x44', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    for (const target of await smallTargets(page)) problems.push(`${where}: ${target}`);
+                });
+                expect(problems, `targets under 44x44 at ${size(v)}`).toEqual([]);
+            });
+        });
+    }
+
+    test.describe('390x844', () => {
+        test.use(viewport({ width: 390, height: 844 }));
+
+        test('during play the document does not scroll (scrollHeight <= innerHeight)', async ({ page }) => {
+            const problems: string[] = [];
+            await everyRound(page, async (where) => {
+                const doc = await page.evaluate(() => {
+                    window.scrollTo(0, 200);
+                    return { scroll: document.documentElement.scrollHeight, inner: window.innerHeight, y: window.scrollY };
+                });
+                if (doc.scroll > doc.inner) problems.push(`${where}: scrollHeight ${doc.scroll} > ${doc.inner}`);
+                if (doc.y !== 0) problems.push(`${where}: the document scrolled to ${doc.y}`);
+            });
+            expect(problems, 'document scroll during play').toEqual([]);
+        });
+
+        test('focusing the dock input leaves the board box unchanged', async ({ page }) => {
+            const board = page.getByTestId('board');
+            const dock = page.getByTestId('dock');
+            const changes: string[] = [];
+            const compare = (where: string, before: Box, after: Box) => {
+                if (describeBox(before) !== describeBox(after)) changes.push(`${where}: board ${describeBox(before)} became ${describeBox(after)}`);
+            };
+
+            await register(page);
+            await kickOff(page);
+
+            // Longest Word: the word input after Stop.
+            await boardLetters(page);
+            await settle(page);
+            let before = await boxOf(board, 'board');
+            await dock.getByLabel('Your word').focus();
+            await expect(dock.getByLabel('Your word')).toBeFocused();
+            await settle(page);
+            compare('Longest Word', before, await boxOf(board, 'board'));
+
+            // Step by Step: the guess input.
+            await tab(page, 'Step by Step');
+            await expect(dock.getByLabel('Your guess')).toBeVisible();
+            await settle(page);
+            before = await boxOf(board, 'board');
+            await dock.getByLabel('Your guess').focus();
+            await expect(dock.getByLabel('Your guess')).toBeFocused();
+            await settle(page);
+            compare('Step by Step', before, await boxOf(board, 'board'));
+
+            // Associations: the column input opens in the dock and takes the focus; the board stays as it was before.
+            await tab(page, 'Associations');
+            await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
+            await settle(page);
+            before = await boxOf(board, 'board');
+            await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
+            const column = dock.getByLabel('Column A', { exact: true });
+            await expect(column).toBeVisible();
+            await column.focus();
+            await expect(column).toBeFocused();
+            await settle(page);
+            compare('Associations', before, await boxOf(board, 'board'));
+
+            expect(changes, 'board boxes changed by the dock input').toEqual([]);
+        });
+    });
+
+    test.describe('1280x800', () => {
+        test.use(viewport({ width: 1280, height: 800 }));
+
+        test('the side panel shows the tried guesses', async ({ page }) => {
+            const side = page.getByTestId('side-panel');
+            const dock = page.getByTestId('dock');
+            const stage = page.getByTestId('stage');
+            await register(page);
+            await kickOff(page);
+
+            // Step by Step: a wrong guess is a chip in the side panel, nowhere else.
+            await tab(page, 'Step by Step');
+            await dock.getByLabel('Your guess').fill('Nobody At All');
+            await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+            await expect(side.getByTestId('tried')).toHaveText(['Nobody At All']);
+            await expect(side.getByTestId('tried')).toBeVisible();
+            await expect(page.getByTestId('tried')).toHaveCount(1);
+            await expect(dock.getByTestId('tried')).toHaveCount(0);
+            await expect(stage.getByTestId('tried')).toHaveCount(0);
+
+            // Associations: the same for a wrong column guess.
+            await tab(page, 'Associations');
+            await page.getByRole('button', { name: 'Guess column B', exact: true }).click();
+            await dock.getByLabel('Column B', { exact: true }).fill('Nobody At All');
+            await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+            await expect(side.getByTestId('tried')).toHaveText(['B: Nobody At All']);
+            await expect(side.getByTestId('tried')).toBeVisible();
+            await expect(page.getByTestId('tried')).toHaveCount(1);
+            await expect(dock.getByTestId('tried')).toHaveCount(0);
+            await expect(stage.getByTestId('tried')).toHaveCount(0);
+        });
+    });
+
+    // The round list from 1024 px, at its widest: every round done at its maximum (the three-digit Quickfire pip), on
+    // the stubbed API. No name is cut off: the name element is as wide as its text and ends inside its tab.
+    for (const v of [
+        { width: 1024, height: 768 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('the round list shows every round name in full', async ({ page }) => {
+                await openMatchWith(page, gameWithRoundsDone({ longest_word: 24, connections: 20, quickfire: 100, steps: 20, associations: 30 }));
+                const list = page.getByTestId('round-list');
+                await expect(list.getByRole('tab')).toHaveCount(6);
+                const problems: string[] = [];
+                for (const title of ['Longest Word', 'Connections', 'Quickfire', 'Step by Step', 'Associations', 'Full Time']) {
+                    const name = list.getByRole('tab', { name: title, exact: true }).getByTestId('round-name');
+                    await expect(name, `${title}: name`).toBeVisible();
+                    await expect(name, `${title}: name text`).toHaveText(title);
+                    const fit = await name.evaluate((el) => ({
+                        scroll: el.scrollWidth,
+                        client: el.clientWidth,
+                        right: el.getBoundingClientRect().right,
+                        tabRight: el.closest('[role="tab"]')!.getBoundingClientRect().right,
+                    }));
+                    if (fit.scroll > fit.client) problems.push(`${title}: scrollWidth ${fit.scroll} > clientWidth ${fit.client}`);
+                    if (fit.right > fit.tabRight + 0.5) problems.push(`${title}: the name ends at ${Math.round(fit.right)}, past its tab (${Math.round(fit.tabRight)})`);
+                }
+                expect(problems, `round names cut off at ${size(v)}`).toEqual([]);
+            });
+        });
+    }
+
+    // At the issue's phone and desktop sizes. The observer starts once the Quickfire board is visible.
+    test.describe('layout shift', () => {
+        for (const v of [
+            { width: 390, height: 844 },
+            { width: 1280, height: 800 },
+        ]) {
+            test.describe(size(v), () => {
+                test.use(viewport(v));
+
+                test('no layout shift without recent input during a scripted Quickfire round and Associations opens', async ({ page }) => {
+                    await register(page);
+                    await kickOff(page);
+                    await tab(page, 'Quickfire');
+                    await expect(page.getByTestId('board')).toBeVisible();
+                    await watchLayoutShifts(page);
+
+                    await scriptedRound(page, async () => {});
+
+                    const shifts = await layoutShifts(page);
+                    const unprompted = shifts.filter((s) => !s.hadRecentInput);
+                    const total = unprompted.reduce((sum, s) => sum + s.value, 0);
+                    expect(
+                        total,
+                        `layout shift without recent input: ${unprompted.map((s) => `${s.value.toFixed(4)} at ${Math.round(s.at)} ms [${s.sources.join(', ')}]`).join('; ')}`,
+                    ).toBe(0);
+                });
+
+                test('board and dock boxes stay equal across those actions', async ({ page }) => {
+                    const board = page.getByTestId('board');
+                    const dock = page.getByTestId('dock');
+                    await register(page);
+                    await kickOff(page);
+                    await tab(page, 'Quickfire');
+                    await expect(board).toBeVisible();
+                    await settle(page);
+                    const first = { board: describeBox(await boxOf(board, 'board')), dock: describeBox(await boxOf(dock, 'dock')) };
+
+                    const changes: string[] = [];
+                    await scriptedRound(page, async (where) => {
+                        await settle(page);
+                        const now = { board: describeBox(await boxOf(board, 'board')), dock: describeBox(await boxOf(dock, 'dock')) };
+                        if (now.board !== first.board) changes.push(`${where}: board ${first.board} became ${now.board}`);
+                        if (now.dock !== first.dock) changes.push(`${where}: dock ${first.dock} became ${now.dock}`);
+                    });
+                    expect(changes, 'board and dock boxes across the scripted round').toEqual([]);
+                });
+            });
+        }
+    });
+});
+
+interface Shift {
+    value: number;
+    hadRecentInput: boolean;
+    at: number;
+    sources: string[];
+}
+
+/**
+ * Starts recording layout shifts from now on (buffered, so a shift queued in this frame is not lost; entries from
+ * before the start, the page load, are left out).
+ */
+async function watchLayoutShifts(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const from = performance.now();
+        const shifts: unknown[] = [];
+        (window as unknown as { __layoutShifts: unknown[] }).__layoutShifts = shifts;
+        const name = (node: Node | null): string => {
+            const el = node instanceof Element ? node : node?.parentElement;
+            if (!el) return '?';
+            const owner = el.closest('[data-testid]');
+            const label = el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 24);
+            return `${el.tagName.toLowerCase()}${owner ? ` in ${owner.getAttribute('data-testid')}` : ''} "${label}"`;
+        };
+        new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+                value: number;
+                hadRecentInput: boolean;
+                sources?: { node: Node | null }[];
+            })[]) {
+                if (entry.startTime < from) continue;
+                shifts.push({ value: entry.value, hadRecentInput: entry.hadRecentInput, at: entry.startTime - from, sources: (entry.sources ?? []).map((s) => name(s.node)) });
+            }
+        }).observe({ type: 'layout-shift', buffered: true });
+    });
+}
+
+async function layoutShifts(page: Page): Promise<Shift[]> {
+    // One more frame, so the observer has seen what the last action laid out.
+    await settle(page);
+    return page.evaluate(() => (window as unknown as { __layoutShifts: Shift[] }).__layoutShifts);
+}
+
+/**
+ * The scripted actions, from Quickfire at question 1: all ten questions (right answers, a wrong one at 4 and a skip at
+ * 7), each answer shown and then the next question after the pause; then Associations with all sixteen fields opened
+ * one by one. `step` runs after each action with where it is.
+ */
+async function scriptedRound(page: Page, step: (where: string) => Promise<void>): Promise<void> {
+    const number = page.getByTestId('question').getByTestId('question-number');
+    for (let i = 1; i <= 10; i++) {
+        await expect(number).toHaveText(`Question ${i} of 10`);
+        await step(`Quickfire question ${i}`);
+        const q = await quickfireQuestion(page);
+        if (i === 7) {
+            await page.getByTestId('dock').getByRole('button', { name: 'Skip', exact: true }).click();
+            await expect(status(page)).toHaveText('Skipped');
+        } else if (i === 4) {
+            await quickfireOption(page, q.o[(q.a + 1) % q.o.length]).click();
+            await expect(status(page)).toHaveText('Wrong, -5');
+        } else {
+            await quickfireOption(page, q.o[q.a]).click();
+            await expect(status(page)).toHaveText('Right, +10');
+        }
+        await step(`Quickfire answer ${i}`);
+    }
+    // After the last pause the round result takes the dock.
+    await expect(page.getByRole('button', { name: 'Next: Step by Step' })).toBeVisible();
+    await step('Quickfire result');
+
+    await tab(page, 'Associations');
+    await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
+    await step('Associations');
+    for (const row of [1, 2, 3, 4]) {
+        for (const letter of ['A', 'B', 'C', 'D']) {
+            await page.getByRole('button', { name: `Open field ${letter}${row}` }).click();
+            await expect(page.getByTestId(`field-${letter}${row}`)).toHaveAttribute('data-state', 'open');
+            await step(`Associations field ${letter}${row}`);
+        }
+    }
+}

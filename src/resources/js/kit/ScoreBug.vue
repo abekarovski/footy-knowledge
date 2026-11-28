@@ -48,14 +48,12 @@ defineExpose({ scoreRect });
         display: inline-grid;
         justify-items: start;
         gap: 4px;
-        min-width: 0;
         max-width: 100%;
     }
 
     .kit-bug-plate {
         display: flex;
         align-items: stretch;
-        min-width: 0;
         max-width: 100%;
         border: 1px solid var(--c-line);
         border-radius: var(--r-chip);
@@ -67,7 +65,6 @@ defineExpose({ scoreRect });
     .kit-bug-name {
         display: flex;
         align-items: center;
-        min-width: 0;
         padding: 8px 12px;
         overflow: hidden;
         color: var(--c-chalk);
