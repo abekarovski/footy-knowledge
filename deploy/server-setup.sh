@@ -18,6 +18,7 @@
 #   6. ufw: only 22, 80 and 443 in;
 #   7. prints the versions and whether the server wants a reboot.
 # Safe to run again: every step checks first and skips what is already done.
+# Output is also written to ~/.local/state/claude-runs/server-setup-<time>.log on this machine.
 
 set -euo pipefail
 
@@ -38,6 +39,11 @@ while [ $# -gt 0 ]; do
 done
 [[ "$user" =~ ^[a-z][a-z0-9-]*$ ]] || die "--user must be a plain lowercase name ($user)"
 [[ "$swap" =~ ^([0-9]+[MG]|0)$ ]] || die "--swap must look like 2G, 512M or 0 ($swap)"
+
+log=~/.local/state/claude-runs/server-setup-$(date +%Y%m%d-%H%M%S).log
+mkdir -p "${log%/*}"
+exec > >(tee -a "$log") 2>&1
+trap 'printf "\nlog: %s\n" "$log"' EXIT
 
 echo "server: $host (as root), deploy user: $user, swap: $swap, dry run: $dry_run"
 

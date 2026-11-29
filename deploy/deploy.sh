@@ -26,6 +26,7 @@
 # and runs it there with the options above. That copy checks the commit out and hands over to the commit's own
 # deploy/server-deploy.sh, so one manual run also brings a server whose checkout predates it up to date. The steps
 # are in deploy/server-deploy.sh. Exits with the server script's exit code. Safe to run again.
+# Output is also written to ~/.local/state/claude-runs/deploy-<time>.log on this machine.
 
 set -euo pipefail
 
@@ -61,6 +62,11 @@ ssh_args=(-o BatchMode=yes)
 
 SERVER_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/server-deploy.sh"
 [ -f "$SERVER_SCRIPT" ] || die "missing $SERVER_SCRIPT"
+
+log=~/.local/state/claude-runs/deploy-$(date +%Y%m%d-%H%M%S).log
+mkdir -p "${log%/*}"
+exec > >(tee -a "$log") 2>&1
+trap 'printf "\nlog: %s\n" "$log"' EXIT
 
 remote_args=(--env "$env")
 [ -z "$ref" ] || remote_args+=(--ref "$ref")

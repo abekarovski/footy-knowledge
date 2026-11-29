@@ -15,6 +15,7 @@
 #   3. creates the footy-knowledge network, then docker compose up -d and waits for the healthcheck;
 #   4. checks that port 80 redirects to https and port 443 serves the origin certificate.
 # Safe to run again: re-run it after changing deploy/traefik/ or to pick up new Cloudflare ranges.
+# Output is also written to ~/.local/state/claude-runs/traefik-setup-<time>.log on this machine.
 
 set -euo pipefail
 
@@ -34,6 +35,11 @@ done
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/traefik" && pwd)"
 for f in docker-compose.yml dynamic.yml; do [ -f "$DIR/$f" ] || die "missing $DIR/$f"; done
+
+log=~/.local/state/claude-runs/traefik-setup-$(date +%Y%m%d-%H%M%S).log
+mkdir -p "${log%/*}"
+exec > >(tee -a "$log") 2>&1
+trap 'printf "\nlog: %s\n" "$log"' EXIT
 
 ips="$( { curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6; } | grep -E '^[0-9a-f:.]+/[0-9]+$' | paste -sd, -)"
 [ "$(tr ',' '\n' <<<"$ips" | wc -l)" -ge 10 ] || die "could not read Cloudflare's IP ranges ($ips)."

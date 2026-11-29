@@ -36,6 +36,27 @@ payload_file() { grep -l '^RUNNER_NAME=' "$STUB_LOG"/ssh.stdin.* 2>/dev/null | h
 
 local_log() { cat "$HOME"/.local/state/claude-runs/runner-setup-*.log; }
 
+# Wraps the gh stub: the first runner listing (before the server part) answers as set up, the next <n> fail like a
+# GitHub outage (stderr, exit 1), later ones answer as set up again.
+gh_runners_fail_after_first() {
+    mkdir -p "$BATS_TEST_TMPDIR/real"
+    mv "$STUB_BIN/gh" "$BATS_TEST_TMPDIR/real/gh"
+    cat > "$STUB_BIN/gh" <<EOF
+#!/bin/bash
+if [[ "\$*" == *"actions/runners --jq"* ]]; then
+    n=\$(( \$(cat "$STUB_LOG/runners.count" 2>/dev/null || echo 0) + 1 ))
+    printf '%s' "\$n" > "$STUB_LOG/runners.count"
+    if [ "\$n" -gt 1 ] && [ "\$n" -le \$(( $1 + 1 )) ]; then
+        printf '%s\n' "\$*" >> "$STUB_LOG/gh.log"
+        echo 'HTTP 502: Bad Gateway (https://api.github.com/repos/abekarovski/footy-knowledge/actions/runners)' >&2
+        exit 1
+    fi
+fi
+exec "$BATS_TEST_TMPDIR/real/gh" "\$@"
+EOF
+    chmod +x "$STUB_BIN/gh"
+}
+
 @test "--env is required" {
     run bash "$SCRIPT" </dev/null
     assert_failure 1
@@ -282,6 +303,24 @@ local_log() { cat "$HOME"/.local/state/claude-runs/runner-setup-*.log; }
     [ "$(stub_count sleep)" -gt 0 ]
 }
 
+@test "a runner listing that keeps failing while waiting reports gh's error, not 'not online'" {
+    gh_runners_fail_after_first 1000
+    run bash "$SCRIPT" --env staging </dev/null
+    assert_failure 1
+    assert_output_contains "could not list the runners: HTTP 502: Bad Gateway"
+    refute_output_contains "not online"
+    [ "$(stub_count sleep)" -gt 0 ]
+}
+
+@test "a runner listing that fails while waiting and then recovers finds the runner online" {
+    gh_runners_fail_after_first 2
+    run bash "$SCRIPT" --env staging </dev/null
+    assert_success
+    assert_output_contains "footy-knowledge-staging: online"
+    refute_output_contains "could not list the runners"
+    [ "$(stub_count sleep)" = 2 ]
+}
+
 @test "the remote --dry-run reports the server and changes nothing" {
     run bash "$SCRIPT" --env staging --checkout "$HOME/checkout" --dry-run </dev/null
     assert_success
@@ -304,7 +343,21 @@ local_log() { cat "$HOME"/.local/state/claude-runs/runner-setup-*.log; }
     assert_output_contains "runner dir: $home/actions-runner-footy-knowledge"
     assert_output_contains "actions-runner-linux-x64-2.338.2.tar.gz"
     assert_output_contains "dry run"
+    # the container's user is uid 1000, like the tool containers' user
+    refute_output_contains "not 1000"
     [ ! -e "$home/actions-runner-footy-knowledge" ]
     refute_log_contains systemctl "restart"
     refute_log_contains systemctl "enable"
+}
+
+@test "the preflight reports a runner user that is not uid 1000" {
+    run bash "$SCRIPT" --env staging --user daemon --checkout "$HOME/checkout" --dry-run </dev/null
+    assert_success
+    local p
+    p="$(payload_file)"
+    stub_add systemctl
+    run bash "$p" </dev/null
+    assert_failure 1
+    assert_output_contains "PROBLEM: daemon has uid 1, not 1000: the tool containers (php, composer, npm) write into the checkout as uid 1000"
+    assert_output_contains "would stop"
 }

@@ -28,10 +28,12 @@
 #      to a mode-600 temp file over a non-tty SSH session, and runs it as root in a second session with a tty
 #      (staging: sudo asks for the password once); the file is deleted afterwards. The token is never in a
 #      command line, the output or the log;
-#   4. waits until GitHub lists the runner online with its label.
+#   4. waits until GitHub lists the runner online with its label (150 s; a failing listing is retried, and when it
+#      still fails at the end the run stops with gh's error).
 # On the server, as root; every step checks first and skips what is already done:
-#   1. preflight: OS, architecture, systemd, the runner user and its groups, `docker compose version` and
-#      `git ls-remote origin HEAD` (no SSH agent, BatchMode=yes) as that user, the checkout's owner and state,
+#   1. preflight: OS, architecture, systemd, the runner user (uid 1000: the tool containers write into the checkout
+#      as uid 1000) and its groups, `docker compose version` and `git ls-remote origin HEAD` (no SSH agent,
+#      BatchMode=yes) as that user, the checkout's owner and state,
 #      existing actions.runner.* units, `sudo -l` of the runner user; any problem stops the run before a change;
 #   2. ~<user>/actions-runner-footy-knowledge: download as the user, sha256sum -c, extract;
 #   3. bin/installdependencies.sh, only when the library checks config.sh makes fail;
@@ -199,6 +201,8 @@ user="${RUNNER_USER:-$owner}"
 [ "$user" != root ] || die "the runner must not run as root ($checkout is owned by root; give --user)"
 id "$user" >/dev/null 2>&1 || die "no such user: $user"
 echo "runner user: $user ($(id "$user"))"
+uid="$(id -u "$user")"
+[ "$uid" = 1000 ] || problem "$user has uid $uid, not 1000: the tool containers (php, composer, npm) write into the checkout as uid 1000, so every deploy would fail"
 [ -z "$owner" ] || [ "$owner" = "$user" ] || problem "$checkout is owned by $owner, not by the runner user $user"
 group="$(id -gn "$user")"
 user_home="$(home_of "$user")"
@@ -382,8 +386,23 @@ ssh -t "${ssh_login[@]}" "$host" "$run; rc=\$?; rm -f $file; exit \$rc" || rc=$?
 [ "$rc" -eq 0 ] || { printf 'ERROR: the server part failed on %s (exit %s)\n' "$host" "$rc" >&2; exit "$rc"; }
 
 printf '\n==> waiting for %s to be online\n' "$name"
-for _ in $(seq 1 30); do
-    runners="$(gh api "repos/$repo/actions/runners" --jq '.runners[] | [.name, .status, ([.labels[].name] | join(","))] | @tsv' --paginate)" || runners=""
+# gh's stderr of the last listing: a failing listing is retried, and only reported when it still fails at the end.
+gh_err_file="$(mktemp)"
+trap 'rm -f -- "$gh_err_file"; printf "\nlog: %s\n" "$log"' EXIT
+gh_err="" status=""
+for i in $(seq 1 30); do
+    gh_rc=0
+    runners="$(gh api "repos/$repo/actions/runners" --jq '.runners[] | [.name, .status, ([.labels[].name] | join(","))] | @tsv' --paginate 2>"$gh_err_file")" \
+        || gh_rc=$?
+    if [ "$gh_rc" -ne 0 ]; then
+        gh_err="$(tr -s '\n' ' ' < "$gh_err_file")"
+        gh_err="${gh_err% }"
+        [ -n "$gh_err" ] || gh_err="gh api exited $gh_rc"
+        printf 'listing the runners failed (try %s of 30): %s\n' "$i" "$gh_err"
+        sleep 5
+        continue
+    fi
+    gh_err=""
     line="$(awk -F'\t' -v n="$name" '$1 == n' <<< "$runners")"
     status="$(cut -f2 <<< "$line")"
     labels="$(cut -f3 <<< "$line")"
@@ -394,4 +413,5 @@ for _ in $(seq 1 30); do
     fi
     sleep 5
 done
+[ -z "$gh_err" ] || die "could not list the runners: $gh_err"
 die "$name is not online on GitHub after 150 s (status: ${status:-not listed})"

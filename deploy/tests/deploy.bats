@@ -101,3 +101,36 @@ ssh_call() { stub_calls ssh | head -n 1; }
     assert_failure 7
     refute_output_contains "deployed"
 }
+
+@test "a run writes its output to ~/.local/state/claude-runs/deploy-<time>.log and prints the path" {
+    stub_output ssh "server says hello"
+    wrapper --env staging
+    assert_success
+    local logs
+    logs=("$HOME"/.local/state/claude-runs/deploy-*.log)
+    [ "${#logs[@]}" = 1 ] && [ -f "${logs[0]}" ] || { ls -la "$HOME/.local/state/claude-runs" 2>&1; false; }
+    assert_output_contains "log: ${logs[0]}"
+    grep -qF "server says hello" "${logs[0]}"
+    grep -qF "deploy (staging)" "${logs[0]}"
+    grep -qF "deployed (staging) to home-server" "${logs[0]}"
+}
+
+@test "a failed run also prints the log path and keeps the exit code" {
+    stub_exit ssh 7
+    wrapper --env staging
+    assert_failure 7
+    local logs
+    logs=("$HOME"/.local/state/claude-runs/deploy-*.log)
+    [ -f "${logs[0]}" ]
+    assert_output_contains "log: ${logs[0]}"
+}
+
+@test "--help and argument errors write no log" {
+    wrapper --help
+    assert_success
+    wrapper --env staging --bogus
+    assert_failure 1
+    wrapper --ref main
+    assert_failure 1
+    [ ! -e "$HOME/.local/state/claude-runs" ]
+}
