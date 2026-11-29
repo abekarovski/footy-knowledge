@@ -114,6 +114,12 @@ for (const v of VIEWPORTS) {
                 await shoot(page, 'my-games', signedInStubs(), '/history', () => expect(page.getByTestId('game-card')).toHaveCount(10));
             });
 
+            test('Account', async ({ page }) => {
+                await shoot(page, 'account', signedInStubs(), '/account', () =>
+                    expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible(),
+                );
+            });
+
             test('confirm sheet', async ({ page }) => {
                 await shoot(page, 'confirm-sheet', signedInStubs({ 'GET /api/games/current': { json: MIDWAY } }), '/', async () => {
                     await page.getByRole('button', { name: 'New game' }).click();

@@ -76,9 +76,18 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
   `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
   Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
-  problem", leaderboard, my games, my stats), `Requests/Game/`, `Resources/GameResource` (the whole game as the
-  player may see it), `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows);
+- `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
+  so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
+  cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
+  `puzzles.created_by`, deletes the sessions and the user). Used by `DELETE /api/account` and `e2e:prune`.
+- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
+  `ReportController` for "Report a problem", leaderboard, my games, my stats), `Requests/Game/`,
+  `Requests/Account/` (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares),
+  `Resources/GameResource` (the whole game as the player may see it), `Policies/PlayPolicy`. The account endpoints
+  (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
+  and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
+  three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
+  "log out other devices" delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows);
   `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished solo games
   (`best`/`average` null when none).
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
@@ -116,12 +125,12 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
   `env.d.ts`.
-- Routes: `/` Home, `/play` the match, `/leaderboard`, `/history` (My games) inside `layouts/AppShell.vue`; `/login`,
+- Routes: `/` Home, `/play` the match, `/leaderboard`, `/history` (My games), `/account` inside `layouts/AppShell.vue`; `/login`,
   `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
-- `pages/`: `Home`, `Play`, `Login`, `Register`, `Leaderboard`, `History`, `DevKit` (every `ui/` and `kit/` part in
+- `pages/`: `Home`, `Play`, `Login`, `Register`, `Leaderboard`, `History`, `Account`, `DevKit` (every `ui/` and `kit/` part in
   every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
-  1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
+  1024 px, also on `/play`; Account is a nav link to `/account`, not a sheet), `MatchShell` (HUD: ScoreBug,
   RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage;
   dock; from 1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the
   leaderboard; sound and haptics through `useGameFx`).
@@ -171,7 +180,7 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
   for stubbed pages.
-- Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+- Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
@@ -200,7 +209,7 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - The round intro, the Full Time sequence, confetti, sound and haptics are new and add no rule. Confetti plays right
   after a game finishes when its total is above 0 and equal to or above the previous best from `/api/me/stats` (any
   total above 0 when there is no previous game), not under reduced motion. Sound is off by default.
-- Log out and the Sound switch are in the Account sheet of the nav.
+- Log out and the Sound switch are on the Account page (`/account`).
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to

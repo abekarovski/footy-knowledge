@@ -149,7 +149,7 @@ const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/ap
 
 /**
  * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one), a wrong
- * login, the rules refusing a move (409) or an input (422), the stats of a player's first visit and a page read cut
+ * login or an account change with wrong input (422), the rules refusing a move (409) or an input (422), the stats of a player's first visit and a page read cut
  * off by logging out. Anything else 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
@@ -163,6 +163,9 @@ async function expectedApiError(r: Response): Promise<boolean> {
         return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'No game in progress.';
     }
     if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register'].includes(path)) return true;
+    if (code === 422 && ['PUT', 'DELETE'].includes(method) && ['/api/account', '/api/account/name', '/api/account/email', '/api/account/password'].includes(path)) {
+        return true;
+    }
     return (code === 409 || code === 422) && path.startsWith('/api/games/');
 }
 
@@ -230,18 +233,35 @@ export async function kickOff(page: Page): Promise<void> {
     await expectGameLoaded(page);
 }
 
+/** POST /api/auth/login allows 5 an IP a minute (throttle:5,1). */
+const LOGIN_LIMIT = 5;
+const LOGIN_WINDOW_MS = 60_000;
+const loginTimes: number[] = [];
+
+/** Waits until this worker has made fewer than LOGIN_LIMIT login attempts in the last minute, then counts one. */
+async function takeLoginSlot(): Promise<void> {
+    for (;;) {
+        const now = Date.now();
+        while (loginTimes.length > 0 && now - loginTimes[0] > LOGIN_WINDOW_MS) loginTimes.shift();
+        if (loginTimes.length < LOGIN_LIMIT) break;
+        await new Promise((done) => setTimeout(done, loginTimes[0] + LOGIN_WINDOW_MS - now + 1_000));
+    }
+    loginTimes.push(Date.now());
+}
+
+/** Fills the login form (and waits for a free slot of the login throttle first). */
 export async function login(page: Page, player: Player): Promise<void> {
+    await takeLoginSlot();
     await page.goto('/login');
     await page.getByLabel('Email').fill(player.email);
     await page.getByLabel('Password', { exact: true }).fill(player.password);
     await page.getByRole('button', { name: 'Log in' }).click();
 }
 
-/** Home has the app nav (the match page has none on a phone): Account, then "Log out". */
+/** The Account page (/account) has the Log out button. */
 export async function logout(page: Page): Promise<void> {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Account' }).click();
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 }
 
@@ -414,4 +434,100 @@ export async function stepPuzzle(page: Page): Promise<Content['steps'][number]> 
     const puzzle = DATA.steps.find((p) => p.steps[0] === first);
     expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
     return puzzle!;
+}
+
+/** Connections: the seeded set on screen (matched by its title). */
+export async function connectionsSet(page: Page): Promise<Content['connections'][number]> {
+    const title = (await page.getByTestId('connections-title').textContent())?.trim();
+    const set = DATA.connections.find((s) => s.title === title);
+    expect(set, `Connections set "${title}"`).toBeTruthy();
+    return set!;
+}
+
+/** Connections: links one pair, the item on the left, then its match on the right. */
+export async function link(page: Page, left: string, right: string): Promise<void> {
+    const item = (side: 'left' | 'right', text: string) =>
+        page.getByTestId(`connections-${side}`).getByRole('button').filter({ has: page.getByText(text, { exact: true }) });
+    await item('left', left).click();
+    await item('right', right).click();
+}
+
+/** Connections: links every pair of the set. */
+export async function playConnections(page: Page): Promise<void> {
+    const set = await connectionsSet(page);
+    for (const [k, [left, right]] of set.pairs.entries()) {
+        await link(page, left, right);
+        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
+    }
+    await expect(status(page)).toHaveText('+20 points');
+}
+
+/** Quickfire: answers all 10 questions; `pick` gives the option index to press, or null to skip. */
+export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+        const box = page.getByTestId('question');
+        await expect(box.getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
+        const q = await quickfireQuestion(page);
+        const option = pick(q);
+        if (option === null) {
+            await page.getByRole('button', { name: 'Skip' }).click();
+        } else {
+            await quickfireOption(page, q.options[option]).click();
+        }
+        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
+    }
+}
+
+/** Associations: opens field A1 and returns the seeded puzzle (matched by A1's clue). */
+export async function associationsPuzzle(page: Page): Promise<Content['associations'][number]> {
+    const closed = page.getByRole('button', { name: 'Open field A1' });
+    await closed.click();
+    // field-A1 is the closed button until the server answers, then the open field.
+    await expect(closed).toHaveCount(0);
+    const text = (await page.getByTestId('field-A1').textContent())?.trim();
+    const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === text);
+    expect(puzzle, `Associations puzzle with A1 "${text}"`).toBeTruthy();
+    return puzzle!;
+}
+
+/** Associations: guesses a column (A to D) or the final answer (F). */
+export async function guessAssociation(page: Page, target: 'A' | 'B' | 'C' | 'D' | 'F', guess: string): Promise<void> {
+    await page.getByRole('button', target === 'F' ? { name: 'Final answer' } : { name: `Guess column ${target}` }).click();
+    await page.getByLabel(target === 'F' ? 'Final answer: what links all four?' : `Column ${target}`, { exact: true }).fill(guess);
+    await page.getByRole('button', { name: 'Guess', exact: true }).click();
+}
+
+/**
+ * Plays a whole game from the match page (after `kickOff`) with every answer right, opens Full Time and returns the
+ * total (as game.spec.ts's perfect game: Longest Word's best word, 20, 100, 20 and 30).
+ */
+export async function playPerfectGame(page: Page): Promise<number> {
+    const longest = await playLongestWord(page);
+
+    await page.getByRole('button', { name: 'Next: Connections' }).click();
+    await playConnections(page);
+
+    await page.getByRole('button', { name: 'Next: Quickfire' }).click();
+    await playQuickfire(page, (q) => q.answer);
+    await expect(status(page)).toHaveText('100 points', { timeout: 15_000 });
+    await expect(page.getByText('10 of 10 right.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Next: Step by Step' }).click();
+    const steps = await stepPuzzle(page);
+    await page.getByLabel('Your guess').fill(steps.answer);
+    await page.getByRole('button', { name: 'Guess' }).click();
+    await expect(status(page)).toHaveText('+20 points');
+    await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
+
+    await page.getByRole('button', { name: 'Next: Associations' }).click();
+    const assoc = await associationsPuzzle(page);
+    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
+    await guessAssociation(page, 'F', assoc.final);
+    await expect(status(page)).toHaveText('Solved, 30 points');
+
+    const total = longest + 20 + 100 + 20 + 30;
+    await page.getByRole('button', { name: 'See your result' }).click();
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 194));
+    return total;
 }

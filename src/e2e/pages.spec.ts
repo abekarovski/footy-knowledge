@@ -277,7 +277,7 @@ test.describe('Log in and Register', () => {
 test.describe('the app shell', () => {
     test('no page has a <details> menu', async ({ page }) => {
         await stubApi(page, signedInStubs());
-        for (const path of ['/', '/leaderboard', '/history', '/play']) {
+        for (const path of ['/', '/leaderboard', '/history', '/account', '/play']) {
             await page.goto(path);
             await expect(page.getByTestId('loading')).toHaveCount(0);
             await expect(page.locator('details'), `${path} has a <details>`).toHaveCount(0);
@@ -302,17 +302,17 @@ test.describe('the app shell', () => {
         await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/leaderboard');
         await expect(nav.getByRole('link', { name: 'My games' })).toHaveAttribute('href', '/history');
-        await expect(nav.getByRole('button', { name: 'Account' })).toBeVisible();
+        await expect(nav.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
     });
 
     test('Account shows the player and logs out', async ({ page }) => {
         const player = await register(page);
 
-        await page.getByRole('button', { name: 'Account' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Account' });
-        await expect(dialog).toBeVisible();
-        await expect(dialog.getByTestId('account-name')).toHaveText(player.name);
-        await dialog.getByRole('button', { name: 'Log out' }).click();
+        await page.getByTestId('app-nav').getByRole('link', { name: 'Account' }).click();
+        await expect(page).toHaveURL(/\/account$/);
+        await expect(page.getByTestId('account-name')).toHaveText(player.name);
+        await expect(page.getByTestId('account-email')).toHaveText(player.email);
+        await page.getByRole('button', { name: 'Log out', exact: true }).click();
         await expect(page).toHaveURL(/\/login/);
     });
 });
