@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalogue\CatalogueSnapshot;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -27,6 +28,7 @@ const SNAPSHOT_KEYS = [
 beforeEach(function () {
     $this->out = storage_path('framework/testing/catalogue-fetch-'.Str::random(10));
     $this->cacheDir = storage_path('framework/testing/catalogue-fetch-cache-'.Str::random(10));
+    $this->packDir = storage_path('framework/testing/catalogue-fetch-pack-'.Str::random(10));
     $this->unrecorded = new ArrayObject;
     config([
         'content.path' => FETCH_FIXTURES.'/pack',
@@ -38,6 +40,7 @@ beforeEach(function () {
 afterEach(function () {
     File::deleteDirectory($this->out);
     File::deleteDirectory($this->cacheDir);
+    File::deleteDirectory($this->packDir);
 });
 
 /** @return array<string, array<string, mixed>> */
@@ -49,17 +52,18 @@ function fetchFixtureEntities(): array
 }
 
 /**
- * Fakes Wikidata with the recordings. $changes maps a QID to a callback that gets the recorded entity and returns
- * the one to answer with.
+ * Fakes Wikidata with the recordings. $changes maps a QID to a callback that gets the recorded entity ([] for a QID
+ * without a recording) and all recorded entities, and returns the one to answer with.
  *
- * @param  array<string, callable(array<string, mixed>): array<string, mixed>>  $changes
+ * @param  array<string, callable(array<string, mixed>, array<string, array<string, mixed>>): array<string, mixed>>  $changes
  * @param  list<array<string, mixed>>|null  $sparqlRows  rows to answer every people query with instead
  */
 function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null): void
 {
     $entities = fetchFixtureEntities();
+    $recordedEntities = $entities;
     foreach ($changes as $qid => $change) {
-        $entities[$qid] = $change($entities[$qid]);
+        $entities[$qid] = $change($entities[$qid] ?? [], $recordedEntities);
     }
     $recorded = json_decode(File::get(FETCH_FIXTURES.'/sparql-people.json'), true, flags: JSON_THROW_ON_ERROR);
     $unrecorded = test()->unrecorded;
@@ -355,6 +359,135 @@ it('cuts a day that is not in the calendar to its month and reports it', functio
 
     expect(fetchedRow('people', 'Q10599')['born'])->toBe('1971-06');
 });
+
+it('leaves out and reports a date, year or capacity the snapshot does not accept', function (string $qid, Closure $change, string $line, Closure $check) {
+    // Synthetic values on recorded items: Wikidata times can have a negative or five-digit year or month 00, and a
+    // quantity any signed amount; CatalogueSnapshot accepts none of them.
+    fakeCatalogueWikidata([$qid => $change]);
+
+    expect(runCatalogueFetch())->toContain("Skipped {$line}");
+
+    $check();
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'negative date of birth' => [
+        'Q10599',
+        function (array $person) {
+            $person['claims']['P569'][0]['mainsnak']['datavalue']['value']['time'] = '-1971-06-28T00:00:00Z';
+
+            return $person;
+        },
+        'date of Q10599: -1971-06-28 is not a YYYY-MM-DD, YYYY-MM or YYYY date, left out',
+        fn () => expect(fetchedRow('people', 'Q10599')['born'])->toBeNull(),
+    ],
+    'five-digit year of a spell start' => [
+        'Q10599',
+        function (array $person) {
+            foreach ($person['claims']['P54'] as $i => $statement) {
+                if ($statement['mainsnak']['datavalue']['value']['id'] === 'Q19490') {
+                    $person['claims']['P54'][$i]['qualifiers']['P580'][0]['datavalue']['value']['time'] = '+12000-00-00T00:00:00Z';
+                }
+            }
+
+            return $person;
+        },
+        'date of Q10599: 12000 is not a YYYY-MM-DD, YYYY-MM or YYYY date, left out',
+        fn () => expect(collect(fetchedRow('people', 'Q10599')['spells'])->firstWhere('club', 'Q19490'))
+            ->toBe(['club' => 'Q19490', 'start' => null, 'end' => '1990', 'loan' => false]),
+    ],
+    'month 00 at month precision' => [
+        'Q10599',
+        function (array $person) {
+            $person['claims']['P569'][0]['mainsnak']['datavalue']['value']['time'] = '+1971-00-00T00:00:00Z';
+            $person['claims']['P569'][0]['mainsnak']['datavalue']['value']['precision'] = 10;
+
+            return $person;
+        },
+        'month of Q10599: 1971-00 has month 00, not 01 to 12, 1971 kept',
+        fn () => expect(fetchedRow('people', 'Q10599')['born'])->toBe('1971'),
+    ],
+    'negative capacity' => [
+        'Q159848',
+        function (array $stadium) {
+            foreach (array_keys($stadium['claims']['P1083']) as $i) {
+                $stadium['claims']['P1083'][$i]['mainsnak']['datavalue']['value']['amount'] = '-1';
+            }
+
+            return $stadium;
+        },
+        'capacity of Q159848: -1 is not from 0 to '.CatalogueSnapshot::CAPACITY_MAX.', left out',
+        fn () => expect(fetchedRow('stadiums', 'Q159848')['capacity'])->toBeNull(),
+    ],
+    'capacity over the column' => [
+        'Q159848',
+        function (array $stadium) {
+            foreach (array_keys($stadium['claims']['P1083']) as $i) {
+                $stadium['claims']['P1083'][$i]['mainsnak']['datavalue']['value']['amount'] = '+4294967296';
+            }
+
+            return $stadium;
+        },
+        'capacity of Q159848: 4294967296 is not from 0 to '.CatalogueSnapshot::CAPACITY_MAX.', left out',
+        fn () => expect(fetchedRow('stadiums', 'Q159848')['capacity'])->toBeNull(),
+    ],
+    'opened year over smallint' => [
+        'Q159848',
+        function (array $stadium) {
+            $stadium['claims']['P1619'][0]['mainsnak']['datavalue']['value']['time'] = '+40000-09-24T00:00:00Z';
+
+            return $stadium;
+        },
+        'opened_year of Q159848: 40000 is not from '.CatalogueSnapshot::YEAR_MIN.' to '.CatalogueSnapshot::YEAR_MAX.', left out',
+        fn () => expect(fetchedRow('stadiums', 'Q159848')['opened_year'])->toBeNull(),
+    ],
+    'founded year under smallint' => [
+        'Q7156',
+        function (array $club) {
+            $club['claims']['P571'][0]['mainsnak']['datavalue']['value']['time'] = '-40000-11-29T00:00:00Z';
+
+            return $club;
+        },
+        'founded_year of Q7156: -40000 is not from '.CatalogueSnapshot::YEAR_MIN.' to '.CatalogueSnapshot::YEAR_MAX.', left out',
+        fn () => expect(fetchedRow('clubs', 'Q7156')['founded_year'])->toBeNull(),
+    ],
+    'home venue year over smallint' => [
+        'Q7156',
+        function (array $club) {
+            $club['claims']['P115'][0]['qualifiers']['P580'][0]['datavalue']['value']['time'] = '+99999-12-08T00:00:00Z';
+
+            return $club;
+        },
+        'from_year of Q7156 at Q9368373: 99999 is not from '.CatalogueSnapshot::YEAR_MIN.' to '.CatalogueSnapshot::YEAR_MAX.', left out',
+        // A from_year of null sorts last.
+        fn () => expect(collect(fetchedRow('clubs', 'Q7156')['stadiums'])->firstWhere('stadium', 'Q9368373'))
+            ->toBe(['stadium' => 'Q9368373', 'from_year' => null, 'to_year' => 1900]),
+    ],
+]);
+
+it('refuses a pack QID that Wikidata redirects to another item, before the people queries', function (string $target, string $name) {
+    // Synthetic: the pack names its entity by Q90000001, which Wikidata answers as merged into the recorded $target,
+    // the way wbgetentities answers a redirected id (under the id asked for, with the target's id and redirects).
+    $pack = File::get(FETCH_FIXTURES.'/pack/entities.json');
+    File::ensureDirectoryExists($this->packDir);
+    File::put("{$this->packDir}/entities.json", str_replace("\"qid\": \"{$target}\"", '"qid": "Q90000001"', $pack));
+    config(['content.path' => $this->packDir]);
+    fakeCatalogueWikidata(['Q90000001' => fn (array $none, array $recorded) => [
+        ...$recorded[$target],
+        'redirects' => ['from' => 'Q90000001', 'to' => $target],
+    ]]);
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out])
+        ->expectsOutputToContain("entities.json: \"Q90000001\" ({$name}) redirects to \"{$target}\" on Wikidata (merged items)")
+        ->assertFailed();
+
+    expect(File::exists($this->out))->toBeFalse()
+        ->and(collect(catalogueFetchRequests())->filter(fn (Request $r) => str_starts_with($r->url(), 'https://query.wikidata.org/'))->all())->toBe([]);
+})->with([
+    'person' => ['Q68060', 'Gianluigi Buffon'],
+    'club' => ['Q7156', 'Barcelona'],
+    'stadium' => ['Q159848', 'Camp Nou'],
+    'nation' => ['Q21', 'England'],
+]);
 
 it('writes no fee or market value anywhere', function () {
     fakeCatalogueWikidata();

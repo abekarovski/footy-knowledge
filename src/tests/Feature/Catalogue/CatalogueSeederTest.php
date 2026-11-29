@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalogue\CatalogueSnapshot;
 use App\Models\Entity;
 use App\Models\Puzzle;
 use App\Models\Spell;
@@ -45,6 +46,18 @@ it('db:seed fails on a content pack error before the catalogue writes anything',
     expect(DB::table('entities')->count())->toBe(0)
         ->and(DB::table('spells')->count())->toBe(0)
         ->and(DB::table('club_stadiums')->count())->toBe(0);
+});
+
+it('CatalogueSeeder checks the snapshot against the database once', function () {
+    $dir = CatalogueFixture::make();
+    config(['content.catalogue_path' => $dir]);
+    $once = CatalogueFixture::kindLookups(fn () => CatalogueSnapshot::load($dir)->checkDatabase());
+
+    $seed = CatalogueFixture::kindLookups(fn () => $this->seed(CatalogueSeeder::class));
+
+    expect($once)->toBe(5)
+        ->and($seed)->toBe($once)
+        ->and(Entity::query()->count())->toBe(64);
 });
 
 it('CatalogueSeeder prints every snapshot error and writes nothing', function () {

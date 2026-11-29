@@ -85,7 +85,12 @@ git diff --stat src/database/catalogue                           # review, then 
 1. Run `catalogue:fetch`. Its Wikidata requests carry the User-Agent `FootyKnowledge/1.0 (<contact>)`
    (`CONTENT_CONTACT_EMAIL`, else `https://github.com/abekarovski/footy-knowledge`), are paced and retried, and
    every item is cached by QID and revision in `src/storage/app/content-cache/` (git-ignored), so a rerun asks only
-   whether each item changed.
+   whether each item changed. It refuses, before the people queries and with nothing written, a content pack QID
+   that Wikidata redirects to another item (merged items), naming it with its target: the pack owns its QIDs, so
+   fix the pack in a reviewed pull request, then fetch again. A date `CatalogueSnapshot` does not accept (negative
+   or five-digit year) is left out, a month outside 01 to 12 is cut to the year, and a year or capacity outside the
+   snapshot's ranges (`CatalogueSnapshot::YEAR_MIN` to `YEAR_MAX`, 0 to `CAPACITY_MAX`) is left out; each is listed
+   under Skipped, like a calendar day that does not exist (cut to the month).
 2. Read the report: skipped items and why, the P31 classes of teams it could not classify, the positions that map
    to no group, dropped FIFA codes. A class that is clearly a senior club or clearly a youth, reserve or national
    team goes into `TeamClassifier`'s tables, a B or academy team whose P31 is only a club class onto

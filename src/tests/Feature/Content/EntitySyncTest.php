@@ -183,6 +183,29 @@ it('syncCatalogue throws when the QID belongs to another kind', function () {
     expect(Entity::query()->count())->toBe(1);
 });
 
+it('syncCatalogue creates the missing child row of a stored entity with the child columns', function () {
+    // An entity written without its child row (by hand, or before EntityWriter existed).
+    $id = DB::table('entities')->insertGetId(['kind' => EntityKind::Club->value, 'name' => 'AFC Ajax', 'wikidata_qid' => 'Q81888', 'created_at' => now(), 'updated_at' => now()]);
+
+    $synced = app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', ['city' => 'Amsterdam', 'founded_year' => 1900], false);
+
+    expect($synced->id)->toBe($id)
+        ->and(Club::query()->findOrFail($id)->only(['city', 'founded_year']))->toBe(['city' => 'Amsterdam', 'founded_year' => 1900]);
+});
+
+it('syncCatalogue refuses a name whose norm() is empty and writes nothing', function () {
+    $entity = app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', [], false);
+
+    expect(fn () => app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', '!!!', [], false))
+        ->toThrow(InvalidArgumentException::class, 'Q81888: the name "!!!" has no letter or digit left after TextNormalizer::norm()');
+    expect(fn () => app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81889', '—', [], false))
+        ->toThrow(InvalidArgumentException::class, 'Q81889: the name "—" has no letter or digit left after TextNormalizer::norm()');
+
+    expect($entity->fresh()?->name)->toBe('AFC Ajax')
+        ->and(syncedAliases($entity))->toBe([['AFC Ajax', 'name']])
+        ->and(Entity::query()->count())->toBe(1);
+});
+
 it('syncCatalogue never adopts a row without a QID by its name', function () {
     $prototype = app(EntityWriter::class)->create(EntityKind::Person, 'Luka Modrić');
 

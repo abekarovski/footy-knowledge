@@ -2,6 +2,9 @@
 
 namespace Tests\Fixtures;
 
+use Closure;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -66,6 +69,24 @@ final class CatalogueFixture
             fn (string $line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR),
             array_values(array_filter(explode("\n", $content), fn (string $line) => $line !== '')),
         );
+    }
+
+    /**
+     * Runs $callback and counts the queries that look up stored entity kinds by QID: the query of
+     * CatalogueSnapshot::checkDatabase() (once per non-empty snapshot file) and of ContentPack::checkDatabase()
+     * (once), so one CatalogueSnapshot::checkDatabase() sends a fixed number of them.
+     */
+    public static function kindLookups(Closure $callback): int
+    {
+        $count = 0;
+        DB::listen(function (QueryExecuted $query) use (&$count) {
+            if (str_starts_with($query->sql, 'select `wikidata_qid`, `kind` from `entities` where `wikidata_qid` in')) {
+                $count++;
+            }
+        });
+        $callback();
+
+        return $count;
     }
 
     public static function cleanup(): void

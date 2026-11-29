@@ -44,7 +44,7 @@ class CatalogueSync
     public function __construct(private readonly EntityWriter $writer) {}
 
     /**
-     * Runs CatalogueSnapshot::checkDatabase() on the snapshot first.
+     * Runs CatalogueSnapshot::checkDatabase() on the snapshot first (nothing again when the caller already did).
      *
      * @throws InvalidArgumentException when the snapshot (or the content pack) has errors
      */
@@ -65,9 +65,11 @@ class CatalogueSync
                 $this->ids = [];
 
                 $nations = $snapshot->lines('nations');
-                $this->releaseFifaCodes($nations);
+                $cleared = $this->releaseFifaCodes($nations);
                 $this->entities(EntityKind::Nation, 'nations', $nations, $packNames, $report,
-                    fn (array $line) => ['fifa_code' => $line['fifa_code']]);
+                    fn (array $line) => ['fifa_code' => $line['fifa_code']], $cleared);
+                // A nation that lost its code and is not in the snapshot any more.
+                $report->add('nations', SyncReport::UPDATED, count(array_diff_key($cleared, array_flip($this->ids))));
 
                 $this->entities(EntityKind::Stadium, 'stadiums', $snapshot->lines('stadiums'), $packNames, $report,
                     fn (array $line) => [
@@ -114,8 +116,9 @@ class CatalogueSync
      * on its holder, also when the holder is not in the snapshot any more.
      *
      * @param  list<array<string, mixed>>  $nations
+     * @return array<int, true> the entity ids of the nations whose code was cleared
      */
-    private function releaseFifaCodes(array $nations): void
+    private function releaseFifaCodes(array $nations): array
     {
         $wanted = [];
         foreach ($nations as $line) {
@@ -124,7 +127,7 @@ class CatalogueSync
             }
         }
         if ($wanted === []) {
-            return;
+            return [];
         }
 
         $holders = Nation::query()->whereNotNull('fifa_code')->pluck('entity_id', 'fifa_code')->all();
@@ -132,24 +135,30 @@ class CatalogueSync
         foreach (array_chunk(array_values($wanted), self::CHUNK) as $qids) {
             $ids += Entity::query()->whereIn('wikidata_qid', $qids)->pluck('id', 'wikidata_qid')->all();
         }
+        $cleared = [];
         foreach ($wanted as $code => $qid) {
             $holder = $holders[$code] ?? null;
             if ($holder !== null && (int) $holder !== ($ids[$qid] ?? null)) {
                 $this->writer->clearFifaCode((int) $holder);
+                $cleared[(int) $holder] = true;
             }
         }
+
+        return $cleared;
     }
 
     /**
      * Creates or updates the entities of one file: the child columns $wanted gives for a line are compared with
      * the stored ones (stored(): same keys, same formats), and the name of an entity the pack does not own with the
-     * line's name.
+     * line's name. An entity in $written was already written in this sync (releaseFifaCodes()) and counts as
+     * updated even when it is in line now.
      *
      * @param  list<array<string, mixed>>  $lines
      * @param  array<string, string>  $packNames
      * @param  Closure(array<string, mixed>): array<string, mixed>  $wanted
+     * @param  array<int, true>  $written
      */
-    private function entities(EntityKind $kind, string $section, array $lines, array $packNames, SyncReport $report, Closure $wanted): void
+    private function entities(EntityKind $kind, string $section, array $lines, array $packNames, SyncReport $report, Closure $wanted, array $written = []): void
     {
         $childClass = match ($kind) {
             EntityKind::Nation => Nation::class,
@@ -179,7 +188,7 @@ class CatalogueSync
                         $this->writer->syncCatalogue($kind, $qid, $packName ?? $line['name'], $attributes, $packName !== null);
                         $report->add($section, SyncReport::UPDATED);
                     } else {
-                        $report->add($section, SyncReport::UNCHANGED);
+                        $report->add($section, isset($written[$entity->id]) ? SyncReport::UPDATED : SyncReport::UNCHANGED);
                     }
                 }
                 $this->ids[$qid] = $entity->id;

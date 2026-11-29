@@ -336,11 +336,73 @@ it('moves a fifa_code from one nation to another, also from a nation that left t
     $report = runCatalogueSync(['nations' => $swap, 'people' => $people]);
 
     $code = fn (string $qid) => Nation::query()->findOrFail(entityByQid($qid)->id)->fifa_code;
-    expect($report->count('nations', SyncReport::UPDATED))->toBe(3)
+    // Q20, Q34 and Q990001 take a code; Q414, no longer in the snapshot, loses ARG and counts as updated too.
+    expect($report->count('nations', SyncReport::UPDATED))->toBe(4)
+        ->and($report->count('nations', SyncReport::UNCHANGED))->toBe(13)
         ->and($code('Q20'))->toBe('SWE')
         ->and($code('Q34'))->toBe('NOR')
         ->and($code('Q990001'))->toBe('ARG')
         ->and($code('Q414'))->toBeNull();
+});
+
+it('counts a nation whose fifa_code moved to another nation as updated once, also when the snapshot now gives it none', function () {
+    runCatalogueSync();
+
+    $report = runCatalogueSync(['nations' => fn (array $lines) => array_map(fn (array $l) => match ($l['qid']) {
+        'Q20' => [...$l, 'fifa_code' => 'SWE'],
+        'Q34' => [...$l, 'fifa_code' => null],
+        default => $l,
+    }, $lines)]);
+
+    expect($report->count('nations', SyncReport::UPDATED))->toBe(2)
+        ->and($report->count('nations', SyncReport::UNCHANGED))->toBe(15)
+        ->and(Nation::query()->findOrFail(entityByQid('Q20')->id)->fifa_code)->toBe('SWE')
+        ->and(Nation::query()->findOrFail(entityByQid('Q34')->id)->fifa_code)->toBeNull();
+});
+
+it('creates the missing child row of a stored entity instead of failing the sync', function () {
+    // Q990301 stored without its people row (written by hand, or before EntityWriter existed).
+    $id = DB::table('entities')->insertGetId(['kind' => EntityKind::Person->value, 'name' => 'Fixture Keeper', 'wikidata_qid' => 'Q990301', 'created_at' => now(), 'updated_at' => now()]);
+
+    $report = runCatalogueSync();
+
+    $keeper = Person::query()->findOrFail($id);
+    expect($report->count('people', SyncReport::CREATED))->toBe(19)
+        ->and($report->count('people', SyncReport::UPDATED))->toBe(1)
+        ->and($keeper->position)->toBe(Position::Goalkeeper)
+        ->and($keeper->nation_id)->toBe(entityByQid('Q990001')->id)
+        ->and(playerSpellsOf('Q990301'))->toHaveCount(4);
+});
+
+it('refuses a name with no letter or digit left after TextNormalizer::norm()', function () {
+    runCatalogueSync();
+    $dir = CatalogueFixture::make(['people' => fn (array $lines) => changeLine($lines, 'Q990301', fn (array $l) => [...$l, 'name' => '!!!'])]);
+
+    $snapshot = CatalogueSnapshot::load($dir);
+
+    expect($snapshot->errors())->toBe(['people.jsonl line 16 (Q990301): name "!!!" has no letter or digit left after TextNormalizer::norm()']);
+    expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'name "!!!" has no letter or digit');
+    expect(entityByQid('Q990301')->name)->toBe('Fixture Keeper')
+        ->and(entityByQid('Q990301')->aliases()->pluck('alias')->all())->toBe(['Fixture Keeper']);
+});
+
+it('catalogue:sync checks the snapshot against the database once', function () {
+    $dir = CatalogueFixture::make();
+    $once = CatalogueFixture::kindLookups(fn () => CatalogueSnapshot::load($dir)->checkDatabase());
+
+    $sync = CatalogueFixture::kindLookups(fn () => $this->artisan('catalogue:sync', ['--path' => $dir])->assertSuccessful()->run());
+    $dryRun = CatalogueFixture::kindLookups(fn () => $this->artisan('catalogue:sync', ['--path' => $dir, '--dry-run' => true])->assertSuccessful()->run());
+
+    expect($once)->toBe(5)
+        ->and($sync)->toBe($once)
+        ->and($dryRun)->toBe($once);
+});
+
+it('CatalogueSync::run() checks an unchecked snapshot against the database itself', function () {
+    $dir = CatalogueFixture::make();
+    $once = CatalogueFixture::kindLookups(fn () => CatalogueSnapshot::load($dir)->checkDatabase());
+
+    expect(CatalogueFixture::kindLookups(fn () => app(CatalogueSync::class)->run(CatalogueSnapshot::load($dir), true)))->toBe($once);
 });
 
 it('lists every snapshot error at once and writes nothing', function () {

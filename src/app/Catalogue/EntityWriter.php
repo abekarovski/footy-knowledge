@@ -17,6 +17,7 @@ use App\Models\Stadium;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
@@ -156,17 +157,24 @@ class EntityWriter
     /**
      * The entity with this Wikidata QID, brought in line with the catalogue snapshot (catalogue:sync): found by its
      * QID only (a row without a QID is never adopted by its name), else created with the QID, the child columns and
-     * only its name alias. An existing one gets the given child columns; with $keepName false a new name renames
+     * only its name alias. An existing one gets the given child columns (its child row is created when missing);
+     * with $keepName false a new name renames
      * the entity and its name alias (another alias with the new name's norm() is deleted first). With $keepName
      * true (an entity of the content pack, which owns names and aliases) the name and aliases are never touched.
      * Other aliases are never touched either. An entity already in line is not written.
      *
      * @param  array<string, mixed>  $attributes  child-table columns
      *
+     * @throws InvalidArgumentException when the name has no letter or digit left after TextNormalizer::norm()
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
     public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
     {
+        // The name alias needs a non-empty alias_norm; CatalogueSnapshot refuses such a name first.
+        if (TextNormalizer::norm($name) === '') {
+            throw new InvalidArgumentException("$qid: the name \"$name\" has no letter or digit left after TextNormalizer::norm().");
+        }
+
         return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity === null) {
@@ -176,10 +184,14 @@ class EntityWriter
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
             }
 
-            $child = $this->childClass($kind)::query()->lockForUpdate()->findOrFail($entity->id);
-            $child->fill($attributes);
-            if ($child->isDirty()) {
-                $child->save();
+            $child = $this->childClass($kind)::query()->lockForUpdate()->find($entity->id);
+            if ($child === null) {
+                $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
+            } else {
+                $child->fill($attributes);
+                if ($child->isDirty()) {
+                    $child->save();
+                }
             }
             if (! $keepName && $entity->name !== $name) {
                 $this->rename($entity, $name);
@@ -292,7 +304,7 @@ class EntityWriter
 
     /**
      * Renames the entity and its name alias; another alias with the new name's norm() is deleted first, so
-     * (entity_id, alias_norm) stays unique.
+     * (entity_id, alias_norm) stays unique. The caller has checked that norm() is not empty.
      */
     private function rename(Entity $entity, string $name): void
     {
@@ -308,9 +320,6 @@ class EntityWriter
             }
         }
 
-        if ($norm === '') {
-            return;
-        }
         if ($nameAlias === null) {
             EntityAlias::query()->create(['entity_id' => $entity->id, 'alias' => $name, 'alias_norm' => $norm, 'type' => AliasType::Name]);
         } else {

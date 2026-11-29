@@ -343,6 +343,46 @@ describe('retries and pacing', function () {
         Sleep::assertSequence([Sleep::for(12)->seconds()]);
     });
 
+    it('waits a Retry-After of exactly 60 s', function (string $retryAfter) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Too many requests', 429, ['Retry-After' => $retryAfter])
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1']))->toHaveKey('Q1');
+        Http::assertSentCount(2);
+        Sleep::assertSequence([Sleep::for(60)->seconds()]);
+    })->with([
+        'seconds' => '60',
+        'HTTP date' => 'Sun, 29 Nov 2026 12:01:00 GMT',
+    ]);
+
+    it('throws without waiting when the Retry-After asks for more than 60 s', function (int $status, array|string $body, string $retryAfter, int $seconds, string $reason) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push($body, $status, ['Retry-After' => $retryAfter])
+            ->push(q1Response());
+
+        expect(fn () => app(WikidataClient::class)->entities(['Q1']))
+            ->toThrow(RuntimeException::class, "Wikidata asked to wait {$seconds} s before the next attempt ({$reason}), more than the 60 s this client waits: try again later");
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    })->with([
+        '429, seconds' => [429, 'Too many requests', '3600', 3600, 'HTTP 429'],
+        '429, one second over' => [429, 'Too many requests', '61', 61, 'HTTP 429'],
+        '503, HTTP date' => [503, 'Service unavailable', 'Sun, 29 Nov 2026 13:00:00 GMT', 3600, 'HTTP 503'],
+        'maxlag, seconds' => [200, maxlagResponse(), '120', 120, 'maxlag'],
+    ]);
+
+    it('throws without waiting when the SPARQL endpoint asks for more than 60 s', function () {
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push('Too many requests', 429, ['Retry-After' => 'Sun, 29 Nov 2026 13:00:00 GMT'])
+            ->push(['results' => ['bindings' => []]]);
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
+            ->toThrow(RuntimeException::class, 'Wikidata asked to wait 3600 s before the next attempt (HTTP 429), more than the 60 s this client waits: try again later');
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    });
+
     it('backs off 1, 2 and 4 s when no Retry-After is sent', function () {
         Http::fakeSequence('https://www.wikidata.org/w/api.php*')
             ->push('Too many requests', 429)

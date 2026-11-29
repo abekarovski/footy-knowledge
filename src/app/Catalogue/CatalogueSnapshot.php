@@ -6,6 +6,7 @@ use App\Content\ContentPack;
 use App\Enums\EntityKind;
 use App\Enums\Position;
 use App\Models\Entity;
+use App\Support\TextNormalizer;
 use JsonException;
 
 /**
@@ -13,7 +14,7 @@ use JsonException;
  * per line, sorted by the QID's number. load() reads them and checks everything in one pass, so errors() lists
  * every problem at once. checkDatabase() adds the errors that depend on what is stored and on the content pack
  * (config content.path), which owns the names and aliases of its entities; catalogue:sync, CatalogueSeeder and
- * CatalogueSync::run() call it before a sync.
+ * CatalogueSync::run() call it before a sync, and it runs once per snapshot.
  */
 final class CatalogueSnapshot
 {
@@ -33,22 +34,22 @@ final class CatalogueSnapshot
         'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
     ];
 
+    /** A Wikidata date cut to its precision: day, month or year. */
+    public const string DATE = '/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/';
+
+    /** Range of the smallint year columns. */
+    public const int YEAR_MIN = -32768;
+
+    public const int YEAR_MAX = 32767;
+
+    /** stadiums.capacity is an unsigned int. */
+    public const int CAPACITY_MAX = 4294967295;
+
     private const array CLUB_STADIUM_KEYS = ['stadium', 'from_year', 'to_year'];
 
     private const array SPELL_KEYS = ['club', 'start', 'end', 'loan'];
 
     private const string QID = '/^Q[1-9][0-9]*$/';
-
-    /** A Wikidata date cut to its precision: day, month or year. */
-    private const string DATE = '/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/';
-
-    /** Range of the smallint year columns. */
-    private const int YEAR_MIN = -32768;
-
-    private const int YEAR_MAX = 32767;
-
-    /** stadiums.capacity is an unsigned int. */
-    private const int CAPACITY_MAX = 4294967295;
 
     /** QIDs per database query of checkDatabase(). */
     private const int CHUNK = 1000;
@@ -126,10 +127,14 @@ final class CatalogueSnapshot
     /**
      * Adds the errors that depend on the database and the content pack: a pack with errors (ContentPack::load()
      * and checkDatabase()), a QID stored with another kind (an entity keeps its kind, EntityWriter::syncCatalogue()
-     * refuses the change), and a QID the pack lists with another kind.
+     * refuses the change), and a QID the pack lists with another kind. Runs once per snapshot: a second call (the
+     * command or seeder checks first, then CatalogueSync::run()) reads nothing again.
      */
     public function checkDatabase(): void
     {
+        if ($this->packNames !== null) {
+            return;
+        }
         $pack = ContentPack::load((string) config('content.path'));
         $pack->checkDatabase();
         foreach ($pack->errors() as $error) {
@@ -239,6 +244,9 @@ final class CatalogueSnapshot
 
         if (! $this->isText($line['name'], 150)) {
             $this->errors[] = "$at: name must be text of 1 to 150 characters";
+        } elseif (TextNormalizer::norm($line['name']) === '') {
+            // EntityWriter::syncCatalogue() refuses it: the name alias would have an empty alias_norm.
+            $this->errors[] = "$at: name ".$this->show($line['name']).' has no letter or digit left after TextNormalizer::norm()';
         }
         switch ($file) {
             case 'nations':

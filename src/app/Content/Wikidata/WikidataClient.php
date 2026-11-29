@@ -19,7 +19,8 @@ use RuntimeException;
  *
  * Requests are at least MIN_INTERVAL_MS apart. HTTP 429, HTTP 503, a maxlag error, a truncated or invalid SPARQL
  * answer and a dropped or timed-out connection are retried up to MAX_ATTEMPTS times in all, after the Retry-After
- * the answer sends, else after BACKOFF_SECONDS. wbgetentities sends maxlag=MAXLAG.
+ * the answer sends, else after BACKOFF_SECONDS; a Retry-After over MAX_RETRY_AFTER_SECONDS fails the request at once.
+ * wbgetentities sends maxlag=MAXLAG.
  *
  * Every entity fetched is kept in config('content.cache_path') as <QID>-<lastrevid>.json: the exact revision a draft
  * source permalink (index.php?title=<QID>&oldid=<lastrevid>) points to. A cached entity is served from that file as
@@ -48,6 +49,13 @@ class WikidataClient
 
     /** Seconds to wait before the 2nd, 3rd, 4th and 5th attempt when the answer has no usable Retry-After. */
     public const array BACKOFF_SECONDS = [1, 2, 4, 8];
+
+    /**
+     * The longest Retry-After this client waits, in seconds. An answer asking for more fails the request at once: waiting
+     * less than asked would break the server's request, waiting longer would leave a command silent for up to an hour
+     * per attempt.
+     */
+    public const int MAX_RETRY_AFTER_SECONDS = 60;
 
     /** Minimum milliseconds between the start of two requests. */
     public const int MIN_INTERVAL_MS = 200;
@@ -203,7 +211,8 @@ class WikidataClient
      * @param  (callable(Response): ?string)|null  $invalid  why an answer is unusable, null when it is usable
      *
      * @throws RuntimeException when the last attempt is still answered with HTTP 429, HTTP 503, a maxlag error or
-     *                          an unusable answer, or its connection still fails
+     *                          an unusable answer, or its connection still fails, and at once when a retried answer
+     *                          asks for a Retry-After over MAX_RETRY_AFTER_SECONDS
      */
     private function send(callable $request, ?callable $invalid = null): Response
     {
@@ -234,7 +243,13 @@ class WikidataClient
                 throw new RuntimeException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$reason}");
             }
 
-            Sleep::for($this->retryAfter($response) ?? self::BACKOFF_SECONDS[$attempt - 1])->seconds();
+            $retryAfter = $this->retryAfter($response);
+            if ($retryAfter !== null && $retryAfter > self::MAX_RETRY_AFTER_SECONDS) {
+                throw new RuntimeException("Wikidata asked to wait {$retryAfter} s before the next attempt ({$reason}), more than the "
+                    .self::MAX_RETRY_AFTER_SECONDS.' s this client waits: try again later');
+            }
+
+            Sleep::for($retryAfter ?? self::BACKOFF_SECONDS[$attempt - 1])->seconds();
         }
     }
 

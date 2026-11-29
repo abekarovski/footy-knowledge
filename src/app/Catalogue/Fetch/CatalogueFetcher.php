@@ -2,6 +2,7 @@
 
 namespace App\Catalogue\Fetch;
 
+use App\Catalogue\CatalogueSnapshot;
 use App\Content\Drafting\PeopleDrafter;
 use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
@@ -158,13 +159,15 @@ final class CatalogueFetcher
     /**
      * @return Result
      *
-     * @throws RuntimeException when the pack's entities.json is unreadable or the people queries return no row
+     * @throws RuntimeException when the pack's entities.json is unreadable, a pack QID is a redirect or the people
+     *                          queries return no row
      */
     public function fetch(int $minSitelinks, string $packDir): array
     {
         $this->items = [];
         $this->skipped = [];
         $pack = self::packEntities($packDir);
+        $this->refuseRedirects($pack);
 
         $found = [];
         foreach (self::queries($minSitelinks) as $query) {
@@ -307,8 +310,12 @@ final class CatalogueFetcher
                 'name' => $club['name'],
                 'nation' => $nation,
                 'city' => $this->city($qid, $club['entity'], self::HEADQUARTERS),
-                'founded_year' => $this->firstBestYear($club['entity'], self::INCEPTION),
-                'stadiums' => $this->homes($club['entity'], $stadiums),
+                'founded_year' => $this->year("founded_year of {$qid}", $this->firstBestYear($club['entity'], self::INCEPTION)),
+                'stadiums' => array_map(fn (array $home) => [
+                    'stadium' => $home['stadium'],
+                    'from_year' => $this->year("from_year of {$qid} at {$home['stadium']}", $home['from_year']),
+                    'to_year' => $this->year("to_year of {$qid} at {$home['stadium']}", $home['to_year']),
+                ], $this->homes($club['entity'], $stadiums)),
             ];
             $nationQids[] = $nation;
         }
@@ -320,8 +327,8 @@ final class CatalogueFetcher
                 'name' => $stadium['name'],
                 'nation' => $nation,
                 'city' => $this->city($qid, $stadium['entity'], self::LOCATED_IN),
-                'capacity' => WikidataItems::quantity($stadium['entity'], self::CAPACITY),
-                'opened_year' => $this->firstBestYear($stadium['entity'], self::OPENING),
+                'capacity' => $this->inRange("capacity of {$qid}", WikidataItems::quantity($stadium['entity'], self::CAPACITY), 0, CatalogueSnapshot::CAPACITY_MAX),
+                'opened_year' => $this->year("opened_year of {$qid}", $this->firstBestYear($stadium['entity'], self::OPENING)),
             ];
             $nationQids[] = $nation;
         }
@@ -431,6 +438,30 @@ final class CatalogueFetcher
     }
 
     /**
+     * Refuses a pack whose QIDs Wikidata redirects to another item (merged items). The pack owns its QIDs and their
+     * names and aliases, so the fetch never swaps one for its target, and keeping both would put the target in the
+     * snapshot as a second entity next to the pack's. The pack is fixed in a reviewed change, then fetched again.
+     *
+     * @param  array<string, array{kind: string, name: string}>  $pack
+     *
+     * @throws RuntimeException naming every redirected pack QID and its target
+     */
+    private function refuseRedirects(array $pack): void
+    {
+        $this->load(array_keys($pack));
+        $redirects = [];
+        foreach ($pack as $qid => $entity) {
+            $id = $this->items[$qid]['id'] ?? null;
+            if (is_string($id) && $id !== $qid) {
+                $redirects[] = "entities.json: \"{$qid}\" ({$entity['name']}) redirects to \"{$id}\" on Wikidata (merged items)";
+            }
+        }
+        if ($redirects !== []) {
+            throw new RuntimeException(implode('; ', $redirects).'. Change the pack to the target QID in a reviewed pull request, then fetch again.');
+        }
+    }
+
+    /**
      * Unique QIDs sorted by their number.
      *
      * @param  array<int, string|null>  $qids
@@ -445,9 +476,9 @@ final class CatalogueFetcher
     }
 
     /**
-     * The entity and English label of each item kept, keyed by its own id (a redirect is followed; a pack QID is
-     * kept as the pack has it). An item without an English label or with one over MAX_NAME characters is skipped,
-     * unless it is a pack entity of this kind: it then keeps the pack's name.
+     * The entity and English label of each item kept, keyed by its own id (a redirect is followed; no pack QID is
+     * one, refuseRedirects() made sure). An item without an English label or with one over MAX_NAME characters is
+     * skipped, unless it is a pack entity of this kind: it then keeps the pack's name.
      *
      * @param  list<string>  $qids
      * @param  array<string, array{kind: string, name: string}>  $pack
@@ -611,21 +642,53 @@ final class CatalogueFetcher
     }
 
     /**
-     * The date of a time as WikidataItems::time() cuts it; a day that is not in the calendar (Wikidata holds
-     * "2014-02-29" and "2016-06-31") is cut to its month and reported.
+     * The date of a time as WikidataItems::time() cuts it, as CatalogueSnapshot accepts it (DATE, a real month and
+     * day), each cut reported: a negative or five-digit year is left out, a month outside 01 to 12 is cut to the
+     * year, a day that is not in the calendar (Wikidata holds "2014-02-29" and "2016-06-31") to its month.
      *
      * @param  array{date: string, precision: int}|null  $time
      */
     private function date(string $qid, ?array $time): ?string
     {
         $date = $time['date'] ?? null;
-        if ($date !== null && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 && ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        if ($date === null) {
+            return null;
+        }
+        if (preg_match(CatalogueSnapshot::DATE, $date, $m) !== 1) {
+            $this->skipped[] = "date of {$qid}: {$date} is not a YYYY-MM-DD, YYYY-MM or YYYY date, left out";
+
+            return null;
+        }
+        if (isset($m[2]) && ((int) $m[2] < 1 || (int) $m[2] > 12)) {
+            $this->skipped[] = "month of {$qid}: {$date} has month {$m[2]}, not 01 to 12, {$m[1]} kept";
+
+            return $m[1];
+        }
+        if (isset($m[3]) && ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
             $this->skipped[] = "day of {$qid}: {$date} is not a calendar date, {$m[1]}-{$m[2]} kept";
 
             return "{$m[1]}-{$m[2]}";
         }
 
         return $date;
+    }
+
+    /** A year in the range of CatalogueSnapshot's year columns, else null and reported under $what. */
+    private function year(string $what, ?int $year): ?int
+    {
+        return $this->inRange($what, $year, CatalogueSnapshot::YEAR_MIN, CatalogueSnapshot::YEAR_MAX);
+    }
+
+    /** $value when it is from $min to $max, else null and reported under $what. */
+    private function inRange(string $what, ?int $value, int $min, int $max): ?int
+    {
+        if ($value !== null && ($value < $min || $value > $max)) {
+            $this->skipped[] = "{$what}: {$value} is not from {$min} to {$max}, left out";
+
+            return null;
+        }
+
+        return $value;
     }
 
     /** The id a fetched QID stands for: the target of a redirect, else the QID itself. */
