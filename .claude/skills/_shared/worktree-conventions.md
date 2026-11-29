@@ -52,15 +52,29 @@ checkout. Always run it from the main checkout's copy (the worktree may predate 
 ```bash
 S="$REPO_ROOT/.claude/skills/_shared/issue-stack.sh"
 bash "$S" up     <worktree> <port>   # ~1 min cold, ~15 s warm: images, composer, npm ci + build, migrate, seed
-bash "$S" checks <worktree> <port>   # Pest, Pint --test, Larastan, vue-tsc, Vite build; one pass/FAIL line each
-bash "$S" e2e    <worktree> <port>   # Playwright (src/e2e) against http://localhost:<port>, then e2e:prune
+bash "$S" tree   <worktree> <port>   # the git tree hash of the worktree's content (uncommitted edits included); no stack needed
+bash "$S" checks <worktree> <port>   # Pest, Pint --test, Larastan, vue-tsc, Vite build; one pass/FAIL line each; writes the build stamp
+bash "$S" e2e    <worktree> <port>   # Playwright (src/e2e) against http://localhost:<port>, then e2e:prune; one at a time per stack
 bash "$S" compose <worktree> <port> run --rm -T artisan test --filter=Foo   # any one-off command
 bash "$S" down   <worktree> <port>   # removes containers, network, database, images, state dir
 ```
 
 Code edits in the worktree show up at once (the stack mounts `src/`); after a frontend change run
-`npm run build` through `compose` (the `e2e` command builds first on its own). After a new
-migration or seeder, run `up` again (it is idempotent).
+`npm run build` through `compose` (the `e2e` command builds first on its own unless `checks` just
+built the same tree). After a new migration or seeder, run `up` again (it is idempotent).
+
+`checks` writes a one-shot build stamp (`<WORKTREES_DIR>/.stacks/footy-<port>/build-stamp`: the
+tree hash and the sha256 of `src/public/build/manifest.json`) when its build passes on an unchanged
+tree. The next `e2e` skips its own `npm run build` when the stamp matches the current tree and
+manifest (`==> npm run build skipped: checks built tree <hash>`), and removes the stamp either way:
+`e2e` alone, a second `e2e` or `e2e` after an edit builds. `e2e` runs one at a time per stack
+(`flock` on `.stacks/footy-<port>/e2e.lock`, because every run ends with `e2e:prune`); a second one
+prints `==> waiting for the e2e lock of footy-<port>` and starts after the first finished. `checks`
+and `e2e` each append a line to `.stacks/footy-<port>/runs.log`:
+`<date -Is> checks tree=<hash> exit=<n>` and
+`<date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>` (a full `e2e` has an
+empty `args=`; `build=failed` means its own `npm run build` failed and Playwright did not run, so
+only `build=built` and `build=skipped` lines are Playwright runs).
 
 ## Worktree name and port per skill
 

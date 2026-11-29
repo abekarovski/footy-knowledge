@@ -21,7 +21,9 @@ at the same time in the same worktree on other files.
   `reset`/`clean`. No GitHub writes. The calling skill commits.
 - **Only the worktree's own stack.** Run commands through
   `bash <issue-stack.sh> compose <worktree> <port> run --rm -T <service> …` (e.g.
-  `run --rm -T artisan test --filter=Foo`, `run --rm -T --no-deps npm run typecheck`). Never run
+  `run --rm -T artisan test --filter=Foo`, `run --rm -T --no-deps npm run typecheck`). The one
+  exception is your own Playwright spec through `bash <issue-stack.sh> e2e <worktree> <port>
+  e2e/<name>.spec.ts` ("Only your own tests" below); no other `issue-stack.sh` command. Never run
   `docker compose` directly, never against the main stack (project `footy-knowledge`) or another
   port. Nothing is installed on the host.
 - **Read `<worktree>/CLAUDE.md` first.** Its Rules are binding, in particular:
@@ -34,6 +36,40 @@ at the same time in the same worktree on other files.
   - Test first: start with a failing test (Pest for the API, Playwright in `src/e2e` for what a
     player does in the browser), run it and see it fail, then write the code until it passes.
     Never delete tests with the behaviour they cover while the frontend still calls it.
+- **Only your own tests.** Run only the tests you wrote or touched, plus the static checks your
+  files need. Other parts run their own tests on the same stack at the same time.
+  - Pest: your test files or a filter, `bash <issue-stack.sh> compose <worktree> <port> run --rm -T
+    artisan test tests/Feature/FooTest.php` (paths without `src/`) or `… artisan test --filter=Foo`.
+  - Playwright: one spec file per run, `bash <issue-stack.sh> e2e <worktree> <port>
+    e2e/<name>.spec.ts`. It builds the frontend first and ends with `artisan e2e:prune`; runs on
+    one stack queue one at a time, so it may wait for another part's run. Run it with the Bash
+    tool's `timeout: 600000`: it may wait for another part's run, then builds and runs the spec.
+    A run killed by the timeout is reported as a timeout, never as a spec failure.
+  - Pint on your PHP files (paths without `src/`): `… run --rm -T --no-deps --entrypoint
+    ./vendor/bin/pint artisan --test app/Foo.php`.
+  - Larastan when you changed a PHP file under `src/app/` or `src/database/`, or
+    `src/phpstan.neon`: `… run --rm -T --no-deps --entrypoint ./vendor/bin/phpstan artisan
+    analyse --memory-limit=1G --no-progress`.
+  - vue-tsc when you changed a `.ts` or `.vue` file under `src/resources/js/`,
+    `src/vite.config.ts` or `src/tsconfig.json`: `… run --rm -T --no-deps npm run typecheck`.
+  - Never `issue-stack.sh checks`, never `issue-stack.sh e2e` without a spec file, never
+    `artisan test` without a test file or `--filter`, never `./e2e.sh`.
+  - Never `npm run build` yourself. `issue-stack.sh e2e <spec>` builds under the stack's e2e
+    lock; a build outside it can empty `src/public/build` while another part's spec runs.
+  - Parallel parts share the worktree and the stack. Every `e2e` builds the frontend from every
+    part's current edits, so another part's half-finished `.vue` or `.ts` file can break your
+    build or spec; the e2e queue only orders the runs, it doesn't isolate them. Every Pest run
+    uses the one `mysql-testing` database, and `RefreshDatabase` (`src/tests/Pest.php`) runs
+    `migrate:fresh` at the start of each process, so another part's run can wipe the tables
+    under yours.
+  - A build, spec or test failure whose cause is in a file you don't own is reported (the file
+    and the error lines), never fixed. A Pest failure your test didn't cause, such as "Base table
+    or view not found" or missing rows, is most likely another part's run resetting the test
+    database: rerun once, and when it fails again report it as that.
+  - Your part is done when your own tests and the static checks above pass. The full
+    `artisan test` and `./e2e.sh` of `CLAUDE.md` "A change is done when …" are the calling
+    skill's final gate (full `checks` and full `e2e` through `issue-stack.sh`), as the next
+    sentence of that rule says.
 - **Mirror the existing code:** enums in `src/app/Enums`, game logic in `src/app/Game`, one
   controller per game in `src/app/Http/Controllers/Api`, form requests in `src/app/Http/Requests`,
   the existing Pest and Playwright patterns. Pint style, Larastan level 6, strict TypeScript.
@@ -46,6 +82,7 @@ at the same time in the same worktree on other files.
 - Files changed, one line each on what changed.
 - The tests you added, that you saw them fail first, and that they pass now (exact command and
   result).
-- The output summary of the checks you ran (`artisan test`, Pint, Larastan, typecheck as they
-  apply to your part).
+- The targeted checks you ran: each exact command (test files or `--filter`, spec file, Pint,
+  Larastan, typecheck as they apply to your part) and its result line. No full `artisan test`,
+  `checks` or `e2e` run.
 - Proposals for files you don't own, and open questions.

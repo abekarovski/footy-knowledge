@@ -1,13 +1,15 @@
 #!/bin/bash
 #
-# Runs the tests of deploy/ and .github/workflows/ in containers (deploy/tests/compose.yml), from any checkout:
+# Runs the tests of deploy/, .github/workflows/ and .claude/skills/_shared/issue-stack.sh in containers
+# (deploy/tests/compose.yml), from any checkout:
 #
 #   bash deploy/tests/run.sh [file.bats ...]
 #
 #   file.bats   run only these bats files (deploy/tests/x.bats or x.bats); default: every deploy/tests/*.bats
 #
 # What it runs, each without network, on the repository mounted read-only:
-#   1. shellcheck on deploy/*.sh, deploy/tests/*.sh and deploy/tests/helpers.bash;
+#   1. shellcheck on deploy/*.sh, deploy/tests/*.sh, deploy/tests/helpers.bash and
+#      .claude/skills/_shared/issue-stack.sh;
 #   2. bats, one check per .bats file;
 #   3. actionlint on .github/workflows/*.yml (with .github/actionlint.yaml), skipped when there are no workflows.
 # Prints one line per check (pass or FAIL, with the output of a failing check before it) and exits non-zero when any
@@ -57,7 +59,8 @@ check() {
 }
 
 shell_files=()
-for f in "$root"/deploy/*.sh "$root"/deploy/tests/*.sh "$root"/deploy/tests/helpers.bash; do
+for f in "$root"/deploy/*.sh "$root"/deploy/tests/*.sh "$root"/deploy/tests/helpers.bash \
+    "$root"/.claude/skills/_shared/issue-stack.sh; do
     [ -e "$f" ] && shell_files+=("${f#"$root/"}")
 done
 check "shellcheck (${#shell_files[@]} files)" "${compose[@]}" run --rm -T deploy-test shellcheck -x "${shell_files[@]}"

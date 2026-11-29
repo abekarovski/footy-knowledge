@@ -1,6 +1,6 @@
 ---
 name: footy-resume-issue
-description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies, pushes to the existing PR, then re-runs review and QA. Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
+description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted tests, a code review of the fix and one full gate, pushes to the existing PR and posts that review (review and QA run again on the PR only when the code changed after the gate). Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 ---
 
@@ -61,7 +61,8 @@ work order too. When there is no such comment, rebuild the list from
   `git -C <REPO_ROOT> worktree add <WORKTREE> <branch>` (no `-b`, no `origin/main`).
 
 Then `bash <S> up <WORKTREE> <port>` (restarts the existing stack on the current code, or builds
-a new one).
+a new one). Note the length of the stack's run log as `<runs-start>` for step 16 (the log keeps
+the lines of earlier runs): `cat <WORKTREES_DIR>/.stacks/footy-<port>/runs.log 2>/dev/null | wc -l`.
 
 ## 4. Check for leftover state
 
@@ -91,20 +92,78 @@ delegated. Each prompt is self-contained:
 
 ## 7. Verify the fix yourself
 
+The same order and commands as `footy-work-issue` step 6, on `<WORKTREE>`: `up`, then the
+targeted loop, then the code review of the local fix, the review of the work order and the walk,
+then exactly one gate. The code review runs before the gate, so a blocking finding never costs a
+second full gate.
+
 ```
-bash <S> up     <WORKTREE> <port>
-bash <S> checks <WORKTREE> <port>
-bash <S> e2e    <WORKTREE> <port>
+bash <S> up <WORKTREE> <port>
 ```
 
-The whole suite, not only the touched tests: a fix can break something else. Check every item of
-the work order is addressed. When the failure or the fix is player-facing, walk the flow on
-`http://localhost:<port>` with the `claude-in-chrome` skill (an `@e2e.test` account).
+**Targeted loop.** List the files the branch changed against its base with the two commands of
+`footy-work-issue` step 6 on `<WORKTREE>` (`merge-base origin/main HEAD`, then
+`diff --name-only --diff-filter=d` plus `ls-files --others --exclude-standard`), and pick the
+Pest test files, spec files, Pint, Larastan and vue-tsc runs from that list by the rules there.
+Add every test and spec the work order names as failing. Only those run; the loop never runs
+`checks`, an `e2e` without spec files, Pest without a test file or Pint without a PHP file (a
+bare `artisan test` or `pint --test` is a full run). A failure goes back to a footy-coder agent
+(step 6) with the exact output; then the loop again.
+
+**Code review.** When the loop passes, review the local fix as in `footy-work-issue` step 6.
+First mark the untracked files intent-to-add; the review reads `git diff HEAD`, which leaves
+untracked files out, and coders never commit, so every new file would go unreviewed:
+
+```
+git -C <WORKTREE> ls-files -z --others --exclude-standard | xargs -0 -r git -C <WORKTREE> add -N --
+```
+
+Nothing new is committed or pushed yet, so no `--comment`: Skill tool, `skill: "code-review"`,
+`args: "<WORKTREE>"`. Its summary says what it reviewed: that scope must name `<WORKTREE>` and a
+non-empty change. A review of anything else (such as the main checkout `$REPO_ROOT`) or of an
+empty diff doesn't count: run the footy-reviewer fallback instead. Only if that skill is
+unusable, or its review doesn't count: one Agent call
+`subagent_type: "footy-reviewer"` with the worktree path `<WORKTREE>`, the issue and plan, the
+work order and `$REPO_ROOT`; the prompt tells it to read the change with
+`git -C <WORKTREE> diff $(git -C <WORKTREE> merge-base origin/main HEAD)` and
+`git -C <WORKTREE> ls-files --others --exclude-standard`. Decide the verdict with the rule of
+`footy-work-issue` step 6: it passes when there are no correctness bugs, security issues,
+answer-rule leaks, missing tests or other high-severity findings; style and simplification
+suggestions don't block. When unsure, it blocks. Blocking findings go to a footy-coder agent
+(step 6) with the findings verbatim; then the targeted loop, then the code review again on the new
+diff. Write every finding of the last review, blocking or not, each with its `file:line`, to a
+scratchpad file, noted as `<review-file>` ("No findings." when there are none); step 13 posts it
+on the PR.
+
+**Review and walk.** Check every item of the work order is addressed. When the failure or the
+fix is player-facing, walk the flow on `http://localhost:<port>` with the `claude-in-chrome`
+skill (an `@e2e.test` account). When no spec ran in the loop since the last frontend change,
+build first: `bash <S> compose <WORKTREE> <port> run --rm -T --no-deps npm run build`. A failure
+goes back to a footy-coder agent (step 6) with the exact output; then the targeted loop, then the
+code review again on the new diff (it rewrites `<review-file>`), then the review and walk again.
+Any code change after the code review goes through the code review again before the gate.
+
+**The gate, once.** Only when the loop, the code review, and the review and walk pass. The final
+gate runs the whole suite: a fix can break something else.
+
+```
+bash <S> tree   <WORKTREE> <port>    # note the hash as <gate-tree>
+bash <S> checks <WORKTREE> <port>    # five lines, all pass
+bash <S> e2e    <WORKTREE> <port>    # no spec arguments: all specs pass
+bash <S> tree   <WORKTREE> <port>    # prints <gate-tree> again
+```
+
+It passes when all five checks pass, every spec passes and both `tree` lines print the same hash.
+Note `<gate-tree>`, the Pest totals and the e2e totals for steps 13 and 14. A failed gate goes to
+a footy-coder agent (step 6) with the exact output, then the targeted loop with the failing tests
+and specs added; when the fix changed code, the code review runs again on the new diff and
+rewrites `<review-file>`; then the gate once more. A clean run has exactly one gate.
 
 ## 8. Pre-commit checks
 
-As `footy-work-issue` step 7: no secrets, `.env` content or generated files staged; no AI
-attribution.
+As `footy-work-issue` step 7: no secrets, `.env` content or generated files staged; an
+intent-to-add file from step 7 that must not be committed is unmarked with
+`git -C <WORKTREE> rm --cached -- <file>`; no AI attribution.
 
 ## 9. Commit
 
@@ -129,18 +188,33 @@ The PR updates itself; never run `gh pr create` here.
 
 ```
 gh pr comment <pr-number> -R abekarovski/footy-knowledge --body "Pushed a fix for the on-hold findings: <short summary>."
-gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body "Resumed and pushed a fix: <short summary>. Re-running review and QA."
+gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body "Resumed and pushed a fix: <short summary>. Review and QA results follow."
 ```
 
-## 13. Review and QA together, in parallel
+## 13. Post the step 7 review; review and QA again only when the code changed
 
-Exactly as `footy-work-issue` step 12: in one message, the Haiku QA agent (`checks` + `e2e` on
-this worktree and port, precise report) and the `code-review` skill on `<pr-url> --comment`
-(footy-reviewer fallback). Decide both verdicts yourself; unclear is a failure.
+Exactly as `footy-work-issue` step 12, with the step 7 review and gate. Check:
+
+```
+git -C <WORKTREE> rev-parse 'HEAD^{tree}'            # equals <gate-tree>
+git -C <WORKTREE> status --porcelain                 # prints nothing
+git -C <WORKTREE> rev-parse HEAD origin/<branch>     # the same commit twice
+```
+
+- **All three hold (code unchanged since the gate):** no QA agent, no new review and no `checks`
+  or `e2e` run. Post the step 7 review on the PR:
+  `gh pr comment <pr-number> -R abekarovski/footy-knowledge --body-file <review-file>`.
+  Both verdicts come from step 7: the review verdict from its last code review, the QA verdict
+  from the gate (five pass lines, Pest and e2e totals, `<gate-tree>`).
+- **Any of them differs (code changed since the gate):** in one message, the Haiku QA agent
+  (`checks` + `e2e` on this worktree and port, precise report) and the `code-review` skill on
+  `<pr-url> --comment` (footy-reviewer fallback), as in `footy-work-issue` step 12.
+
+Decide both verdicts yourself; unclear is a failure.
 
 ## 14. A short comment for each gate that passed
 
-As `footy-work-issue` step 13.
+As `footy-work-issue` step 13; without a QA agent the QA comment cites the step 7 gate.
 
 ## 15. Move the status by the combined outcome
 
@@ -150,7 +224,9 @@ As `footy-work-issue` step 13.
 
 ## 16. Leave the worktree and stack; give the cleanup line
 
-As `footy-work-issue` step 15: path, URL, and the cleanup line on the clipboard:
+As `footy-work-issue` step 15: path, URL, the count of full `checks` and full `e2e` runs from the
+run log after `<runs-start>` (step 3) with the two commands there (the whole file when the log
+is shorter than `<runs-start>`: the stack was rebuilt), and the cleanup line on the clipboard:
 
 ```
 ! bash <REPO_ROOT>/.claude/skills/_shared/cleanup-issue.sh <issue-id>
