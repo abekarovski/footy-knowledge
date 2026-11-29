@@ -33,7 +33,7 @@ export function emitChanges(prev: Game | null, next: Game): void {
     for (const round of Object.keys(next.rounds) as RoundKey[]) {
         const before = prev.rounds[round];
         const after = next.rounds[round];
-        if (!before) continue;
+        if (!before || !after) continue;
         if (after.score !== before.score) emit('points', { round, delta: after.score - before.score, total: next.total });
         if (after.completed && !before.completed) emit('roundCompleted', { round, score: after.score });
     }

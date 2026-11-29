@@ -2,16 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\RoundSetKind;
 use App\Game\Rounds\Rounds;
 use App\Http\Controllers\Controller;
 use App\Models\Play;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** The 20 best finished solo games, ties to the one finished first; `is_me` marks the caller's rows. */
+/** The 20 best finished matches, ties to the one finished first; `is_me` marks the caller's rows. */
 class LeaderboardController extends Controller
 {
     private const int SIZE = 20;
@@ -24,7 +22,7 @@ class LeaderboardController extends Controller
         $rows = Play::query()
             ->with('user:id,name')
             ->whereNotNull('finished_at')
-            ->whereHas('roundSet', fn (Builder $q) => $q->where('kind', RoundSetKind::Solo))
+            ->matches()
             ->orderByDesc('total_score')
             ->orderBy('finished_at')
             ->orderBy('id')

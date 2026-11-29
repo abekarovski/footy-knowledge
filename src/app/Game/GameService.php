@@ -4,6 +4,7 @@ namespace App\Game;
 
 use App\Enums\Game;
 use App\Enums\RoundSetKind;
+use App\Game\Rounds\Round;
 use App\Game\Rounds\Rounds;
 use App\Models\Play;
 use App\Models\PlayRound;
@@ -11,64 +12,65 @@ use App\Models\RoundSet;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Solo games: a game is a play on its own solo round set. The round set holds the content (rounds,
- * round_puzzles), the play holds the player's progress (play_rounds, guesses) and the total.
+ * Solo games: a game is a play on its own round set, a five-game match (kind solo) or a single play of one game
+ * (kind single). The round set holds the content (rounds, round_puzzles), the play holds the player's progress
+ * (play_rounds, guesses) and the total.
  */
 class GameService
 {
     /** Relations every handler and GameResource read. */
-    public const array WITH = ['playRounds.round.roundPuzzles.puzzle'];
+    public const array WITH = ['roundSet', 'playRounds.round.roundPuzzles.puzzle'];
 
     /**
-     * Starts a new game with fresh content for every round. A game still in progress is finished first, with the
-     * score it has: a player has at most one solo game in progress.
+     * Starts a new match with fresh content for every round. A match still in progress is finished first, with the
+     * score it has: a player has at most one match in progress. Single plays are left alone.
      */
     public function start(User $user): Play
     {
         return DB::transaction(function () use ($user) {
-            // Serializes concurrent starts of the same player.
-            User::query()->whereKey($user->id)->lockForUpdate()->first();
+            $this->lockUser($user);
 
-            foreach ($this->inProgress($user)->lockForUpdate()->get() as $current) {
+            foreach ($this->inProgress($user)->matches()->lockForUpdate()->get() as $current) {
                 $this->markFinished($current);
             }
 
-            // Content first: NoContentException leaves nothing behind.
-            $prepared = array_map(fn ($handler) => [$handler, $handler->prepare()], Rounds::all());
-
-            $set = RoundSet::query()->create(['kind' => RoundSetKind::Solo]);
-            $play = Play::query()->create([
-                'user_id' => $user->id,
-                'round_set_id' => $set->id,
-                'started_at' => now(),
-            ]);
-            foreach ($prepared as $i => [$handler, $round]) {
-                $row = $set->rounds()->create([
-                    'game' => $handler->game(),
-                    'position' => $i + 1,
-                    'payload' => $round['payload'],
-                    'secret' => $round['secret'],
-                ]);
-                foreach ($round['puzzle_ids'] as $p => $puzzleId) {
-                    $row->roundPuzzles()->create(['puzzle_id' => $puzzleId, 'position' => $p + 1]);
-                }
-                $play->playRounds()->create([
-                    'round_id' => $row->id,
-                    'state' => $round['state'],
-                    'started_at' => now(),
-                ]);
-            }
-
-            return $play->load(self::WITH);
+            return $this->create($user, RoundSetKind::Solo, Rounds::all());
         });
     }
 
+    /**
+     * Starts a new single play of one game. The single play of that game still in progress is finished first,
+     * with the score it has; the match and the single plays of the other games are left alone.
+     */
+    public function startSingle(User $user, Game $game): Play
+    {
+        return DB::transaction(function () use ($user, $game) {
+            $this->lockUser($user);
+
+            foreach ($this->inProgress($user)->singles($game)->lockForUpdate()->get() as $current) {
+                $this->markFinished($current);
+            }
+
+            return $this->create($user, RoundSetKind::Single, [Rounds::for($game)]);
+        });
+    }
+
+    /** The match in progress. */
     public function current(User $user): ?Play
     {
-        $play = $this->inProgress($user)->latest('id')->first();
+        $play = $this->inProgress($user)->matches()->latest('id')->first();
+
+        return $play ? $this->refresh($play) : null;
+    }
+
+    /** The single play of one game in progress. */
+    public function currentSingle(User $user, Game $game): ?Play
+    {
+        $play = $this->inProgress($user)->singles($game)->latest('id')->first();
 
         return $play ? $this->refresh($play) : null;
     }
@@ -129,7 +131,9 @@ class GameService
             if ($locked->isFinished()) {
                 throw RoundActionException::conflict('This game is finished. Start a new one.');
             }
-            $round = $this->rounds($locked)->firstOrFail(fn (PlayRound $r) => $r->round->game === $game);
+            // A game the play does not have is not found (404), the same as an unknown play.
+            $round = $this->rounds($locked)->first(fn (PlayRound $r) => $r->round->game === $game)
+                ?? throw (new ModelNotFoundException)->setModel(PlayRound::class);
             $round->setRelation('play', $locked);
 
             Rounds::for($game)->tick($round);
@@ -151,14 +155,55 @@ class GameService
     }
 
     /**
+     * A new play on a new round set with one round per handler, at positions 1..n.
+     *
+     * @param  list<Round>  $handlers
+     */
+    private function create(User $user, RoundSetKind $kind, array $handlers): Play
+    {
+        // Content first: NoContentException leaves nothing behind.
+        $prepared = array_map(fn (Round $handler) => [$handler, $handler->prepare()], $handlers);
+
+        $set = RoundSet::query()->create(['kind' => $kind]);
+        $play = Play::query()->create([
+            'user_id' => $user->id,
+            'round_set_id' => $set->id,
+            'started_at' => now(),
+        ]);
+        foreach ($prepared as $i => [$handler, $round]) {
+            $row = $set->rounds()->create([
+                'game' => $handler->game(),
+                'position' => $i + 1,
+                'payload' => $round['payload'],
+                'secret' => $round['secret'],
+            ]);
+            foreach ($round['puzzle_ids'] as $p => $puzzleId) {
+                $row->roundPuzzles()->create(['puzzle_id' => $puzzleId, 'position' => $p + 1]);
+            }
+            $play->playRounds()->create([
+                'round_id' => $row->id,
+                'state' => $round['state'],
+                'started_at' => now(),
+            ]);
+        }
+
+        return $play->load(self::WITH);
+    }
+
+    /** Serializes concurrent starts of the same player. */
+    private function lockUser(User $user): void
+    {
+        User::query()->whereKey($user->id)->lockForUpdate()->first();
+    }
+
+    /**
+     * The player's unfinished plays of every kind; callers add matches() or singles().
+     *
      * @return Builder<Play>
      */
     private function inProgress(User $user): Builder
     {
-        return Play::query()
-            ->where('user_id', $user->id)
-            ->whereNull('finished_at')
-            ->whereHas('roundSet', fn (Builder $q) => $q->where('kind', RoundSetKind::Solo));
+        return Play::query()->where('user_id', $user->id)->whereNull('finished_at');
     }
 
     /**
@@ -179,12 +224,17 @@ class GameService
         $round->save();
     }
 
-    /** Total from the rounds; the play finishes on its own once all five rounds are completed. */
+    /**
+     * Total from the rounds; the play finishes on its own once every one of its rounds (five in a match, one in a
+     * single play) is completed and settled (Longest Word with a word outside the list waits for Full Time).
+     */
     private function syncPlay(Play $play): void
     {
-        $rounds = $play->playRounds()->get();
+        $rounds = $play->playRounds()->with('round')->get();
         $play->total_score = (int) $rounds->sum('score');
-        if ($rounds->count() === count(Rounds::all()) && $rounds->every(fn (PlayRound $r) => $r->finished_at !== null)) {
+        if ($rounds->isNotEmpty() && $rounds->every(
+            fn (PlayRound $r) => $r->finished_at !== null && Rounds::for($r->round->game)->isSettled($r),
+        )) {
             $play->finished_at = now()->toImmutable();
         }
         $play->save();

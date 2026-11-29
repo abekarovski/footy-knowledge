@@ -596,3 +596,95 @@ test.describe('stage 5', () => {
         // deleted a game event raises no page error".
     });
 });
+
+/** The single Quickfire play of the fixtures (single-game.json) at this total, in progress (round still open), and the same finished. */
+function singleAt(total: number) {
+    const game = fixture<{ id: number; total: number; max: number; rounds: { quickfire: { score: number } } }>('single-game.json');
+    game.rounds.quickfire.score = total;
+    game.total = total;
+    return { inProgress: game, finished: { ...game, status: 'finished', finished_at: '2026-11-28T14:24:20+00:00' } };
+}
+
+/**
+ * The single-play version of finishGame: opens the single Quickfire play at `total` on /games/quickfire/play with this
+ * previous best of the game (GET /api/single-games/quickfire `.best`, null with no finished single play), finishes it
+ * from the Full Time tab and waits for the final score. The match best of signedInStubs (me-stats.json, 164) stays
+ * in place: a single play is measured against its own game only.
+ */
+async function finishSingle(page: Page, total: number, best: number | null): Promise<string[]> {
+    const { inProgress, finished } = singleAt(total);
+    await page.addInitScript(() => {
+        const w = window as unknown as CanvasSpy;
+        w.__canvases = 0;
+        new MutationObserver((records) => {
+            for (const r of records) {
+                for (const n of r.addedNodes) {
+                    if (n instanceof HTMLCanvasElement) w.__canvases++;
+                    else if (n instanceof Element) w.__canvases += n.querySelectorAll('canvas').length;
+                }
+            }
+        }).observe(document, { childList: true, subtree: true });
+    });
+    const chunks: string[] = [];
+    page.on('request', (r) => {
+        const path = new URL(r.url()).pathname;
+        if (/confetti/.test(path)) chunks.push(path);
+    });
+    const stats = {
+        ...fixture<Record<string, unknown>>('single-game-stats.json'),
+        played: best === null ? 0 : 3,
+        best,
+        average: best,
+        history: best === null ? [] : [{ id: 49, score: best, max: inProgress.max, finished_at: '2026-11-28T18:02:41+00:00' }],
+        in_progress: true,
+    };
+    const unexpected = await stubApi(
+        page,
+        signedInStubs({
+            'GET /api/single-games/quickfire/current': { json: inProgress },
+            'GET /api/single-games/quickfire': { json: stats },
+            [`POST /api/games/${inProgress.id}/finish`]: { json: finished },
+        }),
+    );
+    const read = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/single-games/quickfire');
+    await page.goto('/games/quickfire/play');
+    await read;
+    await page.getByTestId('round-intro').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.keyboard.press('Shift');
+    await introGone(page);
+
+    await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish game' }).click();
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, inProgress.max));
+    expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    return chunks;
+}
+
+test.describe('issue #25', () => {
+    test.describe('confetti on a single play, against the game’s own best', () => {
+        test('the first single play of the game with a total above 0 adds a canvas', async ({ page }) => {
+            const chunks = await finishSingle(page, 30, null);
+            await expect.poll(() => canvases(page), 'canvases added').toBeGreaterThan(0);
+            expect(chunks.length, 'the confetti chunk loads').toBeGreaterThan(0);
+        });
+
+        test('a single play equal to the game’s best adds a canvas, though the match best is higher', async ({ page }) => {
+            await finishSingle(page, 30, 30);
+            await expect.poll(() => canvases(page), 'canvases added').toBeGreaterThan(0);
+        });
+
+        test('a single play below the game’s best adds no canvas', async ({ page }) => {
+            const chunks = await finishSingle(page, 30, 70);
+            await page.waitForTimeout(CONFETTI_GRACE_MS);
+            expect(await canvases(page), 'canvases added').toBe(0);
+            expect(chunks, 'confetti chunk requests').toEqual([]);
+        });
+
+        test('a single play with a total of 0 adds no canvas', async ({ page }) => {
+            const chunks = await finishSingle(page, 0, null);
+            await page.waitForTimeout(CONFETTI_GRACE_MS);
+            expect(await canvases(page), 'canvases added').toBe(0);
+            expect(chunks, 'confetti chunk requests').toEqual([]);
+        });
+    });
+});

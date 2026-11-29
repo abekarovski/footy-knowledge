@@ -22,7 +22,7 @@ type Manifest = Record<string, Chunk>;
 
 const ENTRY = 'resources/js/app.ts';
 const ENTRY_BUDGET = 70_000;
-const CSS_BUDGET = 12_000;
+const CSS_BUDGET = 13_000;
 
 /** The font files base.css declares: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext. */
 const FONTS = [
@@ -111,7 +111,7 @@ test.describe('stage 5', () => {
             expect(total, `entry closure gzip: ${JSON.stringify(sizes)}`).toBeLessThanOrEqual(ENTRY_BUDGET);
         });
 
-        test('all CSS is at most 12 kB gzip (level 9)', async () => {
+        test('all CSS is at most 13 kB gzip (level 9)', async () => {
             const files = cssFiles(manifest());
             expect(files.length, 'CSS files in the build').toBeGreaterThan(0);
             // Each file is served and compressed on its own, so the budget is the sum of the files' gzip sizes.

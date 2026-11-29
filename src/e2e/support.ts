@@ -1,4 +1,4 @@
-import { expect, test as base, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -144,22 +144,27 @@ export interface AllowedProblem {
     status: number;
 }
 
-/** What Home, Leaderboard and My games fetch; a request can end 401 when the player logs out while it is in flight. */
+/**
+ * What Home, Leaderboard, My games and the Games pages fetch; a request can end 401 when the player logs out while it
+ * is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
+ */
 const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard'];
+const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
+const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
 
 /**
- * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one), a wrong
- * login, the rules refusing a move (409) or an input (422), the stats of a player's first visit and a page read cut
- * off by logging out. Anything else 4xx or 5xx fails the test.
+ * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one; a match or a
+ * single play of one game), a wrong login, the rules refusing a move (409) or an input (422), the stats of a player's
+ * first visit and a page read cut off by logging out. Anything else 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
     const method = r.request().method();
     const path = new URL(r.url()).pathname;
     const code = r.status();
     if (code === 401 && method === 'GET' && path === '/api/auth/me') return true;
-    if (code === 401 && method === 'GET' && PAGE_READS.includes(path)) return true;
+    if (code === 401 && method === 'GET' && (PAGE_READS.includes(path) || SINGLE_GAME_READ.test(path))) return true;
     if (code === 404 && method === 'GET' && path === '/api/me/stats') return true;
-    if (code === 404 && method === 'GET' && path === '/api/games/current') {
+    if (code === 404 && method === 'GET' && (path === '/api/games/current' || SINGLE_GAME_CURRENT.test(path))) {
         return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'No game in progress.';
     }
     if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register'].includes(path)) return true;
@@ -361,7 +366,8 @@ export function gameWithRoundsDone(done: Partial<Record<'longest_word' | 'connec
 
 /**
  * The API of a signed-in player (Sam Keeper, fixtures) with a game in progress, as Home, Leaderboard and My games
- * read it. `extra` adds or replaces entries.
+ * read it, and the Quickfire pages of the Games tab (finished single plays, none in progress). `extra` adds or
+ * replaces entries.
  */
 export function signedInStubs(extra: Stubs = {}): Stubs {
     return {
@@ -369,6 +375,9 @@ export function signedInStubs(extra: Stubs = {}): Stubs {
         'GET /api/me/games': myGamesPages,
         'GET /api/me/stats': { json: fixture('me-stats.json') },
         'GET /api/leaderboard': { json: fixture('leaderboard.json') },
+        'GET /api/single-games/quickfire': { json: fixture('single-game-stats.json') },
+        'GET /api/single-games/quickfire/leaderboard': { json: fixture('single-leaderboard.json') },
+        'GET /api/single-games/quickfire/current': { status: 404, json: fixture('no-game.json') },
         ...extra,
     };
 }
@@ -414,4 +423,148 @@ export async function stepPuzzle(page: Page): Promise<Content['steps'][number]> 
     const puzzle = DATA.steps.find((p) => p.steps[0] === first);
     expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
     return puzzle!;
+}
+
+/** Connections: the seeded set on screen (matched by its title). */
+export async function connectionsSet(page: Page): Promise<Content['connections'][number]> {
+    const title = (await page.getByTestId('connections-title').textContent())?.trim();
+    const set = DATA.connections.find((s) => s.title === title);
+    expect(set, `Connections set "${title}"`).toBeTruthy();
+    return set!;
+}
+
+/** Connections: links one pair, the item on the left, then its match on the right. */
+export async function linkPair(page: Page, left: string, right: string): Promise<void> {
+    const item = (side: 'left' | 'right', text: string) =>
+        page.getByTestId(`connections-${side}`).getByRole('button').filter({ has: page.getByText(text, { exact: true }) });
+    await item('left', left).click();
+    await item('right', right).click();
+}
+
+/** Connections: links every pair of the set (20 points). */
+export async function playConnections(page: Page): Promise<void> {
+    const set = await connectionsSet(page);
+    for (const [k, [left, right]] of set.pairs.entries()) {
+        await linkPair(page, left, right);
+        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
+    }
+    await expect(status(page)).toHaveText('+20 points');
+}
+
+/** Quickfire: answers all ten questions with `pick` (an option index, or null to skip). */
+export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+        const box = page.getByTestId('question');
+        await expect(box.getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
+        const q = await quickfireQuestion(page);
+        const option = pick(q);
+        if (option === null) {
+            await page.getByRole('button', { name: 'Skip' }).click();
+        } else {
+            await quickfireOption(page, q.options[option]).click();
+        }
+        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
+    }
+}
+
+/** Step by Step: guesses the answer on the first step (20 points). */
+export async function playSteps(page: Page): Promise<number> {
+    const steps = await stepPuzzle(page);
+    await page.getByLabel('Your guess').fill(steps.answer);
+    await page.getByRole('button', { name: 'Guess' }).click();
+    await expect(status(page)).toHaveText('+20 points');
+    await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
+    return 20;
+}
+
+/** Associations: opens field A1 and returns the seeded puzzle on screen (matched by that clue). */
+export async function associationsPuzzle(page: Page): Promise<Content['associations'][number]> {
+    const closed = page.getByRole('button', { name: 'Open field A1' });
+    await closed.click();
+    // field-A1 is the closed button until the server answers, then the open field.
+    await expect(closed).toHaveCount(0);
+    const text = (await page.getByTestId('field-A1').textContent())?.trim();
+    const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === text);
+    expect(puzzle, `Associations puzzle with A1 "${text}"`).toBeTruthy();
+    return puzzle!;
+}
+
+/** Associations: a guess on column A to D or on the final (F). */
+export async function guessAssociation(page: Page, target: 'A' | 'B' | 'C' | 'D' | 'F', guess: string): Promise<void> {
+    await page.getByRole('button', target === 'F' ? { name: 'Final answer' } : { name: `Guess column ${target}` }).click();
+    await page.getByLabel(target === 'F' ? 'Final answer: what links all four?' : `Column ${target}`, { exact: true }).fill(guess);
+    await page.getByRole('button', { name: 'Guess', exact: true }).click();
+}
+
+/** Associations: one field, column A, then the final (5 + 10 + 3 x 5 = 30 points). */
+export async function playAssociations(page: Page): Promise<number> {
+    const assoc = await associationsPuzzle(page);
+    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
+    await guessAssociation(page, 'F', assoc.final);
+    await expect(status(page)).toHaveText('Solved, 30 points');
+    return 30;
+}
+
+/** The five games by their title (stores/game.ts GAMES) and their API round key. */
+export const GAME_KEYS = {
+    'Longest Word': 'longest_word',
+    Connections: 'connections',
+    Quickfire: 'quickfire',
+    'Step by Step': 'steps',
+    Associations: 'associations',
+} as const;
+
+export type GameTitle = keyof typeof GAME_KEYS;
+
+/** The game a single play started with (GameResource): `mode` 'single', one key in `rounds`, that round's `max`. */
+export interface SingleGame {
+    id: number;
+    status: 'in_progress' | 'finished';
+    total: number;
+    max: number;
+    mode: 'match' | 'single';
+    rounds: Record<string, { score: number; max: number; completed: boolean }>;
+}
+
+/** The app nav's Games entry (in the page, or in `scope`). Exact: a substring match would also find "My games". */
+export function gamesLink(scope: Page | Locator) {
+    return scope.getByRole('link', { name: 'Games', exact: true });
+}
+
+/** The Games page's link that starts (or continues) a single play of the game with this key. */
+export function singlePlayLink(page: Page, key: string) {
+    return page.getByRole('link').and(page.locator(`[href="/games/${key}/play"]`));
+}
+
+/** A single play's page (/games/<key>/play) shows its one round (a round's status or the final score, no error box). */
+export async function expectSingleLoaded(page: Page, title: GameTitle): Promise<void> {
+    await expect(page).toHaveURL(new RegExp(`/games/${GAME_KEYS[title]}/play$`));
+    await expect(currentRound(page, title)).toBeVisible();
+    await expect(page.getByTestId('status-head').or(page.getByTestId('final-score')).first()).toBeVisible();
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expect(page.getByTestId('loading')).toHaveCount(0);
+}
+
+/**
+ * Starts a single play of one game from a page with the app nav: the Games entry, then the game's Play link, and
+ * waits for the board. Returns the game the API answered (POST /api/single-games, or GET …/current when one of that
+ * game is in progress already).
+ */
+export async function startSingle(page: Page, title: GameTitle): Promise<SingleGame> {
+    const key = GAME_KEYS[title];
+    await gamesLink(page).click();
+    await expect(page).toHaveURL(/\/games$/);
+    const opened = page.waitForResponse((r) => {
+        const path = new URL(r.url()).pathname;
+        const method = r.request().method();
+        if (method === 'POST' && path === '/api/single-games') return r.status() === 201;
+        return method === 'GET' && path === `/api/single-games/${key}/current` && r.status() === 200;
+    });
+    await singlePlayLink(page, key).click();
+    const game = (await (await opened).json()) as SingleGame;
+    expect(game.mode, 'the play the API started').toBe('single');
+    expect(Object.keys(game.rounds), 'the rounds of a single play').toEqual([key]);
+    await expectSingleLoaded(page, title);
+    return game;
 }

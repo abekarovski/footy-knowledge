@@ -44,6 +44,15 @@ abstract class Round
     abstract public function isCompleted(PlayRound $round): bool;
 
     /**
+     * Whether the round leaves nothing more for the player to do, so the play may finish on its own. A completed
+     * round is settled unless its handler still takes an action after completion.
+     */
+    public function isSettled(PlayRound $round): bool
+    {
+        return $this->isCompleted($round);
+    }
+
+    /**
      * Time-based changes (Longest Word's clock). Returns true when the state changed.
      */
     public function tick(PlayRound $round): bool

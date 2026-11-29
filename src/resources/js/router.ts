@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { createRouter, createWebHistory, type NavigationGuard, type RouteRecordRaw } from 'vue-router';
 import { installRouterViewTransitions } from './fx/viewTransition';
 import { useAuth } from './stores/auth';
 
@@ -8,12 +8,19 @@ const devKit: RouteRecordRaw[] = document.querySelector('meta[name="dev-kit"]')
     ? [{ path: '/dev/kit', name: 'devkit', component: () => import('./pages/DevKit.vue'), meta: { open: true } }]
     : [];
 
+// The /games/:key pages exist only for the games the app has a board for; any other key goes to the Games page. The
+// registry is imported on demand so it stays out of the entry chunk (budget.spec.ts).
+const knownGame: NavigationGuard = async (to) => {
+    const { registry } = await import('./components/games/registry');
+    return Object.hasOwn(registry, String(to.params.key)) ? true : { name: 'games' };
+};
+
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        // The app shell (nav bar or rail) wraps Home, Leaderboard and My games, and the match (/play) with the rail
-        // only (meta.match: no bottom bar, the match page brings its own <main>). Log in, Register and /dev/kit stay
-        // outside it.
+        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard and My games, and the match (/play) and a
+        // single game's play (/games/:key/play) with the rail only (meta.match: no bottom bar, the match page brings
+        // its own <main>). Log in, Register and /dev/kit stay outside it.
         {
             path: '/',
             name: 'shell',
@@ -23,6 +30,28 @@ const router = createRouter({
                 { path: 'play', name: 'play', component: () => import('./pages/Play.vue'), meta: { match: true } },
                 { path: 'leaderboard', name: 'leaderboard', component: () => import('./pages/Leaderboard.vue') },
                 { path: 'history', name: 'history', component: () => import('./pages/History.vue') },
+                { path: 'games', name: 'games', component: () => import('./pages/Games.vue') },
+                {
+                    path: 'games/:key',
+                    name: 'game',
+                    component: () => import('./pages/GameDetail.vue'),
+                    props: (r) => ({ game: r.params.key }),
+                    beforeEnter: knownGame,
+                },
+                {
+                    path: 'games/:key/leaderboard',
+                    name: 'game-leaderboard',
+                    component: () => import('./pages/Leaderboard.vue'),
+                    props: (r) => ({ game: r.params.key }),
+                    beforeEnter: knownGame,
+                },
+                {
+                    path: 'games/:key/play',
+                    name: 'game-play',
+                    component: () => import('./pages/Play.vue'),
+                    meta: { match: true },
+                    beforeEnter: knownGame,
+                },
             ],
         },
         { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guest: true } },

@@ -10,8 +10,8 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
 
 // The frame of every signed-in screen: one <nav> (a bottom bar below 1024 px, a left rail from 1024 px) and the page.
-// The match (/play, route meta `match`) has no bottom bar and brings its own <main>; from 1024 px it keeps the rail.
-// Account opens a sheet with the player's name and "Log out".
+// The match (/play and /games/:key/play, route meta `match`) has no bottom bar and brings its own <main>; from 1024 px
+// it keeps the rail. Account opens a sheet with the player's name and "Log out".
 
 const auth = useAuth();
 const game = useGame();
@@ -26,11 +26,19 @@ const loggingOut = ref(false);
 // Browsers without view transitions fade the page with a Vue <Transition> instead.
 const fallback = typeof document.startViewTransition !== 'function';
 
-const links: { to: string; label: string; icon: IconName }[] = [
+// `section`: the link is current on its own path and every path under it (Games on /games/quickfire/leaderboard);
+// the others only on their own path, as RouterLink marks them.
+const links: { to: string; label: string; icon: IconName; section?: boolean }[] = [
     { to: '/', label: 'Home', icon: 'Home' },
+    { to: '/games', label: 'Games', icon: 'LayoutGrid', section: true },
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
     { to: '/history', label: 'My games', icon: 'History' },
 ];
+
+function current(l: (typeof links)[number], exact: boolean): 'page' | undefined {
+    const on = l.section ? route.path === l.to || route.path.startsWith(`${l.to}/`) : exact;
+    return on ? 'page' : undefined;
+}
 
 async function logout(): Promise<void> {
     loggingOut.value = true;
@@ -51,9 +59,11 @@ async function logout(): Promise<void> {
 <template>
     <div class="shell" :class="[match ? 'floodlit-dim shell--match' : 'floodlit']">
         <nav class="shell-nav" data-testid="app-nav" aria-label="Main">
-            <RouterLink v-for="l in links" :key="l.to" :to="l.to" class="shell-item">
-                <Icon :name="l.icon" :size="24" />
-                <span class="shell-label">{{ l.label }}</span>
+            <RouterLink v-for="l in links" :key="l.to" v-slot="{ href, navigate, isExactActive }" :to="l.to" custom>
+                <a :href="href" class="shell-item" :aria-current="current(l, isExactActive)" @click="navigate">
+                    <Icon :name="l.icon" :size="24" />
+                    <span class="shell-label">{{ l.label }}</span>
+                </a>
             </RouterLink>
             <button type="button" class="shell-item" @click="accountOpen = true">
                 <Icon name="User" :size="24" />
@@ -130,7 +140,8 @@ async function logout(): Promise<void> {
         gap: 2px;
         min-height: var(--nav-h);
         margin: 0;
-        padding: 6px 4px;
+        /* Five items share 360 px: 72 px each, 68 px for "Leaderboard". */
+        padding: 6px 2px;
         border: 0;
         border-radius: 0;
         background: transparent;

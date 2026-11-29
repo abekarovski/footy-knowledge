@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useLocalStorage, useMediaQuery } from '@vueuse/core';
-import { computed, defineAsyncComponent, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component, type Ref } from 'vue';
+import { computed, defineAsyncComponent, defineComponent, h, nextTick, onBeforeUnmount, ref, watch, type Component, type Ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { api } from '../api';
 import FullTime from '../components/games/full-time/FullTime.vue';
 import { nextRound, registry, roundOrder } from '../components/games/registry';
@@ -12,22 +13,27 @@ import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
 import { useGame, type TabKey } from '../stores/game';
 import { on } from '../stores/gameEvents';
-import type { RoundKey } from '../types';
+import type { GameScope, RoundKey, SingleGameStats } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import type { Tone } from '../ui/ProgressRing.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
-// The match page: loads the game, and puts the round the player picked on the stage of the match shell. What this
-// page decides: the loading skeleton and the retry screen, the confirm before Full Time and before a new game, the
+// The match page: loads the game, and puts the round the player picked on the stage of the match shell. It shows the
+// match on /play and the single play of one game on /games/:key/play (one round and Full Time); vue-router keeps this
+// instance when the player goes from one to the other, so the scope is watched, not read once. What this page decides: the loading skeleton and the retry screen, the confirm before Full Time and before a new game, the
 // round intro (the first time a round opens in a game), the board's chunk (and the prefetch of the next one) and what
 // Full Time needs to know (the previous best, and whether the game finished just now).
 
 const store = useGame();
 const auth = useAuth();
+const route = useRoute();
 const confirm = useConfirm();
 
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-/** The best total before this game (null with no finished game); 'unknown' until /api/me/stats answers, or when it fails. */
+/**
+ * The best total before this game (null with no finished game): of the matches (/api/me/stats) or of the single plays
+ * of this game (/api/single-games/{key}); 'unknown' until it is read, or when that fails.
+ */
 const previousBest = ref<number | null | 'unknown'>('unknown');
 /** True only when this game finished while this page was open, until Full Time is left: its sequence plays once. */
 const animate = ref(false);
@@ -63,33 +69,55 @@ const boards = Object.fromEntries(
     ]),
 ) as Record<RoundKey, Component>;
 
+/** The match on /play; the single play of the route's game on /games/:key/play (an unknown key never gets here). */
+const scopeKey = computed(() => {
+    const key = route.params.key;
+    return typeof key === 'string' && Object.hasOwn(registry, key) ? (key as RoundKey) : null;
+});
+
+watch(
+    scopeKey,
+    (key) => {
+        const scope: GameScope = key ? { mode: 'single', key } : { mode: 'match' };
+        store.open(scope);
+        if (!store.game && !store.loading) void store.loadCurrent();
+    },
+    { immediate: true },
+);
+
+/** The side panel's top five: the match leaderboard, or this game's for a single play. */
+const leaderboard = computed(() => (store.scope.mode === 'single' ? `/single-games/${store.scope.key}/leaderboard` : '/leaderboard'));
+
 const order = computed(() => roundOrder(store.game));
-const unplayed = computed(() => (store.game ? Object.values(store.game.rounds).some((r) => !r.completed) : false));
+const unplayed = computed(() => (store.game ? Object.values(store.game.rounds).some((r) => r !== undefined && !r.completed) : false));
 
 const railRounds = computed<RailRound[]>(() => {
     const game = store.game;
     if (!game) return [];
-    return order.value.map((key) => {
-        if (key === 'end') return { key, title: 'Full Time', done: game.status === 'finished', score: game.total, max: game.max };
+    return order.value.flatMap((key): RailRound[] => {
+        if (key === 'end') return [{ key, title: 'Full Time', done: game.status === 'finished', score: game.total, max: game.max }];
         const round = game.rounds[key];
+        if (!round) return [];
         const entry = registry[key];
-        return { key, title: entry.title, kit: entry.kit, glyph: entry.glyph, done: round.completed, score: round.score, max: round.max };
+        return [{ key, title: entry.title, kit: entry.kit, glyph: entry.glyph, done: round.completed, score: round.score, max: round.max }];
     });
 });
 
 const current = computed(() => (store.tab === 'end' ? null : registry[store.tab]));
+/** The selected round of the game; null on Full Time (the store moves a tab the play doesn't have to its round). */
+const round = computed(() => (store.tab === 'end' ? null : (store.game?.rounds[store.tab] ?? null)));
 const tone = computed<Tone>(() => (current.value ? (current.value.kit.replace('--kit-', '') as Tone) : 'floodlight'));
 
-onMounted(() => {
-    if (!store.game) void store.loadCurrent();
-});
-
-/** The best total of the player's finished games, read when a game opens (before it can finish). Null without one. */
+/** The best total of the player's finished plays of this kind, read when a game opens (before it can finish). Null without one. */
 async function loadBest(id: number): Promise<void> {
     previousBest.value = 'unknown';
+    const scope = store.scope;
     let best: number | null | 'unknown';
     try {
-        best = (await api.get<{ best: number | null }>('/me/stats')).data.best ?? null;
+        best =
+            scope.mode === 'single'
+                ? (await api.get<SingleGameStats>(`/single-games/${scope.key}`)).data.best
+                : ((await api.get<{ best: number | null }>('/me/stats')).data.best ?? null);
     } catch {
         best = 'unknown';
     }
@@ -204,6 +232,7 @@ async function startOver(): Promise<void> {
         :kit="tone"
         :banner="store.finished && store.tab !== 'end' ? 'This game is finished. Use New game to play again.' : ''"
         :hide-dock="store.tab === 'end'"
+        :leaderboard="leaderboard"
         @select="select"
         @new-game="startOver"
     >
@@ -214,15 +243,16 @@ async function startOver(): Promise<void> {
                 :key="introKey"
                 :title="current.title"
                 :rule="current.description"
-                :max="store.game.rounds[introKey].max"
+                :max="store.game.rounds[introKey]?.max ?? 0"
                 :kit="current.kit"
                 :glyph="current.glyph"
                 @done="introKey = null"
             />
             <component
                 :is="boards[store.tab]"
+                v-if="round"
                 :key="`${store.tab}-${store.game.id}-${boardRetry}`"
-                :round="store.game.rounds[store.tab]"
+                :round="round"
                 @next="select"
             />
         </template>

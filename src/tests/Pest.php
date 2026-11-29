@@ -30,6 +30,15 @@ function startGame(?User $user = null): array
     return test()->postJson('/api/games')->assertCreated()->json();
 }
 
+/** A logged-in player with a new single play of one game (its API key); returns the game JSON. */
+function startSingle(string $key, ?User $user = null): array
+{
+    $user ??= User::factory()->create();
+    test()->actingAs($user);
+
+    return test()->postJson('/api/single-games', ['game' => $key])->assertCreated()->json();
+}
+
 function playRoundOf(int $playId, Game $game): PlayRound
 {
     return PlayRound::query()

@@ -52,11 +52,13 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 
 ## Layout
 
-- `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
+- `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model). `RoundSetKind::Solo` is
+  the five-game match (the API's mode `match`), `RoundSetKind::Single` a single play of one game (mode `single`).
 - `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
   `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
   `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
-  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
+  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`). `Play` scopes `matches()` (kind solo) and `singles(Game)` (kind
+  single, that game's round); every match query goes through `matches()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
   the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Fetch/`
@@ -67,15 +69,26 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
   `content:draft-people|winners|results` in `src/app/Console/Commands/`.
-- `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
-  game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
-  `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
-  Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
+- `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a match
+  as a `RoundSet` (kind solo) with one `Play`; `startSingle()`/`currentSingle()` do the same for a single play of one
+  game (kind single, one round at position 1). A player has one match and one single play per game in progress at
+  once; starting one finishes only the play in progress of the same scope. A play finishes on its own once every
+  round is completed and settled (`Round::isSettled()`; Longest Word with a word outside the list is not).
+  `Rounds/` has one handler per game (`prepare`, actions, `view`, `score`) and `Rounds` (play order, API keys:
+  `longest_word`, `connections`, `quickfire`, `steps`, `associations`; `forKey()`: the handler of a key, null when
+  unknown). Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
 - `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
-  problem", leaderboard, my games, my stats), `Requests/Game/`, `Resources/GameResource` (the whole game as the
-  player may see it), `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows);
-  `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished solo games
-  (`best`/`average` null when none).
+  problem", leaderboard, my games, my stats, `SingleGameController`), `Requests/Game/`, `Resources/GameResource` (the
+  whole game as the player may see it; `mode` `match` or `single`, `max` the sum of the rounds present),
+  `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows); `GET /api/me/stats`
+  (auth) returns `played`, `best`, `average` of the caller's finished matches (`best`/`average` null when none).
+  `/api/leaderboard`, `/api/me/games` and `/api/me/stats` count matches only.
+- Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
+  (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
+  `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
+  `GET /api/single-games/{key}/current` (404 "No game in progress."), `GET /api/single-games/{key}/leaderboard`
+  (top 20, the row keys of `/api/leaderboard`). Playing, finishing and reporting go through `/api/games/{game}` as in
+  a match.
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
@@ -103,18 +116,22 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
   `env.d.ts`.
-- Routes: `/` Home, `/play` the match, `/leaderboard`, `/history` (My games) inside `layouts/AppShell.vue`; `/login`,
-  `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
-- `pages/`: `Home`, `Play`, `Login`, `Register`, `Leaderboard`, `History`, `DevKit` (every `ui/` and `kit/` part in
-  every state, sections in `pages/devkit/`).
-- `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
-  1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
-  RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage;
-  dock; from 1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the
-  leaderboard; sound and haptics through `useGameFx`).
+- Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
+  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games) inside
+  `layouts/AppShell.vue`; a `:key` without a board goes to `/games`; `/login`, `/register` outside it; `/dev/kit` only
+  where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+- `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
+  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `DevKit`
+  (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
+- `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games and Account: bottom
+  bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account sheet with
+  the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
+  Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from
+  1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
+  `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
-  `Skeleton`, `Icon` (wraps `lucide-vue-next`), `NumberRoll`, `ProgressRing`, `Chip`.
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`; `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
@@ -129,10 +146,10 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   Audio synthesis, AudioContext created on the first play after Sound is on), `haptics.ts` (`navigator.vibrate` where
   it exists), `confetti.ts` (`burst()`, imports canvas-confetti on first call), `useGameFx.ts` (sound and haptics on
   game events).
-- `stores/`: `game` (the game, `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`,
-  `GAMES`), `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game
-  have the same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`,
-  `ticker`.
+- `stores/`: `game` (the game, `scope` (`{ mode: 'match' }` or `{ mode: 'single', key }`), `open(scope)` (switches
+  the play shown), `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`, `GAMES`),
+  `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game have the
+  same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`, `ticker`.
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
   result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
@@ -146,11 +163,13 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
-- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 12 kB gzip,
+- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 13 kB gzip,
   fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
   in `base.css`). motion-v, canvas-confetti and `@vueuse/core` are chunk groups in `src/vite.config.ts` and load only
   from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`, `AppShell`, `ui/`,
-  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time.
+  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time. The CSS budget was 12 kB until #25
+  (single-game mode): main measured 11 990 B gzip -9 (`style-D_RNfXwg.css`), the branch with the Games and game
+  pages 12 599 B; owner decision 2026-11-29: 13 kB.
 
 ### Browser tests (`src/e2e`)
 
@@ -161,11 +180,13 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
-  no overflow, no scroll during play, targets), `visual` (`@visual` screenshots, baselines in
-  `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and removes
-  `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons (not a
-  test).
+  `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
+  match and single plays side by side, Home counting matches only), `games-pages` (`/games`, `/games/:key`,
+  `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `fx` (sound, haptics), `manifest`,
+  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets), `visual` (`@visual` screenshots,
+  baselines in `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
+  removes `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons
+  (not a test).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
   `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
   (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
@@ -185,15 +206,21 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - The rule text shows in the round intro, the Rules sheet (below 1024 px) and the match side panel (from 1024 px),
   never above the board.
 - The round intro, the Full Time sequence, confetti, sound and haptics are new and add no rule. Confetti plays right
-  after a game finishes when its total is above 0 and equal to or above the previous best from `/api/me/stats` (any
-  total above 0 when there is no previous game), not under reduced motion. Sound is off by default.
+  after a game finishes when its total is above 0 and equal to or above the previous best (any total above 0 when
+  there is no previous game), not under reduced motion: for a match the best from `/api/me/stats`, for a single play
+  that game's single best from `GET /api/single-games/{key}`. Sound is off by default.
 - Log out and the Sound switch are in the Account sheet of the nav.
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
   take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
   "Your word" AnswerSheet in the dock.
-- `/api/me/stats` counts every finished solo game.
+- `/api/me/stats` counts every finished match.
+- Single plays (new): a play of one game alone from the Games tab, with the same board, rules, texts and scoring as
+  that round in a match. It keeps the Full Time tab with one bar. It counts only in that game's best, history and
+  leaderboard, never in the match leaderboard, My games, `/api/me/stats` or Home.
+- Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
+  then finishes when Full Time opens.
 
 ## Frontend spikes (#13)
 

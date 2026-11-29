@@ -11,6 +11,7 @@ import {
     History,
     House,
     Info,
+    LayoutGrid,
     LoaderCircle,
     LogOut,
     RotateCcw,
@@ -24,6 +25,7 @@ import {
 /** The interface icons the app uses (lucide-vue-next named exports, so the build keeps only these). */
 export const ICONS = {
     Home: House,
+    LayoutGrid,
     Trophy,
     History,
     User,

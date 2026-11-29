@@ -82,10 +82,16 @@ Screens:
   main action and answer input in the dock; from 1024 px the round list and a side panel with the rule, tried guesses
   and the top five. A round intro the first time a round opens, a result plate at its end, Full Time with the total,
   one bar per round and confetti on a personal best.
+- Games (`/games`): the five games in play order, each with its title, description, Play and "Best and history".
+- A game's page (`/games/:key`): the player's played, best and average over single plays of that game, Play
+  ("Continue" while one is in progress), the game's leaderboard and the newest 20 finished single plays.
+- A game's leaderboard (`/games/:key/leaderboard`): the top 20 single plays of that game, laid out like Leaderboard.
+- A single play (`/games/:key/play`): the match screen with that one round and Full Time (one bar); the side panel
+  shows the game's top five. Single plays never count on Home, Leaderboard or My games.
 - Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
   per game, 10 per page), Log in and Register.
-- Navigation: a bottom bar on phones (hidden during the match), a left rail from 1024 px; Account holds Log out and
-  the Sound switch (off by default).
+- Navigation: Home, Games, Leaderboard, My games and Account; a bottom bar on phones (hidden during the match and a
+  single play), a left rail from 1024 px; Account holds Log out and the Sound switch (off by default).
 - `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
