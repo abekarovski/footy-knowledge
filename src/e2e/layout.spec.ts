@@ -41,6 +41,7 @@ const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page
     { name: 'Home', path: '/', ready: (page) => page.getByRole('link', { name: 'Continue match' }) },
     { name: 'Leaderboard', path: '/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
     { name: 'My games', path: '/history', ready: (page) => page.getByTestId('game-card').first() },
+    { name: 'Account', path: '/account', ready: (page) => page.getByRole('heading', { name: 'Account', level: 1 }) },
     { name: 'Log in', path: '/login', guest: true, ready: (page) => page.getByRole('heading', { name: 'Log in' }) },
     { name: 'Register', path: '/register', guest: true, ready: (page) => page.getByRole('heading', { name: 'Create an account' }) },
 ];

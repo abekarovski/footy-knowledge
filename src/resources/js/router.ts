@@ -11,7 +11,7 @@ const devKit: RouteRecordRaw[] = document.querySelector('meta[name="dev-kit"]')
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        // The app shell (nav bar or rail) wraps Home, Leaderboard and My games, and the match (/play) with the rail
+        // The app shell (nav bar or rail) wraps Home, Leaderboard, My games and Account, and the match (/play) with the rail
         // only (meta.match: no bottom bar, the match page brings its own <main>). Log in, Register and /dev/kit stay
         // outside it.
         {
@@ -23,6 +23,7 @@ const router = createRouter({
                 { path: 'play', name: 'play', component: () => import('./pages/Play.vue'), meta: { match: true } },
                 { path: 'leaderboard', name: 'leaderboard', component: () => import('./pages/Leaderboard.vue') },
                 { path: 'history', name: 'history', component: () => import('./pages/History.vue') },
+                { path: 'account', name: 'account', component: () => import('./pages/Account.vue') },
             ],
         },
         { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guest: true } },
