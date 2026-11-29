@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AssociationsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConnectionsController;
@@ -24,6 +25,16 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    // The three endpoints that check the current password share one counter: 5 guesses a minute, as login.
+    Route::prefix('account')->group(function () {
+        Route::put('name', [AccountController::class, 'updateName'])->middleware('throttle:10,1,account-name');
+        Route::put('email', [AccountController::class, 'updateEmail'])->middleware('throttle:5,1,account-password');
+        Route::put('password', [AccountController::class, 'updatePassword'])->middleware('throttle:5,1,account-password');
+        Route::post('logout-other-devices', [AccountController::class, 'logoutOtherDevices'])
+            ->middleware('throttle:5,1,account-sessions');
+    });
+    Route::delete('account', [AccountController::class, 'destroy'])->middleware('throttle:5,1,account-password');
+
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);
     Route::get('me/stats', MeStatsController::class);

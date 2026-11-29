@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, fixture, quickfireOption, signedInStubs, stubApi, tab, test, type Stub } from './support';
 
 // Sound and haptics of issue #13 stage 5 (stores/settings.ts, fx/sound.ts, fx/haptics.ts, the Sound switch in the
-// Account sheet of layouts/AppShell.vue). The API is stubbed with the fixtures in src/e2e/fixtures.
+// Account page, pages/Account.vue). The API is stubbed with the fixtures in src/e2e/fixtures.
 // What needs a game event (a sound or a vibration after a move) comes from the match shell (useGameFx).
 
 declare global {
@@ -30,11 +30,11 @@ async function countAudioContexts(page: Page): Promise<void> {
     });
 }
 
+/** Opens the Account page from the nav and returns its <main>. */
 async function openAccount(page: Page) {
-    await page.getByTestId('app-nav').getByRole('button', { name: 'Account' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Account' });
-    await expect(dialog).toBeVisible();
-    return dialog;
+    await page.getByTestId('app-nav').getByRole('link', { name: 'Account' }).click();
+    await expect(page).toHaveURL(/\/account$/);
+    return page.getByRole('main');
 }
 
 const audioContexts = (page: Page) => page.evaluate(() => window.__audioContexts);
@@ -107,9 +107,9 @@ test.describe('the Sound switch', () => {
     test('is off by default, shows its state in text and turns on and off', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await page.goto('/leaderboard');
-        const dialog = await openAccount(page);
+        const account = await openAccount(page);
 
-        const sound = dialog.getByRole('switch', { name: 'Sound' });
+        const sound = account.getByRole('switch', { name: 'Sound' });
         await expect(sound).toBeVisible();
         await expect(sound).toHaveAttribute('aria-checked', 'false');
         await expect(sound).toContainText('Sound');
@@ -120,7 +120,7 @@ test.describe('the Sound switch', () => {
         await sound.click();
         await expect(sound).toHaveAttribute('aria-checked', 'true');
         await expect(sound).toContainText('On');
-        await expect(dialog, 'the sheet stays open').toBeVisible();
+        await expect(page, 'the page stays').toHaveURL(/\/account$/);
 
         await sound.click();
         await expect(sound).toHaveAttribute('aria-checked', 'false');
@@ -130,9 +130,9 @@ test.describe('the Sound switch', () => {
     test('works from the keyboard', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await page.goto('/leaderboard');
-        const dialog = await openAccount(page);
+        const account = await openAccount(page);
 
-        const sound = dialog.getByRole('switch', { name: 'Sound' });
+        const sound = account.getByRole('switch', { name: 'Sound' });
         await sound.focus();
         await page.keyboard.press('Space');
         await expect(sound).toHaveAttribute('aria-checked', 'true');
@@ -166,8 +166,8 @@ test.describe('no AudioContext before a sound plays', () => {
         await expect(page.getByTestId('app-nav')).toBeVisible();
         expect(await audioContexts(page), 'after loading Home').toBe(0);
 
-        const dialog = await openAccount(page);
-        const sound = dialog.getByRole('switch', { name: 'Sound' });
+        const account = await openAccount(page);
+        const sound = account.getByRole('switch', { name: 'Sound' });
         await sound.click();
         await expect(sound).toHaveAttribute('aria-checked', 'true');
         await sound.click();

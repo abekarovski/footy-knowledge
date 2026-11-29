@@ -1,0 +1,5 @@
+# Labels of the self-hosted runners (deploy/runner-setup.sh); without them actionlint reports them as unknown.
+self-hosted-runner:
+  labels:
+    - staging
+    - production

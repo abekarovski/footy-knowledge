@@ -53,7 +53,7 @@ done
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 case "$env" in
     local)
-        [ -z "$host" ] && [ -z "$ssh_user" ] || die_usage "--host and --ssh-user do not apply to --env local"
+        if [ -n "$host" ] || [ -n "$ssh_user" ]; then die_usage "--host and --ssh-user do not apply to --env local"; fi
         : "${domain:=local-footy-knowledge.com}" "${dir:=$REPO_ROOT}"
         check=local ;;
     staging)

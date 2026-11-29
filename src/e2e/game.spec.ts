@@ -2,30 +2,28 @@ import type { Page } from '@playwright/test';
 import {
     associationsPuzzle,
     bestWord,
+    boardLetters,
     connectionsSet,
-    type Content,
     currentRound,
     DATA,
     expect,
     expectGameLoaded,
     guessAssociation,
     kickOff,
-    linkPair,
+    link,
     outOf,
     playConnections,
     playQuickfire,
+    quickfireOption,
+    quickfireQuestion,
     register,
     status,
+    stepPuzzle,
     tab,
     test,
 } from './support';
 
-async function boardLetters(page: Page): Promise<string[]> {
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(status(page)).toHaveText('Make your word');
-    return page.getByRole('button', { name: /^Letter [A-Z]$/ }).evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
-}
-
+/** Longest Word with the extra checks of the perfect game: the board shows both words. */
 async function playLongestWord(page: Page): Promise<number> {
     const word = bestWord(await boardLetters(page));
     expect(word.length).toBeGreaterThanOrEqual(7);
@@ -36,24 +34,6 @@ async function playLongestWord(page: Page): Promise<number> {
     await expect(page.getByTestId('your-word')).toHaveText(word);
     await expect(page.getByTestId('computer-word')).toHaveText(word);
     return word.length * 2;
-}
-
-async function quickfireQuestion(page: Page): Promise<Content['quickfire'][number]> {
-    const text = ((await page.getByTestId('question').getByTestId('question-text').textContent()) ?? '').trim();
-    const q = DATA.quickfire.find((x) => x.question === text);
-    expect(q, `Quickfire question "${text}"`).toBeTruthy();
-    return q!;
-}
-
-function quickfireOption(page: Page, text: string) {
-    return page.getByTestId('options').getByRole('button', { name: text, exact: true });
-}
-
-async function stepPuzzle(page: Page): Promise<Content['steps'][number]> {
-    const first = (await page.getByTestId('clue').first().textContent())?.trim();
-    const puzzle = DATA.steps.find((p) => p.steps[0] === first);
-    expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
-    return puzzle!;
 }
 
 test('a perfect game scores every round, finishes and reaches the leaderboard and history', async ({ page }) => {
@@ -194,7 +174,7 @@ test('the game survives a reload', async ({ page }) => {
     await kickOff(page);
     await tab(page, 'Connections');
     const [left, right] = (await connectionsSet(page)).pairs[0];
-    await linkPair(page, left, right);
+    await link(page, left, right);
     await expect(status(page)).toHaveText('9 left to link');
 
     await page.reload();

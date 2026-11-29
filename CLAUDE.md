@@ -26,6 +26,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
+- Deploy workflows run on self-hosted runners of a public repo: they trigger only on `push` to `main` and
+  `release: published`, never on `pull_request`/`pull_request_target`; `permissions: {}`; no `uses:`; no `${{ }}`
+  inside `run:` (values come in through env vars). Deploy scripts never print a secret (MySQL passwords, `APP_KEY`,
+  the registration token), because workflow logs are public. Never approve a workflow run on a fork PR.
 
 ## Commands
 
@@ -43,6 +47,7 @@ docker compose run --rm artisan db:seed --force                             # co
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/ and .github/workflows/
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 ```
 
@@ -77,12 +82,22 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `Rounds/` has one handler per game (`prepare`, actions, `view`, `score`) and `Rounds` (play order, API keys:
   `longest_word`, `connections`, `quickfire`, `steps`, `associations`; `forKey()`: the handler of a key, null when
   unknown). Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
-  problem", leaderboard, my games, my stats, `SingleGameController`), `Requests/Game/`, `Resources/GameResource` (the
-  whole game as the player may see it; `mode` `match` or `single`, `max` the sum of the rounds present),
-  `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows); `GET /api/me/stats`
-  (auth) returns `played`, `best`, `average` of the caller's finished matches (`best`/`average` null when none).
-  `/api/leaderboard`, `/api/me/games` and `/api/me/stats` count matches only.
+- `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
+  so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
+  cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
+  `puzzles.created_by`, deletes the sessions and the user). Used by `DELETE /api/account` and `e2e:prune`.
+- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
+  `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`),
+  `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
+  `RegisterRequest` shares), `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
+  `single`, `max` the sum of the rounds present), `Policies/PlayPolicy`. The account endpoints
+  (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
+  and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
+  three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
+  "log out other devices" delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard`
+  rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of
+  the caller's finished matches (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and
+  `/api/me/stats` count matches only.
 - Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
   `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
@@ -102,6 +117,14 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
   the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
+- `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
+  the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
+  service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
+  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`). How to deploy and set
+  up a runner: README "Deploy".
+- `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
+  `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
+  the runner labels.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
   `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
@@ -117,15 +140,15 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
   `env.d.ts`.
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
-  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games) inside
-  `layouts/AppShell.vue`; a `:key` without a board goes to `/games`; `/login`, `/register` outside it; `/dev/kit` only
-  where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`
+  inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
+  `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
 - `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
-  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `DevKit`
-  (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
+  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`,
+  `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games and Account: bottom
-  bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account sheet with
-  the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
+  bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account is a nav
+  link to `/account`, not a sheet), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from
   1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
   `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
@@ -177,7 +200,7 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
   for stubbed pages.
-- Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+- Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
@@ -209,7 +232,7 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   after a game finishes when its total is above 0 and equal to or above the previous best (any total above 0 when
   there is no previous game), not under reduced motion: for a match the best from `/api/me/stats`, for a single play
   that game's single best from `GET /api/single-games/{key}`. Sound is off by default.
-- Log out and the Sound switch are in the Account sheet of the nav.
+- Log out and the Sound switch are on the Account page (`/account`).
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to

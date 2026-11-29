@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Account\AccountRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
@@ -13,9 +13,9 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:20'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)],
+            'name' => AccountRules::name(),
+            'email' => AccountRules::email(),
+            'password' => AccountRules::password(),
         ];
     }
 }

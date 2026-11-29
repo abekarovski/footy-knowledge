@@ -42,9 +42,36 @@ export const useAuth = defineStore('auth', () => {
         user.value = null;
     }
 
+    async function updateName(name: string): Promise<void> {
+        user.value = (await api.put<{ user: User }>('/account/name', { name })).data.user;
+    }
+
+    async function updateEmail(email: string, currentPassword: string): Promise<void> {
+        user.value = (await api.put<{ user: User }>('/account/email', { email, current_password: currentPassword })).data.user;
+    }
+
+    async function updatePassword(currentPassword: string, password: string, passwordConfirmation: string): Promise<void> {
+        user.value = (
+            await api.put<{ user: User }>('/account/password', {
+                current_password: currentPassword,
+                password,
+                password_confirmation: passwordConfirmation,
+            })
+        ).data.user;
+    }
+
+    async function logoutOtherDevices(): Promise<void> {
+        user.value = (await api.post<{ user: User }>('/account/logout-other-devices')).data.user;
+    }
+
+    async function deleteAccount(currentPassword: string): Promise<void> {
+        await api.delete('/account', { data: { current_password: currentPassword } });
+        user.value = null;
+    }
+
     function forget(): void {
         user.value = null;
     }
 
-    return { user, loaded, load, login, register, logout, forget };
+    return { user, loaded, load, login, register, logout, updateName, updateEmail, updatePassword, logoutOtherDevices, deleteAccount, forget };
 });
