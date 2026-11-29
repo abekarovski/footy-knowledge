@@ -166,8 +166,6 @@ final class ContentPack
      * English Wikidata alias (after norm()), and it must be an instance of a class of its kind (INSTANCE_OF). A
      * difference is a warning, and so is a QID Wikidata redirects to another item (merged items); the redirect
      * target's label and class are the ones compared.
-     *
-     * @throws Wikidata\MissingContactException when no contact email is configured, before any request
      */
     public function checkQids(WikidataClient $client): void
     {

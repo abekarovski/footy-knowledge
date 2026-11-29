@@ -4,8 +4,6 @@ namespace App\Console\Commands;
 
 use App\Content\Drafting\DraftWriter;
 use App\Content\Drafting\PeopleDrafter;
-use App\Content\Wikidata\MissingContactException;
-use App\Content\Wikidata\WikidataClient;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -18,7 +16,7 @@ use Illuminate\Console\Command;
 #[Description('Draft footballers from Wikidata into database/content/drafts/ (never the live pack)')]
 class ContentDraftPeople extends Command
 {
-    public function handle(WikidataClient $wikidata, PeopleDrafter $drafter, DraftWriter $writer): int
+    public function handle(PeopleDrafter $drafter, DraftWriter $writer): int
     {
         $min = (string) $this->option('min-sitelinks');
         if (! ctype_digit($min) || (int) $min < 1) {
@@ -27,14 +25,7 @@ class ContentDraftPeople extends Command
             return self::FAILURE;
         }
 
-        try {
-            $wikidata->assertContact();
-            $batch = $drafter->draft((int) $min);
-        } catch (MissingContactException $e) {
-            $this->error($e->getMessage());
-
-            return self::FAILURE;
-        }
+        $batch = $drafter->draft((int) $min);
 
         foreach ($batch->skipped as $skipped) {
             $this->warn("Skipped {$skipped}");

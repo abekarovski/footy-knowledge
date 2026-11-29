@@ -12,6 +12,9 @@ final class WikidataItems
 
     public const int PRECISION_MONTH = 10;
 
+    /** point in time (P585), the qualifier that dates a quantity statement. */
+    public const string POINT_IN_TIME = 'P585';
+
     /**
      * The QIDs in one variable of SPARQL result rows, in result order, without duplicates.
      *
@@ -121,6 +124,58 @@ final class WikidataItems
         }
 
         return ['date' => $date, 'precision' => $precision];
+    }
+
+    /**
+     * The whole-number value of a quantity property: of several best statements the one with the latest point in
+     * time (P585), else the first. Null when there is none or its amount is not a whole number.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    public static function quantity(array $entity, string $property): ?int
+    {
+        $chosen = null;
+        $latest = null;
+        foreach (self::best($entity, $property) as $statement) {
+            $chosen ??= $statement;
+            $at = self::qualifierTime($statement, self::POINT_IN_TIME);
+            if ($at !== null && ($latest === null || self::compareDates($at['date'], $latest) > 0)) {
+                $latest = $at['date'];
+                $chosen = $statement;
+            }
+        }
+        $amount = $chosen['mainsnak']['datavalue']['value']['amount'] ?? null;
+
+        return is_string($amount) && preg_match('/^[+-]?\d+$/', $amount) === 1 ? (int) $amount : null;
+    }
+
+    /** The year of a date as time() cuts it ("1987-06-24", "1987", "-0500"), null for null. */
+    public static function year(?string $date): ?int
+    {
+        return $date !== null && preg_match('/^(-?\d+)/', $date, $m) === 1 ? (int) $m[1] : null;
+    }
+
+    /**
+     * Compares two dates as time() cuts them: by year, then month, then day; a date without the part sorts first.
+     */
+    public static function compareDates(string $a, string $b): int
+    {
+        $parts = function (string $date): array {
+            $numbers = array_map(intval(...), explode('-', mb_ltrim($date, '-')));
+            $numbers[0] *= str_starts_with($date, '-') ? -1 : 1;
+
+            return $numbers;
+        };
+        $pa = $parts($a);
+        $pb = $parts($b);
+        for ($i = 0; $i < 3; $i++) {
+            $cmp = ($pa[$i] ?? -1) <=> ($pb[$i] ?? -1);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+        }
+
+        return 0;
     }
 
     /**

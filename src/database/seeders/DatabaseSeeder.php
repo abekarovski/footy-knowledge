@@ -8,6 +8,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(ContentPackSeeder::class);
+        // The content pack first: it owns the names and aliases of its entities, the catalogue fills in the rest.
+        $this->call([ContentPackSeeder::class, CatalogueSeeder::class]);
     }
 }

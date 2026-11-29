@@ -1,6 +1,7 @@
 <?php
 
-// The content pack (database/content) and the Wikidata requests of content:sync --check-qids and content:draft-*.
+// The content pack (database/content), the catalogue snapshot (database/catalogue) and the Wikidata requests of
+// content:sync --check-qids, content:draft-* and catalogue:fetch.
 return [
     'path' => database_path('content'),
     'drafts_path' => database_path('content/drafts'),
@@ -9,7 +10,10 @@ return [
     'primary_domains' => [],
     // A facts_as_of older than this many days is a warning.
     'stale_after_days' => 90,
-    // Wikimedia asks automated clients for a contact in the User-Agent; set it in docker/env/artisan.env.
+    // Wikimedia asks automated clients for a contact in the User-Agent: FootyKnowledge/1.0 (<contact>). The contact is
+    // contact_email when set (CONTENT_CONTACT_EMAIL in docker/env/artisan.env), else contact_url.
     'contact_email' => env('CONTENT_CONTACT_EMAIL', ''),
-    'user_agent' => 'FootyKnowledge/1.0 ('.env('CONTENT_CONTACT_EMAIL', '').')',
+    'contact_url' => 'https://github.com/abekarovski/footy-knowledge',
+    // The committed Wikidata catalogue snapshot catalogue:fetch writes and catalogue:sync loads.
+    'catalogue_path' => database_path('catalogue'),
 ];

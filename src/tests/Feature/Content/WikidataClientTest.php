@@ -1,20 +1,21 @@
 <?php
 
-use App\Content\Wikidata\MissingContactException;
 use App\Content\Wikidata\WikidataClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->cacheDir = storage_path('framework/testing/content-cache-'.Str::random(10));
     config([
         'content.contact_email' => 'content@example.org',
-        'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)',
         'content.cache_path' => $this->cacheDir,
     ]);
     Http::preventStrayRequests();
+    Sleep::fake();
 });
 
 afterEach(function () {
@@ -77,6 +78,30 @@ it('fetches entities in requests of at most 50 ids, keyed by QID, with lastrevid
         && $request['format'] === 'json'
         && $request['props'] === 'labels|aliases|claims|sitelinks|info'
         && $request['languages'] === 'en');
+});
+
+it('asks again for the ids an answer leaves out, neither returned nor reported missing', function () {
+    // On 2026-11-29 a 50-id request for countries (about 2 MB each) came back with 41 of them and no word of the
+    // other 9.
+    Http::fake(['https://www.wikidata.org/w/api.php*' => function (Request $request) {
+        $entities = [];
+        foreach (array_slice(explode('|', (string) $request['ids']), 0, 20) as $qid) {
+            $entities[$qid] = ['type' => 'item', 'id' => $qid, 'lastrevid' => 7, 'labels' => [], 'claims' => []];
+        }
+
+        return Http::response(['entities' => $entities, 'success' => 1]);
+    }]);
+    $qids = array_map(fn (int $i) => "Q{$i}", range(1, 50));
+
+    expect(array_keys(app(WikidataClient::class)->entities($qids)))->toBe($qids);
+    expect(collect(wbgetentitiesRequests())->map(fn (array $r) => count($r[1]))->all())->toBe([50, 30, 10]);
+});
+
+it('throws when an answer holds none of the ids asked for', function () {
+    Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['entities' => [], 'success' => 1])]);
+
+    expect(fn () => app(WikidataClient::class)->entities(['Q1', 'Q2']))
+        ->toThrow(RuntimeException::class, 'Wikidata answered none of Q1|Q2');
 });
 
 it('leaves out entities Wikidata reports as missing', function () {
@@ -165,6 +190,52 @@ it('keeps a redirected QID under the id asked for and serves it from the cache o
         ]);
 });
 
+it('counts an entity answered under another key as the id its redirects.from or id names, also on the info request', function (string $key, array $redirect) {
+    // Wikidata keys a redirected id by the id asked for (checked on 2026-11-29 for Q105569833 -> Q19185717); an
+    // answer keyed otherwise must not be taken for no answer and asked again, nor make the client throw.
+    Http::fake(['https://www.wikidata.org/w/api.php*' => function (Request $request) use ($key, $redirect) {
+        $entities = [];
+        foreach (explode('|', (string) $request['ids']) as $qid) {
+            $info = $qid === 'Q1'
+                ? ['pageid' => 2, 'ns' => 0, 'title' => 'Q2', 'lastrevid' => 77, ...$redirect, 'type' => 'item', 'id' => $key === 'Q2' ? 'Q2' : 'Q1']
+                : ['pageid' => 3, 'ns' => 0, 'title' => $qid, 'lastrevid' => 33, 'type' => 'item', 'id' => $qid];
+            $entities[$qid === 'Q1' ? $key : $qid] = $request['props'] === 'info' ? $info
+                : [...$info, 'labels' => ['en' => ['language' => 'en', 'value' => "Label {$qid}"]], 'claims' => [], 'sitelinks' => []];
+        }
+
+        return Http::response(['entities' => $entities, 'success' => 1]);
+    }]);
+    $client = app(WikidataClient::class);
+
+    $first = $client->entities(['Q1', 'Q3']);
+    $second = $client->entities(['Q1', 'Q3']);
+
+    expect(array_keys($first))->toBe(['Q1', 'Q3'])
+        ->and($first['Q1']['labels']['en']['value'])->toBe('Label Q1')
+        ->and($first['Q1']['lastrevid'])->toBe(77)
+        ->and(File::exists("{$this->cacheDir}/Q1-77.json"))->toBeTrue()
+        ->and(File::exists("{$this->cacheDir}/{$key}-77.json"))->toBeFalse()
+        ->and($second)->toBe($first)
+        ->and(wbgetentitiesRequests())->toBe([
+            ['labels|aliases|claims|sitelinks|info', ['Q1', 'Q3']],
+            ['info', ['Q1', 'Q3']],
+        ]);
+})->with([
+    'keyed by the redirect target, redirects.from the id asked for' => ['Q2', ['redirects' => ['from' => 'Q1', 'to' => 'Q2']]],
+    'keyed by another key, id the id asked for' => ['Q1-other', []],
+]);
+
+it('throws when an answer holds only entities that match none of the ids asked for', function () {
+    Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['entities' => [
+        'Q9' => ['type' => 'item', 'id' => 'Q9', 'lastrevid' => 9, 'labels' => [], 'claims' => []],
+    ], 'success' => 1])]);
+
+    expect(fn () => app(WikidataClient::class)->entities(['Q1', 'Q2']))
+        ->toThrow(RuntimeException::class, 'Wikidata answered none of Q1|Q2');
+    expect(wbgetentitiesRequests())->toHaveCount(1)
+        ->and(File::exists($this->cacheDir))->toBeFalse();
+});
+
 it('sends wbgetentities with a 30 s timeout and SPARQL with a 65 s timeout', function () {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {
@@ -196,7 +267,7 @@ it('returns the SPARQL result bindings', function () {
         && $request['format'] === 'json');
 });
 
-it('sends the configured User-Agent with every Wikidata request', function () {
+it('sends the contact e-mail in the User-Agent of every Wikidata request when it is set', function () {
     fakeWbgetentities();
     Http::fake(['https://query.wikidata.org/sparql*' => Http::response(['results' => ['bindings' => []]])]);
 
@@ -212,17 +283,351 @@ it('sends the configured User-Agent with every Wikidata request', function () {
     }
 });
 
-it('throws before any request when the contact e-mail is empty', function (string $call) {
-    Http::fake();
-    config(['content.contact_email' => '']);
-    File::ensureDirectoryExists($this->cacheDir);
-    File::put("{$this->cacheDir}/Q1-1001.json", json_encode(['type' => 'item', 'id' => 'Q1', 'lastrevid' => 1001]));
+it('sends the repo URL as the User-Agent contact when the contact e-mail is empty or blank', function (string $email) {
+    fakeWbgetentities();
+    Http::fake(['https://query.wikidata.org/sparql*' => Http::response(['results' => ['bindings' => []]])]);
+    config(['content.contact_email' => $email]);
+
+    $client = app(WikidataClient::class);
+    $client->entities(['Q1']);
+    $client->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1');
+
+    expect(Http::recorded())->toHaveCount(2);
+    foreach (Http::recorded() as [$request]) {
+        expect($request->header('User-Agent'))->toBe(['FootyKnowledge/1.0 (https://github.com/abekarovski/footy-knowledge)']);
+    }
+})->with(['empty' => '', 'blank' => '  ']);
+
+it('builds the User-Agent when the request is sent, from the contact configured at that moment', function () {
+    fakeWbgetentities();
     $client = app(WikidataClient::class);
 
-    expect(fn () => $call === 'entities' ? $client->entities(['Q1']) : $client->sparql('SELECT ?item WHERE {}'))
-        ->toThrow(MissingContactException::class, 'CONTENT_CONTACT_EMAIL');
-    Http::assertNothingSent();
-})->with(['entities', 'sparql']);
+    config(['content.contact_email' => '']);
+    $client->entities(['Q1']);
+    config(['content.contact_email' => 'other@example.org']);
+    $client->entities(['Q2']);
+
+    expect(collect(Http::recorded())->map(fn (array $pair) => $pair[0]->header('User-Agent')[0])->all())->toBe([
+        'FootyKnowledge/1.0 (https://github.com/abekarovski/footy-knowledge)',
+        'FootyKnowledge/1.0 (other@example.org)',
+    ]);
+});
+
+it('sends maxlag=5 with every wbgetentities request and not with SPARQL', function () {
+    fakeWbgetentities();
+    Http::fake(['https://query.wikidata.org/sparql*' => Http::response(['results' => ['bindings' => []]])]);
+    $client = app(WikidataClient::class);
+
+    $client->entities(['Q1']);
+    $client->entities(['Q1']);
+    $client->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1');
+
+    $recorded = collect(Http::recorded())->map(fn (array $pair) => $pair[0]);
+    expect($recorded)->toHaveCount(3)
+        ->and($recorded->map(function (Request $r) {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $query);
+
+            return [parse_url($r->url(), PHP_URL_HOST), $query['props'] ?? null, $query['maxlag'] ?? null];
+        })->all())->toBe([
+            ['www.wikidata.org', 'labels|aliases|claims|sitelinks|info', '5'],
+            ['www.wikidata.org', 'info', '5'],
+            ['query.wikidata.org', null, null],
+        ]);
+});
+
+/** One wbgetentities answer for Q1 with lastrevid 7. */
+function q1Response(string $qid = 'Q1'): array
+{
+    return ['entities' => [$qid => ['type' => 'item', 'id' => $qid, 'lastrevid' => 7, 'labels' => ['en' => ['language' => 'en', 'value' => 'One']]]], 'success' => 1];
+}
+
+/** The maxlag error as wbgetentities sends it (HTTP 200), recorded on 2026-11-29 with maxlag=-1. */
+function maxlagResponse(): array
+{
+    return ['error' => ['code' => 'maxlag', 'info' => 'Waiting for 10.64.16.201: 0.261052 seconds lagged.', 'host' => '10.64.16.201', 'lag' => 0.261052, 'type' => 'db',
+        '*' => 'See https://www.wikidata.org/w/api.php for API usage.'], 'servedby' => 'mw-api-ext.eqiad.main-5568b69db8-cnrdd'];
+}
+
+/**
+ * A SPARQL answer cut off at the query service's 60 s limit: HTTP 200, the start of the JSON, then the stack trace
+ * (as query.wikidata.org sent it on 2026-11-29, shortened).
+ */
+function truncatedSparqlBody(): string
+{
+    return '{"head":{"vars":["item"]},"results":{"bindings":[{"item":{"type":"uri","value":"http://www.wikidata.org/entity/Q1"}},'
+        ."\n{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/Q2\"}}SPARQL-QUERY: queryStr=SELECT ?item WHERE {}\n"
+        ."java.util.concurrent.TimeoutException\n\tat java.util.concurrent.FutureTask.get(FutureTask.java:205)\n";
+}
+
+describe('retries and pacing', function () {
+    beforeEach(function () {
+        Carbon::setTestNow('2026-11-29 12:00:00');
+        // Sleeping moves the frozen clock, so the pacing sees the time a retry waited.
+        Sleep::fake(syncWithCarbon: true);
+    });
+
+    it('waits the Retry-After seconds of a 429 and retries', function () {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Too many requests', 429, ['Retry-After' => '7'])
+            ->push(q1Response());
+
+        $entities = app(WikidataClient::class)->entities(['Q1']);
+
+        expect($entities['Q1']['lastrevid'])->toBe(7);
+        Http::assertSentCount(2);
+        Sleep::assertSequence([Sleep::for(7)->seconds()]);
+    });
+
+    it('waits until the Retry-After HTTP date', function () {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Too many requests', 429, ['Retry-After' => 'Sun, 29 Nov 2026 12:00:12 GMT'])
+            ->push(q1Response());
+
+        app(WikidataClient::class)->entities(['Q1']);
+
+        Http::assertSentCount(2);
+        Sleep::assertSequence([Sleep::for(12)->seconds()]);
+    });
+
+    it('waits a Retry-After of exactly 60 s', function (string $retryAfter) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Too many requests', 429, ['Retry-After' => $retryAfter])
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1']))->toHaveKey('Q1');
+        Http::assertSentCount(2);
+        Sleep::assertSequence([Sleep::for(60)->seconds()]);
+    })->with([
+        'seconds' => '60',
+        'HTTP date' => 'Sun, 29 Nov 2026 12:01:00 GMT',
+    ]);
+
+    it('throws without waiting when the Retry-After asks for more than 60 s', function (int $status, array|string $body, string $retryAfter, int $seconds, string $reason) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push($body, $status, ['Retry-After' => $retryAfter])
+            ->push(q1Response());
+
+        expect(fn () => app(WikidataClient::class)->entities(['Q1']))
+            ->toThrow(RuntimeException::class, "Wikidata asked to wait {$seconds} s before the next attempt ({$reason}), more than the 60 s this client waits: try again later");
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    })->with([
+        '429, seconds' => [429, 'Too many requests', '3600', 3600, 'HTTP 429'],
+        '429, one second over' => [429, 'Too many requests', '61', 61, 'HTTP 429'],
+        '503, HTTP date' => [503, 'Service unavailable', 'Sun, 29 Nov 2026 13:00:00 GMT', 3600, 'HTTP 503'],
+        '502, seconds' => [502, 'Bad gateway', '90', 90, 'HTTP 502'],
+        '504, HTTP date' => [504, 'Gateway timeout', 'Sun, 29 Nov 2026 12:05:00 GMT', 300, 'HTTP 504'],
+        'maxlag, seconds' => [200, maxlagResponse(), '120', 120, 'maxlag'],
+    ]);
+
+    it('throws without waiting when the SPARQL endpoint asks for more than 60 s', function () {
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push('Too many requests', 429, ['Retry-After' => 'Sun, 29 Nov 2026 13:00:00 GMT'])
+            ->push(['results' => ['bindings' => []]]);
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
+            ->toThrow(RuntimeException::class, 'Wikidata asked to wait 3600 s before the next attempt (HTTP 429), more than the 60 s this client waits: try again later');
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    });
+
+    it('backs off 1, 2 and 4 s when no Retry-After is sent', function () {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Too many requests', 429)
+            ->push('Too many requests', 429)
+            ->push('Too many requests', 429)
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1']))->toHaveKey('Q1');
+        Http::assertSentCount(4);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds()]);
+    });
+
+    it('retries a 503 and a maxlag error', function () {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Service unavailable', 503)
+            ->push(maxlagResponse(), 200, ['Retry-After' => '5'])
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1'])['Q1']['labels']['en']['value'])->toBe('One');
+        Http::assertSentCount(3);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(5)->seconds()]);
+    });
+
+    it('retries a gateway error like a 503, after the backoff or the Retry-After', function (int $status, string $body) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push($body, $status)
+            ->push($body, $status, ['Retry-After' => '3'])
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1'])['Q1']['labels']['en']['value'])->toBe('One');
+        Http::assertSentCount(3);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(3)->seconds()]);
+    })->with([
+        '502' => [502, 'Bad gateway'],
+        '504' => [504, 'Gateway timeout'],
+    ]);
+
+    it('retries a gateway error from the SPARQL endpoint', function (int $status, string $body) {
+        $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push($body, $status)
+            ->push($body, $status, ['Retry-After' => 'Sun, 29 Nov 2026 12:00:10 GMT'])
+            ->push(['head' => ['vars' => ['item']], 'results' => ['bindings' => $bindings]]);
+
+        expect(app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))->toBe($bindings);
+        Http::assertSentCount(3);
+        // The first wait moved the frozen clock by 1 s, so the HTTP date is 9 s away.
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(9)->seconds()]);
+    })->with([
+        '502' => [502, 'Bad gateway'],
+        '504' => [504, 'Gateway timeout'],
+    ]);
+
+    it('gives up on a SPARQL gateway error after 5 attempts', function (int $status, string $message) {
+        $sequence = Http::fakeSequence('https://query.wikidata.org/sparql*');
+        foreach (range(1, 6) as $ignored) {
+            $sequence->push('Gateway error', $status);
+        }
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))
+            ->toThrow(RuntimeException::class, "Wikidata request failed after 5 attempts: {$message}");
+        Http::assertSentCount(5);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
+    })->with([
+        '502' => [502, 'HTTP 502'],
+        '504' => [504, 'HTTP 504'],
+    ]);
+
+    it('retries a 429 from the SPARQL endpoint', function () {
+        $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push('Too many requests', 429, ['Retry-After' => '3'])
+            ->push(['results' => ['bindings' => $bindings]]);
+
+        expect(app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))->toBe($bindings);
+        Sleep::assertSequence([Sleep::for(3)->seconds()]);
+    });
+
+    it('retries a SPARQL answer cut off by the query timeout and returns the complete one', function () {
+        $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push(truncatedSparqlBody())
+            ->push(['head' => ['vars' => ['item']], 'results' => ['bindings' => $bindings]]);
+
+        expect(app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))->toBe($bindings);
+        Http::assertSentCount(2);
+        Sleep::assertSequence([Sleep::for(1)->seconds()]);
+    });
+
+    it('retries a connection the server closed before the whole answer arrived', function () {
+        // What the 39 s people query got on 2026-11-29 from query.wikidata.org.
+        $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
+        $attempts = 0;
+        Http::fake(['https://query.wikidata.org/sparql*' => function (Request $request) use (&$attempts, $bindings) {
+            if (++$attempts === 1) {
+                return Http::failedConnection('cURL error 18: transfer closed with outstanding read data remaining')($request);
+            }
+
+            return Http::response(['head' => ['vars' => ['item']], 'results' => ['bindings' => $bindings]]);
+        }]);
+
+        expect(app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))->toBe($bindings)
+            ->and($attempts)->toBe(2);
+        Sleep::assertSequence([Sleep::for(1)->seconds()]);
+    });
+
+    it('throws the connection error after 5 attempts', function () {
+        Http::fake(['https://www.wikidata.org/w/api.php*' => Http::failedConnection('cURL error 28: Operation timed out')]);
+
+        expect(fn () => app(WikidataClient::class)->entities(['Q1']))
+            ->toThrow(RuntimeException::class, 'Wikidata request failed after 5 attempts: cURL error 28: Operation timed out');
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
+    });
+
+    it('throws after 5 SPARQL answers that are truncated or have no results.bindings', function (string $body, string $start) {
+        $sequence = Http::fakeSequence('https://query.wikidata.org/sparql*');
+        foreach (range(1, 6) as $ignored) {
+            $sequence->push($body);
+        }
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))
+            ->toThrow(RuntimeException::class, 'Wikidata request failed after 5 attempts: SPARQL answer truncated or invalid: '.$start);
+        Http::assertSentCount(5);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
+    })->with([
+        'truncated' => [truncatedSparqlBody(), '{"head":{"vars":["item"]},"results":{"bindings":['],
+        'no results.bindings' => ['{"head":{"vars":["item"]},"results":{}}', '{"head":{"vars":["item"]},"results":{}}'],
+    ]);
+
+    it('does not take a failed SPARQL request for a truncated answer', function () {
+        Http::fakeSequence('https://query.wikidata.org/sparql*')->push('Query is malformed', 400);
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT'))->toThrow(Illuminate\Http\Client\RequestException::class);
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    });
+
+    it('gives up after 5 attempts and throws', function (int $status, array $body, string $message) {
+        $sequence = Http::fakeSequence('https://www.wikidata.org/w/api.php*');
+        foreach (range(1, 6) as $ignored) {
+            $sequence->push($body, $status);
+        }
+
+        expect(fn () => app(WikidataClient::class)->entities(['Q1']))
+            ->toThrow(RuntimeException::class, "Wikidata request failed after 5 attempts: {$message}");
+        Http::assertSentCount(5);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
+        expect(File::exists($this->cacheDir))->toBeFalse();
+    })->with([
+        '429' => [429, ['error' => 'busy'], 'HTTP 429'],
+        '503' => [503, ['error' => 'busy'], 'HTTP 503'],
+        '502' => [502, ['error' => 'bad gateway'], 'HTTP 502'],
+        '504' => [504, ['error' => 'gateway timeout'], 'HTTP 504'],
+        'maxlag' => [200, maxlagResponse(), 'maxlag'],
+    ]);
+
+    it('does not retry other errors', function () {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push('Bad request', 400)
+            ->push(q1Response());
+
+        expect(fn () => app(WikidataClient::class)->entities(['Q1']))->toThrow(Illuminate\Http\Client\RequestException::class);
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
+    });
+
+    it('paces the requests of every part of the app, which share one client', function () {
+        Http::fake(['https://www.wikidata.org/w/api.php*' => fn (Request $request) => Http::response(q1Response((string) $request['ids']))]);
+
+        expect(app(WikidataClient::class))->toBe(app(WikidataClient::class));
+        app(WikidataClient::class)->entities(['Q1']);
+        app(WikidataClient::class)->entities(['Q2']);
+
+        Sleep::assertSequence([Sleep::for(200)->milliseconds()]);
+    });
+
+    it('keeps at least 200 ms between two requests', function () {
+        $sentAt = [];
+        Http::fake(function (Request $request) use (&$sentAt) {
+            $sentAt[] = Carbon::now()->getTimestampMs();
+
+            return str_contains($request->url(), 'sparql') ? Http::response(['results' => ['bindings' => []]]) : Http::response(q1Response((string) $request['ids']));
+        });
+        $client = app(WikidataClient::class);
+
+        $client->entities(['Q1']);
+        $client->entities(['Q1']);
+        $this->travel(150)->milliseconds();
+        $client->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1');
+        $this->travel(300)->milliseconds();
+        $client->entities(['Q2']);
+
+        Http::assertSentCount(4);
+        Sleep::assertSequence([Sleep::for(200)->milliseconds(), Sleep::for(50)->milliseconds()]);
+        expect(array_map(fn (int $a, int $b) => $b - $a, array_slice($sentAt, 0, -1), array_slice($sentAt, 1)))->toBe([200, 200, 300]);
+    });
+});
 
 it('throws on a wbgetentities error response', function () {
     Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['error' => ['code' => 'no-such-entity', 'info' => 'Could not find an entity']])]);

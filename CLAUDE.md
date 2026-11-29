@@ -14,6 +14,11 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
+- The catalogue beyond the pack (people, clubs, stadiums, nations, spells, club stadiums) comes only from the
+  committed Wikidata snapshot in `src/database/catalogue/` (format and refresh steps: its `README.md`), loaded by
+  `catalogue:sync`. The snapshot is regenerated only by `catalogue:fetch` on a developer machine, reviewed as a git
+  diff and committed; servers never call Wikidata. Pack entities own their name and aliases; the snapshot fills
+  their child columns, spells and club stadiums.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
@@ -31,7 +36,9 @@ docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan anal
 docker compose run --rm npm run build                                       # Vite build into src/public/build
 docker compose run --rm npm run typecheck                                   # vue-tsc
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
-docker compose run --rm artisan db:seed --force                             # content pack sync (idempotent)
+docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing
+docker compose run --rm artisan catalogue:fetch                             # local only: rewrite the snapshot from Wikidata
+docker compose run --rm artisan db:seed --force                             # content pack sync, then catalogue sync (idempotent)
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
@@ -49,11 +56,16 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
   `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
   `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
-- `src/app/Catalogue/EntityWriter.php`: `create()`, `findOrCreate()` (merges aliases) and `syncByQid()` (the pack sync).
+- `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
+  sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
+  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Fetch/`
+  (`CatalogueFetcher`, `TeamClassifier`, `PositionResolver`, `SnapshotWriter`; used only by `catalogue:fetch`).
+  Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
-  transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client,
-  `CONTENT_CONTACT_EMAIL` User-Agent), `Drafting/` (Phase 2 drafters, write only into `database/content/drafts/`).
-  Commands `content:sync`, `content:reports`, `content:draft-people|winners|results` in `src/app/Console/Commands/`.
+  transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client:
+  User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
+  2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
+  `content:draft-people|winners|results` in `src/app/Console/Commands/`.
 - `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
   game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
   `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
@@ -67,9 +79,15 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
 - `src/database/content/`: the content pack (six JSON files, `README.md`, `drafts/` that `content:sync` never reads).
-- `src/database/seeders/`: `ContentPackSeeder` (run by `db:seed`: the `content:sync` sync), `PrototypeContentSeeder`
+- `src/database/catalogue/`: the Wikidata catalogue snapshot (`nations`, `stadiums`, `clubs`, `people` `.jsonl`,
+  `README.md`).
+- `src/database/seeders/`: `ContentPackSeeder` and then `CatalogueSeeder` (run by `db:seed`: the `content:sync` and
+  `catalogue:sync` syncs), `PrototypeContentSeeder`
   (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
+- `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
+  `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
+  the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
   `app()->isLocal()`.
