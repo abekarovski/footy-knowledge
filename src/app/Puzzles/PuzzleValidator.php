@@ -2,13 +2,18 @@
 
 namespace App\Puzzles;
 
+use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Models\Puzzle;
 use Illuminate\Support\Facades\Validator as ValidatorFactory;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
-/** Validates a puzzle's content and solution against its game's schema; runs on every save. */
+/**
+ * Validates a puzzle's content and solution against its game's schema, and its context against
+ * PuzzleSchema::CONTEXT_KINDS; runs on every save.
+ */
 class PuzzleValidator
 {
     /**
@@ -26,8 +31,16 @@ class PuzzleValidator
             'content' => $puzzle->getAttributeValue('content'),
             'solution' => $puzzle->getAttributeValue('solution'),
             'difficulty' => $puzzle->getAttributeValue('difficulty'),
+            'context_id' => $puzzle->getAttributeValue('context_id'),
         ];
-        $rules = ['difficulty' => ['nullable', 'integer', 'between:1,5'], ...$schema->rules()];
+        $rules = [
+            'difficulty' => ['nullable', 'integer', 'between:1,5'],
+            'context_id' => [
+                'nullable', 'integer',
+                Rule::exists('entities', 'id')->whereIn('kind', array_map(fn (EntityKind $kind) => $kind->value, PuzzleSchema::CONTEXT_KINDS)),
+            ],
+            ...$schema->rules(),
+        ];
 
         $validator = ValidatorFactory::make($data, $rules);
         $validator->after(function (Validator $validator) use ($schema, $data) {

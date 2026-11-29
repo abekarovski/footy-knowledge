@@ -8,6 +8,7 @@ use App\Enums\PuzzleStatus;
 use App\Puzzles\PuzzleLockedException;
 use App\Puzzles\PuzzleSchemas;
 use App\Puzzles\PuzzleValidator;
+use App\Scopes\ScopeResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -16,10 +17,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Hand-written or generated content for one game. content is what a player sees, solution never serialises.
- * Every save validates content and solution against the game's schema (App\Puzzles) and rebuilds
- * puzzle_entities from the solution. Once a round uses the puzzle, content and solution are frozen: an edit is
- * a new puzzle with supersedes_id, and the old one is retired.
+ * Hand-written or generated content for one game. content is what a player sees; solution and context_id (the
+ * competition, edition, club or national team the puzzle is about) never serialise. Every save validates content,
+ * solution and context_id against the game's schema (App\Puzzles) and rebuilds puzzle_entities from the solution
+ * and the context. Once a round uses the puzzle, content and solution are frozen: an edit is a new puzzle with
+ * supersedes_id, and the old one is retired. The context is metadata and may change on a played puzzle.
  *
  * @property int $id
  * @property Game $game
@@ -30,15 +32,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, mixed> $solution
  * @property PuzzleSource $source
  * @property CarbonImmutable|null $facts_as_of
+ * @property int|null $context_id
  * @property int|null $supersedes_id
  * @property int|null $created_by
  * @property CarbonImmutable|null $published_at
  */
 #[Fillable([
-    'game', 'status', 'difficulty', 'label', 'content', 'solution', 'source', 'facts_as_of', 'supersedes_id',
-    'created_by', 'published_at',
+    'game', 'status', 'difficulty', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
+    'supersedes_id', 'created_by', 'published_at',
 ])]
-#[Hidden(['solution'])]
+#[Hidden(['solution', 'context_id', 'context'])]
 class Puzzle extends Model
 {
     /** Same as the column defaults, so a new model matches its row. */
@@ -53,11 +56,11 @@ class Puzzle extends Model
         return self::canonical($a) === self::canonical($b);
     }
 
-    /** Rebuilds puzzle_entities from the entity_ids in the solution. */
+    /** Rebuilds puzzle_entities from the entity_ids in the solution and the context. */
     public function syncEntities(): void
     {
         $links = [];
-        foreach (PuzzleSchemas::for($this->game)->entityLinks($this->solution) as [$entityId, $role]) {
+        foreach (PuzzleSchemas::for($this->game)->links($this->solution, $this->context_id) as [$entityId, $role]) {
             $links[$entityId.'|'.$role->value] = ['puzzle_id' => $this->id, 'entity_id' => $entityId, 'role' => $role];
         }
 
@@ -65,6 +68,7 @@ class Puzzle extends Model
         foreach ($links as $link) {
             PuzzleEntity::query()->create($link);
         }
+        app(ScopeResolver::class)->resolvePuzzle($this);
     }
 
     /**
@@ -73,6 +77,16 @@ class Puzzle extends Model
     public function entityLinks(): HasMany
     {
         return $this->hasMany(PuzzleEntity::class);
+    }
+
+    /**
+     * The competition, edition, club or national team the puzzle is about. Never serialised.
+     *
+     * @return BelongsTo<Entity, $this>
+     */
+    public function context(): BelongsTo
+    {
+        return $this->belongsTo(Entity::class, 'context_id');
     }
 
     /**
@@ -114,7 +128,7 @@ class Puzzle extends Model
         });
 
         static::saved(function (Puzzle $puzzle) {
-            if ($puzzle->wasRecentlyCreated || $puzzle->wasChanged('solution')) {
+            if ($puzzle->wasRecentlyCreated || $puzzle->wasChanged('solution') || $puzzle->wasChanged('context_id')) {
                 $puzzle->syncEntities();
             }
         });
@@ -127,6 +141,7 @@ class Puzzle extends Model
             'status' => PuzzleStatus::class,
             'source' => PuzzleSource::class,
             'difficulty' => 'integer',
+            'context_id' => 'integer',
             'content' => 'array',
             'solution' => 'array',
             'facts_as_of' => 'immutable_date',

@@ -88,12 +88,48 @@ export interface Rounds {
 
 export type RoundKey = keyof Rounds;
 
+// 'match' is the five-game play, 'single' one game on its own (one round).
+export type GameMode = 'match' | 'single';
+
 export interface Game {
     id: number;
     status: 'in_progress' | 'finished';
     total: number;
     max: number;
+    mode: GameMode;
     finished_at: string | null;
     now: number;
-    rounds: Rounds;
+    rounds: Partial<Rounds>;
+}
+
+// Which play the match screen shows: the match, or the single play of one game.
+export type GameScope = { mode: 'match' } | { mode: 'single'; key: RoundKey };
+
+// One row of GET /api/leaderboard and GET /api/single-games/{key}/leaderboard.
+export interface LeaderRow {
+    rank: number;
+    game_id: number;
+    name: string;
+    score: number;
+    max: number;
+    finished_at: string;
+    is_me: boolean;
+}
+
+export interface SingleGameHistoryRow {
+    id: number;
+    score: number;
+    max: number;
+    finished_at: string;
+}
+
+// GET /api/single-games/{key}: the caller's finished single plays of that game.
+export interface SingleGameStats {
+    game: RoundKey;
+    max: number;
+    played: number;
+    best: number | null;
+    average: number | null;
+    in_progress: boolean;
+    history: SingleGameHistoryRow[];
 }

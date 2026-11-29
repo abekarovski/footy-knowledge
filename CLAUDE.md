@@ -13,6 +13,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
   Exempt: migrations that backfill or reshape existing rows; they use the query builder (e.g.
   `src/database/migrations/2026_11_29_100000_add_years_to_spells_table.php` backfills `spells` with `DB::table()`).
+  `scope_entities` and `puzzle_scopes` are derived by `App\Scopes\ScopeResolver`, never written by hand.
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
@@ -28,6 +29,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
+- Deploy workflows run on self-hosted runners of a public repo: they trigger only on `push` to `main` and
+  `release: published`, never on `pull_request`/`pull_request_target`; `permissions: {}`; no `uses:`; no `${{ }}`
+  inside `run:` (values come in through env vars). Deploy scripts never print a secret (MySQL passwords, `APP_KEY`,
+  the registration token), because workflow logs are public. Never approve a workflow run on a fork PR.
 
 ## Commands
 
@@ -40,11 +45,15 @@ docker compose run --rm npm run typecheck                                   # vu
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
 docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing
 docker compose run --rm artisan catalogue:fetch                             # local only: rewrite the snapshot from Wikidata
-docker compose run --rm artisan db:seed --force                             # content pack sync, then catalogue sync (idempotent)
+docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, scopes (idempotent)
+docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
+docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game, gaps
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/ and .github/workflows/
+bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 ```
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
@@ -53,14 +62,19 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 
 ## Layout
 
-- `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
-- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
-  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
-  `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
-  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
+- `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model). `RoundSetKind::Solo` is
+  the five-game match (the API's mode `match`), `RoundSetKind::Single` a single play of one game (mode `single`).
+- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `Edition`,
+  `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` + `team_kind`: a club or a national team),
+  `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`), `Squad`), scopes (`Scope`, kind
+  `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`, `WordSuggestion`, `ContentReport`
+  on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`), `Round`, `RoundPuzzle`, `Play`,
+  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`). `Play` scopes `matches()` (kind solo) and
+  `singles(Game)` (kind single, that game's round); every match query goes through `matches()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
-  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Fetch/`
+  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Season`
+  (`years()`: "2022" and "2022-23" to first and last year, used by `Edition`), `Fetch/`
   (`CatalogueFetcher`, `TeamClassifier`, `PositionResolver`, `SnapshotWriter`; used only by `catalogue:fetch`).
   Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
@@ -68,48 +82,94 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
   `content:draft-people|winners|results` in `src/app/Console/Commands/`.
-- `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
-  game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
-  `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
-  Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
-  problem", leaderboard, my games, my stats), `Requests/Game/`, `Resources/GameResource` (the whole game as the
-  player may see it), `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows);
-  `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished solo games
-  (`best`/`average` null when none).
+- `src/app/Scopes/`: `ScopeResolver` (`resolve()`: `scope_entities` from each scope's rule, then `puzzle_scopes`
+  from `puzzle_entities`, one transaction, writes only what differs; `resolvePuzzle()`, called by
+  `Puzzle::syncEntities()`). Run by `ScopeSeeder`, `scopes:resolve`, and `content:sync` and `catalogue:sync` after a
+  sync that is not a dry run. `scopes:coverage` prints the published puzzles per scope and game and the combinations
+  below what one round needs (a report, always exits 0).
+- `src/app/Game/`: the game API. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
+  stores a match as a `RoundSet` (kind solo, `scope_id`) with one `Play`; `startSingle()`/`currentSingle()` do the
+  same for a single play of one game (kind single, one round at position 1, no scope). A player has one match and one
+  single play per game in progress at once; starting one finishes only the play in progress of the same scope. A play
+  finishes on its own once every round is completed and settled (`Round::isSettled()`; Longest Word with a word
+  outside the list is not). `Rounds/` has one handler per game (`prepare(?Scope)`: with a scope, puzzles only from
+  `puzzle_scopes`; `puzzlesNeeded()`: Quickfire 10, Connections, Step by Step and Associations 1, Longest Word 0;
+  actions, `view`, `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`,
+  `associations`; `forKey()`: the handler of a key, null when unknown). No player can choose a scope yet. Every answer
+  is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
+- `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
+  so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
+  cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
+  `puzzles.created_by`, deletes the sessions and the user). Used by `DELETE /api/account` and `e2e:prune`.
+- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
+  `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`),
+  `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
+  `RegisterRequest` shares), `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
+  `single`, `max` the sum of the rounds present), `Policies/PlayPolicy`. The account endpoints
+  (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
+  and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
+  three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
+  "log out other devices" delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard`
+  rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of
+  the caller's finished matches (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and
+  `/api/me/stats` count matches only.
+- Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
+  (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
+  `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
+  `GET /api/single-games/{key}/current` (404 "No game in progress."), `GET /api/single-games/{key}/leaderboard`
+  (top 20, the row keys of `/api/leaderboard`). Playing, finishing and reporting go through `/api/games/{game}` as in
+  a match.
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/database/content/`: the content pack (six JSON files, `README.md`, `drafts/` that `content:sync` never reads).
+- `src/database/content/`: the content pack (seven JSON files, `README.md`, `drafts/` that `content:sync` never reads).
 - `src/database/catalogue/`: the Wikidata catalogue snapshot (`nations`, `stadiums`, `clubs`, `people` `.jsonl`,
   `README.md`).
-- `src/database/seeders/`: `ContentPackSeeder` and then `CatalogueSeeder` (run by `db:seed`: the `content:sync` and
-  `catalogue:sync` syncs), `PrototypeContentSeeder`
+- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ScopeSeeder` (run by `db:seed`: the
+  `content:sync` and `catalogue:sync` syncs, then `ScopeResolver::resolve()`), `PrototypeContentSeeder`
   (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
   the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
+- `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
+  the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
+  service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
+  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`). How to deploy and set
+  up a runner: README "Deploy".
+- `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
+  `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
+  the runner labels.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
-  `app()->isLocal()`.
+  `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
+  and coming soon."), standalone HTML without `@vite`, a form or session helpers; it inlines `tokens.css` and loads
+  the two fonts from `src/public/fonts/`. It renders every HTML 503; `/api/*` gets 503 JSON.
+- `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
+  from `@fontsource` for the 503 page only; outside the Vite build, so not in the font budget.
+- `deploy/maintenance.sh`: maintenance mode on, off or status per environment (`artisan down --secret`, the secret
+  in the git-ignored `docker/env/maintenance.env` on the machine that runs the app; README "Maintenance mode").
 
 ### Frontend (`src/resources/js`)
 
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
   `env.d.ts`.
-- Routes: `/` Home, `/play` the match, `/leaderboard`, `/history` (My games) inside `layouts/AppShell.vue`; `/login`,
+- Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
+  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`
+  inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
-- `pages/`: `Home`, `Play`, `Login`, `Register`, `Leaderboard`, `History`, `DevKit` (every `ui/` and `kit/` part in
-  every state, sections in `pages/devkit/`).
-- `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
-  1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
-  RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage;
-  dock; from 1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the
-  leaderboard; sound and haptics through `useGameFx`).
+- `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
+  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`,
+  `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
+- `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games and Account: bottom
+  bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account is a nav
+  link to `/account`, not a sheet), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
+  Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from
+  1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
+  `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
-  `Skeleton`, `Icon` (wraps `lucide-vue-next`), `NumberRoll`, `ProgressRing`, `Chip`.
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`; `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
@@ -124,10 +184,10 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   Audio synthesis, AudioContext created on the first play after Sound is on), `haptics.ts` (`navigator.vibrate` where
   it exists), `confetti.ts` (`burst()`, imports canvas-confetti on first call), `useGameFx.ts` (sound and haptics on
   game events).
-- `stores/`: `game` (the game, `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`,
-  `GAMES`), `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game
-  have the same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`,
-  `ticker`.
+- `stores/`: `game` (the game, `scope` (`{ mode: 'match' }` or `{ mode: 'single', key }`), `open(scope)` (switches
+  the play shown), `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`, `GAMES`),
+  `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game have the
+  same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`, `ticker`.
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
   result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
@@ -141,11 +201,13 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
-- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 12 kB gzip,
+- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 13 kB gzip,
   fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
   in `base.css`). motion-v, canvas-confetti and `@vueuse/core` are chunk groups in `src/vite.config.ts` and load only
   from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`, `AppShell`, `ui/`,
-  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time.
+  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time. The CSS budget was 12 kB until #25
+  (single-game mode): main measured 11 990 B gzip -9 (`style-D_RNfXwg.css`), the branch with the Games and game
+  pages 12 599 B; owner decision 2026-11-29: 13 kB.
 
 ### Browser tests (`src/e2e`)
 
@@ -153,17 +215,21 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
   for stubbed pages.
-- Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+- Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
-  no overflow, no scroll during play, targets), `visual` (`@visual` screenshots, baselines in
-  `visual.spec.ts-snapshots/`), `budget`, `motion`. `tools/icons.ts` renders the icons (not a test).
+  `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
+  match and single plays side by side, Home counting matches only), `games-pages` (`/games`, `/games/:key`,
+  `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `fx` (sound, haptics), `manifest`,
+  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets), `visual` (`@visual` screenshots,
+  baselines in `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
+  removes `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons
+  (not a test).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
-  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget` and `@visual`), `motion` (Pixel 7, motion
-  on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
+  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
+  (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
 - `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`)
-  and then `artisan e2e:prune` deletes the test accounts.
+  and then `artisan e2e:prune` deletes the test accounts. Local maintenance mode must be off before it runs.
 
 ## Decisions that differ from the original
 
@@ -178,15 +244,21 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 - The rule text shows in the round intro, the Rules sheet (below 1024 px) and the match side panel (from 1024 px),
   never above the board.
 - The round intro, the Full Time sequence, confetti, sound and haptics are new and add no rule. Confetti plays right
-  after a game finishes when its total is above 0 and equal to or above the previous best from `/api/me/stats` (any
-  total above 0 when there is no previous game), not under reduced motion. Sound is off by default.
-- Log out and the Sound switch are in the Account sheet of the nav.
+  after a game finishes when its total is above 0 and equal to or above the previous best (any total above 0 when
+  there is no previous game), not under reduced motion: for a match the best from `/api/me/stats`, for a single play
+  that game's single best from `GET /api/single-games/{key}`. Sound is off by default.
+- Log out and the Sound switch are on the Account page (`/account`).
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
   take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
   "Your word" AnswerSheet in the dock.
-- `/api/me/stats` counts every finished solo game.
+- `/api/me/stats` counts every finished match.
+- Single plays (new): a play of one game alone from the Games tab, with the same board, rules, texts and scoring as
+  that round in a match. It keeps the Full Time tab with one bar. It counts only in that game's best, history and
+  leaderboard, never in the match leaderboard, My games, `/api/me/stats` or Home.
+- Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
+  then finishes when Full Time opens.
 
 ## Frontend spikes (#13)
 

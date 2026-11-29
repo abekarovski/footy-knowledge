@@ -7,22 +7,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A competition won in a season (2022 or 2022-23) by any entity: a club, a nation or a person (awards).
+ * An edition of a competition (its season: 2022 or 2022-23) won by any entity: a club, a nation or a person
+ * (awards). Unique per edition and winner.
  *
  * @property int $id
- * @property int $competition_id
+ * @property int $edition_id
  * @property int $winner_id
- * @property string $season
  */
-#[Fillable(['competition_id', 'winner_id', 'season'])]
+#[Fillable(['edition_id', 'winner_id'])]
 class Honour extends Model
 {
     /**
-     * @return BelongsTo<Competition, $this>
+     * @return BelongsTo<Edition, $this>
      */
-    public function competition(): BelongsTo
+    public function edition(): BelongsTo
     {
-        return $this->belongsTo(Competition::class, 'competition_id', 'entity_id');
+        return $this->belongsTo(Edition::class, 'edition_id', 'entity_id');
     }
 
     /**

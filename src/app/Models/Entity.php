@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Any catalogue entity. The kind-specific columns live in one child table per kind (people, clubs, nations,
- * stadiums, competitions); write entities through App\Catalogue\EntityWriter so the child row always exists.
+ * stadiums, competitions, editions, national_teams); write entities through App\Catalogue\EntityWriter so the child row always exists.
  *
  * @property int $id
  * @property EntityKind $kind
@@ -61,6 +61,22 @@ class Entity extends Model
     }
 
     /**
+     * @return HasOne<Edition, $this>
+     */
+    public function edition(): HasOne
+    {
+        return $this->hasOne(Edition::class, 'entity_id');
+    }
+
+    /**
+     * @return HasOne<NationalTeam, $this>
+     */
+    public function nationalTeam(): HasOne
+    {
+        return $this->hasOne(NationalTeam::class, 'entity_id');
+    }
+
+    /**
      * @return HasMany<EntityAlias, $this>
      */
     public function aliases(): HasMany
@@ -77,7 +93,7 @@ class Entity extends Model
     }
 
     /** The child row for this entity's kind. */
-    public function details(): Person|Club|Nation|Stadium|Competition|null
+    public function details(): Person|Club|Nation|Stadium|Competition|Edition|NationalTeam|null
     {
         return match ($this->kind) {
             EntityKind::Person => $this->person,
@@ -85,6 +101,8 @@ class Entity extends Model
             EntityKind::Nation => $this->nation,
             EntityKind::Stadium => $this->stadium,
             EntityKind::Competition => $this->competition,
+            EntityKind::Edition => $this->edition,
+            EntityKind::NationalTeam => $this->nationalTeam,
         };
     }
 

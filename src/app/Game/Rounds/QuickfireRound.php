@@ -6,6 +6,7 @@ use App\Enums\Game;
 use App\Game\RoundActionException;
 use App\Models\PlayRound;
 use App\Models\Puzzle;
+use App\Models\Scope;
 use App\Support\TextNormalizer;
 
 /**
@@ -27,14 +28,14 @@ class QuickfireRound extends Round
         return 'quickfire';
     }
 
-    public function prepare(): array
+    public function prepare(?Scope $scope = null): array
     {
-        $count = $this->count();
+        $count = $this->puzzlesNeeded();
 
         return [
             'payload' => null,
             'secret' => null,
-            'puzzle_ids' => $this->pickPuzzles($count, "Fewer than {$count} published Quickfire puzzles: run the database seeder."),
+            'puzzle_ids' => $this->pickPuzzles($count, "Fewer than {$count} published Quickfire puzzles: run the database seeder.", $scope),
             'state' => ['index' => 0, 'answers' => []],
         ];
     }
@@ -115,9 +116,14 @@ class QuickfireRound extends Round
         return $round->state['index'] >= $this->count();
     }
 
-    private function count(): int
+    public function puzzlesNeeded(): int
     {
         return config('game.quickfire.questions');
+    }
+
+    private function count(): int
+    {
+        return $this->puzzlesNeeded();
     }
 
     private function correct(Puzzle $puzzle): int

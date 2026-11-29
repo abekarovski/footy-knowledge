@@ -1,12 +1,29 @@
 import type { Page } from '@playwright/test';
-import { bestWord, type Content, currentRound, DATA, expect, expectGameLoaded, kickOff, outOf, register, status, tab, test } from './support';
+import {
+    associationsPuzzle,
+    bestWord,
+    boardLetters,
+    connectionsSet,
+    currentRound,
+    DATA,
+    expect,
+    expectGameLoaded,
+    guessAssociation,
+    kickOff,
+    link,
+    outOf,
+    playConnections,
+    playQuickfire,
+    quickfireOption,
+    quickfireQuestion,
+    register,
+    status,
+    stepPuzzle,
+    tab,
+    test,
+} from './support';
 
-async function boardLetters(page: Page): Promise<string[]> {
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(status(page)).toHaveText('Make your word');
-    return page.getByRole('button', { name: /^Letter [A-Z]$/ }).evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
-}
-
+/** Longest Word with the extra checks of the perfect game: the board shows both words. */
 async function playLongestWord(page: Page): Promise<number> {
     const word = bestWord(await boardLetters(page));
     expect(word.length).toBeGreaterThanOrEqual(7);
@@ -17,80 +34,6 @@ async function playLongestWord(page: Page): Promise<number> {
     await expect(page.getByTestId('your-word')).toHaveText(word);
     await expect(page.getByTestId('computer-word')).toHaveText(word);
     return word.length * 2;
-}
-
-async function connectionsSet(page: Page): Promise<Content['connections'][number]> {
-    const title = (await page.getByTestId('connections-title').textContent())?.trim();
-    const set = DATA.connections.find((s) => s.title === title);
-    expect(set, `Connections set "${title}"`).toBeTruthy();
-    return set!;
-}
-
-/** Links one pair: the item on the left, then its match on the right. */
-async function link(page: Page, left: string, right: string): Promise<void> {
-    const item = (side: 'left' | 'right', text: string) =>
-        page.getByTestId(`connections-${side}`).getByRole('button').filter({ has: page.getByText(text, { exact: true }) });
-    await item('left', left).click();
-    await item('right', right).click();
-}
-
-async function playConnections(page: Page): Promise<void> {
-    const set = await connectionsSet(page);
-    for (const [k, [left, right]] of set.pairs.entries()) {
-        await link(page, left, right);
-        await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
-    }
-    await expect(status(page)).toHaveText('+20 points');
-}
-
-async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<void> {
-    for (let i = 0; i < 10; i++) {
-        const box = page.getByTestId('question');
-        await expect(box.getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
-        const q = await quickfireQuestion(page);
-        const option = pick(q);
-        if (option === null) {
-            await page.getByRole('button', { name: 'Skip' }).click();
-        } else {
-            await quickfireOption(page, q.options[option]).click();
-        }
-        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
-    }
-}
-
-async function quickfireQuestion(page: Page): Promise<Content['quickfire'][number]> {
-    const text = ((await page.getByTestId('question').getByTestId('question-text').textContent()) ?? '').trim();
-    const q = DATA.quickfire.find((x) => x.question === text);
-    expect(q, `Quickfire question "${text}"`).toBeTruthy();
-    return q!;
-}
-
-function quickfireOption(page: Page, text: string) {
-    return page.getByTestId('options').getByRole('button', { name: text, exact: true });
-}
-
-async function stepPuzzle(page: Page): Promise<Content['steps'][number]> {
-    const first = (await page.getByTestId('clue').first().textContent())?.trim();
-    const puzzle = DATA.steps.find((p) => p.steps[0] === first);
-    expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
-    return puzzle!;
-}
-
-async function associationsPuzzle(page: Page): Promise<Content['associations'][number]> {
-    const closed = page.getByRole('button', { name: 'Open field A1' });
-    await closed.click();
-    // field-A1 is the closed button until the server answers, then the open field.
-    await expect(closed).toHaveCount(0);
-    const text = (await page.getByTestId('field-A1').textContent())?.trim();
-    const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === text);
-    expect(puzzle, `Associations puzzle with A1 "${text}"`).toBeTruthy();
-    return puzzle!;
-}
-
-async function guessAssociation(page: Page, target: 'A' | 'B' | 'C' | 'D' | 'F', guess: string): Promise<void> {
-    await page.getByRole('button', target === 'F' ? { name: 'Final answer' } : { name: `Guess column ${target}` }).click();
-    await page.getByLabel(target === 'F' ? 'Final answer: what links all four?' : `Column ${target}`, { exact: true }).fill(guess);
-    await page.getByRole('button', { name: 'Guess', exact: true }).click();
 }
 
 test('a perfect game scores every round, finishes and reaches the leaderboard and history', async ({ page }) => {

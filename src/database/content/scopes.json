@@ -1,0 +1,27 @@
+[
+  {
+    "slug": "world-cup",
+    "name": "World Cup",
+    "kind": "competition",
+    "entity": "Q19317"
+  },
+  {
+    "slug": "spain-nt",
+    "name": "Spain",
+    "kind": "nation",
+    "entity": "Q29"
+  },
+  {
+    "slug": "premier-league",
+    "name": "Premier League",
+    "kind": "competition",
+    "entity": "Q9448"
+  },
+  {
+    "slug": "pl-since-1992",
+    "name": "Premier League since 1992",
+    "kind": "era",
+    "entity": "Q9448",
+    "from_year": 1992
+  }
+]

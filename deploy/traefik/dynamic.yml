@@ -1,0 +1,11 @@
+# Default certificate for every router with tls=true: the Cloudflare origin certificate for footy-knowledge.com and
+# *.footy-knowledge.com (valid until 2041-11-24).
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /etc/certs/origin.crt
+        keyFile: /etc/certs/origin.key
+  options:
+    default:
+      minVersion: VersionTLS12

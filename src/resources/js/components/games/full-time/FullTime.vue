@@ -19,7 +19,10 @@ import { registry, roundOrder } from '../registry';
 
 const props = defineProps<{
     game: Game;
-    /** The best total of the player's finished games before this one (/api/me/stats), null with none, 'unknown' when not read. */
+    /**
+     * The best total of the player's finished plays of the same kind before this one (/api/me/stats for a match,
+     * /api/single-games/{key} for a single play), null with none, 'unknown' when not read.
+     */
     previousBest: number | null | 'unknown';
     /** True only right after the game finished: the sequence and the confetti run. False when a finished game loads. */
     animate: boolean;
@@ -44,20 +47,24 @@ const shown = ref(running.value ? 0 : props.game.total);
 const jumped = ref(0);
 
 const rows = computed(() =>
+    // A match has five bars, a single play one: the rounds the play has.
     roundOrder(props.game)
         .filter((key): key is RoundKey => key !== 'end')
-        .map((key) => {
+        .flatMap((key) => {
             const round = props.game.rounds[key];
+            if (!round) return [];
             const meta = registry[key];
-            return {
-                key,
-                title: meta.title,
-                kit: meta.kit,
-                points: round.score,
-                max: round.max,
-                // A minus score or a game without a maximum fills nothing; never past full.
-                share: round.max > 0 ? Math.min(1, Math.max(0, round.score / round.max)) : 0,
-            };
+            return [
+                {
+                    key,
+                    title: meta.title,
+                    kit: meta.kit,
+                    points: round.score,
+                    max: round.max,
+                    // A minus score or a game without a maximum fills nothing; never past full.
+                    share: round.max > 0 ? Math.min(1, Math.max(0, round.score / round.max)) : 0,
+                },
+            ];
         }),
 );
 

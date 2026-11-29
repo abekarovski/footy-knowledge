@@ -7,34 +7,50 @@ database by hand.
 
 ## Files
 
-All files are UTF-8 JSON, 2-space indent, one top-level array. `content:sync` reads only the six JSON files below;
+All files are UTF-8 JSON, 2-space indent, one top-level array. `content:sync` reads only the seven JSON files below;
 it never reads `drafts/`.
 
 | File | One entry is |
 |------|--------------|
-| `entities.json` | a catalogue entity: `qid`, `kind`, `name`, `aliases` |
-| `quickfire.json` | a question: `key`, `question`, 4 `options`, `answer`, `facts_as_of`, `sources` |
-| `connections.json` | a set: `key`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
-| `step_by_step.json` | a puzzle: `key`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
-| `associations.json` | a puzzle: `key`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
+| `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
+| `quickfire.json` | a question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `sources` |
+| `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
+| `associations.json` | a puzzle: `key`, `context`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
 | `words.json` | a Longest Word word, e.g. `"GOAL"` |
+| `scopes.json` | a scope: `slug`, `name`, `kind`, `entity`, `from_year` and `to_year` (era only) |
 | `drafts/` | Phase 2 output of `content:draft-*`; not live |
 
 ### Rules the sync enforces
 
 - `entities.json`: `qid` matches `Q[1-9][0-9]*` and is unique in the file. `kind` is one of `person`, `club`,
-  `nation`, `stadium`, `competition`. `name` is at most 150 characters. Each alias has a `type` of `nickname`,
-  `short`, `spelling` or `former`; the `name` alias is derived from `name`. No child attributes (no nation, spells,
-  honours or club stadiums).
+  `nation`, `stadium`, `competition`. A `competition` needs a `type` (`competitions.type`): `league`, `cup`,
+  `continental`, `international` or `award`; `type` on any other kind is an error. `edition` and `national_team`
+  are refused: an edition needs a competition and a season, and a national team a gender, which the pack format
+  does not carry (they come from the catalogue snapshot). `name` is at most 150 characters. Each alias has a `type`
+  of `nickname`, `short`, `spelling` or `former`; the `name` alias is derived from `name`. No other child
+  attributes (no nation, spells, honours or club stadiums).
 - `entities.json` owns the name and aliases of its entities. Their child columns (nation, date of birth, position,
   city, capacity...), spells and club stadiums come from the Wikidata catalogue snapshot in
   `src/database/catalogue/` (`catalogue:sync`, run by `db:seed` after this sync), which never renames a pack entity
-  or touches its aliases. `catalogue:fetch` puts every QID here into the snapshot under the same kind, and
-  `LiveCatalogueTest` fails until it does: a new entity here needs a `catalogue:fetch` run in the same pull request.
+  or touches its aliases. `catalogue:fetch` puts every person, club, nation and stadium QID here into the snapshot
+  under the same kind, and `LiveCatalogueTest` fails until it does: a new entity of those kinds needs a
+  `catalogue:fetch` run in the same pull request. Competitions have no snapshot file; the pack is their only source.
 - Puzzle `key`: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), at most 150 characters, unique within its file. The key is
   the puzzle's identity in the database (`puzzles.label`): renaming a key retires the old puzzle and creates a new
   one.
-- Every QID used in a puzzle file exists in `entities.json`.
+- Every QID used in a puzzle file or in `scopes.json` exists in `entities.json`.
+- `context` (optional, every puzzle file): the QID of what the puzzle is about, e.g.
+  `"context": "Q19317"` (FIFA World Cup) on a World Cup question. Its entity is a `competition` or a `club` (a
+  context may also be an edition or a national team, which the pack cannot hold); a person, nation or stadium is an
+  error, and so is a QID not in `entities.json`. Leave it out (or `null`) when the puzzle is about no one
+  competition or club. The sync stores it in `puzzles.context_id` and derives one `puzzle_entities` row with role
+  `context`; the player never sees it. Scopes use it: a puzzle whose context is outside a scope is not in it.
+- `scopes.json`: `slug` is kebab-case, at most 60 characters and unique; `name` at most 150 characters; `kind` is
+  `competition`, `nation`, `club` or `era`; `entity` is the anchor's QID, a competition for `competition` and
+  `era`, a nation for `nation`, a club for `club`. An `era` needs `from_year` (an integer year, the first season's
+  start year: `1992` takes 1992-93 on) and takes an optional `to_year` of at least `from_year`; the other kinds
+  take neither. Which entities and puzzles are in a scope is derived from the catalogue, never listed here.
 - Every item has at least 2 `sources`, each `{ "url": "https://...", "note": "optional" }`. An item is one Quickfire
   question, one Connections pair, one Step by Step step or one Associations column.
 - Quickfire: exactly 4 `options`; `answer` is the text of exactly one option (compared after normalisation). The
@@ -52,11 +68,13 @@ it never reads `drafts/`.
 ### What a change does in the database
 
 - New key: a published puzzle is created.
-- Only `facts_as_of` changed: the row is updated in place.
+- Only `facts_as_of` or `context` changed: the row is updated in place, also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another
   source that the pack lists becomes a seed word.
+- Scopes are matched by `slug`: a new slug creates a scope, a changed name, kind, anchor or year updates it in
+  place. A scope removed from `scopes.json` is kept in the database (a game may reference it).
 
 ## Sources
 
@@ -120,4 +138,5 @@ docker compose run --rm artisan db:seed --force                       # what a d
 
 `--check-qids` sends requests to Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)`: the contact is
 `CONTENT_CONTACT_EMAIL` from `docker/env/artisan.env` when set, else `https://github.com/abekarovski/footy-knowledge`.
-`--path=<dir>` syncs another pack directory instead of this one.
+When Wikidata still fails after the client's retries, it prints `Wikidata check failed: <message>`, syncs nothing
+and exits non-zero. `--path=<dir>` syncs another pack directory instead of this one.

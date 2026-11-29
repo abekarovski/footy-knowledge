@@ -27,7 +27,7 @@ test.describe('the nav', () => {
         await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/leaderboard');
         await expect(nav.getByRole('link', { name: 'My games' })).toHaveAttribute('href', '/history');
-        await expect(nav.getByRole('button', { name: 'Account' })).toBeVisible();
+        await expect(nav.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('aria-current', 'page');
         await expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
 
@@ -36,28 +36,26 @@ test.describe('the nav', () => {
         await expect(nav.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page');
     });
 
-    test('Account opens a sheet with the player’s name; Escape closes it', async ({ page }) => {
+    test('Account opens the Account page and is marked current', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await page.goto('/leaderboard');
 
-        const account = page.getByTestId('app-nav').getByRole('button', { name: 'Account' });
+        const account = page.getByTestId('app-nav').getByRole('link', { name: 'Account' });
         await account.click();
-        const dialog = page.getByRole('dialog', { name: 'Account' });
-        await expect(dialog).toBeVisible();
-        await expect(dialog.getByTestId('account-name')).toHaveText('Sam Keeper');
-        await expect(dialog.getByRole('button', { name: 'Log out' })).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(dialog).toHaveCount(0);
-        await expect(account).toBeFocused();
+        await expect(page).toHaveURL(/\/account$/);
+        await expect(account).toHaveAttribute('aria-current', 'page');
+        await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+        await expect(page.getByTestId('account-name')).toHaveText('Sam Keeper');
+        await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
     test('Log out ends the session and goes to the login page', async ({ page }) => {
         const unexpected = await stubApi(page, signedInStubs({ 'POST /api/auth/logout': {} }));
-        await page.goto('/leaderboard');
-        await page.getByTestId('app-nav').getByRole('button', { name: 'Account' }).click();
+        await page.goto('/account');
 
         const loggedOut = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/auth/logout');
-        await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Log out' }).click();
+        await page.getByRole('button', { name: 'Log out', exact: true }).click();
         await loggedOut;
         await expect(page).toHaveURL(/\/login/);
         await expect(page.getByRole('dialog')).toHaveCount(0);

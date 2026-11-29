@@ -6,6 +6,7 @@ use App\Enums\RoundSetKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -15,8 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $id
  * @property RoundSetKind $kind
  * @property CarbonImmutable|null $daily_date
+ * @property int|null $scope_id
  */
-#[Fillable(['kind', 'daily_date'])]
+#[Fillable(['kind', 'daily_date', 'scope_id'])]
 class RoundSet extends Model
 {
     /**
@@ -33,6 +35,16 @@ class RoundSet extends Model
     public function plays(): HasMany
     {
         return $this->hasMany(Play::class);
+    }
+
+    /**
+     * The scope the puzzles were picked from; null when they came from all published puzzles.
+     *
+     * @return BelongsTo<Scope, $this>
+     */
+    public function scope(): BelongsTo
+    {
+        return $this->belongsTo(Scope::class);
     }
 
     /**

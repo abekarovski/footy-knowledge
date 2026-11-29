@@ -1,0 +1,26 @@
+# Deploys every push to main (a merged PR) to staging, on the self-hosted runner of the staging server.
+# Public repository: this workflow triggers only on push to main, never on a pull request; it grants the token no
+# permissions, pulls in no actions and expands no ${{ }} expression into the script (values come in as env vars).
+# The runner's .env sets FOOTY_CHECKOUT to the server's checkout; deploy/server-deploy.sh moves it to the pushed commit.
+name: Deploy to staging
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, staging]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Deploy ${{ github.sha }} to staging
+        run: bash "${FOOTY_CHECKOUT:?the runner .env has no FOOTY_CHECKOUT}/deploy/server-deploy.sh" --env staging --ref "$GITHUB_SHA"

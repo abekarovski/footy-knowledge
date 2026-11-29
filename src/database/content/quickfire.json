@@ -1,6 +1,7 @@
 [
   {
     "key": "world-cup-2022-winner",
+    "context": "Q19317",
     "question": "Which country won the 2022 World Cup?",
     "options": [
       "France",
@@ -22,6 +23,7 @@
   },
   {
     "key": "most-ballon-dor-awards",
+    "context": "Q166177",
     "question": "Who has won the most Ballon d’Or awards?",
     "options": [
       "Cristiano Ronaldo",
@@ -48,6 +50,7 @@
   },
   {
     "key": "most-european-cups",
+    "context": "Q18756",
     "question": "Which club has won the most European Cups / Champions Leagues?",
     "options": [
       "AC Milan",
@@ -70,6 +73,7 @@
   },
   {
     "key": "world-cup-2014-host",
+    "context": "Q19317",
     "question": "Which country hosted the 2014 World Cup?",
     "options": [
       "Brazil",
@@ -113,6 +117,7 @@
   },
   {
     "key": "euro-2016-winner",
+    "context": "Q260858",
     "question": "Who won Euro 2016?",
     "options": [
       "France",
@@ -156,6 +161,7 @@
   },
   {
     "key": "world-cup-1930-winner",
+    "context": "Q19317",
     "question": "Which country won the first World Cup in 1930?",
     "options": [
       "Brazil",

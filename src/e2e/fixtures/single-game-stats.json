@@ -1,0 +1,28 @@
+{
+    "game": "quickfire",
+    "max": 100,
+    "played": 3,
+    "best": 70,
+    "average": 43.3,
+    "in_progress": false,
+    "history": [
+        {
+            "id": 49,
+            "score": 40,
+            "max": 100,
+            "finished_at": "2026-11-28T18:02:41+00:00"
+        },
+        {
+            "id": 47,
+            "score": 70,
+            "max": 100,
+            "finished_at": "2026-11-27T20:15:09+00:00"
+        },
+        {
+            "id": 46,
+            "score": 20,
+            "max": 100,
+            "finished_at": "2026-11-26T09:47:33+00:00"
+        }
+    ]
+}

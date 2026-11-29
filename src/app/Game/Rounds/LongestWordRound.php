@@ -8,6 +8,7 @@ use App\Game\NoContentException;
 use App\Game\RoundActionException;
 use App\Game\Support\Dictionary;
 use App\Models\PlayRound;
+use App\Models\Scope;
 use App\Models\WordSuggestion;
 use Random\Randomizer;
 
@@ -33,7 +34,14 @@ class LongestWordRound extends Round
         return 'longest_word';
     }
 
-    public function prepare(): array
+    /** Longest Word plays on the lexicon, never on puzzles. */
+    public function puzzlesNeeded(): int
+    {
+        return 0;
+    }
+
+    /** The letters come from the lexicon: a scope never changes them. */
+    public function prepare(?Scope $scope = null): array
     {
         return [
             'payload' => ['letters' => ($draw = $this->draw())['letters']],
@@ -112,8 +120,7 @@ class LongestWordRound extends Round
     public function accept(PlayRound $round, bool $accept): void
     {
         $word = $round->state['word'];
-        if ($round->state['phase'] !== 'done' || ! $word || ! $this->dictionary->canMake($word, $this->letters($round))
-            || $this->dictionary->has($word)) {
+        if (! $this->countable($round)) {
             throw RoundActionException::conflict('Only a locked-in word that is not in the football list can be counted.');
         }
         $this->update($round, ['accepted' => $accept]);
@@ -159,6 +166,22 @@ class LongestWordRound extends Round
         ];
     }
 
+    /**
+     * The words the player can see on the board, the ones a report may name: the locked-in word, and the
+     * computer's word once the round is done. Read from view(), so a word before its reveal is never one of them.
+     *
+     * @return list<string>
+     */
+    public function wordsOnScreen(PlayRound $round): array
+    {
+        $view = $this->view($round);
+
+        return array_values(array_filter(
+            [$view['word'], $view['computer_word']],
+            fn (mixed $word) => is_string($word) && $word !== '',
+        ));
+    }
+
     public function score(PlayRound $round): int
     {
         $state = $round->state;
@@ -179,6 +202,21 @@ class LongestWordRound extends Round
     public function isCompleted(PlayRound $round): bool
     {
         return $round->state['phase'] === 'done';
+    }
+
+    /** A word outside the list can still be counted (or uncounted) after lock-in, so the play stays open. */
+    public function isSettled(PlayRound $round): bool
+    {
+        return $this->isCompleted($round) && ! $this->countable($round);
+    }
+
+    /** The locked-in word is on the board but not in the football list: the player may count it. */
+    private function countable(PlayRound $round): bool
+    {
+        $word = $round->state['word'];
+
+        return $round->state['phase'] === 'done' && is_string($word) && $word !== ''
+            && $this->dictionary->canMake($word, $this->letters($round)) && ! $this->dictionary->has($word);
     }
 
     /**

@@ -1,0 +1,45 @@
+# Production Traefik on the droplet, copied to ~/traefik by deploy/traefik-setup.sh. The container is
+# traefik-reverse-proxy-1, the name deploy/server-deploy.sh looks for.
+#
+# Cloudflare proxies footy-knowledge.com (Full (strict)): Traefik serves the Cloudflare origin certificate from
+# ./certs (origin.crt, origin.key; the key was generated on the droplet and never left it) and redirects http to
+# https. X-Forwarded-* headers are trusted only from Cloudflare's ranges, so Laravel sees the visitor's IP and https:
+# CLOUDFLARE_IPS in ~/traefik/.env, fetched from https://www.cloudflare.com/ips-v4 and ips-v6 by traefik-setup.sh.
+
+name: traefik
+
+networks:
+  footy-knowledge:
+    name: footy-knowledge
+    external: true
+
+services:
+  reverse-proxy:
+    image: traefik:v3.8.0
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.filename=/etc/traefik/dynamic.yml"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.forwardedheaders.trustedips=${CLOUDFLARE_IPS:?set CLOUDFLARE_IPS in .env}"
+      - "--entrypoints.websecure.forwardedheaders.trustedips=${CLOUDFLARE_IPS:?set CLOUDFLARE_IPS in .env}"
+      - "--ping=true"
+      - "--log.level=INFO"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - ./certs:/etc/certs:ro
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "traefik", "healthcheck", "--ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3

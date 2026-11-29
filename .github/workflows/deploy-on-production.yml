@@ -1,0 +1,27 @@
+# Deploys every published release to production, on the self-hosted runner of the production server.
+# Public repository: this workflow triggers only on a published release, never on a pull request; it grants the token
+# no permissions, pulls in no actions and expands no ${{ }} expression into the script (values come in as env vars).
+# The runner's .env sets FOOTY_CHECKOUT to the server's checkout; deploy/server-deploy.sh moves it to the release's
+# commit.
+name: Deploy to production
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, production]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Deploy ${{ github.ref_name }} to production
+        run: bash "${FOOTY_CHECKOUT:?the runner .env has no FOOTY_CHECKOUT}/deploy/server-deploy.sh" --env production --ref "$GITHUB_SHA"

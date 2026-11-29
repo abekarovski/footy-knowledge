@@ -1,45 +1,54 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '../api';
+import { registry } from '../components/games/registry';
+import type { LeaderRow, RoundKey } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import Chip from '../ui/Chip.vue';
+import Icon from '../ui/Icon.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
-interface Row {
-    rank: number;
-    game_id: number;
-    name: string;
-    score: number;
-    max: number;
-    finished_at: string | null;
-    is_me: boolean;
-}
+// The match leaderboard (/leaderboard), or with `game` the leaderboard of that game's single plays
+// (/games/:key/leaderboard).
+const props = defineProps<{ game?: RoundKey }>();
 
-const rows = ref<Row[] | null>(null);
+const rows = ref<LeaderRow[] | null>(null);
 const failed = ref(false);
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const title = computed(() => (props.game ? `${registry[props.game].title} leaderboard` : 'Leaderboard'));
 
 // Ranks 1 to 3 stand on the podium (kept in rank order in the DOM; the CSS puts first place in the middle), the rest
 // are rows.
 const podium = computed(() => (rows.value ?? []).slice(0, 3));
 const rest = computed(() => (rows.value ?? []).slice(3));
 
+// Only the newest request writes: vue-router keeps this page's instance between /leaderboard and
+// /games/:key/leaderboard and between two games, so the board reloads whenever the game changes, not only on mount.
+let loads = 0;
+
 async function load(): Promise<void> {
+    const mine = ++loads;
     failed.value = false;
     rows.value = null;
+    const url = props.game ? `/single-games/${props.game}/leaderboard` : '/leaderboard';
     try {
-        rows.value = (await api.get<{ data: Row[] }>('/leaderboard')).data.data;
+        const data = (await api.get<{ data: LeaderRow[] }>(url)).data.data;
+        if (mine === loads) rows.value = data;
     } catch {
-        failed.value = true;
+        if (mine === loads) failed.value = true;
     }
 }
 
-onMounted(load);
+watch(() => props.game, load, { immediate: true });
 </script>
 
 <template>
     <section class="lb" :aria-busy="rows === null && !failed ? 'true' : undefined">
-        <h1 class="lb-title t-display">Leaderboard</h1>
+        <RouterLink v-if="game" :to="`/games/${game}`" class="lb-back">
+            <Icon name="ChevronLeft" :size="20" />
+            <span>{{ registry[game].title }}</span>
+        </RouterLink>
+        <h1 class="lb-title t-display">{{ title }}</h1>
 
         <div v-if="failed" class="lb-retry">
             <p class="lb-retry-text">Something went wrong</p>
@@ -102,6 +111,19 @@ onMounted(load);
         max-width: 640px;
         margin: 0 auto;
         padding: 20px 16px;
+    }
+
+    .lb-back {
+        display: inline-flex;
+        align-items: center;
+        justify-self: start;
+        gap: 4px;
+        min-height: 48px;
+        margin: 0 0 -12px;
+        padding: 0 8px 0 0;
+        color: var(--c-you);
+        font-weight: 600;
+        text-decoration: none;
     }
 
     .lb-title {

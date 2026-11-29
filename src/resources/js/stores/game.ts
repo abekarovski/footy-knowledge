@@ -2,10 +2,10 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, errorMessage, status } from '../api';
 import { push } from '../composables/toasts';
-import type { Game, RoundKey } from '../types';
+import type { Game, GameScope, RoundKey } from '../types';
 import { emitChanges } from './gameEvents';
 
-/** A round of the match, or Full Time. */
+/** A round of the play, or Full Time. */
 export type TabKey = RoundKey | 'end';
 
 export const GAMES: { key: TabKey; title: string; description?: string }[] = [
@@ -53,7 +53,18 @@ function firstRound(g: Game): RoundKey {
 
 export type ActResult = { ok: true } | { ok: false; message: string; status?: number };
 
+function sameScope(a: GameScope, b: GameScope): boolean {
+    return a.mode === 'match' ? b.mode === 'match' : b.mode === 'single' && a.key === b.key;
+}
+
+/** Where the play in progress of a scope is read and a new one is started. */
+function currentPath(scope: GameScope): string {
+    return scope.mode === 'match' ? '/games/current' : `/single-games/${scope.key}/current`;
+}
+
 export const useGame = defineStore('game', () => {
+    /** The play the match screen shows: the match (/play) or the single play of one game (/games/:key/play). */
+    const scope = ref<GameScope>({ mode: 'match' });
     const game = ref<Game | null>(null);
     const loading = ref(false);
     const error = ref('');
@@ -70,8 +81,9 @@ export const useGame = defineStore('game', () => {
         const prev = game.value;
         game.value = g;
         offset.value = g.now - Date.now();
-        // Full Time is opened only by finishing the game: a stored Full Time never shows a game in progress.
-        if (tab.value === 'end' && g.status !== 'finished') go(firstRound(g));
+        // Full Time is opened only by finishing the game: a stored Full Time never shows a game in progress. A round the
+        // play doesn't have (a single play of another game) moves to its first round.
+        if (tab.value === 'end' ? g.status !== 'finished' : !Object.hasOwn(g.rounds, tab.value)) go(firstRound(g));
         emitChanges(prev, g);
     }
 
@@ -81,6 +93,8 @@ export const useGame = defineStore('game', () => {
 
     function go(key: TabKey): void {
         tab.value = key;
+        // Only the match keeps its tab across visits; a single play opens on its round.
+        if (scope.value.mode !== 'match') return;
         try {
             localStorage.setItem(TAB_KEY, key);
         } catch {
@@ -88,56 +102,83 @@ export const useGame = defineStore('game', () => {
         }
     }
 
-    /** The game in progress, or a new one when there is none. */
+    /**
+     * Switches the match screen to another play: the match, or the single play of one game. With another scope than
+     * the current one the game is dropped (the caller then loads the scope's play) and the tab is the stored match tab,
+     * or the single play's round. The same scope changes nothing.
+     */
+    function open(next: GameScope): void {
+        if (sameScope(scope.value, next)) return;
+        scope.value = next;
+        game.value = null;
+        loading.value = false;
+        error.value = '';
+        tab.value = next.mode === 'match' ? storedTab() : next.key;
+    }
+
+    /** The play in progress of the scope, or a new one when there is none. */
     async function loadCurrent(): Promise<void> {
+        const at = scope.value;
         loading.value = true;
         error.value = '';
         try {
-            set((await api.get<Game>('/games/current')).data);
+            const g = (await api.get<Game>(currentPath(at))).data;
+            if (scope.value === at) set(g);
         } catch (e) {
+            if (scope.value !== at) return;
             if (status(e) === 404) {
                 await start();
             } else {
                 error.value = errorMessage(e, 'Could not load your game.');
             }
         } finally {
-            loading.value = false;
+            if (scope.value === at) loading.value = false;
         }
     }
 
+    /** A new play in the scope: a match, or a single play of the scope's game. */
     async function start(): Promise<void> {
+        const at = scope.value;
         loading.value = true;
         error.value = '';
         try {
-            const g = (await api.post<Game>('/games')).data;
+            const g = (at.mode === 'match' ? await api.post<Game>('/games') : await api.post<Game>('/single-games', { game: at.key })).data;
+            if (scope.value !== at) return;
             set(g);
             go(firstRound(g));
         } catch (e) {
-            error.value = errorMessage(e, 'Could not start a game.');
+            if (scope.value === at) error.value = errorMessage(e, 'Could not start a game.');
         } finally {
-            loading.value = false;
+            if (scope.value === at) loading.value = false;
         }
     }
 
     async function finish(): Promise<void> {
         if (!game.value || finished.value) return;
-        set((await api.post<Game>(`/games/${game.value.id}/finish`)).data);
+        const at = scope.value;
+        const g = (await api.post<Game>(`/games/${game.value.id}/finish`)).data;
+        if (scope.value === at) set(g);
     }
 
     /** One move: the response replaces the whole game. */
     async function act(path: string, data: Record<string, unknown> = {}, pendingKey?: string): Promise<ActResult> {
         if (!game.value) return { ok: false, message: 'No game loaded.' };
+        const at = scope.value;
+        const id = game.value.id;
         busy.value = true;
         if (pendingKey !== undefined) pending.value = pendingKey;
         try {
-            set((await api.post<Game>(`/games/${game.value.id}/${path}`, data)).data);
+            const g = (await api.post<Game>(`/games/${id}/${path}`, data)).data;
+            // A move answered after the player switched to another play must not put this one back.
+            if (scope.value === at) set(g);
             return { ok: true };
         } catch (e) {
             const code = status(e);
             // A refused move may come with a clock change (Longest Word ran out): pick up the current state.
             if (code === 409) {
                 try {
-                    set((await api.get<Game>(`/games/${game.value.id}`)).data);
+                    const g = (await api.get<Game>(`/games/${id}`)).data;
+                    if (scope.value === at) set(g);
                 } catch {
                     // keep what we have
                 }
@@ -154,11 +195,14 @@ export const useGame = defineStore('game', () => {
 
     async function reload(): Promise<void> {
         if (!game.value) return;
-        set((await api.get<Game>(`/games/${game.value.id}`)).data);
+        const at = scope.value;
+        const g = (await api.get<Game>(`/games/${game.value.id}`)).data;
+        if (scope.value === at) set(g);
     }
 
-    /** Forgets the game and the selected round (logout, or no game in progress). */
+    /** Forgets the game, the scope and the selected round (logout, or no match in progress). */
     function clear(): void {
+        scope.value = { mode: 'match' };
         game.value = null;
         tab.value = GAMES[0].key;
         try {
@@ -168,5 +212,5 @@ export const useGame = defineStore('game', () => {
         }
     }
 
-    return { game, loading, error, offset, tab, busy, pending, finished, serverNow, go, loadCurrent, start, finish, act, reload, clear };
+    return { scope, game, loading, error, offset, tab, busy, pending, finished, serverNow, go, open, loadCurrent, start, finish, act, reload, clear };
 });

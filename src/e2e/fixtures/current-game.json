@@ -3,6 +3,7 @@
     "status": "in_progress",
     "total": 0,
     "max": 194,
+    "mode": "match",
     "finished_at": null,
     "now": 1795875860365,
     "rounds": {

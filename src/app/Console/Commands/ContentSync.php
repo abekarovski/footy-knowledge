@@ -6,6 +6,7 @@ use App\Content\ContentPack;
 use App\Content\ContentSync as Sync;
 use App\Content\Wikidata\WikidataClient;
 use App\Content\Wikidata\WikidataException;
+use App\Scopes\ScopeResolver;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -16,13 +17,14 @@ use Illuminate\Support\Str;
  * and syncs it into the database. A pack with errors is refused with every error listed, on a dry run too; warnings
  * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy. A Wikidata failure
  * of --check-qids after the client's retries (a WikidataException) ends the command with one error line, before
- * anything is written; any other exception is a bug and propagates with its stack trace.
+ * anything is written; any other exception is a bug and propagates with its stack trace. After a sync that is not a
+ * dry run, it resolves the scopes (App\Scopes\ScopeResolver) and prints their report lines too.
  */
 #[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); the User-Agent contact is CONTENT_CONTACT_EMAIL, else the repo URL}')]
 #[Description('Validate the content pack and sync it into the database')]
 class ContentSync extends Command
 {
-    public function handle(Sync $sync): int
+    public function handle(Sync $sync, ScopeResolver $resolver): int
     {
         $path = $this->option('path');
         $path = is_string($path) && $path !== '' ? $path : (string) config('content.path');
@@ -55,7 +57,12 @@ class ContentSync extends Command
         $report = $sync->run($pack, $dryRun);
 
         $this->info($dryRun ? 'Dry run: nothing was written. The sync would do:' : 'Content synced from '.$path.':');
-        foreach ($report->lines() as $line) {
+        $lines = $report->lines();
+        if (! $dryRun) {
+            // Scope membership is derived from the content and the catalogue; a dry run wrote neither.
+            $lines = [...$lines, ...$resolver->resolve()->lines()];
+        }
+        foreach ($lines as $line) {
             $this->line("  $line");
         }
 

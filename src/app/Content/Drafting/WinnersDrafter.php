@@ -127,6 +127,16 @@ class WinnersDrafter
     }
 
     /**
+     * Whether the tournament was decided by a final: only then do check() and item() cross-check and cite one.
+     *
+     * @param  array<string, string>  $tournament
+     */
+    private function hasFinal(array $tournament): bool
+    {
+        return $tournament['final'] === '1';
+    }
+
+    /**
      * Why the datasets disagree with Wikidata on this edition, or null when they agree.
      *
      * @param  array{qid: string, label: string, year: int, revision: int, winner: string}  $edition
@@ -150,7 +160,7 @@ class WinnersDrafter
         if (! TeamNames::same($wikidataWinner, $tournament['winner'])) {
             return "Wikidata winner {$wikidataWinner}, Fjelstul tournaments.csv winner {$tournament['winner']}";
         }
-        if ($tournament['final'] !== '1') {
+        if (! $this->hasFinal($tournament)) {
             return null;
         }
 
@@ -196,7 +206,7 @@ class WinnersDrafter
                 'note' => "{$tournaments[$year]['tournament_id']} winner. ".Datasets::FJELSTUL_ATTRIBUTION,
             ],
         ];
-        if (isset($finals[$year])) {
+        if ($this->hasFinal($tournaments[$year])) {
             $final = WorldCupData::fjelstulMatch($finals[$year]);
             $sources[] = [
                 'url' => Datasets::permalink(Datasets::FJELSTUL, Datasets::FJELSTUL_MATCHES),
