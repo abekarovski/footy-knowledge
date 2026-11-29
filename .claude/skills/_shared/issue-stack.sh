@@ -11,7 +11,8 @@
 #   network   footy-<port>             (not the shared footy-knowledge network, no Traefik)
 #   database  volume footy-<port>-db   (migrated and seeded with the prototype content on `up`)
 #   app       http://localhost:<port>  (nginx bound to 127.0.0.1; session cookie made plain-http)
-#   state     <worktrees-dir>/.stacks/footy-<port>/  (compose override + container logs)
+#   state     <worktrees-dir>/.stacks/footy-<port>/  (compose override, container logs, build stamp,
+#                                                    runs.log, e2e lock)
 #
 # It uses the worktree's own docker/compose/docker-compose.local.yml (so a branch that changes the
 # stack is tested with its change) plus a generated override for the names, port and cookies.
@@ -21,15 +22,26 @@
 # Usage: issue-stack.sh <command> <worktree-path> <port> [args]
 #   up       env files, override, images, composer install, npm ci + build, start, migrate, seed,
 #            health check
+#   tree     prints the git tree hash of the worktree's content (tracked files with uncommitted edits,
+#            untracked files that are not ignored); equal to HEAD^{tree} once that content is
+#            committed. Needs no stack.
 #   checks   Pest, Pint --test, Larastan, vue-tsc, Vite build; prints one line per check, exit 1 on
-#            any failure
+#            any failure. When the build passes and the tree did not change during it, writes the
+#            build stamp (state/build-stamp: tree hash and sha256 of src/public/build/manifest.json).
 #   e2e      Playwright (src/e2e) against http://localhost:<port>, then artisan e2e:prune; skipped
 #            (exit 0, says so) when the branch has no src/playwright.config.ts. Extra args go to
-#            Playwright.
+#            Playwright. Runs `npm run build` first unless the build stamp matches the current tree
+#            and manifest (checks just built this code); removes the stamp either way. One e2e at a
+#            time per stack (flock on state/e2e.lock): a second one says it waits, then runs.
 #   status   the stack's containers
 #   compose  any docker compose command against the stack, e.g. `compose logs php`
 #   down     stop and remove containers, network, database volume and the project's images, then
 #            the state directory
+#
+# checks and e2e each append one line to state/runs.log (a full e2e has an empty args=):
+#   <date -Is> checks tree=<hash> exit=<n>
+#   <date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>
+# build=failed means e2e's own npm run build failed and Playwright did not run (exit=1).
 #
 # Ports used by the skills (worktree-conventions.md): footy-work-issue / footy-resume-issue
 # 10000 + <issue-id>, footy-qa-issue 20000 + <issue-id>.
@@ -41,8 +53,9 @@ usage() { sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 [ $# -ge 3 ] || { usage >&2; exit 2; }
 cmd="$1"; wt_arg="$2"; port="$3"; shift 3
 
-[[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] \
-  || { echo "issue-stack: port must be a number from 1024 to 65535, got '$port'" >&2; exit 2; }
+if ! { [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ]; }; then
+  echo "issue-stack: port must be a number from 1024 to 65535, got '$port'" >&2; exit 2
+fi
 [ -d "$wt_arg" ] || { echo "issue-stack: no directory $wt_arg" >&2; exit 2; }
 wt="$(cd "$wt_arg" && pwd -P)"
 [ -f "$wt/docker/compose/docker-compose.local.yml" ] \
@@ -55,6 +68,7 @@ main="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-
 project="footy-$port"
 state="$(dirname "$wt")/.stacks/$project"
 override="$state/compose.override.yml"
+stamp="$state/build-stamp"
 
 dc() {
   docker compose -p "$project" --project-directory "$wt" \
@@ -146,6 +160,32 @@ step() {
   "$@" || { echo "issue-stack: $name failed" >&2; exit 1; }
 }
 
+# The git tree hash of the worktree's content, from a copy of its index (keeps the stat cache), so the
+# real index is untouched. Ignored files are left out.
+tree_hash() {
+  local idx src rc
+  idx="$(mktemp)" || return 1
+  src="$(git -C "$wt" rev-parse --path-format=absolute --git-path index)" || { rm -f "$idx"; return 1; }
+  # -p keeps the index mtime: git trusts a cached entry only when the file is older than the index
+  # (racy-clean check), so a fresh mtime would hide a same-second, same-size edit.
+  if [ -f "$src" ]; then cp -p "$src" "$idx"; else rm -f "$idx"; fi
+  GIT_INDEX_FILE="$idx" git -C "$wt" add -A && GIT_INDEX_FILE="$idx" git -C "$wt" write-tree
+  rc=$?
+  rm -f "$idx" "$idx.lock"
+  return "$rc"
+}
+
+# sha256 of the built Vite manifest; fails when there is none.
+manifest_sum() {
+  local sum
+  sum="$(sha256sum "$wt/src/public/build/manifest.json" 2>/dev/null)" || return 1
+  printf '%s\n' "${sum%% *}"
+}
+
+log_run() {
+  printf '%s %s\n' "$(date -Is)" "$*" >>"$state/runs.log"
+}
+
 port_free() {
   ! ss -Hltn "sport = :$port" 2>/dev/null | grep -q .
 }
@@ -177,22 +217,36 @@ case "$cmd" in
     exit 1
     ;;
 
+  tree)
+    tree_hash
+    ;;
+
   checks)
     need_override
+    rm -f "$stamp"
     failed=0
     declare -a results=()
     run_check() {
       local name="$1"; shift
       echo "==> $name"
-      if "$@"; then results+=("pass  $name"); else results+=("FAIL  $name"); failed=1; fi
+      if "$@"; then results+=("pass  $name"); return 0; fi
+      results+=("FAIL  $name"); failed=1; return 1
     }
     run_check "pest"      dc run --rm -T artisan test
     run_check "pint"      dc run --rm -T --no-deps --entrypoint ./vendor/bin/pint artisan --test
     run_check "larastan"  dc run --rm -T --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G --no-progress
     run_check "typecheck" dc run --rm -T --no-deps npm run typecheck
-    run_check "build"     dc run --rm -T --no-deps npm run build
+    # The stamp says the build in src/public/build is of this tree; e2e then skips its own build.
+    tree_before="$(tree_hash)" || tree_before=""
+    if run_check "build"  dc run --rm -T --no-deps npm run build; then
+      tree_after="$(tree_hash)" || tree_after=""
+      if [ -n "$tree_before" ] && [ "$tree_before" = "$tree_after" ] && sum="$(manifest_sum)"; then
+        printf '%s %s\n' "$tree_before" "$sum" >"$stamp"
+      fi
+    fi
     echo
     printf '%s\n' "${results[@]}"
+    log_run "checks tree=$tree_before exit=$failed"
     exit "$failed"
     ;;
 
@@ -203,10 +257,36 @@ case "$cmd" in
       exit 0
     fi
     dc ps -q nginx 2>/dev/null | grep -q . || { echo "issue-stack: $project is not running (run: up)" >&2; exit 1; }
-    step "npm run build" dc run --rm -T --no-deps npm run build
+    # One e2e at a time per stack: every run ends with e2e:prune, which deletes all @e2e.test accounts.
+    # The lock is held until this process exits.
+    exec 9>"$state/e2e.lock"
+    if ! flock -n 9; then
+      echo "==> waiting for the e2e lock of $project"
+      flock 9 || { echo "issue-stack: could not take the e2e lock $state/e2e.lock" >&2; exit 1; }
+    fi
+    tree="$(tree_hash)" || tree=""
+    key=""
+    if [ -n "$tree" ] && sum="$(manifest_sum)"; then
+      key="$tree $sum"
+    fi
+    if [ -n "$key" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
+      echo "==> npm run build skipped: checks built tree ${tree:0:12}"
+      build=skipped
+    else
+      build=built
+      echo "==> npm run build"
+      if ! dc run --rm -T --no-deps npm run build; then
+        rm -f "$stamp"
+        echo "issue-stack: npm run build failed" >&2
+        log_run "e2e tree=$tree args=$* build=failed exit=1"
+        exit 1
+      fi
+    fi
+    rm -f "$stamp"
     dc run --rm -T e2e "$@"
     code=$?
     dc run --rm -T artisan e2e:prune || echo "issue-stack: e2e:prune failed" >&2
+    log_run "e2e tree=$tree args=$* build=$build exit=$code"
     exit "$code"
     ;;
 

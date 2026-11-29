@@ -25,7 +25,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
-  walked in the browser. Never delete tests with the behaviour they cover while the frontend still calls it.
+  walked in the browser. The footy skills' coder agents run only their own tests; the skill's final gate (full
+  `checks` and full `e2e` through `issue-stack.sh`) is that check. Never delete tests with the behaviour they cover
+  while the frontend still calls it.
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
@@ -52,7 +54,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
-bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/ and .github/workflows/
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/ and the issue-stack script
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 ```
 

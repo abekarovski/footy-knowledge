@@ -1,6 +1,6 @@
 ---
 name: footy-work-issue
-description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, dispatches parallel footy-coder agents (Sonnet) to write the tests first and then the code, verifies with Pest, Pint, Larastan, vue-tsc, the build, the Playwright e2e suite and a browser walk, then commits, opens a PR and runs review + QA on it. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
+description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, dispatches parallel footy-coder agents (Sonnet) to write the tests first and then the code, verifies with targeted tests, a code review of the local change, a browser walk and one full gate (Pest, Pint, Larastan, vue-tsc, the build, the Playwright e2e suite), then commits, opens a PR and posts that review on it (review and QA run again on the PR only when the code changed after the gate). Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 ---
 
@@ -66,6 +66,10 @@ another process, build error), stop and report; remove the worktree (nothing of 
 yet): `bash <S> down …` then `git -C <REPO_ROOT> worktree remove <WORKTREES_DIR>/<branch>` and
 `git -C <REPO_ROOT> branch -D <branch>`.
 
+The stack's run log `<WORKTREES_DIR>/.stacks/footy-<port>/runs.log` gets one line per `checks`
+and per `e2e`. Note its current length as `<runs-start>` for step 15:
+`cat <WORKTREES_DIR>/.stacks/footy-<port>/runs.log 2>/dev/null | wc -l`.
+
 ## 4. Mark the issue In progress
 
 Follow "How a skill moves the status" in `$REPO_ROOT/.claude/skills/_shared/issue-status-mapping.md`
@@ -94,27 +98,111 @@ call that owns those files.
 
 ## 6. Verify it yourself
 
-Don't trust an agent's "it passes". From the worktree's stack:
+Don't trust an agent's "it passes". First a targeted loop over what the branch changed, then the
+code review of the local change, the review against the acceptance criteria and the walk, then
+exactly one full gate. The code review runs before the gate, so a blocking finding never costs a
+second full gate. From the worktree's stack:
 
 ```
-bash <S> up     <WORKTREES_DIR>/<branch> <port>    # picks up new migrations, seeders, packages
+bash <S> up <WORKTREES_DIR>/<branch> <port>    # picks up new migrations, seeders, packages
+```
+
+**Targeted loop.** List the files the branch changed against its base (committed, uncommitted
+and new untracked files; deleted files left out):
+
+```
+base=$(git -C <WORKTREES_DIR>/<branch> merge-base origin/main HEAD)
+{ git -C <WORKTREES_DIR>/<branch> diff --name-only --diff-filter=d "$base"; git -C <WORKTREES_DIR>/<branch> ls-files --others --exclude-standard; } | sort -u
+```
+
+From that list run only these, each as its own command (paths inside the containers are
+relative to `src/`). A command whose files are not in the list is skipped: a bare `artisan test`
+or `pint --test` is a full run.
+
+- Pest, every `src/tests/**/*Test.php` in one command; skipped when the list has none:
+  `bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T artisan test tests/Feature/FooTest.php tests/Unit/BarTest.php`
+- Playwright, every `src/e2e/*.spec.ts`, plus `<name>.spec.ts` for a changed file under
+  `src/e2e/<name>.spec.ts-snapshots/`:
+  `bash <S> e2e <WORKTREES_DIR>/<branch> <port> e2e/foo.spec.ts e2e/bar.spec.ts` (builds the
+  frontend first).
+- Pint on the changed `src/**/*.php` files except `*.blade.php`; skipped when the list has none:
+  `bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps --entrypoint ./vendor/bin/pint artisan --test app/Foo.php tests/Feature/FooTest.php`
+- Larastan when a PHP file under `src/app/` or `src/database/`, or `src/phpstan.neon`, changed:
+  `bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G --no-progress`
+- vue-tsc when a `.ts` or `.vue` file under `src/resources/js/`, `src/vite.config.ts` or
+  `src/tsconfig.json` changed:
+  `bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps npm run typecheck`
+
+Changed test support files (`src/tests/Pest.php`, `src/tests/TestCase.php`,
+`src/tests/Fixtures/**`, `src/e2e/support.ts`, `src/e2e/fixtures/**`, `src/playwright.config.ts`)
+add no tests to the loop: they affect every test, and the gate covers them. A change with no test
+file of its own (CSS only, config, docs, skill files) gets only the static checks for its file
+types; the review below decides whether a test is missing. A failure goes back to a footy-coder
+agent (step 5) with the exact output; then list the changed files again and rerun the loop. The
+loop never runs `checks` or an `e2e` without spec files.
+
+**Code review.** When the loop passes, review the local change. First mark the untracked files
+intent-to-add; the review reads `git diff HEAD`, which leaves untracked files out, and coders
+never commit, so every new file would go unreviewed:
+
+```
+git -C <WORKTREES_DIR>/<branch> ls-files -z --others --exclude-standard | xargs -0 -r git -C <WORKTREES_DIR>/<branch> add -N --
+```
+
+Nothing is committed or pushed yet, so no `--comment`: Skill tool, `skill: "code-review"`,
+`args: "<WORKTREES_DIR>/<branch>"`. Its summary says what it reviewed: that scope must name
+`<WORKTREES_DIR>/<branch>` and a non-empty change. A review of anything else (such as the main
+checkout `$REPO_ROOT`) or of an empty diff doesn't count: run the footy-reviewer fallback below
+instead.
+Only if that skill is unusable, or its review doesn't count: one Agent call
+`subagent_type: "footy-reviewer"` with the worktree path `<WORKTREES_DIR>/<branch>`, the issue
+and plan, and `$REPO_ROOT`; there is no PR yet, so the prompt tells it to read the change with
+`git -C <WORKTREES_DIR>/<branch> diff $(git -C <WORKTREES_DIR>/<branch> merge-base origin/main HEAD)`
+and `git -C <WORKTREES_DIR>/<branch> ls-files --others --exclude-standard`. Decide the verdict
+yourself: it passes when there are no correctness bugs, security issues, answer-rule leaks,
+missing tests or other high-severity findings; style and simplification suggestions don't block.
+When unsure, it blocks. Blocking findings go to a footy-coder agent (step 5) with the findings
+verbatim; then the targeted loop, then the code review again on the new diff. Write every finding
+of the last review, blocking or not, each with its `file:line`, to a scratchpad file, noted as
+`<review-file>` ("No findings." when there are none); step 12 posts it on the PR.
+
+**Review and walk.** Read the diff (`git -C <worktree> diff` and untracked files) against the
+acceptance criteria: every criterion has a test, and the tests were added before or with the
+code. When the change is player-facing (`src/resources/js`, `src/resources/css`, `src/e2e`, or an
+API the Vue app calls), walk the flow on `http://localhost:<port>` with the `claude-in-chrome`
+skill: register an `@e2e.test` account, do what the acceptance criteria describe, compare texts
+with `docs/reference/artifact.html` and the look with the issue's text. When no spec ran in the
+loop since the last frontend change, build first:
+`bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps npm run build`. A failure
+goes back to a footy-coder agent (step 5) with the exact output; then the targeted loop, then the
+code review again on the new diff (it rewrites `<review-file>`), then the review and walk again.
+Any code change after the code review goes through the code review again before the gate.
+
+**The gate, once.** Only when the loop, the code review, and the review and walk pass:
+
+```
+bash <S> tree   <WORKTREES_DIR>/<branch> <port>    # note the hash as <gate-tree>
 bash <S> checks <WORKTREES_DIR>/<branch> <port>    # five lines, all pass
-bash <S> e2e    <WORKTREES_DIR>/<branch> <port>    # all specs pass
+bash <S> e2e    <WORKTREES_DIR>/<branch> <port>    # no spec arguments: all specs pass
+bash <S> tree   <WORKTREES_DIR>/<branch> <port>    # prints <gate-tree> again
 ```
 
-Read the diff (`git -C <worktree> diff` and untracked files) against the acceptance criteria:
-every criterion has a test, and the tests were added before or with the code. When the change is
-player-facing (`src/resources/js`, `src/resources/css`, `src/e2e`, or an API the Vue app calls),
-walk the flow on `http://localhost:<port>` with the `claude-in-chrome` skill: register an
-`@e2e.test` account, do what the acceptance criteria describe, compare texts with
-`docs/reference/artifact.html` and the look with the issue's text. A failure goes back to a
-footy-coder agent (step 5) with the exact output; then verify again.
+`e2e` right after `checks` on the same tree skips its own build. The gate passes when all five
+checks pass, every spec passes and both `tree` lines print the same hash (a different hash means
+a non-ignored file changed during the gate: that is a failed gate). Note `<gate-tree>`, the Pest
+totals and the e2e totals; steps 10, 12 and 13 use them. A failed gate goes to a footy-coder agent
+(step 5) with the exact output, then the targeted loop with the failing tests and specs added to
+the list; when the fix changed code, the code review runs again on the new diff and rewrites
+`<review-file>`; then the gate once more. A clean run has exactly one gate, the only full `checks`
+and full `e2e` of this step.
 
 ## 7. Pre-commit checks
 
 - `git -C <worktree> status` and the full diff: no secrets, keys, `.env` content or generated
   files (`src/public/build`, `vendor`, `node_modules`, `storage/e2e`) staged. Remove and report
-  anything like that.
+  anything like that. A file step 6 marked intent-to-add (`A` in the second column of
+  `git status --porcelain`) that must not be committed is unmarked with
+  `git -C <worktree> rm --cached -- <file>` (the file stays on disk).
 - No AI attribution in code, comments or docs.
 
 ## 8. Commit
@@ -147,22 +235,39 @@ verification (checks, e2e counts, browser walk). No AI attribution or "generated
 gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body "Opened PR #<pr-number>: <pr-url>"
 ```
 
-## 12. Review and QA together, in parallel
+## 12. Post the step 6 review; review and QA again only when the code changed
 
-An independent pass, even though the code was just verified. Don't invoke `footy-review-issue`
-or `footy-qa-issue` (they would run one after the other, and QA would build a second worktree and
-stack). In **one message**, dispatch the QA agent first, then invoke the review; wait for both.
+Step 6 reviewed the local change and gated it. Don't invoke `footy-review-issue` or
+`footy-qa-issue` (they would run one after the other, and QA would build a second worktree and
+stack). Check whether the pushed code is exactly what the gate passed:
 
-**QA** — one Agent call, `subagent_type: "general-purpose"`, `model: "haiku"`, self-contained:
+```
+git -C <worktree> rev-parse 'HEAD^{tree}'            # equals <gate-tree>
+git -C <worktree> status --porcelain                 # prints nothing
+git -C <worktree> rev-parse HEAD origin/<branch>     # the same commit twice
+```
+
+- **All three hold (code unchanged since the gate):** no QA agent, no new review and no `checks`
+  or `e2e` run. Post the step 6 review on the PR:
+  `gh pr comment <pr-number> -R abekarovski/footy-knowledge --body-file <review-file>`.
+  Both verdicts come from step 6: the review verdict from its last code review, the QA verdict
+  from the gate (its five pass lines, the Pest and e2e totals and `<gate-tree>`).
+- **Any of them differs (code changed since the gate):** the code the gate passed is not the code
+  on the PR, so the review and the full gate run again. In **one message**, dispatch the QA agent
+  first, then invoke the review; wait for both.
+
+**QA** (only when the code changed since the gate) — one Agent call,
+`subagent_type: "general-purpose"`, `model: "haiku"`, self-contained:
 the worktree and port written out; run `bash <S> checks <worktree> <port>` and
 `bash <S> e2e <worktree> <port>`, each as its own command, read the full output; don't edit
 files, don't run git or `docker compose` directly; report the five pass/FAIL lines with the Pest
 totals, the e2e totals, and every failure's test and error lines. QA passes only when all five
 checks and e2e pass; a partial or unclear report is a failure.
 
-**Review** — Skill tool, `skill: "code-review"`, `args: "<pr-url> --comment"`. Only if that skill
-is unusable: one Agent call `subagent_type: "footy-reviewer"` with the PR, the issue and plan,
-and `$REPO_ROOT`; post its findings with `gh pr comment <n> -R abekarovski/footy-knowledge --body-file <file>`.
+**Review** (only when the code changed since the gate) — Skill tool, `skill: "code-review"`,
+`args: "<pr-url> --comment"`. Only if that skill is unusable: one Agent call
+`subagent_type: "footy-reviewer"` with the PR, the issue and plan, and `$REPO_ROOT`; post its
+findings with `gh pr comment <n> -R abekarovski/footy-knowledge --body-file <file>`.
 Decide the verdict yourself: it passes when there are no correctness bugs, security issues,
 answer-rule leaks, missing tests or other high-severity findings; style and simplification
 suggestions don't block. When unsure, it blocks.
@@ -172,8 +277,10 @@ suggestions don't block. When unsure, it blocks.
 A few lines, no report. A failed gate gets no comment here (step 14 covers it).
 - Review passed: on the PR (`gh pr comment`) and the issue (`gh issue comment`), e.g.
   "Review passed, no blocking findings."
-- QA passed: on the issue only, e.g. "QA passed: Pest 142/142, Pint, Larastan, typecheck, build,
-  e2e 22/22."
+- QA passed: on the issue only. Without a QA agent it cites the gate, e.g. "QA passed (step 6
+  gate on tree `<first 12 characters of gate-tree>`, the pushed commit, unchanged since): Pest
+  142/142, Pint, Larastan, typecheck, build, e2e 22/22." With the QA agent, e.g. "QA passed:
+  Pest 142/142, Pint, Larastan, typecheck, build, e2e 22/22."
 
 ## 14. Move the status by the combined outcome
 
@@ -186,9 +293,26 @@ Via `issue-status-mapping.md`:
 ## 15. Leave the worktree and stack; give the cleanup line
 
 Don't remove them: the user checks the change on `http://localhost:<port>`, and
-`footy-resume-issue` reuses both. Tell the user the worktree path, the URL, and the one line that
-removes everything once the PR is merged, and put that line on the clipboard
-(`python3 -I ~/.claude/skills/clipboard/scripts/copy.py "<line>"`):
+`footy-resume-issue` reuses both. Tell the user the worktree path, the URL, how many full runs
+this run made, and the one line that removes everything once the PR is merged, and put that line
+on the clipboard (`python3 -I ~/.claude/skills/clipboard/scripts/copy.py "<line>"`).
+
+The full runs come from the run log, counting only the lines after `<runs-start>` (step 3):
+
+```
+tail -n +<runs-start + 1> <WORKTREES_DIR>/.stacks/footy-<port>/runs.log | grep -c ' checks tree='    # full checks
+tail -n +<runs-start + 1> <WORKTREES_DIR>/.stacks/footy-<port>/runs.log | grep -cE ' args= build=(built|skipped) '   # full e2e
+```
+
+`down` deletes the state directory with `runs.log`, so after a `down` and `up` the log restarts.
+When `runs.log` has fewer lines than `<runs-start>` (`wc -l < …/runs.log`), the stack was rebuilt
+during this run: count the whole file (`tail -n +1`).
+
+An `e2e` with spec files or a project filter has them after `args=` and is not counted; a
+`build=failed` line never reached Playwright and is not a run. A clean run (no fix round, no
+change after the gate) reports 1 and 1.
+
+The cleanup line:
 
 ```
 ! bash <REPO_ROOT>/.claude/skills/_shared/cleanup-issue.sh <issue-id>
