@@ -22,7 +22,8 @@ before `Q10`); a QID is in one file only. An empty file is a valid empty kind.
 | `clubs.jsonl` | `qid`, `name`, `nation`, `city`, `founded_year`, `stadiums`: list of `{stadium, from_year, to_year}` |
 | `people.jsonl` | `qid`, `name`, `born`, `nation`, `position`, `spells`: list of `{club, start, end, loan}` |
 
-- `name`: 1 to 150 characters, the English Wikidata label.
+- `name`: 1 to 150 characters, the English Wikidata label, at most 150 characters after `TextNormalizer::norm()`
+  (`CatalogueSnapshot::NAME_NORM_MAX`, the length of `entity_aliases.alias_norm`; "ß" becomes "ss", "æ" "ae").
 - Every `nation`, `stadium` and `club` points at a QID of the matching file.
 - `born`, `start`, `end`: a date at Wikidata's precision, `"YYYY-MM-DD"`, `"YYYY-MM"` or `"YYYY"`, or null.
 - `position`: `goalkeeper`, `defender`, `midfielder`, `forward` (`App\Enums\Position`) or null.
@@ -34,17 +35,19 @@ before `Q10`); a QID is in one file only. An empty file is a valid empty kind.
 Where each value comes from (`App\Catalogue\Fetch\CatalogueFetcher`):
 
 - person `nation`: P1532 (country for sport; of several, the only one without an end time), else a single P27
-  (citizenship), else null. `born`: the first best P569. `position`: the first best P413 that maps to a group
-  (`PositionResolver`: P279 up to three levels, or its reviewed override table). `spells`: every non-deprecated
-  P54 statement whose team is a club, with P580 and P582.
+  (citizenship), else null; a nation QID that Wikidata redirects (merged items) stands for its target. `born`: the
+  first best P569. `position`: the first best P413 that maps to a group (`PositionResolver`: P279 up to three
+  levels, or its reviewed override table). `spells`: every non-deprecated P54 statement whose team is a club, with
+  P580 and P582.
 - teams of P54: `TeamClassifier` sorts them by P31 into clubs (men's and women's), national teams (FIFA codes only,
-  never a spell, never a nation by themselves), excluded teams (youth, under-N, Olympic, reserve, B, academy, futsal,
-  beach, and the reviewed `EXCLUDED_TEAMS` list) and unknown ones (left out and reported). A team whose P31 classes
-  are all generic (`GENERIC_CLASSES`: sports club, multi-sports club, association football team, sports team,
-  football club, professional sports team, nonprofit organization) is a club when its P641 (sport) is association
-  football (men's, women's or either): Boca Juniors and San Lorenzo are only "sports club". A multi-sports club on
-  the reviewed `SECTIONS` list (A.E.K., Legia Warsaw, Valur...) stands for its separate football club item: its
-  spells go to that club, and a spell that then repeats another one is kept once.
+  given to the target of a redirected nation QID; never a spell, never a nation by themselves), excluded teams
+  (youth, under-N, Olympic, reserve, B, academy, futsal, beach, and the reviewed `EXCLUDED_TEAMS` list) and unknown
+  ones (left out and reported). A team whose P31 classes are all generic (`GENERIC_CLASSES`: sports club,
+  multi-sports club, association football team, sports team, football club, professional sports team, nonprofit
+  organization) is a club when its P641 (sport) is association football (men's, women's or either): Boca Juniors and
+  San Lorenzo are only "sports club". A multi-sports club on the reviewed `SECTIONS` list (A.E.K., Legia Warsaw,
+  Valur...) stands for its separate football club item: its spells go to that club, and a spell that then repeats
+  another one is kept once.
 - club and stadium `nation`: the first nation of a person or the pack with a FIFA code that the P131 (located in)
   chain reaches within eight levels, starting from the club's P159 (headquarters location; without one, the places of
   its home venues) or the stadium's P131; else the first best P17. That gives clubs and stadiums in the United Kingdom
@@ -91,7 +94,9 @@ git diff --stat src/database/catalogue                           # review, then 
    fix the pack in a reviewed pull request, then fetch again. A date `CatalogueSnapshot` does not accept (negative
    or five-digit year) is left out, a month outside 01 to 12 is cut to the year, and a year or capacity outside the
    snapshot's ranges (`CatalogueSnapshot::YEAR_MIN` to `YEAR_MAX`, 0 to `CAPACITY_MAX`) is left out; each is listed
-   under Skipped, like a calendar day that does not exist (cut to the month).
+   under Skipped, like a calendar day that does not exist (cut to the month). An item whose English label is longer
+   than 150 characters, or than `CatalogueSnapshot::NAME_NORM_MAX` after `TextNormalizer::norm()`, or that has no
+   letter or digit left after `TextNormalizer::norm()`, is skipped and listed (a pack entity keeps its pack name).
 2. Read the report: skipped items and why, the P31 classes of teams it could not classify, the positions that map
    to no group, dropped FIFA codes. A class that is clearly a senior club or clearly a youth, reserve or national
    team goes into `TeamClassifier`'s tables, a B or academy team whose P31 is only a club class onto

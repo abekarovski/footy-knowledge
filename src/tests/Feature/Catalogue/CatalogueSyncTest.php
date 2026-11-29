@@ -386,6 +386,24 @@ it('refuses a name with no letter or digit left after TextNormalizer::norm()', f
         ->and(entityByQid('Q990301')->aliases()->pluck('alias')->all())->toBe(['Fixture Keeper']);
 });
 
+it('refuses a name whose TextNormalizer::norm() is longer than entity_aliases.alias_norm', function () {
+    runCatalogueSync();
+    // 76 and 75 characters; norm() turns every ß into ss: 152 and 150 characters.
+    $long = str_repeat('ß', 76);
+    $dir = CatalogueFixture::make([
+        'people' => fn (array $lines) => changeLine($lines, 'Q990301', fn (array $l) => [...$l, 'name' => $long]),
+        'clubs' => fn (array $lines) => changeLine($lines, 'Q990204', fn (array $l) => [...$l, 'name' => str_repeat('ß', 75)]),
+    ]);
+
+    $snapshot = CatalogueSnapshot::load($dir);
+
+    expect($snapshot->errors())->toBe(["people.jsonl line 16 (Q990301): name \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150"]);
+    expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'is 152 characters long after TextNormalizer::norm()');
+    expect(entityByQid('Q990301')->name)->toBe('Fixture Keeper')
+        ->and(entityByQid('Q990301')->aliases()->pluck('alias')->all())->toBe(['Fixture Keeper'])
+        ->and(entityByQid('Q990204')->name)->toBe('Fixture Wanderers');
+});
+
 it('catalogue:sync checks the snapshot against the database once', function () {
     $dir = CatalogueFixture::make();
     $once = CatalogueFixture::kindLookups(fn () => CatalogueSnapshot::load($dir)->checkDatabase());

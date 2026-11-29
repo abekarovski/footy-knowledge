@@ -45,6 +45,9 @@ final class CatalogueSnapshot
     /** stadiums.capacity is an unsigned int. */
     public const int CAPACITY_MAX = 4294967295;
 
+    /** The length of entity_aliases.alias_norm. */
+    public const int NAME_NORM_MAX = 150;
+
     private const array CLUB_STADIUM_KEYS = ['stadium', 'from_year', 'to_year'];
 
     private const array SPELL_KEYS = ['club', 'start', 'end', 'loan'];
@@ -242,11 +245,15 @@ final class CatalogueSnapshot
             return $qid ?? $previous;
         }
 
-        if (! $this->isText($line['name'], 150)) {
+        $norm = $this->isText($line['name'], 150) ? TextNormalizer::norm($line['name']) : null;
+        if ($norm === null) {
             $this->errors[] = "$at: name must be text of 1 to 150 characters";
-        } elseif (TextNormalizer::norm($line['name']) === '') {
+        } elseif ($norm === '') {
             // EntityWriter::syncCatalogue() refuses it: the name alias would have an empty alias_norm.
             $this->errors[] = "$at: name ".$this->show($line['name']).' has no letter or digit left after TextNormalizer::norm()';
+        } elseif (mb_strlen($norm) > self::NAME_NORM_MAX) {
+            // norm() can lengthen a name (ß to ss, æ to ae, љ to lj); EntityWriter::syncCatalogue() refuses it too.
+            $this->errors[] = "$at: name ".$this->show($line['name']).' is '.mb_strlen($norm).' characters long after TextNormalizer::norm(), more than '.self::NAME_NORM_MAX;
         }
         switch ($file) {
             case 'nations':

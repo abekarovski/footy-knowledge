@@ -206,6 +206,34 @@ it('syncCatalogue refuses a name whose norm() is empty and writes nothing', func
         ->and(Entity::query()->count())->toBe(1);
 });
 
+it('syncCatalogue refuses a name whose norm() is longer than entity_aliases.alias_norm before any write', function () {
+    $entity = app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', [], false);
+    // 76 characters, 152 after norm() (ß becomes ss).
+    $long = str_repeat('ß', 76);
+    $writes = [];
+    DB::listen(function ($query) use (&$writes) {
+        if (preg_match('/^\s*(insert|update|delete)/i', $query->sql) === 1) {
+            $writes[] = $query->sql;
+        }
+    });
+
+    expect(fn () => app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', $long, [], false))
+        ->toThrow(InvalidArgumentException::class, "Q81888: the name \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150");
+    expect(fn () => app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81889', $long, ['city' => 'Amsterdam'], true))
+        ->toThrow(InvalidArgumentException::class, "Q81889: the name \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150");
+
+    expect($writes)->toBe([])
+        ->and($entity->fresh()?->name)->toBe('AFC Ajax')
+        ->and(syncedAliases($entity))->toBe([['AFC Ajax', 'name']])
+        ->and(Entity::query()->count())->toBe(1);
+});
+
+it('syncCatalogue takes a name whose norm() is exactly as long as entity_aliases.alias_norm', function () {
+    $entity = app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', str_repeat('ß', 75), [], false);
+
+    expect($entity->aliases()->sole()->alias_norm)->toBe(str_repeat('ss', 75));
+});
+
 it('syncCatalogue never adopts a row without a QID by its name', function () {
     $prototype = app(EntityWriter::class)->create(EntityKind::Person, 'Luka Modrić');
 

@@ -190,6 +190,52 @@ it('keeps a redirected QID under the id asked for and serves it from the cache o
         ]);
 });
 
+it('counts an entity answered under another key as the id its redirects.from or id names, also on the info request', function (string $key, array $redirect) {
+    // Wikidata keys a redirected id by the id asked for (checked on 2026-11-29 for Q105569833 -> Q19185717); an
+    // answer keyed otherwise must not be taken for no answer and asked again, nor make the client throw.
+    Http::fake(['https://www.wikidata.org/w/api.php*' => function (Request $request) use ($key, $redirect) {
+        $entities = [];
+        foreach (explode('|', (string) $request['ids']) as $qid) {
+            $info = $qid === 'Q1'
+                ? ['pageid' => 2, 'ns' => 0, 'title' => 'Q2', 'lastrevid' => 77, ...$redirect, 'type' => 'item', 'id' => $key === 'Q2' ? 'Q2' : 'Q1']
+                : ['pageid' => 3, 'ns' => 0, 'title' => $qid, 'lastrevid' => 33, 'type' => 'item', 'id' => $qid];
+            $entities[$qid === 'Q1' ? $key : $qid] = $request['props'] === 'info' ? $info
+                : [...$info, 'labels' => ['en' => ['language' => 'en', 'value' => "Label {$qid}"]], 'claims' => [], 'sitelinks' => []];
+        }
+
+        return Http::response(['entities' => $entities, 'success' => 1]);
+    }]);
+    $client = app(WikidataClient::class);
+
+    $first = $client->entities(['Q1', 'Q3']);
+    $second = $client->entities(['Q1', 'Q3']);
+
+    expect(array_keys($first))->toBe(['Q1', 'Q3'])
+        ->and($first['Q1']['labels']['en']['value'])->toBe('Label Q1')
+        ->and($first['Q1']['lastrevid'])->toBe(77)
+        ->and(File::exists("{$this->cacheDir}/Q1-77.json"))->toBeTrue()
+        ->and(File::exists("{$this->cacheDir}/{$key}-77.json"))->toBeFalse()
+        ->and($second)->toBe($first)
+        ->and(wbgetentitiesRequests())->toBe([
+            ['labels|aliases|claims|sitelinks|info', ['Q1', 'Q3']],
+            ['info', ['Q1', 'Q3']],
+        ]);
+})->with([
+    'keyed by the redirect target, redirects.from the id asked for' => ['Q2', ['redirects' => ['from' => 'Q1', 'to' => 'Q2']]],
+    'keyed by another key, id the id asked for' => ['Q1-other', []],
+]);
+
+it('throws when an answer holds only entities that match none of the ids asked for', function () {
+    Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['entities' => [
+        'Q9' => ['type' => 'item', 'id' => 'Q9', 'lastrevid' => 9, 'labels' => [], 'claims' => []],
+    ], 'success' => 1])]);
+
+    expect(fn () => app(WikidataClient::class)->entities(['Q1', 'Q2']))
+        ->toThrow(RuntimeException::class, 'Wikidata answered none of Q1|Q2');
+    expect(wbgetentitiesRequests())->toHaveCount(1)
+        ->and(File::exists($this->cacheDir))->toBeFalse();
+});
+
 it('sends wbgetentities with a 30 s timeout and SPARQL with a 65 s timeout', function () {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {

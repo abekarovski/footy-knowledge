@@ -165,14 +165,20 @@ class EntityWriter
      *
      * @param  array<string, mixed>  $attributes  child-table columns
      *
-     * @throws InvalidArgumentException when the name has no letter or digit left after TextNormalizer::norm()
+     * @throws InvalidArgumentException when the name has no letter or digit left after TextNormalizer::norm(), or
+     *                                  more than CatalogueSnapshot::NAME_NORM_MAX
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
     public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
     {
-        // The name alias needs a non-empty alias_norm; CatalogueSnapshot refuses such a name first.
-        if (TextNormalizer::norm($name) === '') {
+        // The name alias needs an alias_norm of 1 to NAME_NORM_MAX characters; CatalogueSnapshot refuses such a
+        // name first. Checked before any write: strict MySQL would only reject the alias write ("Data too long").
+        $norm = TextNormalizer::norm($name);
+        if ($norm === '') {
             throw new InvalidArgumentException("$qid: the name \"$name\" has no letter or digit left after TextNormalizer::norm().");
+        }
+        if (mb_strlen($norm) > CatalogueSnapshot::NAME_NORM_MAX) {
+            throw new InvalidArgumentException("$qid: the name \"$name\" is ".mb_strlen($norm).' characters long after TextNormalizer::norm(), more than '.CatalogueSnapshot::NAME_NORM_MAX.' (entity_aliases.alias_norm).');
         }
 
         return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {

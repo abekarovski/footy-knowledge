@@ -8,6 +8,7 @@ use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\EntityKind;
 use App\Enums\Position;
+use App\Support\TextNormalizer;
 use JsonException;
 use RuntimeException;
 
@@ -258,13 +259,19 @@ final class CatalogueFetcher
         });
         $groups = $resolver->resolve(array_values(array_unique($positionQids)));
 
+        // The nations of the people and the national teams, fetched so that a redirected QID (merged items) stands
+        // for its target: named() keeps a nation under its target's id.
+        $personNations = array_map(fn (array $person) => $this->nationOfPerson($person['entity']), $people);
+        $teamNations = array_map(TeamClassifier::nationOf(...), $nationalTeams);
+        $this->load([...array_values($personNations), ...$teamNations]);
+
         // People, then the nations a club or stadium can be placed in: those of the people and the pack that have a
         // FIFA code (England, Scotland, Wales, Northern Ireland, the Faroe Islands...), never Catalonia or the
         // Basque Country.
         $personRows = [];
         $nationQids = $this->packOf($pack, EntityKind::Nation);
         foreach ($people as $qid => $person) {
-            $nation = $this->nationOfPerson($person['entity']);
+            $nation = $this->canonical($personNations[$qid]);
             $position = null;
             foreach (WikidataItems::best($person['entity'], self::POSITION) as $statement) {
                 $position = $groups[WikidataItems::item($statement) ?? ''] ?? null;
@@ -285,8 +292,8 @@ final class CatalogueFetcher
         }
         /** @var array<string, list<string>> $teamCodes FIFA codes of each nation's national teams */
         $teamCodes = [];
-        foreach ($nationalTeams as $team) {
-            $nation = TeamClassifier::nationOf($team);
+        foreach ($nationalTeams as $i => $team) {
+            $nation = $this->canonical($teamNations[$i]);
             foreach (WikidataItems::best($team, self::FIFA_CODE) as $statement) {
                 $code = $statement['mainsnak']['datavalue']['value'] ?? null;
                 if ($nation !== null && is_string($code) && preg_match('/^[A-Z]{3}$/', $code) === 1) {
@@ -496,7 +503,9 @@ final class CatalogueFetcher
 
     /**
      * The entity and English label of each item kept, keyed by its own id (a redirect is followed; no pack QID is
-     * one, refuseRedirects() made sure). An item without an English label, with one over MAX_NAME characters or on
+     * one, refuseRedirects() made sure). An item without an English label, with one over MAX_NAME characters or
+     * over CatalogueSnapshot::NAME_NORM_MAX after TextNormalizer::norm() (the length of entity_aliases.alias_norm:
+     * "ß" becomes "ss", "æ" "ae"), with no letter or digit left after norm() (an empty alias_norm), or on
      * QUARANTINED is skipped, unless it is a pack entity of this kind: it then keeps the pack's name.
      *
      * @param  list<string>  $qids
@@ -517,6 +526,12 @@ final class CatalogueFetcher
             } elseif ($label !== null && mb_strlen($label) > self::MAX_NAME) {
                 $label = null;
                 $why = 'English label longer than '.self::MAX_NAME.' characters';
+            } elseif ($label !== null && mb_strlen(TextNormalizer::norm($label)) > CatalogueSnapshot::NAME_NORM_MAX) {
+                $label = null;
+                $why = 'English label longer than '.CatalogueSnapshot::NAME_NORM_MAX.' characters after TextNormalizer::norm()';
+            } elseif ($label !== null && TextNormalizer::norm($label) === '') {
+                $label = null;
+                $why = 'English label with no letter or digit left after TextNormalizer::norm()';
             } else {
                 $why = $entity === null ? 'not returned by wbgetentities' : 'no English label';
             }
@@ -580,7 +595,8 @@ final class CatalogueFetcher
 
     /**
      * nation of a person: P1532 (country for sport) when it has any (of several best, the only one without an end
-     * time, else none), else P27 (citizenship) when it has exactly one best value, else none.
+     * time, else none), else P27 (citizenship) when it has exactly one best value, else none. The QID as the
+     * statement holds it: the caller follows a redirect with canonical() once the item is fetched.
      *
      * @param  array<string, mixed>  $person
      */

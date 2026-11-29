@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -14,6 +16,11 @@ return new class extends Migration
             $table->smallInteger('started_year')->nullable()->after('ended_on');
             $table->smallInteger('ended_year')->nullable()->after('started_year');
         });
+
+        // Spells stored before this migration take their years from their dates.
+        DB::table('spells')
+            ->where(fn (Builder $query) => $query->whereNotNull('started_on')->orWhereNotNull('ended_on'))
+            ->update(['started_year' => DB::raw('YEAR(started_on)'), 'ended_year' => DB::raw('YEAR(ended_on)')]);
     }
 
     public function down(): void

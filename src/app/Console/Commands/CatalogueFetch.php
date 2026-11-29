@@ -8,6 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\HttpClientException;
+use JsonException;
 use RuntimeException;
 
 /**
@@ -48,7 +49,7 @@ class CatalogueFetch extends Command
         try {
             $result = $fetcher->fetch((int) $min, (string) config('content.path'));
             $writer->write($path, $result['snapshot']);
-        } catch (RuntimeException|HttpClientException $e) {
+        } catch (RuntimeException|HttpClientException|JsonException $e) {
             $this->error('Nothing written: '.$e->getMessage());
 
             return self::FAILURE;

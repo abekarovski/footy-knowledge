@@ -82,12 +82,15 @@ class WikidataClient
      * The full items, keyed by QID (raw wbgetentities entity arrays, including lastrevid), in the order asked. Ids
      * Wikidata reports as missing are left out. A redirected id (a merged item) is kept and cached under the id
      * asked for, as wbgetentities answers it: with the target's id, title and lastrevid and redirects: {from, to}.
-     * Ids an answer leaves out (neither returned nor reported missing) are asked for again in a later request.
+     * An entity answered under another key counts for the id asked for that its redirects.from or id names
+     * (answered()). Ids an answer leaves out (neither returned nor reported missing) are asked for again in a later
+     * request.
      *
      * @param  list<string>  $qids
      * @return array<string, array<string, mixed>>
      *
-     * @throws RuntimeException when an answer holds none of the ids asked for
+     * @throws RuntimeException when an answer holds none of the ids asked for (it is empty, or no entity in it
+     *                          matches one of them)
      */
     public function entities(array $qids): array
     {
@@ -103,7 +106,7 @@ class WikidataClient
         $entities = [];
         $stale = [];
         foreach (array_chunk(array_keys($cached), self::MAX_IDS) as $chunk) {
-            $current = $this->get($chunk, 'info');
+            $current = $this->answered($chunk, $this->get($chunk, 'info'));
             foreach ($chunk as $qid) {
                 $info = $current[$qid] ?? null;
                 if (is_array($info) && array_key_exists('missing', $info)) {
@@ -120,7 +123,7 @@ class WikidataClient
         $fetch = [...array_values(array_diff($qids, array_keys($cached))), ...$stale];
         $queue = array_chunk(array_values(array_intersect($qids, $fetch)), self::MAX_IDS);
         while (($chunk = array_shift($queue)) !== null) {
-            $answer = $this->get($chunk, self::PROPS, ['languages' => 'en']);
+            $answer = $this->answered($chunk, $this->get($chunk, self::PROPS, ['languages' => 'en']));
             foreach ($answer as $qid => $entity) {
                 if (array_key_exists('missing', $entity)) {
                     continue;
@@ -138,7 +141,7 @@ class WikidataClient
             }
         }
 
-        // The order asked; an id answered under another key would come last.
+        // The order asked.
         return array_replace(array_intersect_key(array_fill_keys($qids, []), $entities), $entities);
     }
 
@@ -179,6 +182,34 @@ class WikidataClient
         $rows = array_values((array) $bindings);
 
         return $rows;
+    }
+
+    /**
+     * The entities of a wbgetentities answer keyed by the id asked for. Wikidata keys every entity, a redirected or a
+     * missing one too, by the id asked for (checked on 2026-11-29: Q105569833, merged into Q19185717, comes back
+     * under Q105569833 with id Q19185717 and redirects {from: Q105569833, to: Q19185717}). An entity under any other
+     * key counts for the id asked for that its redirects.from, else its id, names, unless that id has its own entry;
+     * an entity that matches no id asked for is left out.
+     *
+     * @param  list<string>  $asked
+     * @param  array<string, array<string, mixed>>  $answer
+     * @return array<string, array<string, mixed>>
+     */
+    private function answered(array $asked, array $answer): array
+    {
+        $byId = array_intersect_key($answer, array_flip($asked));
+        foreach (array_diff_key($answer, $byId) as $entity) {
+            $redirects = $entity['redirects'] ?? null;
+            foreach ([is_array($redirects) ? ($redirects['from'] ?? null) : null, $entity['id'] ?? null] as $id) {
+                if (is_string($id) && in_array($id, $asked, true) && ! array_key_exists($id, $byId)) {
+                    $byId[$id] = $entity;
+
+                    break;
+                }
+            }
+        }
+
+        return $byId;
     }
 
     /**

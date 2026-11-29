@@ -300,7 +300,7 @@ final class TeamClassifier
     /**
      * The country a national team plays for: its single best P1532 (country for sport), else the single P1532
      * qualifier on its P31 statements, else its single best P17 (country). England's P17 is the United Kingdom,
-     * its P1532 England.
+     * its P1532 England. The QID as the statement holds it: CatalogueFetcher follows a redirect to its target.
      *
      * @param  array<string, mixed>  $team
      */

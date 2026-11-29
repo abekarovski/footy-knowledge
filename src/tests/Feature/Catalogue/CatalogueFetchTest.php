@@ -3,6 +3,8 @@
 use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
+use App\Content\Wikidata\WikidataClient;
+use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -269,6 +271,64 @@ it('gives people a nation from P1532, else from a single P27, else none', functi
         ->and($people['Q31442']['nation'])->toBeNull(); // no P1532, two P27
     expect(fetchedRows('nations'))->toHaveKeys(['Q21', 'Q45', 'Q145']);
 });
+
+/** A recorded nation answered under the synthetic QID Q90000002, the way wbgetentities answers a redirected (merged) id. */
+function redirectedNation(string $target): Closure
+{
+    return fn (array $none, array $recorded) => [...$recorded[$target], 'redirects' => ['from' => 'Q90000002', 'to' => $target]];
+}
+
+/** @return array<string, mixed> a best item statement of $property */
+function itemStatement(string $property, string $qid): array
+{
+    return ['mainsnak' => ['snaktype' => 'value', 'property' => $property, 'datavalue' => ['value' => ['id' => $qid], 'type' => 'wikibase-entityid']], 'rank' => 'normal'];
+}
+
+it('gives a person the target of a redirected P1532 nation', function () {
+    // Synthetic: Sean Dyche (no P1532 on Wikidata) given the P1532 Q90000002, which Wikidata answers as merged into
+    // England (Q21).
+    fakeCatalogueWikidata([
+        'Q90000002' => redirectedNation('Q21'),
+        'Q10599' => function (array $person) {
+            $person['claims']['P1532'] = [itemStatement('P1532', 'Q90000002')];
+
+            return $person;
+        },
+    ]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('people', 'Q10599')['nation'])->toBe('Q21')
+        ->and(fetchedRows('nations'))->toHaveKey('Q21')->not->toHaveKey('Q90000002')
+        ->and($output)->not->toContain('Q90000002');
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+});
+
+it('gives the FIFA code of a national team to the target of its redirected nation', function (Closure $change) {
+    // Synthetic: Saudi Arabia's two national teams in the recordings (Q189723, Q3873541) name their nation by
+    // Q90000002, which Wikidata answers as merged into Saudi Arabia (Q851); Q851 has no P3441 of its own.
+    fakeCatalogueWikidata(['Q90000002' => redirectedNation('Q851'), 'Q189723' => $change, 'Q3873541' => $change]);
+
+    runCatalogueFetch();
+
+    expect(fetchedRow('nations', 'Q851')['fifa_code'])->toBe('KSA')
+        ->and(fetchedRows('nations'))->not->toHaveKey('Q90000002');
+})->with([
+    'P1532' => [function (array $team) {
+        $team['claims']['P1532'] = [itemStatement('P1532', 'Q90000002')];
+
+        return $team;
+    }],
+    'P17, without P1532' => [function (array $team) {
+        unset($team['claims']['P1532']);
+        foreach (array_keys($team['claims']['P31']) as $i) {
+            unset($team['claims']['P31'][$i]['qualifiers']);
+        }
+        $team['claims']['P17'] = [itemStatement('P17', 'Q90000002')];
+
+        return $team;
+    }],
+]);
 
 it('maps positions to the four groups and leaves the rest null', function () {
     fakeCatalogueWikidata();
@@ -757,6 +817,88 @@ it('leaves a quarantined item out of the snapshot with the spells and club stadi
         fn () => expect(fetchedRow('clubs', 'Q7156')['stadiums'])->toHaveCount(10),
     ],
 ]);
+
+it('skips a label whose TextNormalizer::norm() is longer than entity_aliases.alias_norm, a pack entity keeps its pack name', function (string $qid, Closure $check) {
+    // Synthetic: 143 characters, 161 after norm() ("ß" becomes "ss"), so the name alias would not fit alias_norm.
+    $label = mb_trim(str_repeat('Fußball ', 18));
+    expect(mb_strlen($label))->toBeLessThanOrEqual(150)
+        ->and(mb_strlen(TextNormalizer::norm($label)))->toBeGreaterThan(CatalogueSnapshot::NAME_NORM_MAX);
+    fakeCatalogueWikidata([$qid => function (array $club) use ($label) {
+        $club['labels'] = ['en' => ['language' => 'en', 'value' => $label]];
+
+        return $club;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    $check($output);
+    foreach (fetchedFiles($this->out) as $content) {
+        expect($content)->not->toContain('Fußball');
+    }
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'Nottingham Forest' => ['Q19490', function (string $output) {
+        expect($output)->toContain('Skipped club Q19490: English label longer than '.CatalogueSnapshot::NAME_NORM_MAX.' characters after TextNormalizer::norm()')
+            ->and(fetchedRows('clubs'))->not->toHaveKey('Q19490')
+            ->and(collect(fetchedRow('people', 'Q10599')['spells'])->pluck('club')->all())->not->toContain('Q19490');
+    }],
+    'FC Barcelona, a pack club' => ['Q7156', function (string $output) {
+        expect($output)->not->toContain('Skipped club Q7156')
+            ->and(fetchedRow('clubs', 'Q7156')['name'])->toBe('Barcelona');
+    }],
+]);
+
+it('skips a label with no letter or digit left after TextNormalizer::norm(), a pack entity keeps its pack name', function (string $qid, Closure $check) {
+    // Synthetic: a label of punctuation only, whose name alias would have an empty alias_norm.
+    expect(TextNormalizer::norm('?!'))->toBe('');
+    fakeCatalogueWikidata([$qid => function (array $club) {
+        $club['labels'] = ['en' => ['language' => 'en', 'value' => '?!']];
+
+        return $club;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    $check($output);
+    foreach (fetchedFiles($this->out) as $content) {
+        expect($content)->not->toContain('"?!"');
+    }
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'Nottingham Forest' => ['Q19490', function (string $output) {
+        expect($output)->toContain('Skipped club Q19490: English label with no letter or digit left after TextNormalizer::norm()')
+            ->and(fetchedRows('clubs'))->not->toHaveKey('Q19490')
+            ->and(collect(fetchedRow('people', 'Q10599')['spells'])->pluck('club')->all())->not->toContain('Q19490');
+    }],
+    'FC Barcelona, a pack club' => ['Q7156', function (string $output) {
+        expect($output)->not->toContain('Skipped club Q7156')
+            ->and(fetchedRow('clubs', 'Q7156')['name'])->toBe('Barcelona');
+    }],
+]);
+
+it('writes nothing and fails when the snapshot cannot be encoded as JSON', function () {
+    // Synthetic: Nottingham Forest's label as bytes that are not UTF-8, which no Wikidata answer can carry (every
+    // answer is decoded from JSON); json_encode() in SnapshotWriter::encode() throws a JsonException on them.
+    fakeCatalogueWikidata();
+    $this->app->instance(WikidataClient::class, new class extends WikidataClient
+    {
+        public function entities(array $qids): array
+        {
+            $entities = parent::entities($qids);
+            if (isset($entities['Q19490'])) {
+                $entities['Q19490']['labels']['en']['value'] = "Nottingham \xB1 Forest";
+            }
+
+            return $entities;
+        }
+    });
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out])
+        ->expectsOutputToContain('Nothing written: Malformed UTF-8 characters')
+        ->assertFailed();
+
+    expect(File::exists($this->out))->toBeFalse();
+});
 
 it('falls back to the best P17 that is kept when the nation the P131 chain reaches is left out', function (array $p17, string $nation) {
     // Synthetic: Wales (Q25) without its English label is left out of the nations. Cardiff City and its stadium reach
