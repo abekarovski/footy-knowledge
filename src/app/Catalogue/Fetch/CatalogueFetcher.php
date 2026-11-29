@@ -6,6 +6,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Content\Drafting\PeopleDrafter;
 use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
+use App\Enums\Confederation;
 use App\Enums\EntityKind;
 use App\Enums\Position;
 use App\Support\TextNormalizer;
@@ -16,10 +17,12 @@ use RuntimeException;
  * Builds the catalogue snapshot rows from Wikidata: footballers (P106 Q937857) with at least N sitelinks plus the
  * people of the content pack, the clubs of their spells, those clubs' home venues, and the nations all of them name.
  * The QID list comes from SPARQL (one query per sitelink range, so each finishes well inside the query service's
- * 60 s limit), everything else from wbgetentities through WikidataClient::entities(). Only the properties named
- * below are read: no transfer fees, no market values.
+ * 60 s limit), everything else from wbgetentities through WikidataClient::entities(). A nation no player's P54
+ * reaches a national team of gets its teams from one more SPARQL query per LOOKUP_BATCH nations (nationalTeamQuery());
+ * the national teams give the FIFA codes and, through their associations' P463, the confederations. Only the
+ * properties named below are read: no transfer fees, no market values.
  *
- * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>}
+ * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>, confederations: list<string>}
  * @phpstan-type Result array{snapshot: array<string, list<array<string, mixed>>>, report: Report}
  */
 final class CatalogueFetcher
@@ -65,6 +68,50 @@ final class CatalogueFetcher
 
     public const string FIFA_CODE = 'P3441';
 
+    /** member of (P463): a national association's membership of its confederation. */
+    public const string MEMBER_OF = 'P463';
+
+    /** owned by (P127): a national team's national association (England, Q47762, is owned by The FA, Q9500). */
+    public const string OWNED_BY = 'P127';
+
+    /**
+     * The confederation items a P463 (member of) statement can point at, checked on Wikidata on 2026-11-29 (English
+     * label and description). FIFA (Q253414) is not one: every association is a member of it too.
+     *
+     * @var array<string, Confederation>
+     */
+    public const array CONFEDERATIONS = [
+        'Q35572' => Confederation::Uefa, // Union of European Football Associations
+        'Q58733' => Confederation::Conmebol, // CONMEBOL
+        'Q160549' => Confederation::Concacaf, // CONCACAF
+        'Q168360' => Confederation::Caf, // Confederation of African Football
+        'Q83276' => Confederation::Afc, // Asian Football Confederation
+        'Q180344' => Confederation::Ofc, // Oceania Football Confederation
+    ];
+
+    /**
+     * P3441 (FIFA country code) values that are no FIFA code, never a nation's fifa_code (owner decision on issue
+     * #19); checked on Wikidata on 2026-11-29. The code is left out wherever it comes from, and the report lists it.
+     */
+    public const array NON_FIFA_CODES = [
+        // Great Britain women's Olympic association football team (Q918209), P1532 United Kingdom (Q145): FIFA has no
+        // British member. The team is a national Olympic football team (TeamClassifier::EXCLUDED_CLASSES), so the
+        // national-team lookup does not use it today; the entry keeps GBR out should its classes change.
+        'GBR' => 'Great Britain Olympic team (Q918209), no FIFA member',
+        // Northern Cyprus national football team (Q603750), P1532 Northern Cyprus (Q23681), owned by the Cyprus
+        // Turkish Football Federation (Q2565534), which has no P463 (member of) FIFA.
+        'NCY' => 'Northern Cyprus (Q603750, Cyprus Turkish Football Federation), no FIFA member',
+        // Monaco national football team (Q877555), P1532 Monaco (Q235), owned by the Monegasque Football Federation
+        // (Q15091568), which has no P463 (member of) at all: Monaco is no FIFA member.
+        'MCO' => 'Monaco (Q877555, Monegasque Football Federation), no FIFA member',
+    ];
+
+    /**
+     * Nations per national-team lookup query. The query for the 156 nations of the snapshot of 2026-11-29 took 10.2 s
+     * (1,423 rows), well inside the query service's 60 s limit.
+     */
+    public const int LOOKUP_BATCH = 100;
+
     public const int MAX_NAME = 150;
 
     public const int MAX_CITY = 100;
@@ -87,9 +134,16 @@ final class CatalogueFetcher
      * Agusneta" by the temporary account ~2026-61250-24 in revision 2572374037 (2026-11-20T01:42:45Z), right after
      * the same account renamed the Spanish label to "Club Atlético La Agusneta" (revision 2572373312). Still the
      * current revision and label on 2026-11-29 (action=query&prop=revisions and wbgetentities, checked live).
+     *
+     * Q116753805 (Ousmane Diomande, Ivorian defender): statements rewritten by the temporary account ~2026-57432-46 in
+     * revisions 2576066784 to 2576068813 (2026-11-29T13:21:28Z to 13:31:32Z): P54 spells replaced, P413 politician
+     * (Q82955), P569 2001-09-11, P1532 Ankara (Q3640), P31 donkey (Q3537778), P735 Adolf. The same account's earlier
+     * edits to this item were reverted on 2026-10-29 (revision 2562303040). Still the current revision on 2026-11-29
+     * (action=query&prop=revisions and wbgetentities, checked live).
      */
     public const array QUARANTINED = [
         'Q2333719' => 'English label vandalised in revision 2572374037 of 2026-11-20, not reverted on 2026-11-29',
+        'Q116753805' => 'statements vandalised in revisions 2576066784 to 2576068813 of 2026-11-29, not reverted on 2026-11-29',
     ];
 
     /** When two kinds reach the same item and the pack does not say which it is. */
@@ -100,6 +154,7 @@ final class CatalogueFetcher
         TeamClassifier::INSTANCE_OF, self::COUNTRY, self::CITIZENSHIP, self::MEMBER_OF_SPORTS_TEAM, self::HOME_VENUE,
         self::LOCATED_IN, self::HEADQUARTERS, PositionResolver::SUBCLASS_OF, self::POSITION, self::DATE_OF_BIRTH,
         self::INCEPTION, self::CAPACITY, self::COUNTRY_FOR_SPORT, self::OPENING, self::FIFA_CODE, TeamClassifier::SPORT,
+        self::MEMBER_OF, self::OWNED_BY,
     ];
 
     private const array READ_QUALIFIERS = [
@@ -121,6 +176,12 @@ final class CatalogueFetcher
     /** @var list<string> */
     private array $skipped = [];
 
+    /** @var array<string, list<array<string, mixed>>> the national teams of each nation QID, from P54 and the lookup */
+    private array $teamsOf = [];
+
+    /** @var array<string, true> the nations the national-team lookup asked for */
+    private array $lookedUp = [];
+
     public function __construct(private readonly WikidataClient $wikidata) {}
 
     /**
@@ -140,6 +201,22 @@ final class CatalogueFetcher
         }
 
         return $queries;
+    }
+
+    /**
+     * The national-team lookup query for a batch of nations: the teams of a national team class whose P1532 (country
+     * for sport) or P17 (country) is one of them.
+     *
+     * @param  list<string>  $nations
+     */
+    public static function nationalTeamQuery(array $nations): string
+    {
+        $values = implode(' ', array_map(fn (string $qid) => "wd:{$qid}", $nations));
+        $classes = implode(' ', array_map(fn (string $qid) => "wd:{$qid}", array_keys(TeamClassifier::NATIONAL_CLASSES)));
+
+        return "SELECT DISTINCT ?nation ?team WHERE { VALUES ?nation { {$values} } VALUES ?class { {$classes} } "
+            .'{ ?team wdt:'.self::COUNTRY_FOR_SPORT.' ?nation } UNION { ?team wdt:'.self::COUNTRY.' ?nation } '
+            .'?team wdt:'.TeamClassifier::INSTANCE_OF.' ?class . }';
     }
 
     /**
@@ -182,6 +259,8 @@ final class CatalogueFetcher
     {
         $this->items = [];
         $this->skipped = [];
+        $this->teamsOf = [];
+        $this->lookedUp = [];
         $pack = self::packEntities($packDir);
         $this->refuseRedirects($pack);
 
@@ -290,21 +369,17 @@ final class CatalogueFetcher
             ];
             $nationQids[] = $nation;
         }
-        /** @var array<string, list<string>> $teamCodes FIFA codes of each nation's national teams */
-        $teamCodes = [];
         foreach ($nationalTeams as $i => $team) {
-            $nation = $this->canonical($teamNations[$i]);
-            foreach (WikidataItems::best($team, self::FIFA_CODE) as $statement) {
-                $code = $statement['mainsnak']['datavalue']['value'] ?? null;
-                if ($nation !== null && is_string($code) && preg_match('/^[A-Z]{3}$/', $code) === 1) {
-                    $teamCodes[$nation][] = $code;
-                }
+            if (($nation = $this->canonical($teamNations[$i])) !== null) {
+                $this->teamsOf[$nation][] = $team;
             }
         }
+        // Nations no player's P54 reaches a national team of (Malta, Bahrain, Kuwait...) get theirs from the lookup.
+        $this->lookUpNationalTeams($nationQids);
         $this->load($nationQids);
         $footballNations = [];
         foreach ($this->sorted($nationQids) as $qid) {
-            if ($this->codes($this->items[$qid] ?? [], $teamCodes[$qid] ?? []) !== []) {
+            if ($this->codes($this->items[$qid] ?? [], $qid) !== []) {
                 $footballNations[$qid] = true;
             }
         }
@@ -361,7 +436,9 @@ final class CatalogueFetcher
         $tried = array_fill_keys($nationQids, true);
         $clubRows = $this->countryFallback($clubRows, $clubs, $nations, $tried, $taken, $pack);
         $stadiumRows = $this->countryFallback($stadiumRows, $stadiums, $nations, $tried, $taken, $pack);
-        [$nationRows, $codes] = $this->nationRows($nations, $teamCodes);
+        // The nations of clubs and stadiums and those countryFallback() added.
+        $this->lookUpNationalTeams(array_keys($nations));
+        [$nationRows, $codes, $confederations] = $this->nationRows($nations);
 
         $snapshot = $this->resolveKinds([
             'people' => $personRows,
@@ -378,6 +455,7 @@ final class CatalogueFetcher
                 'classes' => $this->histogram($classes),
                 'positions' => $this->unmappedPositions($people, $groups),
                 'codes' => $codes,
+                'confederations' => $confederations,
             ],
         ];
     }
@@ -428,6 +506,25 @@ final class CatalogueFetcher
         }
 
         return $kept;
+    }
+
+    /**
+     * The three-letter values of the best P3441 statements of an item.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private static function fifaCodes(array $item): array
+    {
+        $codes = [];
+        foreach (WikidataItems::best($item, self::FIFA_CODE) as $statement) {
+            $code = $statement['mainsnak']['datavalue']['value'] ?? null;
+            if (is_string($code) && preg_match('/^[A-Z]{3}$/', $code) === 1) {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
     }
 
     /**
@@ -790,25 +887,88 @@ final class CatalogueFetcher
     }
 
     /**
-     * The FIFA codes of a nation, sorted: its own P3441, else those of its national teams.
+     * The FIFA codes of a nation, sorted: its own P3441, else those of its national teams; a code on NON_FIFA_CODES
+     * never counts.
      *
      * @param  array<string, mixed>  $nation
-     * @param  list<string>  $teamCodes
+     * @param  list<string>  $excluded  the NON_FIFA_CODES left out, set for the report
      * @return list<string>
      */
-    private function codes(array $nation, array $teamCodes): array
+    private function codes(array $nation, string $qid, array &$excluded = []): array
     {
-        $own = [];
-        foreach (WikidataItems::best($nation, self::FIFA_CODE) as $statement) {
-            $code = $statement['mainsnak']['datavalue']['value'] ?? null;
-            if (is_string($code) && preg_match('/^[A-Z]{3}$/', $code) === 1) {
-                $own[] = $code;
-            }
+        $own = self::fifaCodes($nation);
+        $teamCodes = [];
+        foreach ($this->teamsOf[$qid] ?? [] as $team) {
+            $teamCodes = [...$teamCodes, ...self::fifaCodes($team)];
         }
         $codes = array_values(array_unique($own !== [] ? $own : $teamCodes));
+        $excluded = array_values(array_intersect($codes, array_keys(self::NON_FIFA_CODES)));
+        $codes = array_values(array_diff($codes, $excluded));
         sort($codes);
 
         return $codes;
+    }
+
+    /**
+     * Finds the national teams of the nations that have none yet (no player's P54 reaches one, and not looked up
+     * before): one SPARQL query per LOOKUP_BATCH nations for the teams of a national team class whose P1532 or P17
+     * is the nation, then each team fetched; a team counts for a nation only when TeamClassifier::classify() makes
+     * it a national team and TeamClassifier::nationOf() gives that nation (Zanzibar's team, whose P17 is Tanzania
+     * and P1532 Zanzibar, is not Tanzania's).
+     *
+     * @param  array<int, string|null>  $nations
+     */
+    private function lookUpNationalTeams(array $nations): void
+    {
+        $wanted = array_values(array_filter(
+            $this->sorted($nations),
+            fn (string $qid) => ! isset($this->teamsOf[$qid]) && ! isset($this->lookedUp[$qid]),
+        ));
+        foreach (array_chunk($wanted, self::LOOKUP_BATCH) as $batch) {
+            $asked = array_fill_keys($batch, true);
+            $this->lookedUp += $asked;
+            $teamQids = WikidataItems::qids($this->wikidata->sparql(self::nationalTeamQuery($batch)), 'team');
+            $this->load($teamQids);
+            $teams = [];
+            foreach ($teamQids as $qid) {
+                $team = $this->items[$qid] ?? null;
+                if ($team !== null && TeamClassifier::classify($qid, $team) === TeamClassifier::NATIONAL) {
+                    $teams[] = $team;
+                }
+            }
+            $this->load(array_map(TeamClassifier::nationOf(...), $teams));
+            foreach ($teams as $team) {
+                $nation = $this->canonical(TeamClassifier::nationOf($team));
+                if ($nation !== null && isset($asked[$nation])) {
+                    $this->teamsOf[$nation][] = $team;
+                }
+            }
+        }
+    }
+
+    /**
+     * The confederations of a nation's national teams: the CONFEDERATIONS that the best P463 (member of) statements
+     * without a P582 (end time) of each team or of its best P127 (owned by) owners point at (Football Australia's
+     * OFC membership ended in 2006).
+     *
+     * @return list<Confederation>
+     */
+    private function confederations(string $nation): array
+    {
+        $found = [];
+        foreach ($this->teamsOf[$nation] ?? [] as $team) {
+            foreach ([$team, ...array_map(fn (string $owner) => $this->items[$owner] ?? [], $this->bestItems($team, self::OWNED_BY))] as $member) {
+                foreach (WikidataItems::best($member, self::MEMBER_OF) as $statement) {
+                    $confederation = self::CONFEDERATIONS[WikidataItems::item($statement) ?? ''] ?? null;
+                    if ($confederation !== null && ($statement['qualifiers'][self::END_TIME] ?? []) === []) {
+                        $found[$confederation->value] = $confederation;
+                    }
+                }
+            }
+        }
+        ksort($found);
+
+        return array_values($found);
     }
 
     /**
@@ -945,23 +1105,47 @@ final class CatalogueFetcher
     }
 
     /**
-     * The nation rows with their FIFA codes: the nation's own P3441, else the one code its national teams share. A
-     * code two nations claim is dropped from both.
+     * The nation rows with their FIFA codes and confederations. fifa_code: the nation's own P3441, else the one code
+     * its national teams share; a code two nations claim is dropped from both. confederation: the one confederation
+     * of its national teams (confederations()), else null, reported.
      *
      * @param  array<string, array{entity: array<string, mixed>, name: string}>  $nations
-     * @param  array<string, list<string>>  $teamCodes
-     * @return array{0: array<string, array{qid: string, name: string, fifa_code: string|null}>, 1: list<string>}
+     * @return array{0: array<string, array{qid: string, name: string, fifa_code: string|null, confederation: string|null}>, 1: list<string>, 2: list<string>}
      */
-    private function nationRows(array $nations, array $teamCodes): array
+    private function nationRows(array $nations): array
     {
+        $owners = [];
+        foreach (array_keys($nations) as $qid) {
+            foreach ($this->teamsOf[$qid] ?? [] as $team) {
+                $owners = [...$owners, ...$this->bestItems($team, self::OWNED_BY)];
+            }
+        }
+        $this->load($owners);
+
         $rows = [];
         $report = [];
+        $unconfederated = [];
         foreach ($nations as $qid => $nation) {
-            $codes = $this->codes($nation['entity'], $teamCodes[$qid] ?? []);
+            $excluded = [];
+            $codes = $this->codes($nation['entity'], $qid, $excluded);
+            foreach ($excluded as $code) {
+                $report[] = "{$code} of {$qid} ({$nation['name']}): not a FIFA code (".self::NON_FIFA_CODES[$code].'), left out';
+            }
             if (count($codes) > 1) {
                 $report[] = "{$qid} ({$nation['name']}): several codes ".implode(', ', $codes).', none kept';
             }
-            $rows[$qid] = ['qid' => $qid, 'name' => $nation['name'], 'fifa_code' => count($codes) === 1 ? $codes[0] : null];
+            $confederations = $this->confederations($qid);
+            if (count($confederations) !== 1) {
+                $unconfederated[] = $confederations === []
+                    ? "{$qid} ({$nation['name']}): no national team with a current confederation membership"
+                    : "{$qid} ({$nation['name']}): several confederations ".implode(', ', array_map(fn (Confederation $c) => $c->value, $confederations)).', none kept';
+            }
+            $rows[$qid] = [
+                'qid' => $qid,
+                'name' => $nation['name'],
+                'fifa_code' => count($codes) === 1 ? $codes[0] : null,
+                'confederation' => count($confederations) === 1 ? $confederations[0]->value : null,
+            ];
         }
 
         $holders = [];
@@ -979,7 +1163,7 @@ final class CatalogueFetcher
             }
         }
 
-        return [$rows, $report];
+        return [$rows, $report, $unconfederated];
     }
 
     /**

@@ -67,7 +67,7 @@ class CatalogueSync
                 $nations = $snapshot->lines('nations');
                 $cleared = $this->releaseFifaCodes($nations);
                 $this->entities(EntityKind::Nation, 'nations', $nations, $packNames, $report,
-                    fn (array $line) => ['fifa_code' => $line['fifa_code']], $cleared);
+                    fn (array $line) => ['fifa_code' => $line['fifa_code'], 'confederation' => $line['confederation']], $cleared);
                 // A nation that lost its code and is not in the snapshot any more.
                 $report->add('nations', SyncReport::UPDATED, count(array_diff_key($cleared, array_flip($this->ids))));
 
@@ -280,7 +280,7 @@ class CatalogueSync
     private function stored(Model $child): array
     {
         return match (true) {
-            $child instanceof Nation => ['fifa_code' => $child->fifa_code],
+            $child instanceof Nation => ['fifa_code' => $child->fifa_code, 'confederation' => $child->confederation?->value],
             $child instanceof Stadium => [
                 'nation_id' => self::int($child->nation_id), 'city' => $child->city,
                 'capacity' => self::int($child->capacity), 'opened_year' => self::int($child->opened_year),

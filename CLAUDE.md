@@ -11,6 +11,8 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
+  Exempt: migrations that backfill or reshape existing rows; they use the query builder (e.g.
+  `src/database/migrations/2026_11_29_100000_add_years_to_spells_table.php` backfills `spells` with `DB::table()`).
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.

@@ -19,6 +19,7 @@ use App\Models\RoundSet;
 use Database\Seeders\ContentPackSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -653,6 +654,32 @@ it('content:sync --check-qids sends the contact email in the User-Agent of every
         expect($request->header('User-Agent'))->toBe(['FootyKnowledge/1.0 (content@example.org)']);
     }
 });
+
+it('content:sync --check-qids prints one line, writes nothing and fails when Wikidata fails after the retries', function (Closure $fake, string $message) {
+    ContentPackFixture::useScratchCache();
+    Http::fake($fake());
+    $dir = ContentPackFixture::make();
+    $before = contentRowCounts();
+
+    $exit = Artisan::call('content:sync', ['--check-qids' => true, '--path' => $dir]);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe("Wikidata check failed; nothing was written: {$message}\n")
+        ->and(contentRowCounts())->toBe($before);
+})->with([
+    'HTTP 500' => [
+        fn () => fn () => Http::response('Internal Server Error', 500),
+        'HTTP request returned status code 500: Internal Server Error',
+    ],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to www.wikidata.org port 443'),
+        'Wikidata request failed after 5 attempts: cURL error 7: Failed to connect to www.wikidata.org port 443',
+    ],
+    'wbgetentities error' => [
+        fn () => fn () => Http::response(['error' => ['code' => 'internal_api_error_DBConnectionError', 'info' => 'Cannot access the database']]),
+        'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
+    ],
+]);
 
 it('ContentPackSeeder syncs the configured pack and DatabaseSeeder runs it instead of the prototype seeder', function () {
     config(['content.path' => ContentPackFixture::make()]);

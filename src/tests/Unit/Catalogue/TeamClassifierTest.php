@@ -137,9 +137,10 @@ it('maps P413 positions to a group by walking P279 up to three levels', function
         'Q268258', // centre-back -> defender
         'Q124355618', // right-back -> full-back -> defender
         'Q8025128', // wing half -> midfielder
-        'Q114358150', // right winger -> winger -> forward
+        'Q114358150', // right winger -> winger (Q11681748, on OVERRIDES and WALK_OVERRIDES): midfielder before forward
+        'Q543457', // forward (ice hockey) -> attacker (on OVERRIDES, not on WALK_OVERRIDES): never a group
         'Q65658786', // left-back: no P279 at all
-        'Q21707087', // inverted winger -> winger (Q2827965) -> forward (Q543457) -> attacker: never a group
+        'Q2827965', // winger (ice hockey) -> forward (Q543457) -> attacker: never a group
         'Q172964', // goalkeeper (any sport): on OVERRIDES
         'Q3446915', // attacker: on OVERRIDES
         'Q3522468', // libero: on OVERRIDES
@@ -150,9 +151,10 @@ it('maps P413 positions to a group by walking P279 up to three levels', function
         'Q268258' => Position::Defender,
         'Q124355618' => Position::Defender,
         'Q8025128' => Position::Midfielder,
-        'Q114358150' => Position::Forward,
+        'Q114358150' => Position::Midfielder,
+        'Q543457' => null,
         'Q65658786' => null,
-        'Q21707087' => null,
+        'Q2827965' => null,
         'Q172964' => Position::Goalkeeper,
         'Q3446915' => Position::Forward,
         'Q3522468' => Position::Defender,
@@ -160,6 +162,49 @@ it('maps P413 positions to a group by walking P279 up to three levels', function
     // One fetch per level, never the fourth level; the values on OVERRIDES are not fetched.
     expect(count($fetched))->toBeLessThanOrEqual(PositionResolver::MAX_DEPTH)
         ->and(array_merge(...$fetched))->not->toContain('Q172964')->not->toContain('Q3522468');
+});
+
+it('maps winger and inverted winger to midfielder through OVERRIDES, never fetching them (owner decision, #19)', function (string $qid) {
+    $fetched = [];
+    $resolver = new PositionResolver(function (array $qids) use (&$fetched): array {
+        $fetched[] = $qids;
+
+        return array_intersect_key(recordedWikidataItems(), array_flip($qids));
+    });
+
+    expect($resolver->resolve([$qid]))->toBe([$qid => Position::Midfielder])
+        ->and(PositionResolver::OVERRIDES[$qid] ?? null)->toBe(Position::Midfielder)
+        ->and($fetched)->toBe([]);
+})->with([
+    'winger, "sports position", P279 attacker (Q3446915)' => ['Q1369558'],
+    'inverted winger, "association football position", P279 the ice hockey winger (Q2827965)' => ['Q21707087'],
+    'winger, "association football position", P279 forward (Q280658)' => ['Q11681748'],
+]);
+
+it('maps right and left winger to midfielder through the walk, which reaches winger (Q11681748) before forward (owner decision, #19)', function (string $qid) {
+    $resolver = new PositionResolver(fn (array $qids): array => array_intersect_key(recordedWikidataItems(), array_flip($qids)));
+
+    expect(recordedWikidataItem($qid)['claims']['P279'][0]['mainsnak']['datavalue']['value']['id'])->toBe('Q11681748')
+        ->and($resolver->resolve([$qid]))->toBe([$qid => Position::Midfielder]);
+})->with([
+    'right winger' => ['Q114358150'],
+    'left winger' => ['Q114358158'],
+]);
+
+it('counts only WALK_OVERRIDES as groups on the way up, each also on OVERRIDES', function () {
+    expect(PositionResolver::WALK_OVERRIDES)->toBe(['Q11681748']);
+    foreach (PositionResolver::WALK_OVERRIDES as $qid) {
+        expect(PositionResolver::OVERRIDES)->toHaveKey($qid);
+    }
+    // The ice hockey winger reaches winger (Q1369558, midfielder on OVERRIDES) and the ice hockey forward (Q543457),
+    // then attacker (Q3446915, forward on OVERRIDES): neither is on WALK_OVERRIDES, so it stays unmapped.
+    $resolver = new PositionResolver(fn (array $qids): array => array_intersect_key(recordedWikidataItems(), array_flip($qids)));
+    expect($resolver->resolve(['Q2827965']))->toBe(['Q2827965' => null]);
+});
+
+it('keeps the ice hockey winger and forward off OVERRIDES', function () {
+    expect(PositionResolver::OVERRIDES)->not->toHaveKey('Q2827965')
+        ->not->toHaveKey('Q543457');
 });
 
 it('leaves a position null when two groups are reached at the same depth', function () {

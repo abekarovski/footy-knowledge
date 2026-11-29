@@ -120,6 +120,84 @@ it('writes nothing when the entity is already in sync', function () {
     expect($writes)->toBe([]);
 });
 
+/**
+ * Collects the SQL of every insert, update and delete run from now on.
+ *
+ * @return ArrayObject<int, string>
+ */
+function recordWrites(): ArrayObject
+{
+    $writes = new ArrayObject;
+    DB::listen(function ($query) use ($writes) {
+        if (preg_match('/^\s*(insert|update|delete)/i', $query->sql) === 1) {
+            $writes[] = $query->sql;
+        }
+    });
+
+    return $writes;
+}
+
+it('refuses a name or alias whose norm() is longer than entity_aliases.alias_norm before any write', function (Closure $write, string $error) {
+    $writer = app(EntityWriter::class);
+    $entity = $writer->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', [['alias' => 'AFC Ajax', 'type' => AliasType::Spelling]]);
+    $writes = recordWrites();
+    // 76 characters, 152 after norm() (ß becomes ss).
+    $long = str_repeat('ß', 76);
+
+    expect(fn () => $write($writer, $long))->toThrow(InvalidArgumentException::class, str_replace('{long}', $long, $error));
+
+    expect($writes->getArrayCopy())->toBe([])
+        ->and(Entity::query()->count())->toBe(1)
+        ->and(EntityAlias::query()->count())->toBe(2)
+        ->and(syncedAliases($entity))->toBe([['AFC Ajax', 'spelling'], ['Ajax', 'name']]);
+})->with([
+    'create(), name' => [
+        fn (EntityWriter $writer, string $long) => $writer->create(EntityKind::Club, $long),
+        'the name "{long}" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'create(), alias' => [
+        fn (EntityWriter $writer, string $long) => $writer->create(EntityKind::Club, 'PSV', aliases: [['alias' => $long, 'type' => AliasType::Nickname]]),
+        'the alias "{long}" of "PSV" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'findOrCreate(), new entity' => [
+        fn (EntityWriter $writer, string $long) => $writer->findOrCreate(EntityKind::Club, $long),
+        'the name "{long}" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'findOrCreate(), alias of an existing entity' => [
+        fn (EntityWriter $writer, string $long) => $writer->findOrCreate(EntityKind::Club, 'Ajax', aliases: ['Godenzonen', $long]),
+        'the alias "{long}" of "Ajax" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'syncByQid(), new name' => [
+        fn (EntityWriter $writer, string $long) => $writer->syncByQid(EntityKind::Club, 'Q81888', $long, []),
+        'Q81888: the name "{long}" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'syncByQid(), alias of an existing entity' => [
+        fn (EntityWriter $writer, string $long) => $writer->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', [['alias' => $long, 'type' => AliasType::Nickname]]),
+        'Q81888: the alias "{long}" of "Ajax" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+    'syncByQid(), alias of a new entity' => [
+        fn (EntityWriter $writer, string $long) => $writer->syncByQid(EntityKind::Club, 'Q1', 'PSV', ['Boeren', $long]),
+        'Q1: the alias "{long}" of "PSV" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm).',
+    ],
+]);
+
+it('takes a name and alias whose norm() is exactly as long as entity_aliases.alias_norm', function () {
+    $writer = app(EntityWriter::class);
+    // 75 characters, 150 after norm().
+    $name = str_repeat('ß', 75);
+    $alias = str_repeat('æ', 75);
+
+    $created = $writer->create(EntityKind::Club, $name, aliases: [$alias]);
+    $found = $writer->findOrCreate(EntityKind::Stadium, 'Fixture Park');
+    $writer->findOrCreate(EntityKind::Stadium, 'Fixture Park', aliases: [$alias]);
+    $synced = $writer->syncByQid(EntityKind::Person, 'Q1835', $name, [['alias' => $alias, 'type' => AliasType::Nickname]]);
+    $writer->syncByQid(EntityKind::Person, 'Q1835', $name, [['alias' => $alias, 'type' => AliasType::Short]]);
+
+    expect($created->aliases()->orderBy('alias_norm')->pluck('alias_norm')->all())->toBe([str_repeat('ae', 75), str_repeat('ss', 75)])
+        ->and(syncedAliases($found))->toEqualCanonicalizing([['Fixture Park', 'name'], [$alias, 'nickname']])
+        ->and(syncedAliases($synced))->toEqualCanonicalizing([[$name, 'name'], [$alias, 'short']]);
+});
+
 // syncCatalogue(), replaceSpells(), replaceClubStadiums(): the writes of catalogue:sync.
 
 it('syncCatalogue creates a missing entity with its QID, child columns and only the name alias', function () {

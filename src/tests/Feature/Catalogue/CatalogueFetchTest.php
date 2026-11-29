@@ -4,6 +4,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Content\Wikidata\WikidataClient;
+use App\Enums\Confederation;
 use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -13,8 +14,9 @@ use Illuminate\Support\Str;
 
 /*
  * catalogue:fetch against the recorded Wikidata answers in tests/Fixtures/catalogue/wikidata (what they hold and when
- * they were recorded: its README.md). The fake answers every wbgetentities id from entities.json and every people
- * query with the rows of sparql-people.json inside its sitelink range; an id it has no recording for is answered as
+ * they were recorded: its README.md). The fake answers every wbgetentities id from entities.json, every people
+ * query with the rows of sparql-people.json inside its sitelink range and every national-team lookup query with the
+ * rows of sparql-national-teams.json for the nations it asks for; an id it has no recording for is answered as
  * missing and listed in $this->unrecorded, which every run expects to stay empty.
  */
 
@@ -23,7 +25,7 @@ const FETCH_FIXTURES = __DIR__.'/../../Fixtures/catalogue/wikidata';
 const SNAPSHOT_FILES = ['nations', 'stadiums', 'clubs', 'people'];
 
 const SNAPSHOT_KEYS = [
-    'nations' => ['qid', 'name', 'fifa_code'],
+    'nations' => ['qid', 'name', 'fifa_code', 'confederation'],
     'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
     'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
     'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
@@ -70,9 +72,10 @@ function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null): 
         $entities[$qid] = $change($entities[$qid] ?? [], $recordedEntities);
     }
     $recorded = json_decode(File::get(FETCH_FIXTURES.'/sparql-people.json'), true, flags: JSON_THROW_ON_ERROR);
+    $nationalTeams = json_decode(File::get(FETCH_FIXTURES.'/sparql-national-teams.json'), true, flags: JSON_THROW_ON_ERROR);
     $unrecorded = test()->unrecorded;
 
-    Http::fake(function (Request $request) use ($entities, $recorded, $sparqlRows, $unrecorded) {
+    Http::fake(function (Request $request) use ($entities, $recorded, $nationalTeams, $sparqlRows, $unrecorded) {
         $url = $request->url();
         if (str_starts_with($url, 'https://www.wikidata.org/w/api.php?') && $request['action'] === 'wbgetentities') {
             $answer = [];
@@ -86,6 +89,15 @@ function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null): 
             }
 
             return Http::response(['entities' => $answer, 'success' => 1]);
+        }
+        if (str_starts_with($url, 'https://query.wikidata.org/sparql?') && str_contains((string) $request['query'], 'VALUES ?nation')) {
+            preg_match('/VALUES \?nation \{([^}]*)\}/', (string) $request['query'], $values);
+            $asked = array_fill_keys(array_map(fn (string $v) => 'http://www.wikidata.org/entity/'.mb_substr($v, 3), preg_split('/\s+/', mb_trim($values[1]))), true);
+
+            return Http::response(['head' => ['vars' => ['nation', 'team']], 'results' => ['bindings' => array_values(array_filter(
+                $nationalTeams['results']['bindings'],
+                fn (array $row) => isset($asked[$row['nation']['value']]),
+            ))]]);
         }
         if (str_starts_with($url, 'https://query.wikidata.org/sparql?')) {
             $query = (string) $request['query'];
@@ -213,9 +225,14 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
     runCatalogueFetch($options);
 
     $sparql = [];
+    $lookups = [];
     foreach (catalogueFetchRequests() as $request) {
         if (str_starts_with($request->url(), 'https://query.wikidata.org/sparql?')) {
-            $sparql[] = (string) $request['query'];
+            if (str_contains((string) $request['query'], 'wdt:P106')) {
+                $sparql[] = (string) $request['query'];
+            } else {
+                $lookups[] = (string) $request['query'];
+            }
 
             continue;
         }
@@ -227,6 +244,17 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
     foreach ($ranges as $i => $range) {
         expect($sparql[$i])->toContain('wdt:P106 wd:Q937857')->toContain($range);
     }
+    // The national-team lookup: at most one query per LOOKUP_BATCH nations, each nation asked once.
+    expect($lookups)->not->toBeEmpty();
+    $asked = [];
+    foreach ($lookups as $query) {
+        preg_match('/VALUES \?nation \{ ([^}]*) \}/', $query, $values);
+        $nations = array_map(fn (string $v) => mb_substr($v, 3), explode(' ', $values[1]));
+        expect($query)->toBe(CatalogueFetcher::nationalTeamQuery($nations))
+            ->and(count($nations))->toBeLessThanOrEqual(CatalogueFetcher::LOOKUP_BATCH);
+        $asked = [...$asked, ...$nations];
+    }
+    expect($asked)->toBe(array_values(array_unique($asked)));
     expect(array_key_exists('Q10599', fetchedRows('people')))->toBe($withDyche);
 })->with([
     'default threshold 30' => [[], ['FILTER(?sitelinks >= 30 && ?sitelinks < 40)', 'FILTER(?sitelinks >= 40 && ?sitelinks < 60)', 'FILTER(?sitelinks >= 60)'], true],
@@ -333,8 +361,8 @@ it('gives the FIFA code of a national team to the target of its redirected natio
 it('maps positions to the four groups and leaves the rest null', function () {
     fakeCatalogueWikidata();
 
-    expect(runCatalogueFetch())->toMatch('/Q21707087\s*\|\s*inverted winger\s*\|\s*1/')
-        ->toMatch('/Q65658786\s*\|\s*left-back\s*\|\s*1/');
+    expect(runCatalogueFetch())->toMatch('/Q65658786\s*\|\s*left-back\s*\|\s*1/')
+        ->not->toContain('inverted winger');
 
     $positions = collect(fetchedRows('people'))->map(fn (array $p) => $p['position'])->all();
     expect($positions)->toBe([
@@ -345,7 +373,7 @@ it('maps positions to the four groups and leaves the rest null', function () {
         'Q68060' => 'goalkeeper',
         'Q184586' => 'midfielder', // wing half
         'Q265646' => null, // left-back (a handball position) has no P279
-        'Q3945419' => null, // inverted winger never reaches a group
+        'Q3945419' => 'midfielder', // inverted winger, on PositionResolver::OVERRIDES
         'Q4721366' => 'midfielder',
     ]);
 });
@@ -600,7 +628,7 @@ it('fills club and stadium fields, with every home venue statement of FC Barcelo
     expect(fetchedRows('stadiums'))->not->toHaveKey('Q12305088');
 });
 
-it('takes FIFA codes from the national teams, which add no nation themselves', function () {
+it('takes FIFA codes from the national teams, which add no nation themselves, and from the lookup', function () {
     fakeCatalogueWikidata();
 
     runCatalogueFetch();
@@ -608,7 +636,7 @@ it('takes FIFA codes from the national teams, which add no nation themselves', f
     $codes = collect(fetchedRows('nations'))->map(fn (array $n) => $n['fifa_code'])->all();
     expect($codes)->toMatchArray([
         'Q21' => 'ENG', 'Q25' => 'WAL', 'Q29' => 'ESP', 'Q38' => 'ITA', 'Q45' => 'POR', 'Q851' => 'KSA',
-        'Q145' => null, 'Q20' => null,
+        'Q145' => null, 'Q20' => 'NOR',
     ]);
     // Alexia Putellas played for Catalonia's women's team (Q20977930), but no person, club or stadium is Catalan.
     expect(fetchedRows('nations'))->not->toHaveKey('Q5705');
@@ -630,6 +658,129 @@ it('drops a FIFA code two nations claim from both', function () {
     expect(fetchedRow('nations', 'Q29')['fifa_code'])->toBeNull()
         ->and(fetchedRow('nations', 'Q145')['fifa_code'])->toBeNull()
         ->and(fetchedRow('nations', 'Q21')['fifa_code'])->toBe('ENG');
+});
+
+/** @return array<string, mixed> a best P463 (member of) statement, ended in $ended when given */
+function memberOf(string $qid, ?string $ended = null): array
+{
+    $statement = itemStatement('P463', $qid);
+    if ($ended !== null) {
+        $statement['qualifiers']['P582'] = [['snaktype' => 'value', 'property' => 'P582', 'datavalue' => ['value' => ['time' => "+{$ended}-00-00T00:00:00Z", 'precision' => 9], 'type' => 'time']]];
+    }
+
+    return $statement;
+}
+
+it('gives a nation the confederation its national teams\' association is a member of', function () {
+    fakeCatalogueWikidata();
+
+    $output = runCatalogueFetch();
+
+    $nations = collect(fetchedRows('nations'))->map(fn (array $n) => [$n['fifa_code'], $n['confederation']])->all();
+    // England (Q21): Q47762 -> P127 The Football Association (Q9500) -> P463 UEFA (Q35572). Norway (Q20), a pack
+    // nation no player's P54 reaches, through the national-team lookup.
+    expect($nations)->toMatchArray([
+        'Q21' => ['ENG', 'UEFA'], 'Q25' => ['WAL', 'UEFA'], 'Q29' => ['ESP', 'UEFA'], 'Q38' => ['ITA', 'UEFA'],
+        'Q45' => ['POR', 'UEFA'], 'Q851' => ['KSA', 'AFC'], 'Q20' => ['NOR', 'UEFA'], 'Q145' => [null, null],
+    ])
+        ->and($output)->toContain('No confederation: Q145 (United Kingdom): no national team with a current confederation membership')
+        ->and($output)->not->toContain('No confederation: Q21 ');
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+});
+
+it('takes the confederation from P463 on the team itself too', function () {
+    // Synthetic: Saudi Arabia's teams without their P127, the senior team given P463 AFC itself (5 UEFA men's teams
+    // carry P463 directly on 2026-11-29).
+    $withoutOwner = function (array $team) {
+        unset($team['claims']['P127']);
+
+        return $team;
+    };
+    fakeCatalogueWikidata([
+        'Q189723' => function (array $team) use ($withoutOwner) {
+            $team = $withoutOwner($team);
+            $team['claims']['P463'] = [memberOf('Q83276')];
+
+            return $team;
+        },
+        'Q3873541' => $withoutOwner,
+    ]);
+
+    runCatalogueFetch();
+
+    expect(fetchedRow('nations', 'Q851')['confederation'])->toBe('AFC');
+});
+
+it('ignores a confederation membership that ended, and keeps none when two are current', function (Closure $member, ?string $expected, ?string $line) {
+    // Synthetic: The Football Association (Q9500) given a second P463 (Football Australia's OFC membership ended in 2006).
+    fakeCatalogueWikidata(['Q9500' => function (array $fa) use ($member) {
+        $fa['claims']['P463'][] = $member();
+
+        return $fa;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('nations', 'Q21')['confederation'])->toBe($expected)
+        ->and(fetchedRow('nations', 'Q21')['fifa_code'])->toBe('ENG');
+    if ($line === null) {
+        expect($output)->not->toContain('No confederation: Q21 ');
+    } else {
+        expect($output)->toContain($line);
+    }
+})->with([
+    'OFC, ended in 2006' => [fn () => memberOf('Q180344', '2006'), 'UEFA', null],
+    'AFC, current' => [fn () => memberOf('Q83276'), null, 'No confederation: Q21 (England): several confederations AFC, UEFA, none kept'],
+    'AFC, deprecated' => [fn () => [...memberOf('Q83276'), 'rank' => 'deprecated'], 'UEFA', null],
+]);
+
+it('finds the national team of a nation no player\'s P54 reaches through the lookup, never a team of another nation', function (string $nation, ?string $code, ?string $confederation, ?string $line) {
+    // Synthetic: Sean Dyche given P1532 $nation. Tanzania's lookup also answers the Zanzibar national team (Q690468:
+    // P17 Tanzania, P1532 Zanzibar, ZAN), which is not Tanzania's. Northern Cyprus's code NCY is on NON_FIFA_CODES.
+    fakeCatalogueWikidata(['Q10599' => function (array $person) use ($nation) {
+        $person['claims']['P1532'] = [itemStatement('P1532', $nation)];
+
+        return $person;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('people', 'Q10599')['nation'])->toBe($nation)
+        ->and(fetchedRow('nations', $nation))->toMatchArray(['fifa_code' => $code, 'confederation' => $confederation]);
+    if ($line !== null) {
+        expect($output)->toContain($line);
+    }
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'Malta' => ['Q233', 'MLT', 'UEFA', null],
+    'Tanzania, not Zanzibar' => ['Q924', 'TAN', 'CAF', null],
+    'Northern Cyprus' => ['Q23681', null, null, 'FIFA code dropped: NCY of Q23681 (Northern Cyprus): not a FIFA code ('.CatalogueFetcher::NON_FIFA_CODES['NCY'].'), left out'],
+    'Monaco' => ['Q235', null, null, 'FIFA code dropped: MCO of Q235 (Monaco): not a FIFA code ('.CatalogueFetcher::NON_FIFA_CODES['MCO'].'), left out'],
+]);
+
+it('never gives a nation a code on NON_FIFA_CODES', function () {
+    // Synthetic: the United Kingdom national association football team (Q918214, P1532 United Kingdom, no P3441 on
+    // 2026-11-29), which the lookup answers for the United Kingdom, given GBR.
+    fakeCatalogueWikidata(['Q918214' => function (array $team) {
+        $team['claims']['P3441'] = [['mainsnak' => ['snaktype' => 'value', 'property' => 'P3441', 'datavalue' => ['value' => 'GBR', 'type' => 'string']], 'rank' => 'normal']];
+
+        return $team;
+    }]);
+
+    expect(runCatalogueFetch())->toContain('FIFA code dropped: GBR of Q145 (United Kingdom): not a FIFA code ('.CatalogueFetcher::NON_FIFA_CODES['GBR'].'), left out');
+
+    expect(fetchedRow('nations', 'Q145')['fifa_code'])->toBeNull();
+    foreach (CatalogueFetcher::NON_FIFA_CODES as $code => $reason) {
+        expect($code)->toMatch('/^[A-Z]{3}$/')->and($reason)->not->toBe('');
+    }
+});
+
+it('maps the six confederation items and never FIFA', function () {
+    expect(array_map(fn (Confederation $c) => $c->value, CatalogueFetcher::CONFEDERATIONS))->toBe([
+        'Q35572' => 'UEFA', 'Q58733' => 'CONMEBOL', 'Q160549' => 'CONCACAF', 'Q168360' => 'CAF', 'Q83276' => 'AFC', 'Q180344' => 'OFC',
+    ])
+        ->and(CatalogueFetcher::CONFEDERATIONS)->not->toHaveKey('Q253414')
+        ->and(count(CatalogueFetcher::CONFEDERATIONS))->toBe(count(Confederation::cases()));
 });
 
 it('gives clubs and stadiums the first nation their P131 chain reaches, else their P17', function () {
@@ -963,6 +1114,53 @@ it('restores the previous snapshot when a rename fails part way', function () {
     expect(fetchedFiles($this->out))->toBe(['clubs.jsonl' => "old\n", 'nations.jsonl' => "old\n", 'stadiums.jsonl' => "old\n"])
         ->and(File::isDirectory("{$this->out}/people.jsonl"))->toBeTrue()
         ->and(File::directories($this->out))->toBe(["{$this->out}/people.jsonl"]);
+});
+
+it('records no backup it could not make, so the restore puts back only the files it moved aside', function () {
+    // The backup name of stadiums.jsonl is taken by a non-empty directory: renaming the old file onto it fails after
+    // nations.jsonl was moved aside.
+    File::ensureDirectoryExists($this->out);
+    foreach (SNAPSHOT_FILES as $kind) {
+        File::put("{$this->out}/{$kind}.jsonl", "old {$kind}\n");
+    }
+    File::ensureDirectoryExists("{$this->out}/stadiums.jsonl.tmp-test.old/blocked");
+    $rows = ['nations' => [['qid' => 'Q21', 'name' => 'England', 'fifa_code' => 'ENG', 'confederation' => 'UEFA']]];
+
+    $error = null;
+    try {
+        (new SnapshotWriter('.tmp-test'))->write($this->out, $rows);
+    } catch (RuntimeException $e) {
+        $error = $e->getMessage();
+    }
+
+    expect($error)->toStartWith("Could not rename {$this->out}/stadiums.jsonl to {$this->out}/stadiums.jsonl.tmp-test.old: ")
+        ->toEndWith('; the previous snapshot is back in place')
+        ->not->toContain('could not be put back');
+    expect(fetchedFiles($this->out))->toBe([
+        'clubs.jsonl' => "old clubs\n", 'nations.jsonl' => "old nations\n", 'people.jsonl' => "old people\n", 'stadiums.jsonl' => "old stadiums\n",
+    ])
+        ->and(File::directories($this->out))->toBe(["{$this->out}/stadiums.jsonl.tmp-test.old"])
+        ->and(File::isDirectory("{$this->out}/stadiums.jsonl.tmp-test.old/blocked"))->toBeTrue();
+});
+
+it('writes under a random temporary suffix by default', function () {
+    $rows = ['nations' => [['qid' => 'Q21', 'name' => 'England', 'fifa_code' => 'ENG', 'confederation' => 'UEFA']]];
+
+    (new SnapshotWriter)->write($this->out, $rows);
+
+    expect(array_keys(fetchedFiles($this->out)))->toBe(['clubs.jsonl', 'nations.jsonl', 'people.jsonl', 'stadiums.jsonl'])
+        ->and(File::get("{$this->out}/nations.jsonl"))->toBe('{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA"}'."\n");
+});
+
+it('prints one line, writes nothing and fails when Wikidata answers HTTP 500', function () {
+    // A 500 is not retried; the RequestException message spans several lines (status line, then the body).
+    Http::fake(['*.wikidata.org/*' => Http::response("Internal Server Error\n\nTry again later", 500)]);
+
+    $exit = Artisan::call('catalogue:fetch', ['--path' => $this->out]);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe("Nothing written: HTTP request returned status code 500: Internal Server Error Try again later\n")
+        ->and(File::exists($this->out))->toBeFalse();
 });
 
 it('leaves the old snapshot in place when the fetch fails', function () {

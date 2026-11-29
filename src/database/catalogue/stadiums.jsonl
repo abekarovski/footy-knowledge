@@ -2713,7 +2713,7 @@
 {"qid":"Q28605252","name":"Blackwell Meadows","nation":"Q21","city":"Darlington","capacity":3000,"opened_year":null}
 {"qid":"Q28682232","name":"Prifoods Stadium","nation":"Q17","city":"Ichikawamachi","capacity":5200,"opened_year":null}
 {"qid":"Q29043488","name":"Johan Cruijff Stadium","nation":"Q29","city":"Sant Joan Despí","capacity":6000,"opened_year":2019}
-{"qid":"Q29098113","name":"Casino Arizona Field","nation":"Q30","city":null,"capacity":null,"opened_year":null}
+{"qid":"Q29098113","name":"Casino Arizona Field","nation":"Q30","city":"Arizona","capacity":null,"opened_year":null}
 {"qid":"Q29347805","name":"Hill Dickinson Stadium","nation":"Q408","city":"City of Liverpool","capacity":52769,"opened_year":2025}
 {"qid":"Q29352088","name":"Estadio Olímpico Francisco I. Madero","nation":"Q96","city":"Saltillo","capacity":null,"opened_year":null}
 {"qid":"Q29433664","name":"David Farrington Park","nation":"Q664","city":null,"capacity":null,"opened_year":null}

@@ -25,7 +25,8 @@ use RuntimeException;
  * together, so no entity exists without its child row and its canonical name in entity_aliases.
  *
  * Aliases are strings (type nickname) or ['alias' => string, 'type' => AliasType]. An alias whose norm() is
- * already one of the entity's aliases is skipped.
+ * already one of the entity's aliases is skipped. A name or alias longer than CatalogueSnapshot::NAME_NORM_MAX after
+ * TextNormalizer::norm() (the length of entity_aliases.alias_norm) is refused before any write.
  *
  * Entities are never deleted here. Spells and club_stadiums rows are child data of the Wikidata catalogue:
  * replaceSpells() and replaceClubStadiums() may delete and recreate them.
@@ -88,9 +89,13 @@ class EntityWriter
     /**
      * @param  array<string, mixed>  $attributes  child-table columns
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
+     *
+     * @throws InvalidArgumentException when the name or an alias is too long after TextNormalizer::norm()
      */
     public function create(EntityKind $kind, string $name, array $attributes = [], array $aliases = []): Entity
     {
+        self::assertNormFits($name, $aliases);
+
         return $this->insert($kind, $name, $attributes, $aliases);
     }
 
@@ -100,9 +105,13 @@ class EntityWriter
      *
      * @param  array<string, mixed>  $attributes
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
+     *
+     * @throws InvalidArgumentException when the name or an alias is too long after TextNormalizer::norm()
      */
     public function findOrCreate(EntityKind $kind, string $name, array $attributes = [], array $aliases = []): Entity
     {
+        self::assertNormFits($name, $aliases);
+
         return DB::transaction(function () use ($kind, $name, $attributes, $aliases) {
             $entity = Entity::query()->where('kind', $kind)->where('name', $name)->lockForUpdate()->first();
             if ($entity === null) {
@@ -129,10 +138,13 @@ class EntityWriter
      *
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases  without the name alias
      *
+     * @throws InvalidArgumentException when the name or an alias is too long after TextNormalizer::norm()
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
     public function syncByQid(EntityKind $kind, string $qid, string $name, array $aliases): Entity
     {
+        self::assertNormFits($name, $aliases, $qid);
+
         return DB::transaction(function () use ($kind, $qid, $name, $aliases) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity !== null && $entity->kind !== $kind) {
@@ -173,13 +185,10 @@ class EntityWriter
     {
         // The name alias needs an alias_norm of 1 to NAME_NORM_MAX characters; CatalogueSnapshot refuses such a
         // name first. Checked before any write: strict MySQL would only reject the alias write ("Data too long").
-        $norm = TextNormalizer::norm($name);
-        if ($norm === '') {
+        if (TextNormalizer::norm($name) === '') {
             throw new InvalidArgumentException("$qid: the name \"$name\" has no letter or digit left after TextNormalizer::norm().");
         }
-        if (mb_strlen($norm) > CatalogueSnapshot::NAME_NORM_MAX) {
-            throw new InvalidArgumentException("$qid: the name \"$name\" is ".mb_strlen($norm).' characters long after TextNormalizer::norm(), more than '.CatalogueSnapshot::NAME_NORM_MAX.' (entity_aliases.alias_norm).');
-        }
+        self::assertNormFits($name, [], $qid);
 
         return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
@@ -306,6 +315,31 @@ class EntityWriter
     public function clearFifaCode(int $nationId): void
     {
         Nation::query()->whereKey($nationId)->update(['fifa_code' => null]);
+    }
+
+    /**
+     * Refuses a name or alias whose TextNormalizer::norm() is longer than CatalogueSnapshot::NAME_NORM_MAX, the
+     * length of entity_aliases.alias_norm: norm() can lengthen a text (ß to ss, æ to ae, љ to lj), and strict MySQL
+     * would only reject the alias write ("Data too long"). Called before any write.
+     *
+     * @param  list<string|array{alias: string, type: AliasType}>  $aliases
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function assertNormFits(string $name, array $aliases, ?string $qid = null): void
+    {
+        $prefix = $qid === null ? '' : "$qid: ";
+        $texts = ["the name \"$name\"" => $name];
+        foreach ($aliases as $alias) {
+            $text = is_string($alias) ? $alias : $alias['alias'];
+            $texts["the alias \"$text\" of \"$name\""] = $text;
+        }
+        foreach ($texts as $what => $text) {
+            $length = mb_strlen(TextNormalizer::norm($text));
+            if ($length > CatalogueSnapshot::NAME_NORM_MAX) {
+                throw new InvalidArgumentException("$prefix$what is $length characters long after TextNormalizer::norm(), more than ".CatalogueSnapshot::NAME_NORM_MAX.' (entity_aliases.alias_norm).');
+            }
+        }
     }
 
     /**

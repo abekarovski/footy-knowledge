@@ -181,6 +181,39 @@ it('fails on an unknown alias type', function (string $type) {
     expect($errors)->toBe(["entities.json: \"Q700001\" alias \"The Fixtures\" has unknown type \"$type\""]);
 })->with(['legend', 'name']);
 
+it('fails on a name or alias longer than entity_aliases.alias_norm after norm()', function (string $field) {
+    // 76 characters, 152 after norm() (ß becomes ss): within the raw limit of 150, over it once normalised.
+    $long = str_repeat('ß', 76);
+    $errors = packErrors(['entities' => function (array $entities) use ($field, $long) {
+        if ($field === 'name') {
+            $entities[20]['name'] = $long;
+        } else {
+            $entities[20]['aliases'][1]['alias'] = $long;
+        }
+
+        return $entities;
+    }]);
+
+    expect($errors)->toBe([
+        "entities.json: \"Q700001\" $field \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150 (entity_aliases.alias_norm)",
+    ]);
+})->with(['name', 'alias']);
+
+it('accepts a name or alias exactly as long as entity_aliases.alias_norm after norm()', function (string $field) {
+    // 75 characters, 150 after norm().
+    $errors = packErrors(['entities' => function (array $entities) use ($field) {
+        if ($field === 'name') {
+            $entities[20]['name'] = str_repeat('ß', 75);
+        } else {
+            $entities[20]['aliases'][1]['alias'] = str_repeat('ß', 75);
+        }
+
+        return $entities;
+    }]);
+
+    expect($errors)->toBe([]);
+})->with(['name', 'alias']);
+
 it('fails on an entity of kind competition, which the pack cannot sync yet', function () {
     // competitions.type is NOT NULL and the pack format has no value for it.
     $errors = packErrors(['entities' => fn (array $entities) => [...$entities, ['qid' => 'Q600001', 'kind' => 'competition', 'name' => 'Fixture Cup', 'aliases' => []]]]);

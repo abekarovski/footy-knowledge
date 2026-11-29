@@ -4,6 +4,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Fetch\TeamClassifier;
+use App\Enums\Confederation;
 
 // The committed catalogue snapshot (database/catalogue): what db:seed loads with catalogue:sync on every deploy.
 // Checked here without loading it into the database.
@@ -73,5 +74,67 @@ it('holds no quarantined item and no reference to one', function () {
             expect(array_intersect_key(CatalogueFetcher::QUARANTINED, array_flip(array_filter($references))))
                 ->toBe([], "{$file} {$row['qid']}");
         }
+    }
+});
+
+/**
+ * The QIDs in the first column of the table under a "### $heading" section of database/catalogue/README.md.
+ *
+ * @return list<string>
+ */
+function liveCatalogueReadmeQids(string $heading): array
+{
+    $readme = (string) file_get_contents(database_path('catalogue/README.md'));
+    $start = mb_strpos($readme, "### {$heading}\n");
+    expect($start)->not->toBeFalse("README section \"{$heading}\"");
+    $section = mb_substr($readme, (int) $start + mb_strlen("### {$heading}\n"));
+    $end = mb_strpos($section, "\n#");
+    $section = $end === false ? $section : mb_substr($section, 0, $end);
+    preg_match_all('/^\| (Q[1-9]\d*) \|/m', $section, $m);
+
+    return $m[1];
+}
+
+it('gives every nation a confederation key, one of the six or null', function () {
+    $values = array_map(fn (Confederation $c) => $c->value, Confederation::cases());
+    // A line without the key is not loaded at all (CatalogueSnapshot::KEYS), so the file must load in full.
+    expect(liveCatalogue()->lines('nations'))->toHaveCount(count(file(database_path('catalogue/nations.jsonl'))));
+    foreach (liveCatalogue()->lines('nations') as $nation) {
+        expect($nation)->toHaveKey('confederation')
+            ->and($nation['confederation'] === null || in_array($nation['confederation'], $values, true))->toBeTrue($nation['qid']);
+    }
+    expect($values)->toBe(['UEFA', 'CONMEBOL', 'CONCACAF', 'CAF', 'AFC', 'OFC']);
+});
+
+it('gives every nation with a FIFA code a confederation, except those the README lists with the reason', function () {
+    $without = [];
+    foreach (liveCatalogue()->lines('nations') as $nation) {
+        if ($nation['fifa_code'] !== null && $nation['confederation'] === null) {
+            $without[] = $nation['qid'];
+        }
+    }
+
+    expect(liveCatalogueReadmeQids('Nations with a FIFA code and no confederation'))->toBe($without);
+});
+
+it('lists every nation without a FIFA code in the README with the reason', function () {
+    $without = [];
+    foreach (liveCatalogue()->lines('nations') as $nation) {
+        if ($nation['fifa_code'] === null) {
+            $without[] = $nation['qid'];
+        }
+    }
+
+    expect(liveCatalogueReadmeQids('Nations without a FIFA code'))->toBe($without);
+});
+
+it('gives the hand-checked nations their FIFA code and confederation', function () {
+    $nations = collect(liveCatalogue()->lines('nations'))->keyBy('qid');
+
+    foreach ([
+        'Q21' => ['ENG', 'UEFA'], 'Q55' => ['NED', 'UEFA'], 'Q155' => ['BRA', 'CONMEBOL'], 'Q408' => ['AUS', 'AFC'],
+        'Q801' => ['ISR', 'UEFA'], 'Q232' => ['KAZ', 'UEFA'], 'Q233' => ['MLT', 'UEFA'], 'Q398' => ['BHR', 'AFC'],
+    ] as $qid => [$code, $confederation]) {
+        expect([$nations[$qid]['fifa_code'] ?? null, $nations[$qid]['confederation'] ?? null])->toBe([$code, $confederation], $qid);
     }
 });

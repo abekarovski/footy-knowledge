@@ -2,6 +2,7 @@
 
 use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -297,6 +298,37 @@ it('refuses a competition it has no dataset for, before any request', function (
 })->with([
     'unsupported QID' => ['Q18756', 'No dataset to cross-check Q18756 against. Supported: Q19317'],
     'not a QID' => ['world-cup', '"world-cup" is not a QID'],
+]);
+
+it('prints one line, drafts nothing and fails when Wikidata fails after the retries', function (string $command, array $arguments, Closure $fake, string $message) {
+    Http::fake($fake());
+
+    $exit = Artisan::call($command, $arguments);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe("Nothing drafted: {$message}\n")
+        ->and(draftingChanges())->toBe([]);
+})->with([
+    'people' => ['content:draft-people', []],
+    'winners' => ['content:draft-winners', ['competition' => 'Q19317']],
+])->with([
+    'HTTP 500' => [
+        fn () => fn () => Http::response('Internal Server Error', 500),
+        'HTTP request returned status code 500: Internal Server Error',
+    ],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to query.wikidata.org port 443'),
+        'Wikidata request failed after 5 attempts: cURL error 7: Failed to connect to query.wikidata.org port 443',
+    ],
+    // The SPARQL query answers one item, the wbgetentities request for it an error.
+    'wbgetentities error' => [
+        fn () => fn (Request $request) => str_starts_with($request->url(), 'https://query.wikidata.org/sparql?')
+            ? Http::response(['results' => ['bindings' => [
+                ['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q900001'], 'edition' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q900001']],
+            ]]])
+            : Http::response(['error' => ['code' => 'internal_api_error_DBConnectionError', 'info' => 'Cannot access the database']]),
+        'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
+    ],
 ]);
 
 it('drafts Fjelstul World Cup results cross-checked against martj42', function () {

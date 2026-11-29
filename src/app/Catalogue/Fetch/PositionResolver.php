@@ -30,20 +30,36 @@ final class PositionResolver
 
     /**
      * Reviewed P413 values whose P279 chain reaches no group, mapped by hand: the general positions footballers'
-     * items use for one of the four. Only unambiguous ones, each checked on Wikidata (English label and
-     * description) on 2026-11-29; grown from the "map to no group" table of catalogue:fetch. Left out on purpose:
-     * Q1369558 "winger" (a "sports position": a wide midfielder or a forward), Q21707087 "inverted winger" (the
-     * same), Q1109563 "centerhalf" (no English description; its labels say centre-back in Asturian and midfielder
-     * in Catalan, the German item is the historic centre half of the 2-3-5), Q65658786 "left-back" and Q179789
-     * "goalkeeper" (handball positions), Q2827965 "winger" and Q543457 "forward" (ice hockey positions).
+     * items use for one of the four, each checked on Wikidata (English label and description) on 2026-11-29; grown
+     * from the "map to no group" table of catalogue:fetch. Q1369558 "winger" ("sports position", P279 attacker) and
+     * Q21707087 "inverted winger" ("association football position", P279 the ice hockey winger Q2827965) are a wide
+     * midfielder or a forward depending on the source: midfielder by the owner's decision on issue #19, and so is
+     * Q11681748 "winger" ("association football position", P279 forward Q280658), which right winger (Q114358150)
+     * and left winger (Q114358158) subclass. A value is looked up here itself; on the way up only WALK_OVERRIDES
+     * count, so the ice hockey winger Q2827965 (P279 Q1369558) stays unmapped. Left out on purpose: Q1109563 "centerhalf" (no English description; its labels say centre-back in
+     * Asturian and midfielder in Catalan, the German item is the historic centre half of the 2-3-5), Q65658786
+     * "left-back" and Q179789 "goalkeeper" (handball positions), Q2827965 "winger" and Q543457 "forward" (ice hockey
+     * positions); database/catalogue/README.md lists every value of the snapshot that stays unmapped.
      *
      * @var array<string, Position>
      */
     public const array OVERRIDES = [
         'Q172964' => Position::Goalkeeper, // goalkeeper: "sports position played in defense of one's own goal"
+        'Q1369558' => Position::Midfielder, // winger: "sports position"; owner decision on #19
+        'Q11681748' => Position::Midfielder, // winger: "association football position"; owner decision on #19
         'Q3446915' => Position::Forward, // attacker: "type of sports player usually involved in aggressive play"
         'Q3522468' => Position::Defender, // libero: "position in association football and volleyball", the sweeper
+        'Q21707087' => Position::Midfielder, // inverted winger: "association football position"; owner decision on #19
     ];
+
+    /**
+     * OVERRIDES that also count as a group when the P279 walk reaches them from another value, at the depth they
+     * are reached: right and left winger reach winger (Q11681748) one level before forward. Checked on 2026-11-29:
+     * only right winger (Q114358150) and left winger (Q114358158) have P279 Q11681748, both "association football
+     * position". The other OVERRIDES stay off it: the ice hockey winger and forward and the handball and ice hockey
+     * goalkeepers subclass winger (Q1369558), attacker (Q3446915) or goalkeeper (Q172964).
+     */
+    public const array WALK_OVERRIDES = ['Q11681748'];
 
     /** @var array<string, list<string>> P279 parents of each class fetched so far */
     private array $parents = [];
@@ -81,8 +97,8 @@ final class PositionResolver
         for ($depth = 0; $frontier !== []; $depth++) {
             foreach ($frontier as $position => $classes) {
                 $reached = array_values(array_unique(array_map(
-                    fn (string $class) => self::GROUPS[$class]->value,
-                    array_keys(array_intersect_key($classes, self::GROUPS)),
+                    fn (string $class) => (self::GROUPS[$class] ?? self::OVERRIDES[$class])->value,
+                    array_keys(array_intersect_key($classes, self::GROUPS + array_intersect_key(self::OVERRIDES, array_flip(self::WALK_OVERRIDES)))),
                 )));
                 if ($reached !== []) {
                     $groups[$position] = count($reached) === 1 ? Position::from($reached[0]) : null;

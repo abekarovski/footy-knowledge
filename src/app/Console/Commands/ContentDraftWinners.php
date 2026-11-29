@@ -7,11 +7,14 @@ use App\Content\Drafting\WinnersDrafter;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Drafts "Who won the <edition>?" Quickfire items for a competition into drafts/winners-<QID>.json, cross-checked
- * against the datasets. Disagreements are left out of the draft and listed in this command's output only.
+ * against the datasets. Disagreements are left out of the draft and listed in this command's output only. A Wikidata
+ * failure after the client's retries ends the command with one error line and no draft file.
  */
 #[Signature('content:draft-winners {competition : The competition QID (supported: Q19317, the FIFA World Cup)}')]
 #[Description('Draft competition winners from Wikidata, cross-checked against the datasets, into database/content/drafts/')]
@@ -31,7 +34,14 @@ class ContentDraftWinners extends Command
             return self::FAILURE;
         }
 
-        $batch = $drafter->draft($competition);
+        try {
+            $batch = $drafter->draft($competition);
+        } catch (RuntimeException|HttpClientException $e) {
+            // squish: a RequestException message spans lines (status, then the body summary).
+            $this->error('Nothing drafted: '.Str::squish($e->getMessage()));
+
+            return self::FAILURE;
+        }
 
         foreach ($batch->skipped as $skipped) {
             $this->line("Skipped {$skipped}");
