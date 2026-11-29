@@ -76,6 +76,21 @@ final class CatalogueFetcher
      */
     public const int PLACE_DEPTH = 8;
 
+    /**
+     * Items whose Wikidata data is vandalised, reviewed one by one: each is left out of the snapshot like an item
+     * without an English label (a pack entity keeps the pack's name), so are the spells and club stadiums that point
+     * at it, its label is never a city, and the report lists it. An item comes off the list in a reviewed change once
+     * Wikidata is reverted; the fetch never invents a replacement name.
+     *
+     * Q2333719 (Club Atlético Estudiantes, Caseros, Buenos Aires): English label set to "Club Atlético Gordo pancho
+     * Agusneta" by the temporary account ~2026-61250-24 in revision 2572374037 (2026-11-20T01:42:45Z), right after
+     * the same account renamed the Spanish label to "Club Atlético La Agusneta" (revision 2572373312). Still the
+     * current revision and label on 2026-11-29 (action=query&prop=revisions and wbgetentities, checked live).
+     */
+    public const array QUARANTINED = [
+        'Q2333719' => 'English label vandalised in revision 2572374037 of 2026-11-20, not reverted on 2026-11-29',
+    ];
+
     /** When two kinds reach the same item and the pack does not say which it is. */
     private const array KIND_PRIORITY = ['person', 'club', 'stadium', 'nation'];
 
@@ -335,6 +350,10 @@ final class CatalogueFetcher
         $nationQids = array_values(array_filter($nationQids, fn (?string $qid) => $qid !== null));
         $this->load($nationQids);
         $nations = $this->named($this->sorted($nationQids), EntityKind::Nation, $pack);
+        $taken = fn (string $qid): bool => isset($personRows[$qid]) || isset($clubRows[$qid]) || isset($stadiumRows[$qid]);
+        $tried = array_fill_keys($nationQids, true);
+        $clubRows = $this->countryFallback($clubRows, $clubs, $nations, $tried, $taken, $pack);
+        $stadiumRows = $this->countryFallback($stadiumRows, $stadiums, $nations, $tried, $taken, $pack);
         [$nationRows, $codes] = $this->nationRows($nations, $teamCodes);
 
         $snapshot = $this->resolveKinds([
@@ -477,8 +496,8 @@ final class CatalogueFetcher
 
     /**
      * The entity and English label of each item kept, keyed by its own id (a redirect is followed; no pack QID is
-     * one, refuseRedirects() made sure). An item without an English label or with one over MAX_NAME characters is
-     * skipped, unless it is a pack entity of this kind: it then keeps the pack's name.
+     * one, refuseRedirects() made sure). An item without an English label, with one over MAX_NAME characters or on
+     * QUARANTINED is skipped, unless it is a pack entity of this kind: it then keeps the pack's name.
      *
      * @param  list<string>  $qids
      * @param  array<string, array{kind: string, name: string}>  $pack
@@ -491,7 +510,11 @@ final class CatalogueFetcher
             $entity = $this->items[$qid] ?? null;
             $packed = ($pack[$qid]['kind'] ?? null) === $kind->value;
             $label = $entity === null ? null : WikidataItems::label($entity);
-            if ($label !== null && mb_strlen($label) > self::MAX_NAME) {
+            $quarantine = self::QUARANTINED[$qid] ?? self::QUARANTINED[$this->canonical($qid) ?? $qid] ?? null;
+            if ($quarantine !== null) {
+                $label = null;
+                $why = "quarantined ({$quarantine})";
+            } elseif ($label !== null && mb_strlen($label) > self::MAX_NAME) {
                 $label = null;
                 $why = 'English label longer than '.self::MAX_NAME.' characters';
             } else {
@@ -739,7 +762,8 @@ final class CatalogueFetcher
                 break;
             }
         }
-        $label = $place === null || ($this->items[$place] ?? null) === null ? null : WikidataItems::label($this->items[$place]);
+        $label = $place === null || ($this->items[$place] ?? null) === null || isset(self::QUARANTINED[$place])
+            ? null : WikidataItems::label($this->items[$place]);
         if ($label !== null && mb_strlen($label) > self::MAX_CITY) {
             $this->skipped[] = "city of {$qid}: {$place} has an English label longer than ".self::MAX_CITY.' characters';
 
@@ -832,6 +856,58 @@ final class CatalogueFetcher
         }
 
         return $found;
+    }
+
+    /**
+     * A club or stadium whose nation is not kept in the nations (no English label, over MAX_NAME characters,
+     * quarantined, or the QID kept as a person, club or stadium) takes its first best P17 that is kept, reported;
+     * without one its nation stays for resolveKinds() to leave out. A P17 not tried as a nation yet is named here, in
+     * the order of the statements, and added to $nations only when it is kept, so no nation enters unreferenced.
+     *
+     * @param  array<string, array<string, mixed>>  $rows  club or stadium rows by QID, with their nation
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $items  the same clubs or stadiums
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $nations  the nations named so far
+     * @param  array<string, true>  $tried  the QIDs named as nations so far
+     * @param  callable(string): bool  $taken  whether a QID is a person, club or stadium row
+     * @param  array<string, array{kind: string, name: string}>  $pack
+     * @return array<string, array<string, mixed>>
+     */
+    private function countryFallback(array $rows, array $items, array &$nations, array &$tried, callable $taken, array $pack): array
+    {
+        // By reference: the P17 nations named below count as kept at once.
+        $kept = function (string $qid) use (&$nations, $taken, $pack): bool {
+            return isset($nations[$qid])
+                && (isset($pack[$qid]) ? $pack[$qid]['kind'] === EntityKind::Nation->value : ! $taken($qid));
+        };
+
+        $lost = [];
+        $raw = [];
+        foreach ($rows as $qid => $row) {
+            if (is_string($row['nation']) && ! $kept($row['nation'])) {
+                $lost[] = $qid;
+                foreach (WikidataItems::best($items[$qid]['entity'], self::COUNTRY) as $statement) {
+                    $raw[] = WikidataItems::item($statement);
+                }
+            }
+        }
+        $this->load($raw);
+
+        foreach ($lost as $qid) {
+            $nation = $rows[$qid]['nation'];
+            foreach ($this->bestItems($items[$qid]['entity'], self::COUNTRY) as $country) {
+                if (! isset($tried[$country])) {
+                    $tried[$country] = true;
+                    $nations += $this->named([$country], EntityKind::Nation, $pack);
+                }
+                if ($country !== $nation && $kept($country)) {
+                    $this->skipped[] = "nation {$nation} of {$qid}: not in the nations, P17 {$country} taken";
+                    $rows[$qid]['nation'] = $country;
+                    break;
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /**

@@ -55,7 +55,7 @@ docker compose run --rm artisan db:seed --force                             # co
   Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
   transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client:
-  User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 503, maxlag; paced), `Drafting/` (Phase
+  User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
   `content:draft-people|winners|results` in `src/app/Console/Commands/`.
 - `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo

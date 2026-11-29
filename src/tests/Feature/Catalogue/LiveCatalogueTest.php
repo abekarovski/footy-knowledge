@@ -1,6 +1,7 @@
 <?php
 
 use App\Catalogue\CatalogueSnapshot;
+use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Fetch\TeamClassifier;
 
@@ -58,4 +59,19 @@ it('has no spell at a team on the reviewed exclusion list', function () {
     $clubs = array_flip(array_column(liveCatalogue()->lines('clubs'), 'qid'));
     expect($spells)->toBeGreaterThan(0)
         ->and(array_intersect_key(TeamClassifier::EXCLUDED_TEAMS, $clubs))->toBe([]);
+});
+
+it('holds no quarantined item and no reference to one', function () {
+    foreach (LIVE_CATALOGUE_FILES as $file) {
+        foreach (liveCatalogue()->lines($file) as $row) {
+            $references = [
+                $row['qid'],
+                $row['nation'] ?? null,
+                ...array_column($row['spells'] ?? [], 'club'),
+                ...array_column($row['stadiums'] ?? [], 'stadium'),
+            ];
+            expect(array_intersect_key(CatalogueFetcher::QUARANTINED, array_flip(array_filter($references))))
+                ->toBe([], "{$file} {$row['qid']}");
+        }
+    }
 });

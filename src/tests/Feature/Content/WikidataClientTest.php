@@ -369,6 +369,8 @@ describe('retries and pacing', function () {
         '429, seconds' => [429, 'Too many requests', '3600', 3600, 'HTTP 429'],
         '429, one second over' => [429, 'Too many requests', '61', 61, 'HTTP 429'],
         '503, HTTP date' => [503, 'Service unavailable', 'Sun, 29 Nov 2026 13:00:00 GMT', 3600, 'HTTP 503'],
+        '502, seconds' => [502, 'Bad gateway', '90', 90, 'HTTP 502'],
+        '504, HTTP date' => [504, 'Gateway timeout', 'Sun, 29 Nov 2026 12:05:00 GMT', 300, 'HTTP 504'],
         'maxlag, seconds' => [200, maxlagResponse(), '120', 120, 'maxlag'],
     ]);
 
@@ -405,6 +407,51 @@ describe('retries and pacing', function () {
         Http::assertSentCount(3);
         Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(5)->seconds()]);
     });
+
+    it('retries a gateway error like a 503, after the backoff or the Retry-After', function (int $status, string $body) {
+        Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+            ->push($body, $status)
+            ->push($body, $status, ['Retry-After' => '3'])
+            ->push(q1Response());
+
+        expect(app(WikidataClient::class)->entities(['Q1'])['Q1']['labels']['en']['value'])->toBe('One');
+        Http::assertSentCount(3);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(3)->seconds()]);
+    })->with([
+        '502' => [502, 'Bad gateway'],
+        '504' => [504, 'Gateway timeout'],
+    ]);
+
+    it('retries a gateway error from the SPARQL endpoint', function (int $status, string $body) {
+        $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
+        Http::fakeSequence('https://query.wikidata.org/sparql*')
+            ->push($body, $status)
+            ->push($body, $status, ['Retry-After' => 'Sun, 29 Nov 2026 12:00:10 GMT'])
+            ->push(['head' => ['vars' => ['item']], 'results' => ['bindings' => $bindings]]);
+
+        expect(app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))->toBe($bindings);
+        Http::assertSentCount(3);
+        // The first wait moved the frozen clock by 1 s, so the HTTP date is 9 s away.
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(9)->seconds()]);
+    })->with([
+        '502' => [502, 'Bad gateway'],
+        '504' => [504, 'Gateway timeout'],
+    ]);
+
+    it('gives up on a SPARQL gateway error after 5 attempts', function (int $status, string $message) {
+        $sequence = Http::fakeSequence('https://query.wikidata.org/sparql*');
+        foreach (range(1, 6) as $ignored) {
+            $sequence->push('Gateway error', $status);
+        }
+
+        expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))
+            ->toThrow(RuntimeException::class, "Wikidata request failed after 5 attempts: {$message}");
+        Http::assertSentCount(5);
+        Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
+    })->with([
+        '502' => [502, 'HTTP 502'],
+        '504' => [504, 'HTTP 504'],
+    ]);
 
     it('retries a 429 from the SPARQL endpoint', function () {
         $bindings = [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]];
@@ -489,6 +536,8 @@ describe('retries and pacing', function () {
     })->with([
         '429' => [429, ['error' => 'busy'], 'HTTP 429'],
         '503' => [503, ['error' => 'busy'], 'HTTP 503'],
+        '502' => [502, ['error' => 'bad gateway'], 'HTTP 502'],
+        '504' => [504, ['error' => 'gateway timeout'], 'HTTP 504'],
         'maxlag' => [200, maxlagResponse(), 'maxlag'],
     ]);
 

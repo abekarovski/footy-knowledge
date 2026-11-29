@@ -17,9 +17,10 @@ use RuntimeException;
  * catalogue:fetch). Every request sends the User-Agent FootyKnowledge/1.0 (<contact>), the contact being
  * config('content.contact_email') when set, else config('content.contact_url') (Wikimedia User-Agent policy).
  *
- * Requests are at least MIN_INTERVAL_MS apart. HTTP 429, HTTP 503, a maxlag error, a truncated or invalid SPARQL
- * answer and a dropped or timed-out connection are retried up to MAX_ATTEMPTS times in all, after the Retry-After
- * the answer sends, else after BACKOFF_SECONDS; a Retry-After over MAX_RETRY_AFTER_SECONDS fails the request at once.
+ * Requests are at least MIN_INTERVAL_MS apart. An answer with one of the RETRIED_STATUSES (HTTP 429, 502, 503, 504),
+ * a maxlag error, a truncated or invalid SPARQL answer and a dropped or timed-out connection are retried up to
+ * MAX_ATTEMPTS times in all, after the Retry-After the answer sends, else after BACKOFF_SECONDS; a Retry-After over
+ * MAX_RETRY_AFTER_SECONDS fails the request at once.
  * wbgetentities sends maxlag=MAXLAG.
  *
  * Every entity fetched is kept in config('content.cache_path') as <QID>-<lastrevid>.json: the exact revision a draft
@@ -44,7 +45,13 @@ class WikidataClient
     /** Seconds per SPARQL request: the query service stops a query at 60 s, this waits a little longer for its answer. */
     public const int SPARQL_TIMEOUT = 65;
 
-    /** Attempts per request, the first included, when Wikidata answers HTTP 429, HTTP 503 or a maxlag error. */
+    /**
+     * The HTTP statuses retried: 429 (rate limited), 503 (unavailable) and the gateway errors 502 and 504 (the server
+     * behind the gateway failed or did not answer in time). One of them must not abort a fetch of several minutes.
+     */
+    public const array RETRIED_STATUSES = [429, 502, 503, 504];
+
+    /** Attempts per request, the first included, when Wikidata answers one of the RETRIED_STATUSES or a maxlag error. */
     public const int MAX_ATTEMPTS = 5;
 
     /** Seconds to wait before the 2nd, 3rd, 4th and 5th attempt when the answer has no usable Retry-After. */
@@ -203,16 +210,17 @@ class WikidataClient
     }
 
     /**
-     * Sends $request, at least MIN_INTERVAL_MS after the previous one, and retries it while Wikidata answers HTTP
-     * 429, HTTP 503, a maxlag error or an answer $invalid names a reason for, or the connection fails,
-     * MAX_ATTEMPTS times in all. Any other answer is returned as it is.
+     * Sends $request, at least MIN_INTERVAL_MS after the previous one, and retries it while Wikidata answers one of
+     * the RETRIED_STATUSES (HTTP 429, 502, 503, 504), a maxlag error or an answer $invalid names a reason for, or the
+     * connection fails, MAX_ATTEMPTS times in all. Any other answer is returned as it is.
      *
      * @param  callable(): Response  $request
      * @param  (callable(Response): ?string)|null  $invalid  why an answer is unusable, null when it is usable
      *
-     * @throws RuntimeException when the last attempt is still answered with HTTP 429, HTTP 503, a maxlag error or
-     *                          an unusable answer, or its connection still fails, and at once when a retried answer
-     *                          asks for a Retry-After over MAX_RETRY_AFTER_SECONDS
+     * @throws RuntimeException when the last attempt is still answered with one of the RETRIED_STATUSES, a maxlag
+     *                          error or an unusable answer (the message names it, e.g. "HTTP 504"), or its
+     *                          connection still fails, and at once when a retried answer asks for a Retry-After over
+     *                          MAX_RETRY_AFTER_SECONDS
      */
     private function send(callable $request, ?callable $invalid = null): Response
     {
@@ -231,7 +239,7 @@ class WikidataClient
             }
 
             $reason = match (true) {
-                in_array($response->status(), [429, 503], true) => 'HTTP '.$response->status(),
+                in_array($response->status(), self::RETRIED_STATUSES, true) => 'HTTP '.$response->status(),
                 $response->json('error.code') === 'maxlag' => 'maxlag',
                 $invalid !== null => $invalid($response),
                 default => null,

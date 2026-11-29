@@ -4,13 +4,16 @@ namespace App\Catalogue\Fetch;
 
 use Illuminate\Support\Facades\File;
 use RuntimeException;
+use Throwable;
 
 /**
  * Writes the catalogue snapshot (format: database/catalogue/README.md): nations.jsonl, stadiums.jsonl, clubs.jsonl
  * and people.jsonl, one JSON object per line with every key of KEYS in that order, lines sorted by the QID's number,
  * a person's spells and a club's stadiums in a fixed order, each line ending in "\n". The same rows always give the
- * same bytes. All four files are written under temporary names first and renamed only when all four are written, so
- * a failed write leaves the previous snapshot as it was.
+ * same bytes. All four files are written under temporary names first; only when all four are written are the
+ * previous files moved aside to backup names and the new ones renamed into place. When a write or a rename fails, the
+ * new files are removed and the backups renamed back, so the previous snapshot stays as it was; the backups are
+ * deleted only after all four new files are in place.
  */
 final class SnapshotWriter
 {
@@ -69,6 +72,10 @@ final class SnapshotWriter
         File::ensureDirectoryExists($dir);
         $suffix = '.tmp-'.bin2hex(random_bytes(4));
         $temporary = [];
+        /** @var array<string, string> $backups the previous file of each name, moved aside */
+        $backups = [];
+        /** @var list<string> $swapped the names whose new file is in place */
+        $swapped = [];
         try {
             foreach ($contents as $name => $content) {
                 $temporary[$name] = "{$dir}/{$name}.jsonl{$suffix}";
@@ -76,16 +83,58 @@ final class SnapshotWriter
                     throw new RuntimeException("Could not write {$temporary[$name]}");
                 }
             }
-            foreach ($temporary as $name => $path) {
-                if (! rename($path, "{$dir}/{$name}.jsonl")) {
-                    throw new RuntimeException("Could not rename {$path} to {$dir}/{$name}.jsonl");
+            foreach (array_keys($temporary) as $name) {
+                if (is_file("{$dir}/{$name}.jsonl")) {
+                    self::move("{$dir}/{$name}.jsonl", $backups[$name] = "{$dir}/{$name}.jsonl{$suffix}.old");
                 }
-                unset($temporary[$name]);
             }
+            foreach ($temporary as $name => $path) {
+                self::move($path, "{$dir}/{$name}.jsonl");
+                unset($temporary[$name]);
+                $swapped[] = $name;
+            }
+        } catch (Throwable $e) {
+            throw new RuntimeException($e->getMessage().self::restore($dir, $swapped, $backups), previous: $e);
         } finally {
             foreach ($temporary as $path) {
                 File::delete($path);
             }
+        }
+        foreach ($backups as $backup) {
+            File::delete($backup);
+        }
+    }
+
+    /**
+     * Puts the previous snapshot back after a failed swap: the new files of $swapped out, every backup to its name.
+     * A backup that cannot be moved back stays where it is; the returned text, appended to the error, says which.
+     *
+     * @param  list<string>  $swapped
+     * @param  array<string, string>  $backups
+     */
+    private static function restore(string $dir, array $swapped, array $backups): string
+    {
+        foreach ($swapped as $name) {
+            File::delete("{$dir}/{$name}.jsonl");
+        }
+        $failed = [];
+        foreach ($backups as $name => $backup) {
+            try {
+                self::move($backup, "{$dir}/{$name}.jsonl");
+            } catch (RuntimeException $e) {
+                $failed[] = $e->getMessage();
+            }
+        }
+
+        return $failed === [] ? '; the previous snapshot is back in place'
+            : '; the previous snapshot could not be put back, restore it by hand: '.implode('; ', $failed);
+    }
+
+    /** rename(), with a RuntimeException naming both paths when it fails. */
+    private static function move(string $from, string $to): void
+    {
+        if (! @rename($from, $to)) {
+            throw new RuntimeException("Could not rename {$from} to {$to}: ".(error_get_last()['message'] ?? 'unknown error'));
         }
     }
 

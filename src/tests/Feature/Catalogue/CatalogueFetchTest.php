@@ -1,6 +1,8 @@
 <?php
 
 use App\Catalogue\CatalogueSnapshot;
+use App\Catalogue\Fetch\CatalogueFetcher;
+use App\Catalogue\Fetch\SnapshotWriter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -686,6 +688,139 @@ it('refuses a people query answer without rows and writes nothing', function () 
         ->assertFailed();
 
     expect(File::exists($this->out))->toBeFalse();
+});
+
+it('keeps a reviewed QID and reason per quarantined item', function () {
+    expect(CatalogueFetcher::QUARANTINED)->not->toBeEmpty();
+    foreach (CatalogueFetcher::QUARANTINED as $qid => $reason) {
+        expect($qid)->toMatch('/^Q[1-9]\d*$/')
+            ->and($reason)->toBeString()->not->toBe('');
+    }
+});
+
+it('leaves a quarantined item out of the snapshot with the spells and club stadiums that point at it, and reports it', function (string $kind, array $changes, Closure $check) {
+    // Synthetic: Q2333719 (on CatalogueFetcher::QUARANTINED) is not recorded; it is answered here as a copy of a
+    // recorded club or stadium under the vandalised label, and a recorded item is given a statement pointing at it.
+    fakeCatalogueWikidata($changes);
+
+    $output = runCatalogueFetch();
+
+    expect($output)->toContain("Skipped {$kind} Q2333719: quarantined (".CatalogueFetcher::QUARANTINED['Q2333719'].')');
+    foreach (SNAPSHOT_FILES as $file) {
+        expect(fetchedRows($file))->not->toHaveKey('Q2333719');
+    }
+    foreach (fetchedFiles($this->out) as $content) {
+        expect($content)->not->toContain('Q2333719')->not->toContain('Gordo pancho');
+    }
+    $check();
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'club' => [
+        'club',
+        [
+            'Q2333719' => fn (array $none, array $recorded) => [
+                ...$recorded['Q170703'],
+                'id' => 'Q2333719',
+                'labels' => ['en' => ['language' => 'en', 'value' => 'Club Atlético Gordo pancho Agusneta']],
+            ],
+            'Q10599' => function (array $person) {
+                $person['claims']['P54'][] = [
+                    'mainsnak' => ['snaktype' => 'value', 'property' => 'P54', 'datavalue' => ['value' => ['id' => 'Q2333719'], 'type' => 'wikibase-entityid']],
+                    'rank' => 'normal',
+                ];
+
+                return $person;
+            },
+        ],
+        // Sean Dyche keeps his recorded spells.
+        fn () => expect(collect(fetchedRow('people', 'Q10599')['spells'])->pluck('club')->all())
+            ->toBe(['Q19490', 'Q48935', 'Q19456', 'Q18520', 'Q19487', 'Q2714', 'Q48945']),
+    ],
+    'stadium' => [
+        'stadium',
+        [
+            'Q2333719' => fn (array $none, array $recorded) => [
+                ...$recorded['Q159848'],
+                'id' => 'Q2333719',
+                'labels' => ['en' => ['language' => 'en', 'value' => 'Club Atlético Gordo pancho Agusneta']],
+            ],
+            'Q7156' => function (array $club) {
+                $club['claims']['P115'][] = [
+                    'mainsnak' => ['snaktype' => 'value', 'property' => 'P115', 'datavalue' => ['value' => ['id' => 'Q2333719'], 'type' => 'wikibase-entityid']],
+                    'rank' => 'normal',
+                ];
+
+                return $club;
+            },
+        ],
+        // FC Barcelona keeps its ten recorded home venue statements.
+        fn () => expect(fetchedRow('clubs', 'Q7156')['stadiums'])->toHaveCount(10),
+    ],
+]);
+
+it('falls back to the best P17 that is kept when the nation the P131 chain reaches is left out', function (array $p17, string $nation) {
+    // Synthetic: Wales (Q25) without its English label is left out of the nations. Cardiff City and its stadium reach
+    // Wales through Cardiff (Q10690); their P17 is the United Kingdom (Q145, also Sean Dyche's P27), or Argentina
+    // (Q414), a nation nothing else in the recordings reaches.
+    fakeCatalogueWikidata([
+        'Q25' => function (array $wales) {
+            $wales['labels'] = [];
+
+            return $wales;
+        },
+        'Q18662' => function (array $club) use ($p17) {
+            $club['claims']['P17'] = $p17;
+
+            return $club;
+        },
+        'Q867902' => function (array $stadium) use ($p17) {
+            $stadium['claims']['P17'] = $p17;
+
+            return $stadium;
+        },
+    ]);
+
+    $output = runCatalogueFetch();
+
+    expect($output)->toContain('Skipped nation Q25: no English label')
+        ->toContain("Skipped nation Q25 of Q18662: not in the nations, P17 {$nation} taken")
+        ->toContain("Skipped nation Q25 of Q867902: not in the nations, P17 {$nation} taken");
+    expect(fetchedRow('clubs', 'Q18662')['nation'])->toBe($nation)
+        ->and(fetchedRow('stadiums', 'Q867902')['nation'])->toBe($nation)
+        ->and(fetchedRows('nations'))->toHaveKey($nation)->not->toHaveKey('Q25')
+        // A person has no P17 fallback.
+        ->and(fetchedRow('people', 'Q184586')['nation'])->toBeNull();
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'United Kingdom, already a nation' => [
+        [['mainsnak' => ['snaktype' => 'value', 'property' => 'P17', 'datavalue' => ['value' => ['id' => 'Q145'], 'type' => 'wikibase-entityid']], 'rank' => 'normal']],
+        'Q145',
+    ],
+    // Wales first, but deprecated: not a best statement.
+    'Argentina, added for the fallback' => [
+        [
+            ['mainsnak' => ['snaktype' => 'value', 'property' => 'P17', 'datavalue' => ['value' => ['id' => 'Q25'], 'type' => 'wikibase-entityid']], 'rank' => 'deprecated'],
+            ['mainsnak' => ['snaktype' => 'value', 'property' => 'P17', 'datavalue' => ['value' => ['id' => 'Q414'], 'type' => 'wikibase-entityid']], 'rank' => 'normal'],
+        ],
+        'Q414',
+    ],
+]);
+
+it('restores the previous snapshot when a rename fails part way', function () {
+    // people.jsonl, renamed last, is a directory: renaming the new file onto it fails after the other three were
+    // swapped in.
+    File::ensureDirectoryExists("{$this->out}/people.jsonl");
+    foreach (['nations', 'stadiums', 'clubs'] as $kind) {
+        File::put("{$this->out}/{$kind}.jsonl", "old\n");
+    }
+    $rows = ['nations' => [['qid' => 'Q21', 'name' => 'England', 'fifa_code' => 'ENG']]];
+
+    expect(fn () => (new SnapshotWriter)->write($this->out, $rows))
+        ->toThrow(RuntimeException::class, 'people.jsonl');
+
+    expect(fetchedFiles($this->out))->toBe(['clubs.jsonl' => "old\n", 'nations.jsonl' => "old\n", 'stadiums.jsonl' => "old\n"])
+        ->and(File::isDirectory("{$this->out}/people.jsonl"))->toBeTrue()
+        ->and(File::directories($this->out))->toBe(["{$this->out}/people.jsonl"]);
 });
 
 it('leaves the old snapshot in place when the fetch fails', function () {

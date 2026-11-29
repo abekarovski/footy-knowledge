@@ -50,7 +50,8 @@ Where each value comes from (`App\Catalogue\Fetch\CatalogueFetcher`):
   its home venues) or the stadium's P131; else the first best P17. That gives clubs and stadiums in the United Kingdom
   England, Scotland, Wales or Northern Ireland: their P17 is the United Kingdom, and P1532 on a club is the country of
   its league (England for Cardiff City). A nation without a FIFA code (Catalonia, the Basque Country) never stops the
-  walk.
+  walk. When the nation found is not kept in the nations (no English label, quarantined, or the QID kept as another
+  kind), the first best P17 that is kept is taken instead (reported), else the nation is null.
 - club `city`: the English label of the first best P159; `founded_year`: P571; `stadiums`: every non-deprecated P115
   with the years of P580 and P582. Stadium `city`: label of the first best P131; `capacity`: P1083 (of several, the
   one with the latest P585); `opened_year`: P1619.
@@ -95,15 +96,19 @@ git diff --stat src/database/catalogue                           # review, then 
    to no group, dropped FIFA codes. A class that is clearly a senior club or clearly a youth, reserve or national
    team goes into `TeamClassifier`'s tables, a B or academy team whose P31 is only a club class onto
    `EXCLUDED_TEAMS`, an unambiguous position onto `PositionResolver::OVERRIDES`; each checked on Wikidata and with a
-   test. Rerun until only ambiguous items are left.
+   test. Rerun until only ambiguous items are left. An item whose Wikidata data is vandalised (a label replaced by
+   nonsense, checked in its revision history) goes onto `CatalogueFetcher::QUARANTINED` with the revision, date and
+   evidence: it is left out like an item without an English label (a pack entity keeps the pack's name), with the
+   spells and club stadiums pointing at it, and listed under Skipped as quarantined. Never put an invented name in
+   its place; take it off the list in a reviewed change once Wikidata is reverted, then fetch again.
 3. Review the git diff of the four files and run the tests (`LiveCatalogueTest` checks the committed files), then
    commit them.
 
 ## Measured (2026-11-29, `--min-sitelinks=30`)
 
-- Contents: 6,208 people, 4,102 clubs, 2,827 stadiums, 156 nations (132 with a FIFA code), 39,378 spells, 3,327
-  club stadiums. Files: `people.jsonl` 3.0 MB, `clubs.jsonl` 627 KB, `stadiums.jsonl` 332 KB, `nations.jsonl`
-  8 KB.
+- Contents: 6,208 people, 4,101 clubs, 2,826 stadiums, 156 nations (132 with a FIFA code), 39,377 spells, 3,326
+  club stadiums (cached rerun with `QUARANTINED`: 8 min 7 s, peak memory 1,068 MB). Files: `people.jsonl`
+  3.0 MB, `clubs.jsonl` 627 KB, `stadiums.jsonl` 332 KB, `nations.jsonl` 8 KB.
 - People queries: one SPARQL query per sitelink range, [30, 40), [40, 60) and [60, ∞); they took 9.8 s, 15.0 s
   and 39.4 s (one query for all of them ran into the query service's 60 s limit). The 39 s one once came back cut
   off (cURL error 18); the client retries it.
@@ -117,13 +122,13 @@ git diff --stat src/database/catalogue                           # review, then 
   duplicate spells deleted). A second `db:seed --force` reports only `unchanged`: `CatalogueSeeder` 2.1 s, whole
   command 3.6 s.
 
-The fetch report of that run: 395 teams excluded, 13 multi-sports clubs whose spells go to their football club,
-65 teams (69 spells) left out with a P31 class `TeamClassifier` does not know (American football, cycling, ice
-hockey, cricket, universities, cities and countries, academies, and football items without P641 or P31), 28
-people, 49 clubs and 117 stadiums without an English label, 18 positions mapped to no group
-(none of them used by more than 6 people), 15 clubs and stadiums whose places reach two nations at the same level
-(Soviet-era places in Ukraine, Russia, Moldova, Czechoslovakia; Netherlands and Belgium), 3 calendar days that do
-not exist (cut to the month), no FIFA code dropped.
+The fetch report of that run: 395 teams excluded, 13 multi-sports clubs whose spells go to their football club, 65
+teams (69 spells) left out with a P31 class `TeamClassifier` does not know (American football, cycling, ice hockey,
+cricket, universities, cities and countries, academies, and football items without P641 or P31), 28 people, 49 clubs
+and 117 stadiums without an English label, 1 club quarantined (Q2333719), 18 positions mapped to no group (none of
+them used by more than 6 people), 15 clubs and stadiums whose places reach two nations at the same level (Soviet-era
+places in Ukraine, Russia, Moldova, Czechoslovakia; Netherlands and Belgium), 3 calendar days that do not exist (cut
+to the month), no FIFA code dropped.
 
 ## Known gaps
 
@@ -133,9 +138,11 @@ not exist (cut to the month), no FIFA code dropped.
 - Teams with an unknown P31 class are left out (no club, no spell) and listed in the report: other sports, places,
   universities and publishers, and a few football teams whose item has no P641 (Le Havre AC's omnisport item,
   Germania Hamm, Rinkeby United).
-- Wikidata labels are taken as they are: on 2026-11-29 the English label of Q2333719 (Club Atlético Estudiantes,
-  Buenos Aires) was vandalised to "Club Atlético Gordo pancho Agusneta" (edit of 2026-11-20); the next fetch after
-  a revert corrects it.
+- Q2333719 (Club Atlético Estudiantes, Caseros, Buenos Aires) is quarantined: its English label was vandalised to
+  "Club Atlético Gordo pancho Agusneta" in revision 2572374037 (2026-11-20) and not reverted on 2026-11-29. The club
+  (one spell, Ezequiel Lavezzi's of 2003 to 2004) and its only venue, City of Caseros Stadium (Q5400136), which no
+  other club reaches, are left out until it is taken off `CatalogueFetcher::QUARANTINED` after a revert. Other
+  vandalised labels are caught only when someone notices them in the diff or the game.
 - 68 clubs and stadiums in the United Kingdom keep the United Kingdom as nation: they have no headquarters, their
   venues no P131, or the P131 chain stops before England (Somerset has no P131).
 - A nation gets a FIFA code only from a national team in the players' P54: Malta, Bahrain, Kuwait, the United
