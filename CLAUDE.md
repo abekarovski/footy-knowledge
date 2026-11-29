@@ -11,6 +11,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
+- Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
+  `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
+  `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
@@ -27,7 +30,8 @@ docker compose run --rm --no-deps --entrypoint ./vendor/bin/pint artisan    # Pi
 docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G   # Larastan level 6
 docker compose run --rm npm run build                                       # Vite build into src/public/build
 docker compose run --rm npm run typecheck                                   # vue-tsc
-docker compose run --rm artisan db:seed --force                             # prototype content (idempotent)
+docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
+docker compose run --rm artisan db:seed --force                             # content pack sync (idempotent)
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
@@ -42,21 +46,29 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 
 - `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
 - `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
-  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`), play
-  (`RoundSet`, `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
-- `src/app/Catalogue/EntityWriter.php`: `create()` and `findOrCreate()` (merges aliases).
+  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
+  `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
+  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
+- `src/app/Catalogue/EntityWriter.php`: `create()`, `findOrCreate()` (merges aliases) and `syncByQid()` (the pack sync).
+- `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
+  transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client,
+  `CONTENT_CONTACT_EMAIL` User-Agent), `Drafting/` (Phase 2 drafters, write only into `database/content/drafts/`).
+  Commands `content:sync`, `content:reports`, `content:draft-people|winners|results` in `src/app/Console/Commands/`.
 - `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
   game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
   `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
   Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, leaderboard, my games, my stats),
-  `Requests/Game/`, `Resources/GameResource` (the whole game as the player may see it), `Policies/PlayPolicy`.
-  `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns
-  `played`, `best`, `average` of the caller's finished solo games (`best`/`average` null when none).
+- `src/app/Http/`: `Controllers/Api/` (auth, games, one controller per game, `ReportController` for "Report a
+  problem", leaderboard, my games, my stats), `Requests/Game/`, `Resources/GameResource` (the whole game as the
+  player may see it), `Policies/PlayPolicy`. `GET /api/leaderboard` rows carry `is_me` (true on the caller's rows);
+  `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished solo games
+  (`best`/`average` null when none).
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/database/seeders/`: `PrototypeContentSeeder` (from `data/prototype.json`), `PlaytestUserSeeder` (a local test
+- `src/database/content/`: the content pack (six JSON files, `README.md`, `drafts/` that `content:sync` never reads).
+- `src/database/seeders/`: `ContentPackSeeder` (run by `db:seed`: the `content:sync` sync), `PrototypeContentSeeder`
+  (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
@@ -72,13 +84,14 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
   1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
-  RoundRail, Home, Rules below 1024 px, New game; stage; dock; from 1024 px the round list and the side panel with
+  RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from 1024 px the round list and the side panel with
   the rule, `#side-tried` and the top five of the leaderboard; sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
-  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`.
+  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`; `report.ts` (`useReportSubject()`: the
+  board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
 - `components/games/registry.ts`: keyed by the API's round key (`title`, `description` from `GAMES` in
   `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
@@ -115,10 +128,11 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 
 ### Browser tests (`src/e2e`)
 
-- `support.ts`: accounts on `@e2e.test`, answers read from `prototype.json`, `register`/`kickOff`/`login`/`logout`,
+- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`, `register`/`kickOff`/`login`/`logout`,
   a fixture that fails a test on console errors, unexpected API errors or "Something went wrong"
   (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses for stubbed pages.
-- Specs: `auth`, `game` (the original scenarios), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
+- Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+  problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
   no overflow, no scroll during play, targets), `visual` (`@visual` screenshots, baselines in
@@ -145,6 +159,8 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   after a game finishes when its total is above 0 and equal to or above the previous best from `/api/me/stats` (any
   total above 0 when there is no previous game), not under reduced motion. Sound is off by default.
 - Log out and the Sound switch are in the Account sheet of the nav.
+- "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
+  show as a toast and the button stays (the original replaced the link with the thanks).
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
   take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
   "Your word" AnswerSheet in the dock.

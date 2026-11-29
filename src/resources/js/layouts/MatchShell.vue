@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { useEventListener, useMediaQuery } from '@vueuse/core';
-import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { Flag } from 'lucide-vue-next';
+import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { api } from '../api';
+import ReportProblem from '../components/ReportProblem.vue';
 import { useGameFx } from '../fx/useGameFx';
 import ActionDock from '../kit/ActionDock.vue';
 import GameStage from '../kit/GameStage.vue';
 import PointsFly from '../kit/PointsFly.vue';
+import { reportSubject, type ReportSubject } from '../kit/report';
 import RoundRail, { type RailRound } from '../kit/RoundRail.vue';
 import ScoreBug from '../kit/ScoreBug.vue';
 import { on } from '../stores/gameEvents';
@@ -19,6 +22,11 @@ import Sheet from '../ui/Sheet.vue';
 // board is taller than it. Both rails are in the DOM and CSS shows one: the phone rail below 1024 px, the list from
 // 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the dock: `hideDock` hides it there
 // (it stays mounted, so the boards' teleport targets are kept) and the stage takes its room.
+//
+// "Report a problem" is a HUD button on every round page (at the end of the rail's row below 1024 px, so the score
+// bug keeps its width; beside New game from 1024 px): the board on screen says what a report is about
+// (kit/report.ts), the button opens components/ReportProblem in a sheet. When the board has nothing to report
+// (Quickfire between its last answer and the result) the button keeps its place, hidden, so nothing moves.
 //
 // It also owns what is true for the whole match: sound and haptics on game events (useGameFx), and the points flying
 // from the last tap in the stage or the dock to the score bug.
@@ -60,6 +68,19 @@ const root = useTemplateRef<HTMLElement>('root');
 const bug = useTemplateRef<InstanceType<typeof ScoreBug>>('bug');
 const points = useTemplateRef<InstanceType<typeof PointsFly>>('points');
 const rulesOpen = ref(false);
+const report = reportSubject();
+const reportOpen = ref(false);
+// The form stays mounted from the first board on, with the last subject: unmounting it while its sheet still fades
+// out (a tab tapped right after a send) would leave the closing sheet behind.
+const reportForm = shallowRef<ReportSubject | null>(null);
+watch(
+    report,
+    (subject) => {
+        if (subject) reportForm.value = subject;
+        else reportOpen.value = false;
+    },
+    { immediate: true },
+);
 const wide = useMediaQuery('(min-width: 1024px)');
 const top = ref<LeaderRow[]>([]);
 
@@ -133,6 +154,17 @@ offs.push(
                     <Icon name="Info" :size="24" />
                     <span class="hud-text" aria-hidden="true">Rules</span>
                 </button>
+                <button
+                    v-if="rule"
+                    type="button"
+                    class="hud-btn hud-report"
+                    aria-label="Report a problem"
+                    :style="report && report.available !== false ? undefined : { visibility: 'hidden' }"
+                    @click="reportOpen = true"
+                >
+                    <Flag :size="24" :stroke-width="2.25" aria-hidden="true" focusable="false" />
+                    <span class="hud-text" aria-hidden="true">Report</span>
+                </button>
                 <button type="button" class="hud-btn hud-new" aria-label="New game" @click="emit('newGame')">
                     <Icon name="RotateCcw" :size="24" />
                     <span class="hud-text" aria-hidden="true">New game</span>
@@ -176,6 +208,7 @@ offs.push(
         <Sheet :open="rulesOpen" :title="ruleTitle" @close="rulesOpen = false">
             <p class="rules-text">{{ rule }}</p>
         </Sheet>
+        <ReportProblem v-if="reportForm" :open="reportOpen" :subject="reportForm" @close="reportOpen = false" />
     </div>
 </template>
 
@@ -202,7 +235,7 @@ offs.push(
         grid-template-columns: auto minmax(0, 1fr) auto auto;
         grid-template-areas:
             'home bug rules new'
-            'rail rail rail rail';
+            'rail rail rail report';
         align-items: center;
         gap: 6px 8px;
         padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
@@ -224,13 +257,19 @@ offs.push(
         grid-area: new;
     }
 
+    .hud-report {
+        grid-area: report;
+    }
+
     .hud-bug {
         grid-area: bug;
         justify-self: start;
     }
 
+    /* 2 px gaps: from 360 px wide six 44 px tabs fit beside the report button. */
     .hud > .hud-rail {
         grid-area: rail;
+        gap: 2px;
     }
 
     /* The notice takes no height of its own (lead decision 23): below 1024 px a 14 px line in the gap between the HUD
@@ -254,7 +293,6 @@ offs.push(
         gap: 8px;
         min-width: 48px;
         min-height: 48px;
-        margin: 0;
         padding: 0 12px;
         border: 1px solid var(--c-line);
         border-radius: var(--r-tile);
@@ -268,18 +306,17 @@ offs.push(
         -webkit-tap-highlight-color: transparent;
     }
 
-    .hud-btn:active {
-        transform: translateY(2px);
+    /* Pressed: down 2 px, unless motion is reduced. */
+    @media (prefers-reduced-motion: no-preference) {
+        .hud-btn:active {
+            transform: translateY(2px);
+        }
     }
 
     /* Icon only below 480 px; the buttons keep their names for assistive tech. */
-    .hud-text {
-        display: none;
-    }
-
-    @media (min-width: 480px) {
+    @media (max-width: 479.98px) {
         .hud-text {
-            display: inline;
+            display: none;
         }
     }
 
@@ -311,8 +348,8 @@ offs.push(
 
     @media (max-height: 639.98px) and (min-width: 640px) and (max-width: 1023.98px) {
         .hud {
-            grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-            grid-template-areas: 'home bug rail rules new';
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+            grid-template-areas: 'home bug rail rules report new';
         }
     }
 
@@ -332,14 +369,6 @@ offs.push(
             gap: 8px;
         }
 
-        .hud > .hud-rail {
-            gap: 0;
-        }
-
-        .hud-rail :deep(.kit-rail-tab) {
-            min-width: 40px;
-        }
-
         .hud-bug :deep(.kit-bug-name) {
             padding: 4px 6px;
             font-size: var(--fs-14);
@@ -353,16 +382,25 @@ offs.push(
         .hud-bug :deep(.kit-bug-max) {
             font-size: var(--fs-12);
         }
-    }
 
-    /* Narrow and short: the buttons row gives way while a text input has the focus (the on-screen keyboard is up). */
-    @media (max-height: 639.98px) and (max-width: 639.98px) {
         .hud-btn {
             min-height: 44px;
         }
 
+        /* The buttons row gives way while a text input has the focus (the on-screen keyboard is up). */
         .match:has(input:focus) .hud-actions {
             display: none;
+        }
+    }
+
+    /* Narrow and short, and below 360 px wide (the rail beside the report button): 40 px tabs with no gaps. */
+    @media (max-height: 639.98px) and (max-width: 639.98px), (max-width: 359.98px) {
+        .hud > .hud-rail {
+            gap: 0;
+        }
+
+        .hud-rail :deep(.kit-rail-tab) {
+            min-width: 40px;
         }
     }
 
@@ -387,8 +425,8 @@ offs.push(
         }
 
         .hud {
-            grid-template-columns: auto minmax(0, 1fr) auto;
-            grid-template-areas: 'bug banner new';
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            grid-template-areas: 'bug banner report new';
             padding: 16px 24px 8px;
         }
 
@@ -490,12 +528,6 @@ offs.push(
     .side-score {
         color: var(--c-you);
         font-size: var(--fs-20);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .hud-btn:active {
-            transform: none;
-        }
     }
 }
 </style>

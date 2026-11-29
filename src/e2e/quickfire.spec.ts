@@ -40,7 +40,7 @@ async function drainsOverTheAnswerPause(page: Page): Promise<void> {
     await page.clock.pauseAt(now + 500);
 
     const q = await quickfireQuestion(page);
-    await quickfireOption(page, q.o[q.a]).click();
+    await quickfireOption(page, q.options[q.answer]).click();
     await expect(status(page)).toHaveText('Right, +10');
 
     // (Not toBeVisible: a drained bar is scaled to no width.)
@@ -81,7 +81,7 @@ test.describe('Quickfire board', () => {
 
         // Right.
         let q = await quickfireQuestion(page);
-        await quickfireOption(page, q.o[q.a]).click();
+        await quickfireOption(page, q.options[q.answer]).click();
         await expect(dots(page).nth(0)).toHaveAttribute('data-state', 'right');
         await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 2 of 10', { timeout: 15_000 });
 
@@ -92,7 +92,7 @@ test.describe('Quickfire board', () => {
 
         // Wrong.
         q = await quickfireQuestion(page);
-        await quickfireOption(page, q.o[(q.a + 1) % 4]).click();
+        await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
         await expect(dots(page).nth(2)).toHaveAttribute('data-state', 'wrong');
 
         expect(await states(page)).toEqual(['right', 'skipped', 'wrong', ...Array(7).fill('empty')]);
@@ -136,7 +136,7 @@ test.describe('Quickfire board', () => {
         const q = await quickfireQuestion(page);
 
         // Wrong: the chosen option is wrong, the right one is shown as right.
-        const wrong = quickfireOption(page, q.o[(q.a + 1) % 4]);
+        const wrong = quickfireOption(page, q.options[(q.answer + 1) % 4]);
         await wrong.click();
         await expect(status(page)).toHaveText('Wrong, -5');
         const options = page.getByTestId('options');
@@ -144,20 +144,20 @@ test.describe('Quickfire board', () => {
         const rightTile = options.locator('button[data-state="right"]');
         await expect(wrongTile).toHaveCount(1);
         await expect(rightTile).toHaveCount(1);
-        await expect(wrongTile).toContainText(q.o[(q.a + 1) % 4]);
-        await expect(rightTile).toContainText(q.o[q.a]);
+        await expect(wrongTile).toContainText(q.options[(q.answer + 1) % 4]);
+        await expect(rightTile).toContainText(q.options[q.answer]);
         await expect(wrongTile.locator('svg')).toHaveCount(1);
         await expect(rightTile.locator('svg')).toHaveCount(1);
         await expect(wrongTile).toContainText('Wrong');
         await expect(rightTile).toContainText('Right');
         await expect(page.getByTestId('dock').getByTestId('status-state')).toHaveText('Wrong');
-        await expect(page.getByText(`The answer is ${q.o[q.a]}.`)).toBeVisible();
+        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
         await expect(page.getByText('Next question coming up…')).toBeVisible();
         await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 2 of 10', { timeout: 15_000 });
 
         // Right.
         const q2 = await quickfireQuestion(page);
-        await quickfireOption(page, q2.o[q2.a]).click();
+        await quickfireOption(page, q2.options[q2.answer]).click();
         await expect(status(page)).toHaveText('Right, +10');
         await expect(page.getByTestId('dock').getByTestId('status-state')).toHaveText('Right');
         await expect(options.locator('button[data-state="right"] svg')).toHaveCount(1);
@@ -168,7 +168,7 @@ test.describe('Quickfire board', () => {
         const q3 = await quickfireQuestion(page);
         await page.getByRole('button', { name: 'Skip' }).click();
         await expect(status(page)).toHaveText('Skipped');
-        await expect(options.locator('button[data-state="right"]')).toContainText(q3.o[q3.a]);
+        await expect(options.locator('button[data-state="right"]')).toContainText(q3.options[q3.answer]);
         // While the answer shows there is nothing to skip (the button stays, so the dock keeps its height).
         await expect(page.getByRole('button', { name: 'Skip' })).toBeDisabled();
     });
@@ -182,8 +182,8 @@ test.describe('Quickfire board', () => {
             await route.continue();
         });
         const q = await quickfireQuestion(page);
-        const tapped = quickfireOption(page, q.o[q.a]);
-        const other = quickfireOption(page, q.o[(q.a + 1) % 4]);
+        const tapped = quickfireOption(page, q.options[q.answer]);
+        const other = quickfireOption(page, q.options[(q.answer + 1) % 4]);
         await tapped.click();
         await expect(tapped).toHaveAttribute('aria-busy', 'true', { timeout: 100 });
         await expect(other).not.toHaveAttribute('aria-busy', 'true');
@@ -284,7 +284,7 @@ test.describe('Quickfire board', () => {
 
             await expectFits('question');
             const q = await quickfireQuestion(page);
-            await quickfireOption(page, q.o[(q.a + 1) % 4]).click();
+            await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
             await expect(status(page)).toHaveText('Wrong, -5');
             await expectFits('answer shown');
             await expect(page.getByTestId('dock').getByRole('button', { name: 'Skip' })).toBeDisabled();

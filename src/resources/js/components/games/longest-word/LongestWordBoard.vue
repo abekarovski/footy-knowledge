@@ -3,6 +3,7 @@ import { useMediaQuery, useWindowSize } from '@vueuse/core';
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { useTicker } from '../../../composables/ticker';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
+import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
 import StatusLine from '../../../kit/StatusLine.vue';
 import TimerRing from '../../../kit/TimerRing.vue';
@@ -243,6 +244,26 @@ async function toggleAccept(): Promise<void> {
     if (!r.ok) msg.value = r.message;
 }
 
+// A report is about the word on screen: the player's, else the computer's once shown, else the round. With both on
+// screen and different, the player picks which one (theirs first).
+useReportSubject(() => {
+    const own = view.value.word;
+    const computer = view.value.computer_word;
+    const w = own || computer || '-';
+    return {
+        round: 'longest_word',
+        target: `word:${w}`,
+        about: w === '-' ? 'this round' : `the word ${w}`,
+        choices:
+            own && computer && own !== computer
+                ? [
+                      { target: `word:${own}`, about: `the word ${own}`, label: `Your word: ${own}` },
+                      { target: `word:${computer}`, about: `the word ${computer}`, label: `The computer’s word: ${computer}` },
+                  ]
+                : [],
+    };
+});
+
 const ringSize = computed(() => (height.value < 700 ? 68 : 88));
 </script>
 
@@ -379,7 +400,7 @@ const ringSize = computed(() => (height.value < 700 ? 68 : 88));
     }
 
     .lw-word-pts {
-        color: var(--kit, var(--c-floodlight));
+        color: var(--kit);
         font-size: var(--fs-28);
     }
 

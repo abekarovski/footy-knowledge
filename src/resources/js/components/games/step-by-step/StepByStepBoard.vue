@@ -2,6 +2,7 @@
 import { useWindowSize } from '@vueuse/core';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
+import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
 import StatusLine from '../../../kit/StatusLine.vue';
 import { useGame, type TabKey } from '../../../stores/game';
@@ -22,6 +23,9 @@ const emit = defineEmits<{ next: [key: TabKey] }>();
 
 const store = useGame();
 const view = computed(() => props.round.view);
+
+useReportSubject(() => ({ round: 'steps', target: 'round', about: 'this round' }));
+
 const { width } = useWindowSize();
 const wide = computed(() => width.value >= 1024);
 
@@ -178,8 +182,6 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
 <style scoped>
 @layer game {
     .steps-board {
-        --steps-kit: var(--kit, var(--kit-steps));
-
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -215,7 +217,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
     }
 
     .steps-worth {
-        color: var(--steps-kit);
+        color: var(--kit);
         font-size: var(--fs-40);
     }
 
@@ -247,12 +249,12 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
     }
 
     .steps-card[data-state='open'] {
-        --card-edge: color-mix(in srgb, var(--steps-kit) 45%, var(--c-line));
+        --card-edge: color-mix(in srgb, var(--kit) 45%, var(--c-line));
     }
 
     .steps-card[data-state='current'] {
-        --card-edge: var(--steps-kit);
-        --card-face: color-mix(in srgb, var(--steps-kit) 18%, var(--c-night-2));
+        --card-edge: var(--kit);
+        --card-face: color-mix(in srgb, var(--kit) 18%, var(--c-night-2));
     }
 
     .steps-card[data-state='right'] {
@@ -270,7 +272,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
     .steps-points {
         flex: none;
         min-width: 2ch;
-        color: var(--steps-kit);
+        color: var(--kit);
         font-size: var(--fs-28);
         text-align: center;
     }
@@ -353,13 +355,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
 
     @media (prefers-reduced-motion: reduce) {
         .steps-card--in {
-            animation: steps-card-fade var(--dur-fade) linear both;
-        }
-
-        @keyframes steps-card-fade {
-            from {
-                opacity: 0;
-            }
+            animation: fx-fade var(--dur-fade) linear both;
         }
     }
 }

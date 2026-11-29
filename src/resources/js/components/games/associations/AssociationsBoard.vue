@@ -2,6 +2,7 @@
 import { useMediaQuery, useWindowSize } from '@vueuse/core';
 import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
+import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
 import StatusLine from '../../../kit/StatusLine.vue';
 import Tile, { type TileState } from '../../../kit/Tile.vue';
@@ -45,6 +46,9 @@ const wide = computed(() => width.value >= 1024);
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 
 const view = computed(() => props.round.view);
+
+useReportSubject(() => ({ round: 'associations', target: 'round', about: 'this round' }));
+
 const done = computed(() => view.value.done);
 const sel = ref<Target | null>(null);
 const guess = ref('');
@@ -309,6 +313,13 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
         min-height: 0;
     }
 
+    /* Before the column and final sizes below, so those win on a wide board too. */
+    @container board (min-width: 420px) {
+        .assoc-tile {
+            --tile-fs: var(--fs-16);
+        }
+    }
+
     .assoc-tile :deep(.kit-tile-card) {
         padding: 2px 8px;
     }
@@ -333,22 +344,11 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
         margin-left: 8px;
         padding: 2px 6px;
         border-radius: var(--r-chip);
-        background: var(--kit, var(--c-floodlight));
+        background: var(--kit);
         color: var(--c-night);
         font: italic 900 var(--fs-14) / 1.1 var(--font-display);
         font-variant-numeric: tabular-nums;
         text-align: center;
-    }
-
-    @container board (min-width: 420px) {
-        .assoc-tile {
-            --tile-fs: var(--fs-16);
-        }
-
-        .assoc-column,
-        .assoc-final:not([data-state='right'], [data-state='missed']) {
-            --tile-fs: var(--fs-20);
-        }
     }
 }
 </style>

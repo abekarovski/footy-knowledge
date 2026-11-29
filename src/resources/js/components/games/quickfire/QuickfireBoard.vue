@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
 import StatusLine from '../../../kit/StatusLine.vue';
 import Tile, { type TileState } from '../../../kit/Tile.vue';
@@ -38,6 +39,12 @@ const shown = computed(() => {
     }
     if (v.done || v.question === null || v.options === null) return null;
     return { i: v.index, question: v.question, options: v.options, chosen: null, correct: -1, revealed: false };
+});
+
+// A report is about the question on screen (its answer while it shows), nothing once the last answer has gone.
+useReportSubject(() => {
+    const n = shown.value ? shown.value.i + 1 : view.value.count;
+    return { round: 'quickfire', target: `q:${n}`, about: `question ${n}`, available: shown.value !== null };
 });
 
 type DotState = 'right' | 'wrong' | 'skipped' | 'empty';
@@ -196,7 +203,7 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
     }
 
     .qf-dot[aria-current='step'] {
-        border-color: var(--kit, var(--c-floodlight));
+        border-color: var(--kit);
     }
 
     .qf-dot[data-state='right'] {
@@ -233,7 +240,7 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         border-radius: var(--r-card);
         overflow: hidden;
         background: var(--c-chalk);
-        box-shadow: 0 4px 0 color-mix(in srgb, var(--kit, var(--c-floodlight)) 70%, #000);
+        box-shadow: 0 4px 0 color-mix(in srgb, var(--kit) 70%, #000);
         color: var(--c-night);
     }
 
@@ -267,15 +274,12 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         display: block;
         width: 100%;
         height: 100%;
-        background: var(--kit, var(--c-floodlight));
+        background: var(--kit);
         transform-origin: 0 50%;
         animation: qf-drain 2200ms linear forwards;
     }
 
     @keyframes qf-drain {
-        from {
-            transform: scaleX(1);
-        }
         to {
             transform: scaleX(0);
         }
@@ -301,7 +305,7 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         display: grid;
         flex: 1;
         place-items: center;
-        color: var(--kit, var(--c-floodlight));
+        color: var(--kit);
     }
 }
 </style>

@@ -1,0 +1,230 @@
+[
+  {
+    "key": "dyed-blonde-hair",
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Technical",
+          "Lefty",
+          "Record breaker",
+          "Adidas"
+        ],
+        "answer": "Q615",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.si.com/soccer/2016/07/24/lionel-messi-argentina-barcelona-dyes-hair-blonde",
+            "note": "Sports Illustrated, 24 July 2016: Messi dyes his hair blond"
+          },
+          {
+            "url": "https://www.foxnews.com/sports/got-peroxide-soccer-superstar-lionel-messi-goes-platinum-blond",
+            "note": "Fox News, July 2016: Messi goes platinum blond"
+          },
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Lionel_Messi&oldid=1387711246",
+            "note": "clues: left foot, Adidas sponsor since 2006"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Flair",
+          "Santos",
+          "Paris",
+          "Brazil"
+        ],
+        "answer": "Q142794",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://global.espn.com/football/blog/the-toe-poke/65/post/3531589/brazils-neymar-has-new-world-cup-hairdo-compared-to-noodles-on-social-media",
+            "note": "ESPN, June 2018: Neymar's blond World Cup hairdo"
+          },
+          {
+            "url": "https://goal.com/en/news/neymar-hits-back-arrogance-claims-bleached-hair-santos-defeat-gremio/blt38ffe146c9ab8d67",
+            "note": "Goal: Neymar and the bleached-hair Santos squad"
+          },
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Neymar&oldid=1388350525",
+            "note": "clues: Santos, Paris Saint-Germain, Brazil"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Finesse shot",
+          "La Liga",
+          "Red and white",
+          "Good passer"
+        ],
+        "answer": "Q455462",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.si.com/soccer/2017/07/20/photo-griezmann-shocks-world-sporting-possibly-worst-haircut-history",
+            "note": "Sports Illustrated, 20 July 2017: Griezmann bleaches his hair white-blonde"
+          },
+          {
+            "url": "https://www.goal.com/en-qa/originals/antoine-griezmann-orlando-city-sc-mls-justin-ellis-usmnt/blte3e0f0b0a1dd2c3e",
+            "note": "Goal, 2026: Griezmann with bleached hair at Orlando City"
+          },
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Antoine_Griezmann&oldid=1388481997",
+            "note": "clues: Atlético Madrid (red and white), La Liga"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Juve",
+          "Long balls",
+          "Big transfer",
+          "Shapes"
+        ],
+        "answer": "Q129027",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.goal.com/en-us/news/paul-pogba-haircuts-man-utd-stars-styles--who-cuts-his-hair/18he2wi68ro3lz9su5h6wxfcq",
+            "note": "Goal: Pogba's haircuts, blonde a recurring motif"
+          },
+          {
+            "url": "https://www.espn.com/soccer/story/_/id/37397962/meet-barber-wacky-haircuts-stand-world-cup",
+            "note": "ESPN, 2014: Pogba's bleached stripes at the World Cup"
+          },
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Paul_Pogba&oldid=1388327019",
+            "note": "clues: Juventus, world-record fee to Manchester United in 2016"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Footballers who dyed their hair blonde",
+      "accept": [],
+      "keyword_groups": [
+        [
+          "blond",
+          "bleach",
+          "dye",
+          "peroxid",
+          "platinum"
+        ]
+      ]
+    }
+  },
+  {
+    "key": "never-won-champions-league",
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Number 10",
+          "Chipped penalty",
+          "One-club man",
+          "Roma"
+        ],
+        "answer": "Q20110",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Francesco_Totti&oldid=1388015489",
+            "note": "whole club career at Roma; honours list has no European Cup"
+          },
+          {
+            "url": "https://www.asroma.com/en/club/history/hall-of-fame/15259/francesco-totti",
+            "note": "AS Roma: Totti Hall of Fame profile and honours"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Strong",
+          "Malmö",
+          "Bicycle",
+          "Goalscorer"
+        ],
+        "answer": "Q46896",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Zlatan_Ibrahimovi%C4%87&oldid=1386715714",
+            "note": "honours list has no UEFA Champions League; Malmö FF his first club"
+          },
+          {
+            "url": "https://www.uefa.com/uefachampionsleague/news/0221-0e90c7564eb5-3b70d5ac744b-1000--the-best-not-to-have-won-the-champions-league/",
+            "note": "UEFA: the best not to have won the Champions League"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Black & white",
+          "World Cup winner",
+          "Serie A",
+          "Longevity"
+        ],
+        "answer": "Q68060",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Gianluigi_Buffon&oldid=1388134137",
+            "note": "Champions League runner-up 2003, 2015, 2017; never a winner"
+          },
+          {
+            "url": "https://www.uefa.com/uefachampionsleague/news/0242-0e984f6a1600-75a3228a1f4b-1000--giants-who-have-yet-to-win-it/",
+            "note": "UEFA: most games without winning the Champions League"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Arsenal",
+          "Midfield maestro",
+          "Spain",
+          "Assist king"
+        ],
+        "answer": "Q17499",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://en.wikipedia.org/w/index.php?title=Cesc_F%C3%A0bregas&oldid=1387631600",
+            "note": "Champions League runner-up 2005-06; never a winner"
+          },
+          {
+            "url": "https://www.uefa.com/uefachampionsleague/match/84101--barcelona-vs-arsenal/",
+            "note": "UEFA: 2006 final, Barcelona 2-1 Arsenal"
+          },
+          {
+            "url": "https://www.arsenal.com/historic/players/cesc-fabregas",
+            "note": "Arsenal: Fàbregas player history"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Players who have never won the UEFA Champions League",
+      "accept": [],
+      "keyword_groups": [
+        [
+          "champions league",
+          "ucl",
+          " cl ",
+          "european cup"
+        ],
+        [
+          " never ",
+          " no ",
+          " not ",
+          "dont",
+          "didnt",
+          "doesnt",
+          "havent",
+          "hasnt",
+          "without"
+        ]
+      ]
+    }
+  }
+]

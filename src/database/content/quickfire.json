@@ -1,0 +1,220 @@
+[
+  {
+    "key": "world-cup-2022-winner",
+    "question": "Which country won the 2022 World Cup?",
+    "options": [
+      "France",
+      "Argentina",
+      "Croatia",
+      "Brazil"
+    ],
+    "answer": "Argentina",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=2022_FIFA_World_Cup&oldid=1387980553"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/qatar2022",
+        "note": "FIFA: Argentina won the final against France on penalties"
+      }
+    ]
+  },
+  {
+    "key": "most-ballon-dor-awards",
+    "question": "Who has won the most Ballon d’Or awards?",
+    "options": [
+      "Cristiano Ronaldo",
+      "Michel Platini",
+      "Lionel Messi",
+      "Johan Cruyff"
+    ],
+    "answer": "Lionel Messi",
+    "facts_as_of": "2026-11-28",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ballon_d%27Or&oldid=1388488065",
+        "note": "Messi 8, Cristiano Ronaldo 5, Platini 3, Cruyff 3"
+      },
+      {
+        "url": "https://ballondor.com/winners",
+        "note": "Ballon d'Or winners list (organiser)"
+      },
+      {
+        "url": "https://www.uefa.com/ballondor/news/0287-195e642735da-0594342b9554-1000--history-of-the-ballon-d-or-all-the-winners/",
+        "note": "UEFA: all Ballon d'Or winners"
+      }
+    ]
+  },
+  {
+    "key": "most-european-cups",
+    "question": "Which club has won the most European Cups / Champions Leagues?",
+    "options": [
+      "AC Milan",
+      "Real Madrid",
+      "Bayern Munich",
+      "Liverpool"
+    ],
+    "answer": "Real Madrid",
+    "facts_as_of": "2026-11-28",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=List_of_European_Cup_and_UEFA_Champions_League_finals&oldid=1387776343",
+        "note": "Real Madrid 15 titles"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/history/winners/",
+        "note": "UEFA: most titles"
+      }
+    ]
+  },
+  {
+    "key": "world-cup-2014-host",
+    "question": "Which country hosted the 2014 World Cup?",
+    "options": [
+      "Brazil",
+      "Germany",
+      "South Africa",
+      "Russia"
+    ],
+    "answer": "Brazil",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=2014_FIFA_World_Cup&oldid=1387828866"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/brazil-2014",
+        "note": "FIFA: 2014 FIFA World Cup Brazil"
+      }
+    ]
+  },
+  {
+    "key": "old-lady-nickname",
+    "question": "Which club is nicknamed “The Old Lady”?",
+    "options": [
+      "Inter",
+      "Roma",
+      "Juventus",
+      "Napoli"
+    ],
+    "answer": "Juventus",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Juventus_FC&oldid=1388329766",
+        "note": "la Vecchia Signora (the Old Lady)"
+      },
+      {
+        "url": "https://www.juventus.com/en/news/articles/the-elegance-of-the-old-lady",
+        "note": "Juventus: origin of the Old Lady nickname"
+      }
+    ]
+  },
+  {
+    "key": "euro-2016-winner",
+    "question": "Who won Euro 2016?",
+    "options": [
+      "France",
+      "Germany",
+      "Spain",
+      "Portugal"
+    ],
+    "answer": "Portugal",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Euro_2016&oldid=1388477063"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/match/2017907--portugal-vs-france/",
+        "note": "UEFA: final, Portugal 1-0 France (aet)"
+      }
+    ]
+  },
+  {
+    "key": "modric-club-before-real-madrid",
+    "question": "Which club did Luka Modrić leave to join Real Madrid?",
+    "options": [
+      "Tottenham",
+      "Dinamo Zagreb",
+      "Inter",
+      "Liverpool"
+    ],
+    "answer": "Tottenham",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Luka_Modri%C4%87&oldid=1388226686",
+        "note": "27 August 2012: deal agreed with Tottenham"
+      },
+      {
+        "url": "https://www.tottenhamhotspur.com/news-archive-1/club-announcement-14/",
+        "note": "Tottenham: transfer of Modrić to Real Madrid agreed, August 2012"
+      }
+    ]
+  },
+  {
+    "key": "world-cup-1930-winner",
+    "question": "Which country won the first World Cup in 1930?",
+    "options": [
+      "Brazil",
+      "Italy",
+      "Uruguay",
+      "Argentina"
+    ],
+    "answer": "Uruguay",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1930_FIFA_World_Cup&oldid=1379114380"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/uruguay-1930",
+        "note": "FIFA: 1930 FIFA World Cup Uruguay"
+      }
+    ]
+  },
+  {
+    "key": "haaland-club-before-manchester-city",
+    "question": "Which club did Erling Haaland leave to join Manchester City?",
+    "options": [
+      "Salzburg",
+      "Borussia Dortmund",
+      "Molde",
+      "RB Leipzig"
+    ],
+    "answer": "Borussia Dortmund",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Erling_Haaland&oldid=1388358698"
+      },
+      {
+        "url": "https://www.mancity.com/news/mens/erling-haaland-manchester-city-transfer-complete-63790702",
+        "note": "Manchester City: Haaland transfer from Dortmund complete, June 2022"
+      }
+    ]
+  },
+  {
+    "key": "players-per-team-at-kick-off",
+    "question": "How many players does each team have on the pitch at kick-off?",
+    "options": [
+      "10",
+      "11",
+      "12",
+      "9"
+    ],
+    "answer": "11",
+    "facts_as_of": null,
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Laws_of_the_Game_(association_football)&oldid=1383832831"
+      },
+      {
+        "url": "https://www.theifab.com/laws/latest/the-players/",
+        "note": "IFAB Law 3: a maximum of eleven players per team"
+      }
+    ]
+  }
+]

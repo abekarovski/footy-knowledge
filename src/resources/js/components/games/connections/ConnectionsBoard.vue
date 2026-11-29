@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import Tile, { type TileState } from '../../../kit/Tile.vue';
+import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
 import StatusLine from '../../../kit/StatusLine.vue';
 import { useConfirm } from '../../../stores/confirm';
@@ -44,6 +45,9 @@ const store = useGame();
 const confirm = useConfirm();
 const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 const view = computed(() => props.round.view);
+
+useReportSubject(() => ({ round: 'connections', target: 'round', about: 'this round' }));
+
 const sel = ref<number | null>(null);
 const msg = ref('');
 const outcome = ref<'right' | 'wrong' | 'neutral'>('neutral');

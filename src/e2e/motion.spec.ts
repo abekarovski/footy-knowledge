@@ -168,7 +168,7 @@ test.describe('stage 3', () => {
         test('points-fly shows "+10" after a right Quickfire answer', async ({ page }) => {
             await onQuickfire(page);
             const q = await quickfireQuestion(page);
-            await quickfireOption(page, q.o[q.a]).click();
+            await quickfireOption(page, q.options[q.answer]).click();
 
             await expect.poll(() => read(page, '__flies')).toContain('+10');
             await expect(page.getByTestId('score')).toHaveText(outOf(10, 194));
@@ -177,7 +177,7 @@ test.describe('stage 3', () => {
         test('points-fly shows "-5" after a wrong Quickfire answer', async ({ page }) => {
             await onQuickfire(page);
             const q = await quickfireQuestion(page);
-            await quickfireOption(page, q.o[(q.a + 1) % 4]).click();
+            await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
 
             // The sign is a hyphen-minus or the minus sign; either reads as "-5".
             await expect.poll(async () => (await read(page, '__flies')).some((t) => /^[-−]5$/.test(t))).toBe(true);
@@ -187,9 +187,9 @@ test.describe('stage 3', () => {
         test('score ends at the new total after the flights', async ({ page }) => {
             await onQuickfire(page);
             const q = await quickfireQuestion(page);
-            await quickfireOption(page, q.o[q.a]).click();
+            await quickfireOption(page, q.options[q.answer]).click();
 
-            await expect(page.getByText(`The answer is ${q.o[q.a]}.`)).toBeVisible();
+            await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
             await expect.poll(() => read(page, '__flies')).toContain('+10');
             // The chips remove themselves when their flight ends; the total stays.
             await expect(page.getByTestId('points-fly')).toHaveCount(0);
@@ -276,7 +276,9 @@ async function recordKeyframes(page: Page): Promise<void> {
 }
 
 function onBoard(page: Page, board: string): Promise<void> {
-    return page.evaluate((b) => ((window as unknown as KeyframeSpy).__board = b), board);
+    return page.evaluate((b) => {
+        (window as unknown as KeyframeSpy).__board = b;
+    }, board);
 }
 
 /** Waits until the round intro of the round just opened (motion on, 900 ms) has gone. */
@@ -305,7 +307,7 @@ test.describe('stage 4', () => {
             await tab(page, 'Connections');
             await introGone(page);
             const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
-            const set = DATA.spojnice.find((s) => s.title === title);
+            const set = DATA.connections.find((s) => s.title === title);
             expect(set, `Connections set "${title}"`).toBeTruthy();
 
             // Every frame from here on: the shaking tile's box (the lip is its ::before, as wide as the tile) and its
@@ -367,7 +369,7 @@ test.describe('stage 4', () => {
             await tab(page, 'Connections');
             await introGone(page);
             const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
-            const set = DATA.spojnice.find((s) => s.title === title);
+            const set = DATA.connections.find((s) => s.title === title);
             expect(set, `Connections set "${title}"`).toBeTruthy();
             const pick = async (left: string, right: string): Promise<void> => {
                 await page.getByTestId('connections-left').getByRole('button').filter({ has: page.getByText(left, { exact: true }) }).click();
@@ -383,7 +385,7 @@ test.describe('stage 4', () => {
             await tab(page, 'Quickfire');
             await introGone(page);
             const q = await quickfireQuestion(page);
-            await quickfireOption(page, q.o[q.a]).click();
+            await quickfireOption(page, q.options[q.answer]).click();
             await expect(status(page)).toHaveText('Right, +10');
             await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 2 of 10', { timeout: 6000 });
 
@@ -405,10 +407,10 @@ test.describe('stage 4', () => {
             await page.getByRole('button', { name: 'Open field A1' }).click();
             await expect(page.getByTestId('field-A1')).toHaveAttribute('data-state', 'open');
             const a1 = ((await page.getByTestId('field-A1').textContent()) ?? '').trim();
-            const puzzle = DATA.asoc.find((p) => p.cols[0][0] === a1);
+            const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === a1);
             expect(puzzle, `Associations puzzle with A1 "${a1}"`).toBeTruthy();
             await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
-            await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle!.cols[0][4]);
+            await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle!.columns[0].answer);
             await page.getByRole('button', { name: 'Guess', exact: true }).click();
             for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`field-A${i}`)).toHaveAttribute('data-state', 'right');
             // Let the cascade and the flights finish.

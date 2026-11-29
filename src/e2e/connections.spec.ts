@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { DATA, expect, kickOff, register, status, tab, test, type Prototype } from './support';
+import { DATA, expect, kickOff, register, status, tab, test, type Content } from './support';
 
 // The Connections board of issue #13 (stage 4): two columns of ten, a right pick draws a line in the pair's colour
 // (a transform-scaled mask), a wrong pick shakes and is refused with the existing text, missed lines are dashed at
@@ -15,7 +15,7 @@ function rgb(hex: string): string {
     return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-type Set_ = Prototype['spojnice'][number];
+type Set_ = Content['connections'][number];
 
 async function openConnections(page: Page): Promise<Set_> {
     await register(page);
@@ -24,7 +24,7 @@ async function openConnections(page: Page): Promise<Set_> {
     const title = page.getByTestId('connections-title');
     await expect(title).toBeVisible();
     const text = (await title.textContent())?.trim();
-    const set = DATA.spojnice.find((s) => s.title === text);
+    const set = DATA.connections.find((s) => s.title === text);
     expect(set, `Connections set "${text}"`).toBeTruthy();
     return set!;
 }

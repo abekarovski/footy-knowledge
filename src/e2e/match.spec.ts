@@ -188,7 +188,7 @@ test.describe('stage 3', () => {
             await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
             const q = await quickfireQuestion(page);
             await page.getByRole('button', { name: 'Skip' }).click();
-            await expect(page.getByText(`The answer is ${q.o[q.a]}.`)).toBeVisible();
+            await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
         }
         await expect(dock.getByTestId('status-head')).toHaveText('0 points', { timeout: 15_000 });
         await dock.getByRole('button', { name: 'Next: Step by Step' }).click();
@@ -196,7 +196,7 @@ test.describe('stage 3', () => {
 
         // Step by Step: right on step 1.
         const puzzle = await stepPuzzle(page);
-        await page.getByLabel('Your guess').fill(puzzle.a);
+        await page.getByLabel('Your guess').fill(puzzle.answer);
         await page.getByRole('button', { name: 'Guess' }).click();
         await expect(dock.getByTestId('status-head')).toHaveText('+20 points');
         await dock.getByRole('button', { name: 'Next: Associations' }).click();

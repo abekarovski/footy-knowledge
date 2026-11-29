@@ -63,7 +63,7 @@ test('the "Next" buttons name the next round and open it', async ({ page }) => {
         await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
         const q = await quickfireQuestion(page);
         await page.getByRole('button', { name: 'Skip' }).click();
-        await expect(page.getByText(`The answer is ${q.o[q.a]}.`)).toBeVisible();
+        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
     }
     await expect(page.getByRole('button', { name: /^(Next: |See your result)/ })).toHaveText('Next: Step by Step', { timeout: 15_000 });
     await page.getByRole('button', { name: 'Next: Step by Step' }).click();

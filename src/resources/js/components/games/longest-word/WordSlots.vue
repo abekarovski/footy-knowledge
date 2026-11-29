@@ -63,9 +63,9 @@ defineExpose({ el });
 
     /* A placed letter wears the game's colour; the rack's letters are chalk. */
     .lw-slot[data-state='open'] {
-        --tile-face: var(--kit, var(--c-floodlight));
-        --tile-edge: var(--kit, var(--c-floodlight));
-        --tile-lip: color-mix(in srgb, var(--kit, var(--c-floodlight)) 55%, #000);
+        --tile-face: var(--kit);
+        --tile-edge: var(--kit);
+        --tile-lip: color-mix(in srgb, var(--kit) 55%, #000);
         --tile-ink: var(--c-night);
     }
 

@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { DATA, expect, kickOff, register, status, tab, test, type Prototype } from './support';
+import { DATA, expect, kickOff, register, status, tab, test, type Content } from './support';
 
 // The Associations board of issue #13 (stage 4): A B over C D with the final in the middle, the guess input in the
 // dock (never between the tiles), "Worth now" as a badge on each column button, a solved column cascading its four
 // tiles, the checking state, tried guesses as chips and no overflow on a small phone. The old flows (open, guess,
 // give up) are covered by game.spec.ts and stay unchanged.
 
-type Puzzle = Prototype['asoc'][number];
+type Puzzle = Content['associations'][number];
 
 /** A fresh player on the Associations round. */
 async function openRound(page: Page): Promise<void> {
@@ -24,7 +24,7 @@ async function openA1(page: Page): Promise<Puzzle> {
     const a1 = page.getByTestId('field-A1');
     await expect(a1).toHaveAttribute('data-state', 'open');
     const text = (await a1.textContent())?.trim();
-    const puzzle = DATA.asoc.find((p) => p.cols[0][0] === text);
+    const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === text);
     expect(puzzle, `Associations puzzle with A1 "${text}"`).toBeTruthy();
     return puzzle!;
 }
@@ -306,13 +306,13 @@ test.describe('with motion', () => {
         await page.evaluate(() => ((window as unknown as { __flips: unknown[] }).__flips.length = 0));
 
         await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
-        await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle.cols[0][4]);
+        await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle.columns[0].answer);
         await page.getByRole('button', { name: 'Guess', exact: true }).click();
-        await expect(page.getByText(`Right, it’s ${puzzle.cols[0][4]}! +5.`)).toBeVisible();
+        await expect(page.getByText(`Right, it’s ${puzzle.columns[0].answer}! +5.`)).toBeVisible();
 
         for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`field-A${i}`)).toHaveAttribute('data-state', 'right');
         // The clues of the column are the tiles' texts.
-        for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`field-A${i}`)).toContainText(puzzle.cols[0][i - 1]);
+        for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`field-A${i}`)).toContainText(puzzle.columns[0].clues[i - 1]);
 
         await expect.poll(() => page.evaluate(() => (window as unknown as { __flips: unknown[] }).__flips.length)).toBe(4);
         const flips = await page.evaluate(() => (window as unknown as { __flips: { id: string; t: number; keys: string[] }[] }).__flips);

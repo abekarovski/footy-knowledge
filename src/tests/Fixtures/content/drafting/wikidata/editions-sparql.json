@@ -1,0 +1,53 @@
+{
+  "head": {
+    "vars": [
+      "edition"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q166121"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q46938"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q170645"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q284163"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q132515"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q5020214"
+        }
+      },
+      {
+        "edition": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q203851"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+[
+  {
+    "key": "fixture-club",
+    "answer": "Q700001",
+    "extra_aliases": [
+      "fixture fc"
+    ],
+    "steps": [
+      {
+        "text": "Fixture clue 1",
+        "sources": [
+          {
+            "url": "https://example.org/step1/first"
+          },
+          {
+            "url": "https://example.com/step1/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 2",
+        "sources": [
+          {
+            "url": "https://example.org/step2/first"
+          },
+          {
+            "url": "https://example.com/step2/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 3",
+        "sources": [
+          {
+            "url": "https://example.org/step3/first"
+          },
+          {
+            "url": "https://example.com/step3/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 4",
+        "sources": [
+          {
+            "url": "https://example.org/step4/first"
+          },
+          {
+            "url": "https://example.com/step4/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 5",
+        "sources": [
+          {
+            "url": "https://example.org/step5/first"
+          },
+          {
+            "url": "https://example.com/step5/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 6",
+        "sources": [
+          {
+            "url": "https://example.org/step6/first"
+          },
+          {
+            "url": "https://example.com/step6/second",
+            "note": "fixture"
+          }
+        ]
+      },
+      {
+        "text": "Fixture clue 7",
+        "sources": [
+          {
+            "url": "https://example.org/step7/first"
+          },
+          {
+            "url": "https://example.com/step7/second",
+            "note": "fixture"
+          }
+        ]
+      }
+    ],
+    "facts_as_of": null
+  }
+]

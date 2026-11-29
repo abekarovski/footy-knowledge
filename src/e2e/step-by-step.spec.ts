@@ -150,12 +150,12 @@ test.describe('ladder and dock', () => {
         const puzzle = await stepPuzzle(page);
         expect(await statusWorth(page)).toBe('20');
 
-        await page.getByLabel('Your guess').fill(puzzle.a);
+        await page.getByLabel('Your guess').fill(puzzle.answer);
         await page.getByTestId('dock').getByRole('button', { name: 'Guess' }).click();
 
         await expect(status(page)).toHaveText('+20 points');
         await expect(page.getByTestId('status-head')).toHaveCount(1);
-        await expect(page.getByTestId('board').getByTestId('steps-answer')).toHaveText(puzzle.a);
+        await expect(page.getByTestId('board').getByTestId('steps-answer')).toHaveText(puzzle.answer);
         await expect(page.getByTestId('board').getByTestId('clue')).toHaveCount(7);
         await expect(page.getByText('Solved on step 1.')).toBeVisible();
         await expect(page.getByTestId('dock').getByRole('button', { name: 'Next: Associations' })).toBeVisible();

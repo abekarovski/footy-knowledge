@@ -107,7 +107,7 @@ defineExpose({ el });
     }
 
     .lw-tile--spin[data-state='closed'] {
-        color: var(--kit, var(--c-floodlight));
+        color: var(--kit);
     }
 }
 </style>

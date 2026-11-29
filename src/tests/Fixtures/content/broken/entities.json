@@ -1,0 +1,187 @@
+[
+  {
+    "qid": "Q900001",
+    "kind": "person",
+    "name": "Fixture Player 1",
+    "aliases": [
+      {
+        "alias": "Player 1",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900002",
+    "kind": "person",
+    "name": "Fixture Player 2",
+    "aliases": [
+      {
+        "alias": "Player 2",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900003",
+    "kind": "person",
+    "name": "Fixture Player 3",
+    "aliases": [
+      {
+        "alias": "Player 3",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900004",
+    "kind": "person",
+    "name": "Fixture Player 4",
+    "aliases": [
+      {
+        "alias": "Player 4",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900005",
+    "kind": "person",
+    "name": "Fixture Player 5",
+    "aliases": [
+      {
+        "alias": "Player 5",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900006",
+    "kind": "person",
+    "name": "Fixture Player 6",
+    "aliases": [
+      {
+        "alias": "Player 6",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900007",
+    "kind": "person",
+    "name": "Fixture Player 7",
+    "aliases": [
+      {
+        "alias": "Player 7",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900008",
+    "kind": "person",
+    "name": "Fixture Player 8",
+    "aliases": [
+      {
+        "alias": "Player 8",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900009",
+    "kind": "person",
+    "name": "Fixture Player 9",
+    "aliases": [
+      {
+        "alias": "Player 9",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q900010",
+    "kind": "person",
+    "name": "Fixture Player 10",
+    "aliases": [
+      {
+        "alias": "Player 10",
+        "type": "short"
+      }
+    ]
+  },
+  {
+    "qid": "Q800001",
+    "kind": "nation",
+    "name": "Fixture Nation 1",
+    "aliases": []
+  },
+  {
+    "qid": "Q800002",
+    "kind": "nation",
+    "name": "Fixture Nation 2",
+    "aliases": []
+  },
+  {
+    "qid": "Q800003",
+    "kind": "nation",
+    "name": "Fixture Nation 3",
+    "aliases": []
+  },
+  {
+    "qid": "Q800004",
+    "kind": "nation",
+    "name": "Fixture Nation 4",
+    "aliases": []
+  },
+  {
+    "qid": "Q800005",
+    "kind": "nation",
+    "name": "Fixture Nation 5",
+    "aliases": []
+  },
+  {
+    "qid": "Q800006",
+    "kind": "nation",
+    "name": "Fixture Nation 6",
+    "aliases": []
+  },
+  {
+    "qid": "Q800007",
+    "kind": "nation",
+    "name": "Fixture Nation 7",
+    "aliases": []
+  },
+  {
+    "qid": "Q800008",
+    "kind": "nation",
+    "name": "Fixture Nation 8",
+    "aliases": []
+  },
+  {
+    "qid": "Q800009",
+    "kind": "nation",
+    "name": "Fixture Nation 9",
+    "aliases": []
+  },
+  {
+    "qid": "Q800010",
+    "kind": "nation",
+    "name": "Fixture Nation 10",
+    "aliases": []
+  },
+  {
+    "qid": "Q700001",
+    "kind": "club",
+    "name": "Fixture Club",
+    "aliases": [
+      {
+        "alias": "FC Fixture",
+        "type": "spelling"
+      },
+      {
+        "alias": "The Fixtures",
+        "type": "nickname"
+      }
+    ]
+  }
+]

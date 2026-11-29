@@ -253,7 +253,7 @@ bootstrap_app() {
 
     artisan migrate --force
 
-    # The seeders are idempotent: a re-run changes nothing (tests/Feature/DataLayer/PrototypeContentSeederTest.php).
+    # The seeders are idempotent: a re-run changes nothing (tests/Feature/Content/ContentSyncTest.php).
     artisan db:seed --force
 }
 

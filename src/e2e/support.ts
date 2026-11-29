@@ -2,18 +2,126 @@ import { expect, test as base, type Page, type Request, type Response } from '@p
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** The seeded content (database/seeders/data/prototype.json), so tests can play with the right answers. */
-export interface Prototype {
-    words: string[];
-    spojnice: { title: string; pairs: [string, string][] }[];
-    kzz: { q: string; o: string[]; a: number }[];
-    korak: { a: string; al: string[]; steps: string[] }[];
-    asoc: { cols: [string, string, string, string, string, string[]][]; conn: string; keys: string[][] }[];
+/** A pack file item as written in database/content (format in its README.md); sources are not needed here. */
+interface PackEntity {
+    qid: string;
+    name: string;
+}
+interface PackQuickfire {
+    key: string;
+    question: string;
+    options: string[];
+    answer: string;
+}
+interface PackConnections {
+    key: string;
+    title: string;
+    pairs: { left: string; right: string }[];
+}
+interface PackSteps {
+    key: string;
+    answer: string;
+    steps: { text: string }[];
+}
+interface PackAssociations {
+    key: string;
+    columns: { clues: string[]; answer: string }[];
+    final: { text: string };
 }
 
-export const DATA: Prototype = JSON.parse(
-    readFileSync(fileURLToPath(new URL('../database/seeders/data/prototype.json', import.meta.url)), 'utf8'),
-);
+/** The content db:seed syncs (the pack in database/content), with QIDs resolved to entity names. */
+export interface Content {
+    words: string[];
+    quickfire: { key: string; question: string; options: string[]; answer: number }[];
+    connections: { key: string; title: string; pairs: [string, string][] }[];
+    steps: { key: string; answer: string; steps: string[] }[];
+    associations: { key: string; columns: { clues: string[]; answer: string }[]; final: string }[];
+}
+
+function readJson<T>(path: string): T {
+    return JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')) as T;
+}
+
+function readPack<T>(file: string): T[] {
+    return readJson<T[]>(`../database/content/${file}.json`);
+}
+
+/**
+ * The server's TextNormalizer::norm() for Latin text: lowercase, a few letters spelled out, accents and quotes
+ * dropped, every other run of characters outside a-z0-9 one space.
+ */
+function norm(value: string): string {
+    const letters: Record<string, string> = { đ: 'dj', ß: 'ss', æ: 'ae', ø: 'o', œ: 'o', ł: 'l' };
+    return value
+        .toLowerCase()
+        .replace(/[đßæøœł]/g, (c) => letters[c])
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/['’‘`´]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function loadContent(): Content {
+    const names = new Map(readPack<PackEntity>('entities').map((e) => [e.qid, e.name]));
+    const name = (qid: string): string => {
+        const found = names.get(qid);
+        if (found === undefined) throw new Error(`entities.json has no ${qid}`);
+        return found;
+    };
+    return {
+        words: readPack<string>('words'),
+        quickfire: readPack<PackQuickfire>('quickfire').map((q) => {
+            const answer = q.options.findIndex((o) => norm(o) === norm(q.answer));
+            if (answer < 0) throw new Error(`quickfire.json "${q.key}": the answer matches no option`);
+            return { key: q.key, question: q.question, options: q.options, answer };
+        }),
+        connections: readPack<PackConnections>('connections').map((c) => ({
+            key: c.key,
+            title: c.title,
+            pairs: c.pairs.map((p): [string, string] => [name(p.left), name(p.right)]),
+        })),
+        steps: readPack<PackSteps>('step_by_step').map((s) => ({ key: s.key, answer: name(s.answer), steps: s.steps.map((x) => x.text) })),
+        associations: readPack<PackAssociations>('associations').map((a) => ({
+            key: a.key,
+            columns: a.columns.map((c) => ({ clues: c.clues, answer: name(c.answer) })),
+            final: a.final.text,
+        })),
+    };
+}
+
+export const DATA: Content = loadContent();
+
+/** Every text the pack can put on a round page: questions, options, titles, names, steps, clues, finals, words. */
+export const PACK_TEXTS: ReadonlySet<string> = new Set([
+    ...DATA.words,
+    ...DATA.quickfire.flatMap((q) => [q.question, ...q.options]),
+    ...DATA.connections.flatMap((c) => [c.title, ...c.pairs.flat()]),
+    ...DATA.steps.flatMap((s) => [s.answer, ...s.steps]),
+    ...DATA.associations.flatMap((a) => [a.final, ...a.columns.flatMap((c) => [c.answer, ...c.clues])]),
+]);
+
+/** The prototype content (database/seeders/data/prototype.json): Pest's fixture, no longer published by db:seed. */
+interface Prototype {
+    words: string[];
+    spojnice: { title: string; pairs: [string, string][] }[];
+    kzz: { q: string; o: string[] }[];
+    korak: { a: string; steps: string[] }[];
+    asoc: { cols: [string, string, string, string, string, string[]][]; conn: string }[];
+}
+
+/** Prototype texts the pack dropped (rewritten or replaced): none of them may reach a round page. */
+export const RETIRED_TEXTS: readonly string[] = (() => {
+    const p = readJson<Prototype>('../database/seeders/data/prototype.json');
+    const texts = [
+        ...p.words,
+        ...p.kzz.flatMap((q) => [q.q, ...q.o]),
+        ...p.spojnice.flatMap((s) => [s.title, ...s.pairs.flat()]),
+        ...p.korak.flatMap((k) => [k.a, ...k.steps]),
+        ...p.asoc.flatMap((a) => [a.conn, ...a.cols.flatMap((c) => c.slice(0, 5) as string[])]),
+    ];
+    return [...new Set(texts)].filter((t) => !PACK_TEXTS.has(t));
+})();
 
 /** Every e2e account uses this domain; ../e2e.sh deletes them afterwards (artisan e2e:prune). */
 export const E2E_DOMAIN = 'e2e.test';
@@ -160,7 +268,7 @@ export async function tab(page: Page, name: string): Promise<void> {
     await expect(currentRound(page, name)).toBeVisible();
 }
 
-/** The longest seeded word the letters make (what the server's computer word is). */
+/** The longest pack word the letters make (what the server's computer word is). */
 export function bestWord(letters: string[]): string {
     let best = '';
     for (const word of DATA.words) {
@@ -288,9 +396,9 @@ export async function playLongestWord(page: Page): Promise<number> {
 }
 
 /** Quickfire: the seeded question on screen (matched by its text). */
-export async function quickfireQuestion(page: Page): Promise<Prototype['kzz'][number]> {
+export async function quickfireQuestion(page: Page): Promise<Content['quickfire'][number]> {
     const text = ((await page.getByTestId('question').getByTestId('question-text').textContent()) ?? '').trim();
-    const q = DATA.kzz.find((x) => x.q === text);
+    const q = DATA.quickfire.find((x) => x.question === text);
     expect(q, `Quickfire question "${text}"`).toBeTruthy();
     return q!;
 }
@@ -301,9 +409,9 @@ export function quickfireOption(page: Page, text: string) {
 }
 
 /** Step by Step: the seeded puzzle on screen (matched by its first clue). */
-export async function stepPuzzle(page: Page): Promise<Prototype['korak'][number]> {
+export async function stepPuzzle(page: Page): Promise<Content['steps'][number]> {
     const first = (await page.getByTestId('clue').first().textContent())?.trim();
-    const puzzle = DATA.korak.find((p) => p.steps[0] === first);
+    const puzzle = DATA.steps.find((p) => p.steps[0] === first);
     expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
     return puzzle!;
 }

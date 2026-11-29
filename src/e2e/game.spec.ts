@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { bestWord, currentRound, DATA, expect, expectGameLoaded, kickOff, outOf, register, status, tab, test } from './support';
+import { bestWord, type Content, currentRound, DATA, expect, expectGameLoaded, kickOff, outOf, register, status, tab, test } from './support';
 
 async function boardLetters(page: Page): Promise<string[]> {
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -19,9 +19,9 @@ async function playLongestWord(page: Page): Promise<number> {
     return word.length * 2;
 }
 
-async function connectionsSet(page: Page): Promise<Prototype['spojnice'][number]> {
+async function connectionsSet(page: Page): Promise<Content['connections'][number]> {
     const title = (await page.getByTestId('connections-title').textContent())?.trim();
-    const set = DATA.spojnice.find((s) => s.title === title);
+    const set = DATA.connections.find((s) => s.title === title);
     expect(set, `Connections set "${title}"`).toBeTruthy();
     return set!;
 }
@@ -43,7 +43,7 @@ async function playConnections(page: Page): Promise<void> {
     await expect(status(page)).toHaveText('+20 points');
 }
 
-async function playQuickfire(page: Page, pick: (q: Prototype['kzz'][number]) => number | null): Promise<void> {
+async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<void> {
     for (let i = 0; i < 10; i++) {
         const box = page.getByTestId('question');
         await expect(box.getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
@@ -52,17 +52,15 @@ async function playQuickfire(page: Page, pick: (q: Prototype['kzz'][number]) => 
         if (option === null) {
             await page.getByRole('button', { name: 'Skip' }).click();
         } else {
-            await quickfireOption(page, q.o[option]).click();
+            await quickfireOption(page, q.options[option]).click();
         }
-        await expect(page.getByText(`The answer is ${q!.o[q!.a]}.`)).toBeVisible();
+        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
     }
 }
 
-type Prototype = typeof DATA;
-
-async function quickfireQuestion(page: Page): Promise<Prototype['kzz'][number]> {
+async function quickfireQuestion(page: Page): Promise<Content['quickfire'][number]> {
     const text = ((await page.getByTestId('question').getByTestId('question-text').textContent()) ?? '').trim();
-    const q = DATA.kzz.find((x) => x.q === text);
+    const q = DATA.quickfire.find((x) => x.question === text);
     expect(q, `Quickfire question "${text}"`).toBeTruthy();
     return q!;
 }
@@ -71,20 +69,20 @@ function quickfireOption(page: Page, text: string) {
     return page.getByTestId('options').getByRole('button', { name: text, exact: true });
 }
 
-async function stepPuzzle(page: Page): Promise<Prototype['korak'][number]> {
+async function stepPuzzle(page: Page): Promise<Content['steps'][number]> {
     const first = (await page.getByTestId('clue').first().textContent())?.trim();
-    const puzzle = DATA.korak.find((p) => p.steps[0] === first);
+    const puzzle = DATA.steps.find((p) => p.steps[0] === first);
     expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
     return puzzle!;
 }
 
-async function associationsPuzzle(page: Page): Promise<Prototype['asoc'][number]> {
+async function associationsPuzzle(page: Page): Promise<Content['associations'][number]> {
     const closed = page.getByRole('button', { name: 'Open field A1' });
     await closed.click();
     // field-A1 is the closed button until the server answers, then the open field.
     await expect(closed).toHaveCount(0);
     const text = (await page.getByTestId('field-A1').textContent())?.trim();
-    const puzzle = DATA.asoc.find((p) => p.cols[0][0] === text);
+    const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === text);
     expect(puzzle, `Associations puzzle with A1 "${text}"`).toBeTruthy();
     return puzzle!;
 }
@@ -106,22 +104,22 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
     await playConnections(page);
 
     await page.getByRole('button', { name: 'Next: Quickfire' }).click();
-    await playQuickfire(page, (q) => q.a);
+    await playQuickfire(page, (q) => q.answer);
     await expect(status(page)).toHaveText('100 points', { timeout: 15_000 });
     await expect(page.getByText('10 of 10 right.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Next: Step by Step' }).click();
     const steps = await stepPuzzle(page);
-    await page.getByLabel('Your guess').fill(steps.a);
+    await page.getByLabel('Your guess').fill(steps.answer);
     await page.getByRole('button', { name: 'Guess' }).click();
     await expect(status(page)).toHaveText('+20 points');
-    await expect(page.getByTestId('steps-answer')).toHaveText(steps.a);
+    await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
 
     await page.getByRole('button', { name: 'Next: Associations' }).click();
     const assoc = await associationsPuzzle(page);
-    await guessAssociation(page, 'A', assoc.cols[0][4]);
-    await expect(page.getByText(`Right, it’s ${assoc.cols[0][4]}! +5.`)).toBeVisible();
-    await guessAssociation(page, 'F', assoc.conn);
+    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
+    await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
 
     const total = longest + 20 + 100 + 20 + 30;
@@ -208,8 +206,8 @@ test('wrong answers are refused, listed and scored', async ({ page }) => {
     // Quickfire: a wrong answer is -5.
     await tab(page, 'Quickfire');
     const q = await quickfireQuestion(page);
-    await quickfireOption(page, q.o[(q.a + 1) % 4]).click();
-    await expect(page.getByText(`The answer is ${q.o[q.a]}.`)).toBeVisible();
+    await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
+    await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
     await expect(page.getByTestId('score')).toHaveText(outOf(-5, 194));
 
     // Step by Step: one guess per step, wrong guesses listed.

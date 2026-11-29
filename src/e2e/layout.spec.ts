@@ -841,10 +841,10 @@ async function scriptedRound(page: Page, step: (where: string) => Promise<void>)
             await page.getByTestId('dock').getByRole('button', { name: 'Skip', exact: true }).click();
             await expect(status(page)).toHaveText('Skipped');
         } else if (i === 4) {
-            await quickfireOption(page, q.o[(q.a + 1) % q.o.length]).click();
+            await quickfireOption(page, q.options[(q.answer + 1) % q.options.length]).click();
             await expect(status(page)).toHaveText('Wrong, -5');
         } else {
-            await quickfireOption(page, q.o[q.a]).click();
+            await quickfireOption(page, q.options[q.answer]).click();
             await expect(status(page)).toHaveText('Right, +10');
         }
         await step(`Quickfire answer ${i}`);
