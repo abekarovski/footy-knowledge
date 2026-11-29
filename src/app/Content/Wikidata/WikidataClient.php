@@ -4,13 +4,13 @@ namespace App\Content\Wikidata;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use JsonException;
-use RuntimeException;
 
 /**
  * Read-only Wikidata access for the content and catalogue tools (content:sync --check-qids, content:draft-*,
@@ -21,7 +21,8 @@ use RuntimeException;
  * a maxlag error, a truncated or invalid SPARQL answer and a dropped or timed-out connection are retried up to
  * MAX_ATTEMPTS times in all, after the Retry-After the answer sends, else after BACKOFF_SECONDS; a Retry-After over
  * MAX_RETRY_AFTER_SECONDS fails the request at once.
- * wbgetentities sends maxlag=MAXLAG.
+ * wbgetentities sends maxlag=MAXLAG. Every failure of Wikidata is thrown as a WikidataException; an HTTP error that is
+ * not retried keeps the HTTP client's RequestException message, with that exception as previous.
  *
  * Every entity fetched is kept in config('content.cache_path') as <QID>-<lastrevid>.json: the exact revision a draft
  * source permalink (index.php?title=<QID>&oldid=<lastrevid>) points to. A cached entity is served from that file as
@@ -89,8 +90,8 @@ class WikidataClient
      * @param  list<string>  $qids
      * @return array<string, array<string, mixed>>
      *
-     * @throws RuntimeException when an answer holds none of the ids asked for (it is empty, or no entity in it
-     *                          matches one of them)
+     * @throws WikidataException when an answer holds none of the ids asked for (it is empty, or no entity in it
+     *                           matches one of them), and every failure send() and get() report
      */
     public function entities(array $qids): array
     {
@@ -134,7 +135,7 @@ class WikidataClient
             // A large answer can leave ids out without a word (2026-11-29: 41 of 50 countries): ask for them again.
             $unanswered = array_values(array_diff($chunk, array_map(strval(...), array_keys($answer))));
             if (count($unanswered) === count($chunk)) {
-                throw new RuntimeException('Wikidata answered none of '.implode('|', $chunk));
+                throw new WikidataException('Wikidata answered none of '.implode('|', $chunk));
             }
             if ($unanswered !== []) {
                 $queue[] = $unanswered;
@@ -152,12 +153,13 @@ class WikidataClient
      *
      * @return list<array<string, mixed>>
      *
-     * @throws RuntimeException when the last attempt is still truncated or invalid
+     * @throws WikidataException when the last attempt is still truncated or invalid, and every failure send() and
+     *                           successful() report
      */
     public function sparql(string $query): array
     {
         $bindings = null;
-        $this->send(
+        $this->successful($this->send(
             fn () => $this->http(self::SPARQL_TIMEOUT)->accept('application/sparql-results+json')
                 ->get(self::SPARQL_URL, ['query' => $query, 'format' => 'json']),
             function (Response $response) use (&$bindings): ?string {
@@ -176,7 +178,7 @@ class WikidataClient
 
                 return null;
             },
-        )->throw();
+        ));
 
         /** @var list<array<string, mixed>> $rows */
         $rows = array_values((array) $bindings);
@@ -218,20 +220,22 @@ class WikidataClient
      * @param  list<string>  $ids
      * @param  array<string, string>  $extra
      * @return array<string, array<string, mixed>>
+     *
+     * @throws WikidataException on an error body, and every failure send() and successful() report
      */
     private function get(array $ids, string $props, array $extra = []): array
     {
-        $response = $this->send(fn () => $this->http(self::API_TIMEOUT)->get(self::API_URL, [
+        $response = $this->successful($this->send(fn () => $this->http(self::API_TIMEOUT)->get(self::API_URL, [
             'action' => 'wbgetentities',
             'ids' => implode('|', $ids),
             'format' => 'json',
             'props' => $props,
             'maxlag' => self::MAXLAG,
             ...$extra,
-        ]))->throw();
+        ])));
 
         if ($response->json('error') !== null) {
-            throw new RuntimeException('Wikidata wbgetentities error: '.json_encode($response->json('error')));
+            throw new WikidataException('Wikidata wbgetentities error: '.json_encode($response->json('error')));
         }
 
         /** @var array<string, array<string, mixed>> $entities */
@@ -248,10 +252,10 @@ class WikidataClient
      * @param  callable(): Response  $request
      * @param  (callable(Response): ?string)|null  $invalid  why an answer is unusable, null when it is usable
      *
-     * @throws RuntimeException when the last attempt is still answered with one of the RETRIED_STATUSES, a maxlag
-     *                          error or an unusable answer (the message names it, e.g. "HTTP 504"), or its
-     *                          connection still fails, and at once when a retried answer asks for a Retry-After over
-     *                          MAX_RETRY_AFTER_SECONDS
+     * @throws WikidataException when the last attempt is still answered with one of the RETRIED_STATUSES, a maxlag
+     *                           error or an unusable answer (the message names it, e.g. "HTTP 504"), or its
+     *                           connection still fails (the ConnectionException as previous), and at once when a
+     *                           retried answer asks for a Retry-After over MAX_RETRY_AFTER_SECONDS
      */
     private function send(callable $request, ?callable $invalid = null): Response
     {
@@ -262,7 +266,7 @@ class WikidataClient
             } catch (ConnectionException $e) {
                 // A dropped or timed-out connection (cURL error 18 on a long SPARQL answer): retried like a 503.
                 if ($attempt === self::MAX_ATTEMPTS) {
-                    throw new RuntimeException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$e->getMessage()}", previous: $e);
+                    throw new WikidataException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$e->getMessage()}", previous: $e);
                 }
                 Sleep::for(self::BACKOFF_SECONDS[$attempt - 1])->seconds();
 
@@ -279,16 +283,32 @@ class WikidataClient
                 return $response;
             }
             if ($attempt === self::MAX_ATTEMPTS) {
-                throw new RuntimeException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$reason}");
+                throw new WikidataException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$reason}");
             }
 
             $retryAfter = $this->retryAfter($response);
             if ($retryAfter !== null && $retryAfter > self::MAX_RETRY_AFTER_SECONDS) {
-                throw new RuntimeException("Wikidata asked to wait {$retryAfter} s before the next attempt ({$reason}), more than the "
+                throw new WikidataException("Wikidata asked to wait {$retryAfter} s before the next attempt ({$reason}), more than the "
                     .self::MAX_RETRY_AFTER_SECONDS.' s this client waits: try again later');
             }
 
             Sleep::for($retryAfter ?? self::BACKOFF_SECONDS[$attempt - 1])->seconds();
+        }
+    }
+
+    /**
+     * $response when it is not an HTTP error. An HTTP error send() does not retry (e.g. 400, 404, 500) is thrown as a
+     * WikidataException with the RequestException's message ("HTTP request returned status code 500: <body>") and
+     * the RequestException as previous.
+     *
+     * @throws WikidataException on an HTTP client or server error
+     */
+    private function successful(Response $response): Response
+    {
+        try {
+            return $response->throw();
+        } catch (RequestException $e) {
+            throw new WikidataException($e->getMessage(), $e->getCode(), $e);
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Confederation;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $entity_id
  * @property string|null $fifa_code
- * @property string|null $confederation
+ * @property Confederation|null $confederation
  */
 #[Fillable(['entity_id', 'fifa_code', 'confederation'])]
 class Nation extends Model
@@ -26,5 +27,12 @@ class Nation extends Model
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class, 'entity_id');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'confederation' => Confederation::class,
+        ];
     }
 }

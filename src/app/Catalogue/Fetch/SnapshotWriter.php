@@ -18,7 +18,7 @@ use Throwable;
 final class SnapshotWriter
 {
     public const array KEYS = [
-        'nations' => ['qid', 'name', 'fifa_code'],
+        'nations' => ['qid', 'name', 'fifa_code', 'confederation'],
         'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
         'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
         'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
@@ -29,6 +29,12 @@ final class SnapshotWriter
     public const array HOME_KEYS = ['stadium', 'from_year', 'to_year'];
 
     private const int FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+
+    /**
+     * @param  string|null  $suffix  the suffix of the temporary and backup names (".tmp-<8 random hex digits>" when
+     *                               null); tests pass a known one to put something in the way of a rename
+     */
+    public function __construct(private readonly ?string $suffix = null) {}
 
     /**
      * The file content for one kind: every row reduced to its keys in order, sorted.
@@ -70,7 +76,7 @@ final class SnapshotWriter
         }
 
         File::ensureDirectoryExists($dir);
-        $suffix = '.tmp-'.bin2hex(random_bytes(4));
+        $suffix = $this->suffix ?? '.tmp-'.bin2hex(random_bytes(4));
         $temporary = [];
         /** @var array<string, string> $backups the previous file of each name, moved aside */
         $backups = [];
@@ -85,7 +91,9 @@ final class SnapshotWriter
             }
             foreach (array_keys($temporary) as $name) {
                 if (is_file("{$dir}/{$name}.jsonl")) {
-                    self::move("{$dir}/{$name}.jsonl", $backups[$name] = "{$dir}/{$name}.jsonl{$suffix}.old");
+                    // Recorded only once moved: restore() must never move a backup that was not made.
+                    self::move("{$dir}/{$name}.jsonl", "{$dir}/{$name}.jsonl{$suffix}.old");
+                    $backups[$name] = "{$dir}/{$name}.jsonl{$suffix}.old";
                 }
             }
             foreach ($temporary as $name => $path) {

@@ -1,7 +1,10 @@
 <?php
 
+use App\Content\Drafting\Datasets;
+use App\Content\Wikidata\WikidataClient;
 use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -326,6 +329,74 @@ it('refuses a competition it has no dataset for, before any request', function (
 })->with([
     'unsupported QID' => ['Q18756', 'No dataset to cross-check Q18756 against. Supported: Q19317'],
     'not a QID' => ['world-cup', '"world-cup" is not a QID'],
+]);
+
+it('prints one line, drafts nothing and fails when Wikidata fails after the retries', function (string $command, array $arguments, Closure $fake, string $message) {
+    Http::fake($fake());
+
+    $exit = Artisan::call($command, $arguments);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe("Nothing drafted: {$message}\n")
+        ->and(draftingChanges())->toBe([]);
+})->with([
+    'people' => ['content:draft-people', []],
+    'winners' => ['content:draft-winners', ['competition' => 'Q19317']],
+])->with([
+    'HTTP 500' => [
+        fn () => fn () => Http::response('Internal Server Error', 500),
+        'HTTP request returned status code 500: Internal Server Error',
+    ],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to query.wikidata.org port 443'),
+        'Wikidata request failed after 5 attempts: cURL error 7: Failed to connect to query.wikidata.org port 443',
+    ],
+    // The SPARQL query answers one item, the wbgetentities request for it an error.
+    'wbgetentities error' => [
+        fn () => fn (Request $request) => str_starts_with($request->url(), 'https://query.wikidata.org/sparql?')
+            ? Http::response(['results' => ['bindings' => [
+                ['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q900001'], 'edition' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q900001']],
+            ]]])
+            : Http::response(['error' => ['code' => 'internal_api_error_DBConnectionError', 'info' => 'Cannot access the database']]),
+        'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
+    ],
+]);
+
+it('lets an error that is not a Wikidata or download failure through with its stack trace, drafting nothing', function (string $command, array $arguments) {
+    Http::fake();
+    // A bug in the drafter or anything below it, not an answer of Wikidata.
+    app()->instance(WikidataClient::class, new class extends WikidataClient
+    {
+        public function sparql(string $query): array
+        {
+            throw new RuntimeException('A bug, not a Wikidata failure');
+        }
+    });
+
+    expect(fn () => Artisan::call($command, $arguments))->toThrow(RuntimeException::class, 'A bug, not a Wikidata failure')
+        ->and(draftingChanges())->toBe([]);
+    Http::assertNothingSent();
+})->with([
+    'people' => ['content:draft-people', []],
+    'winners' => ['content:draft-winners', ['competition' => 'Q19317']],
+]);
+
+it('content:draft-winners prints one line naming the dataset file, drafts nothing and fails when a dataset download fails', function (Closure $github, string $message) {
+    // Registered before the other fakes, so it answers every raw.githubusercontent.com request.
+    Http::fake(['https://raw.githubusercontent.com/*' => $github()]);
+    fakeDraftingServices('wikidata/editions-sparql.json', 'wikidata/editions-entities.json');
+
+    $exit = Artisan::call('content:draft-winners', ['competition' => 'Q19317']);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe('Nothing drafted: Could not download '.Datasets::rawUrl(Datasets::FJELSTUL, Datasets::FJELSTUL_TOURNAMENTS).": {$message}\n")
+        ->and(draftingChanges())->toBe([]);
+})->with([
+    'HTTP 404' => [fn () => Http::response('404: Not Found', 404), 'HTTP request returned status code 404: 404: Not Found'],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to raw.githubusercontent.com port 443'),
+        'cURL error 7: Failed to connect to raw.githubusercontent.com port 443',
+    ],
 ]);
 
 it('drafts Fjelstul World Cup results cross-checked against martj42', function () {

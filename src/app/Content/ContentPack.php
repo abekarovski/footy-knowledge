@@ -2,6 +2,7 @@
 
 namespace App\Content;
 
+use App\Catalogue\CatalogueSnapshot;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
@@ -339,8 +340,11 @@ final class ContentPack
             } else {
                 $this->checkCompetitionType($label, $kind, $entity);
             }
-            if (! $this->isText($entity['name'] ?? null, 150)) {
+            $name = $entity['name'] ?? null;
+            if (! $this->isText($name, 150)) {
                 $this->error('entities', "$label needs a name of at most 150 characters");
+            } else {
+                $this->checkNormLength($label, 'name', $name);
             }
 
             $aliases = $entity['aliases'] ?? [];
@@ -356,11 +360,24 @@ final class ContentPack
 
                     continue;
                 }
+                $this->checkNormLength($label, 'alias', $text);
                 $type = $alias['type'] ?? null;
                 if (! in_array($type, self::ALIAS_TYPES, true)) {
                     $this->error('entities', "$label alias \"$text\" has unknown type ".$this->show($type));
                 }
             }
+        }
+    }
+
+    /**
+     * norm() can lengthen a text (ß to ss, æ to ae, љ to lj), and entity_aliases.alias_norm holds
+     * CatalogueSnapshot::NAME_NORM_MAX characters: EntityWriter refuses a longer one, so the pack does first.
+     */
+    private function checkNormLength(string $label, string $field, string $text): void
+    {
+        $length = mb_strlen(TextNormalizer::norm($text));
+        if ($length > CatalogueSnapshot::NAME_NORM_MAX) {
+            $this->error('entities', "$label $field \"$text\" is $length characters long after TextNormalizer::norm(), more than ".CatalogueSnapshot::NAME_NORM_MAX.' (entity_aliases.alias_norm)');
         }
     }
 

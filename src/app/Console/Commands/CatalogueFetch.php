@@ -8,6 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\HttpClientException;
+use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
 
@@ -15,7 +16,8 @@ use RuntimeException;
  * Fetches the catalogue snapshot (database/catalogue) from Wikidata, on a developer machine only: servers never call
  * Wikidata, they load the committed snapshot with catalogue:sync. The four files are replaced only when the whole
  * fetch succeeded. The report lists what was left out and why, the P31 classes of skipped teams, the positions that
- * map to no group and the dropped FIFA codes, so TeamClassifier and PositionResolver grow in review.
+ * map to no group, the dropped FIFA codes and the nations without a confederation, so TeamClassifier and
+ * PositionResolver grow in review.
  */
 #[Signature('catalogue:fetch
     {--min-sitelinks=30 : Only footballers with at least this many Wikidata sitelinks}
@@ -50,7 +52,8 @@ class CatalogueFetch extends Command
             $result = $fetcher->fetch((int) $min, (string) config('content.path'));
             $writer->write($path, $result['snapshot']);
         } catch (RuntimeException|HttpClientException|JsonException $e) {
-            $this->error('Nothing written: '.$e->getMessage());
+            // One line: a RequestException message spans several (status line, then the response body).
+            $this->error('Nothing written: '.Str::squish($e->getMessage()));
 
             return self::FAILURE;
         }
@@ -71,6 +74,9 @@ class CatalogueFetch extends Command
         }
         foreach ($report['codes'] as $line) {
             $this->warn("FIFA code dropped: {$line}");
+        }
+        foreach ($report['confederations'] as $line) {
+            $this->line("No confederation: {$line}");
         }
         $this->newLine();
         $counts = $report['counts'];

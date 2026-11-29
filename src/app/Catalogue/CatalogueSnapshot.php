@@ -3,6 +3,7 @@
 namespace App\Catalogue;
 
 use App\Content\ContentPack;
+use App\Enums\Confederation;
 use App\Enums\EntityKind;
 use App\Enums\Position;
 use App\Models\Entity;
@@ -28,7 +29,7 @@ final class CatalogueSnapshot
 
     /** The keys of a line of each file, all present, in this order. */
     public const array KEYS = [
-        'nations' => ['qid', 'name', 'fifa_code'],
+        'nations' => ['qid', 'name', 'fifa_code', 'confederation'],
         'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
         'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
         'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
@@ -280,7 +281,16 @@ final class CatalogueSnapshot
      */
     private function checkNation(string $at, array $line): void
     {
-        $code = $line['fifa_code'];
+        $this->checkFifaCode($at, $line['fifa_code']);
+        $confederation = $line['confederation'];
+        if ($confederation !== null && (! is_string($confederation) || Confederation::tryFrom($confederation) === null)) {
+            $values = implode(', ', array_map(fn (Confederation $c) => $c->value, Confederation::cases()));
+            $this->errors[] = "$at: confederation must be $values or null, got ".$this->show($confederation);
+        }
+    }
+
+    private function checkFifaCode(string $at, mixed $code): void
+    {
         if ($code === null) {
             return;
         }

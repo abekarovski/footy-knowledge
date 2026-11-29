@@ -1281,7 +1281,6 @@
 {"qid":"Q617659","name":"FC Svendborg","nation":"Q35","city":"Svendborg Municipality","founded_year":2008,"stadiums":[]}
 {"qid":"Q618520","name":"FC Midtjylland","nation":"Q35","city":"Herning","founded_year":1999,"stadiums":[{"stadium":"Q1557426","from_year":null,"to_year":null}]}
 {"qid":"Q618620","name":"K.V. Kortrijk","nation":"Q31","city":"Kortrijk","founded_year":1901,"stadiums":[{"stadium":"Q1554251","from_year":null,"to_year":null}]}
-{"qid":"Q618990","name":"C.D. Mafra","nation":"Q45","city":"Mafra","founded_year":1965,"stadiums":[]}
 {"qid":"Q619499","name":"JK Tallinna Kalev","nation":"Q191","city":"Tallinn","founded_year":1911,"stadiums":[{"stadium":"Q1722201","from_year":null,"to_year":null}]}
 {"qid":"Q619677","name":"F.C. Nania","nation":"Q117","city":"Accra","founded_year":1998,"stadiums":[]}
 {"qid":"Q620499","name":"Tokyo Verdy","nation":"Q17","city":"Chōfu","founded_year":1969,"stadiums":[{"stadium":"Q412824","from_year":null,"to_year":null}]}
@@ -1879,7 +1878,7 @@
 {"qid":"Q952582","name":"Peterhead F.C.","nation":"Q22","city":"Peterhead","founded_year":1890,"stadiums":[{"stadium":"Q4852369","from_year":null,"to_year":null}]}
 {"qid":"Q953621","name":"FK Bežanija","nation":"Q403","city":"New Belgrade","founded_year":1921,"stadiums":[{"stadium":"Q7596301","from_year":null,"to_year":null}]}
 {"qid":"Q955789","name":"Clydebank F.C.","nation":"Q22","city":"Clydebank","founded_year":2003,"stadiums":[{"stadium":"Q20027865","from_year":null,"to_year":null},{"stadium":"Q140137915","from_year":null,"to_year":null}]}
-{"qid":"Q955872","name":"Welling United F.C.","nation":"Q183","city":"Welling","founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}]}
+{"qid":"Q955872","name":"Welling United F.C.","nation":"Q21","city":null,"founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}]}
 {"qid":"Q956200","name":"Seattle Sounders","nation":"Q30","city":"Seattle","founded_year":1973,"stadiums":[{"stadium":"Q6588210","from_year":null,"to_year":null}]}
 {"qid":"Q956779","name":"Club Deportivo Pamplona","nation":"Q29","city":null,"founded_year":1958,"stadiums":[]}
 {"qid":"Q957420","name":"Gainare Tottori","nation":"Q17","city":"Yonago","founded_year":1983,"stadiums":[{"stadium":"Q7828502","from_year":null,"to_year":null}]}
@@ -3093,7 +3092,7 @@
 {"qid":"Q3365295","name":"Paris Saint-Germain Féminine","nation":"Q142","city":"Paris","founded_year":1971,"stadiums":[{"stadium":"Q670499","from_year":null,"to_year":null},{"stadium":"Q21055012","from_year":null,"to_year":null}]}
 {"qid":"Q3373830","name":"Peamount United","nation":"Q27","city":null,"founded_year":1983,"stadiums":[]}
 {"qid":"Q3375671","name":"Persebaya Surabaya","nation":"Q252","city":"Surabaya","founded_year":1927,"stadiums":[{"stadium":"Q2090253","from_year":null,"to_year":null},{"stadium":"Q2090253","from_year":null,"to_year":null}]}
-{"qid":"Q3384346","name":"Club Atlético Central Norte","nation":"Q750","city":"Potosí","founded_year":1921,"stadiums":[]}
+{"qid":"Q3384346","name":"Club Atlético Central Norte","nation":"Q414","city":null,"founded_year":1921,"stadiums":[]}
 {"qid":"Q3391312","name":"A.S.D. Flaminia Civita Castellana","nation":"Q38","city":"Civita Castellana","founded_year":2008,"stadiums":[]}
 {"qid":"Q3392414","name":"Atlético Arteixo","nation":"Q29","city":"Arteixo","founded_year":1949,"stadiums":[]}
 {"qid":"Q3393891","name":"Poitiers FC","nation":"Q142","city":"Poitiers","founded_year":1921,"stadiums":[{"stadium":"Q3496030","from_year":null,"to_year":null}]}
@@ -3563,7 +3562,7 @@
 {"qid":"Q7159367","name":"Pedrabranca Futebol Clube","nation":"Q155","city":"Alvorada","founded_year":2008,"stadiums":[]}
 {"qid":"Q7170853","name":"Perth Glory FC","nation":"Q408","city":"Perth","founded_year":2008,"stadiums":[{"stadium":"Q978904","from_year":null,"to_year":null}]}
 {"qid":"Q7182751","name":"Philadelphia Nationals","nation":"Q30","city":"Philadelphia","founded_year":1936,"stadiums":[]}
-{"qid":"Q7186906","name":"Phoenix Inferno","nation":"Q30","city":null,"founded_year":1980,"stadiums":[{"stadium":"Q670890","from_year":null,"to_year":null}]}
+{"qid":"Q7186906","name":"Phoenix Inferno","nation":"Q30","city":"Arizona","founded_year":1980,"stadiums":[{"stadium":"Q670890","from_year":null,"to_year":null}]}
 {"qid":"Q7192869","name":"Pietersburg Pillars","nation":"Q258","city":null,"founded_year":2000,"stadiums":[]}
 {"qid":"Q7252994","name":"Prudentópolis Esporte Clube","nation":"Q155","city":"Prudentópolis","founded_year":1968,"stadiums":[]}
 {"qid":"Q7263151","name":"Pyongyang FC","nation":"Q423","city":null,"founded_year":1933,"stadiums":[{"stadium":"Q1137515","from_year":null,"to_year":null}]}

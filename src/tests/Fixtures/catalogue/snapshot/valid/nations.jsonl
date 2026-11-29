@@ -1,17 +1,17 @@
-{"qid":"Q20","name":"Norway","fifa_code":"NOR"}
-{"qid":"Q21","name":"England","fifa_code":"ENG"}
-{"qid":"Q29","name":"Spain","fifa_code":"ESP"}
-{"qid":"Q31","name":"Belgium","fifa_code":"BEL"}
-{"qid":"Q34","name":"Sweden","fifa_code":"SWE"}
-{"qid":"Q36","name":"Poland","fifa_code":"POL"}
-{"qid":"Q38","name":"Italy","fifa_code":"ITA"}
-{"qid":"Q55","name":"Kingdom of the Netherlands","fifa_code":"NED"}
-{"qid":"Q79","name":"Egypt","fifa_code":"EGY"}
-{"qid":"Q142","name":"France","fifa_code":"FRA"}
-{"qid":"Q155","name":"Brazil","fifa_code":"BRA"}
-{"qid":"Q183","name":"Germany","fifa_code":"GER"}
-{"qid":"Q224","name":"Croatia","fifa_code":"CRO"}
-{"qid":"Q403","name":"Serbia","fifa_code":"SRB"}
-{"qid":"Q414","name":"Argentina","fifa_code":"ARG"}
-{"qid":"Q884","name":"South Korea","fifa_code":"KOR"}
-{"qid":"Q990001","name":"Fixture Land","fifa_code":null}
+{"qid":"Q20","name":"Norway","fifa_code":"NOR","confederation":"UEFA"}
+{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA"}
+{"qid":"Q29","name":"Spain","fifa_code":"ESP","confederation":"UEFA"}
+{"qid":"Q31","name":"Belgium","fifa_code":"BEL","confederation":"UEFA"}
+{"qid":"Q34","name":"Sweden","fifa_code":"SWE","confederation":"UEFA"}
+{"qid":"Q36","name":"Poland","fifa_code":"POL","confederation":"UEFA"}
+{"qid":"Q38","name":"Italy","fifa_code":"ITA","confederation":"UEFA"}
+{"qid":"Q55","name":"Kingdom of the Netherlands","fifa_code":"NED","confederation":"UEFA"}
+{"qid":"Q79","name":"Egypt","fifa_code":"EGY","confederation":"CAF"}
+{"qid":"Q142","name":"France","fifa_code":"FRA","confederation":"UEFA"}
+{"qid":"Q155","name":"Brazil","fifa_code":"BRA","confederation":"CONMEBOL"}
+{"qid":"Q183","name":"Germany","fifa_code":"GER","confederation":"UEFA"}
+{"qid":"Q224","name":"Croatia","fifa_code":"CRO","confederation":"UEFA"}
+{"qid":"Q403","name":"Serbia","fifa_code":"SRB","confederation":"UEFA"}
+{"qid":"Q414","name":"Argentina","fifa_code":"ARG","confederation":"CONMEBOL"}
+{"qid":"Q884","name":"South Korea","fifa_code":"KOR","confederation":"AFC"}
+{"qid":"Q990001","name":"Fixture Land","fifa_code":null,"confederation":null}

@@ -25,6 +25,7 @@ use App\Models\Scope;
 use Database\Seeders\ContentPackSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -662,31 +663,50 @@ it('content:sync --check-qids sends the contact email in the User-Agent of every
     }
 });
 
-it('content:sync --check-qids prints one line when Wikidata fails, syncs nothing and exits non-zero', function (Closure $answer, string $message) {
+it('content:sync --check-qids prints one line, writes nothing and fails when Wikidata fails after the retries', function (Closure $fake, string $message) {
     ContentPackFixture::useScratchCache();
-    Http::fake(['*' => $answer()]);
+    Http::fake($fake());
+    $dir = ContentPackFixture::make();
     $before = contentRowCounts();
 
-    $this->artisan('content:sync', ['--check-qids' => true, '--path' => ContentPackFixture::make()])
-        ->expectsOutputToContain('Wikidata check failed: '.$message)
-        ->doesntExpectOutputToContain('Stack trace')
-        ->doesntExpectOutputToContain('Exception')
-        ->doesntExpectOutputToContain('synced')
-        ->assertFailed();
+    $exit = Artisan::call('content:sync', ['--check-qids' => true, '--path' => $dir]);
 
-    expect(contentRowCounts())->toBe($before)
-        ->and(Puzzle::query()->count())->toBe(0);
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe("Wikidata check failed; nothing was written: {$message}\n")
+        ->and(contentRowCounts())->toBe($before);
 })->with([
-    'HTTP 500' => [fn () => Http::response('Internal Server Error', 500), 'HTTP request returned status code 500'],
-    'connection refused on every attempt' => [
-        fn () => Http::failedConnection('cURL error 7: connection refused'),
-        'Wikidata request failed after '.WikidataClient::MAX_ATTEMPTS.' attempts: cURL error 7: connection refused',
+    'HTTP 500' => [
+        fn () => fn () => Http::response('Internal Server Error', 500),
+        'HTTP request returned status code 500: Internal Server Error',
+    ],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to www.wikidata.org port 443'),
+        'Wikidata request failed after 5 attempts: cURL error 7: Failed to connect to www.wikidata.org port 443',
     ],
     'wbgetentities error' => [
-        fn () => Http::response(['error' => ['code' => 'no-such-entity', 'info' => 'Could not find an entity']]),
-        'Wikidata wbgetentities error: {"code":"no-such-entity"',
+        fn () => fn () => Http::response(['error' => ['code' => 'internal_api_error_DBConnectionError', 'info' => 'Cannot access the database']]),
+        'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
     ],
 ]);
+
+it('content:sync --check-qids lets an error that is not a Wikidata failure through with its stack trace, writing nothing', function () {
+    Http::fake();
+    // A bug in checkQids() or anything below it, not an answer of Wikidata.
+    app()->instance(WikidataClient::class, new class extends WikidataClient
+    {
+        public function entities(array $qids): array
+        {
+            throw new RuntimeException('A bug, not a Wikidata failure');
+        }
+    });
+    $dir = ContentPackFixture::make();
+    $before = contentRowCounts();
+
+    expect(fn () => Artisan::call('content:sync', ['--check-qids' => true, '--path' => $dir]))
+        ->toThrow(RuntimeException::class, 'A bug, not a Wikidata failure')
+        ->and(contentRowCounts())->toBe($before);
+    Http::assertNothingSent();
+});
 
 it('ContentPackSeeder syncs the configured pack and DatabaseSeeder runs it instead of the prototype seeder', function () {
     config(['content.path' => ContentPackFixture::make()]);

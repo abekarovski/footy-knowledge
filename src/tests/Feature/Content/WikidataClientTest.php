@@ -1,7 +1,10 @@
 <?php
 
 use App\Content\Wikidata\WikidataClient;
+use App\Content\Wikidata\WikidataException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -46,6 +49,18 @@ function fakeWbgetentities(?ArrayObject $bumps = null): void
 
         return Http::response(['entities' => $entities, 'success' => 1]);
     }]);
+}
+
+/** The WikidataException $call throws; fails the test when it throws nothing or another exception. */
+function wikidataFailure(Closure $call): WikidataException
+{
+    try {
+        $call();
+    } catch (WikidataException $e) {
+        return $e;
+    }
+
+    throw new PHPUnit\Framework\AssertionFailedError('No WikidataException was thrown.');
 }
 
 /**
@@ -101,7 +116,7 @@ it('throws when an answer holds none of the ids asked for', function () {
     Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['entities' => [], 'success' => 1])]);
 
     expect(fn () => app(WikidataClient::class)->entities(['Q1', 'Q2']))
-        ->toThrow(RuntimeException::class, 'Wikidata answered none of Q1|Q2');
+        ->toThrow(WikidataException::class, 'Wikidata answered none of Q1|Q2');
 });
 
 it('leaves out entities Wikidata reports as missing', function () {
@@ -231,7 +246,7 @@ it('throws when an answer holds only entities that match none of the ids asked f
     ], 'success' => 1])]);
 
     expect(fn () => app(WikidataClient::class)->entities(['Q1', 'Q2']))
-        ->toThrow(RuntimeException::class, 'Wikidata answered none of Q1|Q2');
+        ->toThrow(WikidataException::class, 'Wikidata answered none of Q1|Q2');
     expect(wbgetentitiesRequests())->toHaveCount(1)
         ->and(File::exists($this->cacheDir))->toBeFalse();
 });
@@ -408,7 +423,7 @@ describe('retries and pacing', function () {
             ->push(q1Response());
 
         expect(fn () => app(WikidataClient::class)->entities(['Q1']))
-            ->toThrow(RuntimeException::class, "Wikidata asked to wait {$seconds} s before the next attempt ({$reason}), more than the 60 s this client waits: try again later");
+            ->toThrow(WikidataException::class, "Wikidata asked to wait {$seconds} s before the next attempt ({$reason}), more than the 60 s this client waits: try again later");
         Http::assertSentCount(1);
         Sleep::assertNeverSlept();
     })->with([
@@ -426,7 +441,7 @@ describe('retries and pacing', function () {
             ->push(['results' => ['bindings' => []]]);
 
         expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
-            ->toThrow(RuntimeException::class, 'Wikidata asked to wait 3600 s before the next attempt (HTTP 429), more than the 60 s this client waits: try again later');
+            ->toThrow(WikidataException::class, 'Wikidata asked to wait 3600 s before the next attempt (HTTP 429), more than the 60 s this client waits: try again later');
         Http::assertSentCount(1);
         Sleep::assertNeverSlept();
     });
@@ -491,7 +506,7 @@ describe('retries and pacing', function () {
         }
 
         expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))
-            ->toThrow(RuntimeException::class, "Wikidata request failed after 5 attempts: {$message}");
+            ->toThrow(WikidataException::class, "Wikidata request failed after 5 attempts: {$message}");
         Http::assertSentCount(5);
         Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
     })->with([
@@ -540,8 +555,10 @@ describe('retries and pacing', function () {
     it('throws the connection error after 5 attempts', function () {
         Http::fake(['https://www.wikidata.org/w/api.php*' => Http::failedConnection('cURL error 28: Operation timed out')]);
 
-        expect(fn () => app(WikidataClient::class)->entities(['Q1']))
-            ->toThrow(RuntimeException::class, 'Wikidata request failed after 5 attempts: cURL error 28: Operation timed out');
+        $e = wikidataFailure(fn () => app(WikidataClient::class)->entities(['Q1']));
+
+        expect($e->getMessage())->toBe('Wikidata request failed after 5 attempts: cURL error 28: Operation timed out')
+            ->and($e->getPrevious())->toBeInstanceOf(ConnectionException::class);
         Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
     });
 
@@ -552,7 +569,7 @@ describe('retries and pacing', function () {
         }
 
         expect(fn () => app(WikidataClient::class)->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 }'))
-            ->toThrow(RuntimeException::class, 'Wikidata request failed after 5 attempts: SPARQL answer truncated or invalid: '.$start);
+            ->toThrow(WikidataException::class, 'Wikidata request failed after 5 attempts: SPARQL answer truncated or invalid: '.$start);
         Http::assertSentCount(5);
         Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
     })->with([
@@ -563,7 +580,10 @@ describe('retries and pacing', function () {
     it('does not take a failed SPARQL request for a truncated answer', function () {
         Http::fakeSequence('https://query.wikidata.org/sparql*')->push('Query is malformed', 400);
 
-        expect(fn () => app(WikidataClient::class)->sparql('SELECT'))->toThrow(Illuminate\Http\Client\RequestException::class);
+        $e = wikidataFailure(fn () => app(WikidataClient::class)->sparql('SELECT'));
+
+        expect($e->getPrevious())->toBeInstanceOf(RequestException::class)
+            ->and($e->getMessage())->toBe("HTTP request returned status code 400:\nQuery is malformed\n");
         Http::assertSentCount(1);
         Sleep::assertNeverSlept();
     });
@@ -575,7 +595,7 @@ describe('retries and pacing', function () {
         }
 
         expect(fn () => app(WikidataClient::class)->entities(['Q1']))
-            ->toThrow(RuntimeException::class, "Wikidata request failed after 5 attempts: {$message}");
+            ->toThrow(WikidataException::class, "Wikidata request failed after 5 attempts: {$message}");
         Http::assertSentCount(5);
         Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds(), Sleep::for(8)->seconds()]);
         expect(File::exists($this->cacheDir))->toBeFalse();
@@ -592,7 +612,10 @@ describe('retries and pacing', function () {
             ->push('Bad request', 400)
             ->push(q1Response());
 
-        expect(fn () => app(WikidataClient::class)->entities(['Q1']))->toThrow(Illuminate\Http\Client\RequestException::class);
+        $e = wikidataFailure(fn () => app(WikidataClient::class)->entities(['Q1']));
+
+        expect($e->getPrevious())->toBeInstanceOf(RequestException::class)
+            ->and($e->getMessage())->toBe($e->getPrevious()?->getMessage());
         Http::assertSentCount(1);
         Sleep::assertNeverSlept();
     });
@@ -632,5 +655,9 @@ describe('retries and pacing', function () {
 it('throws on a wbgetentities error response', function () {
     Http::fake(['https://www.wikidata.org/w/api.php*' => Http::response(['error' => ['code' => 'no-such-entity', 'info' => 'Could not find an entity']])]);
 
-    expect(fn () => app(WikidataClient::class)->entities(['Q1']))->toThrow(RuntimeException::class, 'no-such-entity');
+    expect(fn () => app(WikidataClient::class)->entities(['Q1']))->toThrow(WikidataException::class, 'no-such-entity');
+});
+
+it('throws a WikidataException that existing RuntimeException handlers (catalogue:fetch) still catch', function () {
+    expect(new WikidataException('x'))->toBeInstanceOf(RuntimeException::class);
 });

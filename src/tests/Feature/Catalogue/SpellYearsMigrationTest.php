@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 // The migration's ALTER TABLE commits the test transaction (MySQL DDL commits implicitly), so this test removes
-// its rows itself and always leaves the columns in place; RefreshDatabase then migrates fresh for the next test.
+// its rows itself and always leaves the columns in place. RefreshDatabase then migrates fresh for the next test:
+// at teardown it sets RefreshDatabaseState::$migrated to false when the PDO is no longer in a transaction
+// (beginDatabaseTransaction()), and refreshTestDatabase() runs migrate:fresh while $migrated is false.
 
 it('backfills started_year and ended_year of the spells stored before the migration', function () {
     $migration = require database_path('migrations/2026_11_29_100000_add_years_to_spells_table.php');

@@ -7,6 +7,7 @@ use App\Content\ContentPack;
 use App\Content\ContentSync;
 use App\Content\SyncReport;
 use App\Enums\AliasType;
+use App\Enums\Confederation;
 use App\Enums\EntityKind;
 use App\Enums\Position;
 use App\Enums\SpellRole;
@@ -164,6 +165,9 @@ it('creates the catalogue on the first run and fills the child columns of the pa
         ->and($campNou->city)->toBe('Barcelona')
         ->and(Nation::query()->findOrFail(entityByQid('Q21')->id)->fifa_code)->toBe('ENG')
         ->and(Nation::query()->findOrFail(entityByQid('Q990001')->id)->fifa_code)->toBeNull()
+        ->and(Nation::query()->findOrFail(entityByQid('Q21')->id)->confederation)->toBe(Confederation::Uefa)
+        ->and(Nation::query()->findOrFail(entityByQid('Q155')->id)->confederation)->toBe(Confederation::Conmebol)
+        ->and(Nation::query()->findOrFail(entityByQid('Q990001')->id)->confederation)->toBeNull()
         // A catalogue-only entity gets the snapshot name and its name alias only.
         ->and($keeper->name)->toBe('Fixture Keeper')
         ->and($keeper->kind)->toBe(EntityKind::Person)
@@ -362,6 +366,46 @@ it('counts a nation whose fifa_code moved to another nation as updated once, als
         ->and(Nation::query()->findOrFail(entityByQid('Q34')->id)->fifa_code)->toBeNull();
 });
 
+it('writes nations.confederation, updates it when the snapshot changes it and leaves it alone on a second run', function () {
+    runCatalogueSync();
+    $confederation = fn (string $qid) => Nation::query()->findOrFail(entityByQid($qid)->id)->confederation;
+    $change = fn (array $lines) => array_map(fn (array $l) => match ($l['qid']) {
+        'Q990001' => [...$l, 'confederation' => 'OFC'],
+        'Q884' => [...$l, 'confederation' => null],
+        default => $l,
+    }, $lines);
+
+    $report = runCatalogueSync(['nations' => $change]);
+    $again = runCatalogueSync(['nations' => $change]);
+
+    expect($report->count('nations', SyncReport::UPDATED))->toBe(2)
+        ->and($report->count('nations', SyncReport::UNCHANGED))->toBe(15)
+        ->and($confederation('Q990001'))->toBe(Confederation::Ofc)
+        ->and($confederation('Q884'))->toBeNull()
+        ->and($confederation('Q79'))->toBe(Confederation::Caf)
+        ->and(DB::table('nations')->where('entity_id', entityByQid('Q990001')->id)->value('confederation'))->toBe('OFC')
+        ->and($again->changed())->toBeFalse();
+});
+
+it('refuses a confederation that is not one of the six', function (mixed $value, string $shown) {
+    $dir = CatalogueFixture::make(['nations' => fn (array $lines) => changeLine($lines, 'Q21', fn (array $l) => [...$l, 'confederation' => $value])]);
+
+    expect(CatalogueSnapshot::load($dir)->errors())
+        ->toBe(["nations.jsonl line 2 (Q21): confederation must be UEFA, CONMEBOL, CONCACAF, CAF, AFC, OFC or null, got {$shown}"]);
+})->with([
+    'FIFA' => ['FIFA', '"FIFA"'],
+    'lower case' => ['uefa', '"uefa"'],
+    'a QID' => ['Q35572', '"Q35572"'],
+    'a number' => [1, '1'],
+]);
+
+it('refuses a nations line without the confederation key', function () {
+    $dir = CatalogueFixture::make(['nations' => fn (array $lines) => changeLine($lines, 'Q21', fn (array $l) => array_diff_key($l, ['confederation' => true]))]);
+
+    expect(CatalogueSnapshot::load($dir)->errors())
+        ->toBe(['nations.jsonl line 2 (Q21): keys must be exactly qid, name, fifa_code, confederation in this order']);
+});
+
 it('creates the missing child row of a stored entity instead of failing the sync', function () {
     // Q990301 stored without its people row (written by hand, or before EntityWriter existed).
     $id = DB::table('entities')->insertGetId(['kind' => EntityKind::Person->value, 'name' => 'Fixture Keeper', 'wikidata_qid' => 'Q990301', 'created_at' => now(), 'updated_at' => now()]);
@@ -429,7 +473,7 @@ it('lists every snapshot error at once and writes nothing', function () {
     $dir = CatalogueFixture::make([
         'nations' => fn (array $lines) => [
             ...changeLine($lines, 'Q31', fn (array $l) => [...$l, 'fifa_code' => 'ENG']),
-            ['qid' => 'Q990002', 'name' => 'Bad Code', 'fifa_code' => 'xx'],
+            ['qid' => 'Q990002', 'name' => 'Bad Code', 'fifa_code' => 'xx', 'confederation' => 'FIFA'],
         ],
         'stadiums' => fn (array $lines) => changeLine(changeLine($lines, 'Q990102', fn (array $l) => [...$l, 'capacity' => -1, 'city' => str_repeat('c', 101)]),
             'Q45671', fn (array $l) => [...$l, 'nation' => 'Q1']),
@@ -450,6 +494,7 @@ it('lists every snapshot error at once and writes nothing', function () {
     expect($snapshot->errors())->toBe([
         'nations.jsonl line 4 (Q31): fifa_code "ENG" is also the fifa_code of Q21',
         'nations.jsonl line 18 (Q990002): fifa_code must be 3 letters A to Z or null, got "xx"',
+        'nations.jsonl line 18 (Q990002): confederation must be UEFA, CONMEBOL, CONCACAF, CAF, AFC, OFC or null, got "FIFA"',
         'stadiums.jsonl line 1 (Q45671): unknown nation "Q1"',
         'stadiums.jsonl line 12 (Q990102): city must be text of 1 to 100 characters or null',
         'stadiums.jsonl line 12 (Q990102): capacity must be a whole number from 0 to 4294967295 or null, got -1',
@@ -473,7 +518,7 @@ it('lists every snapshot error at once and writes nothing', function () {
     expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'unknown club "Q3"');
     $this->artisan('catalogue:sync', ['--path' => $dir])
         // checkDatabase() adds one: Q7156 is a club in the content pack.
-        ->expectsOutputToContain('The catalogue snapshot in '.$dir.' has 21 error(s); nothing was written:')
+        ->expectsOutputToContain('The catalogue snapshot in '.$dir.' has 22 error(s); nothing was written:')
         ->expectsOutputToContain('people.jsonl: "Q7156" is a club in the content pack (entities.json), not a person')
         ->expectsOutputToContain('people.jsonl line 16 (Q990301): spell 1 has unknown club "Q3"')
         ->expectsOutputToContain('people.jsonl line 23: not valid JSON (Syntax error)')

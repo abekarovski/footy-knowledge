@@ -223,7 +223,7 @@
 {"qid":"Q285692","name":"Al Nahyan Stadium","nation":"Q878","city":"Abu Dhabi","capacity":15894,"opened_year":1995}
 {"qid":"Q285983","name":"Al-Shaab Stadium","nation":"Q796","city":"Baghdad","capacity":35000,"opened_year":1966}
 {"qid":"Q287359","name":"Estádio José Alvalade","nation":"Q45","city":"Lumiar","capacity":52095,"opened_year":2003}
-{"qid":"Q288320","name":"Al-Khawr Stadium","nation":"Q846","city":"Al Bayt","capacity":12000,"opened_year":null}
+{"qid":"Q288320","name":"Al-Khawr Stadium","nation":"Q846","city":null,"capacity":12000,"opened_year":null}
 {"qid":"Q288618","name":"Baba Yara Stadium","nation":"Q117","city":"Kumasi","capacity":40000,"opened_year":1959}
 {"qid":"Q290234","name":"LEAG Energie Stadion","nation":"Q183","city":"Cottbus","capacity":22528,"opened_year":1930}
 {"qid":"Q290801","name":"Dinamo Arena","nation":"Q230","city":"Tbilisi","capacity":54549,"opened_year":1976}
@@ -2713,8 +2713,8 @@
 {"qid":"Q28605252","name":"Blackwell Meadows","nation":"Q21","city":"Darlington","capacity":3000,"opened_year":null}
 {"qid":"Q28682232","name":"Prifoods Stadium","nation":"Q17","city":"Ichikawamachi","capacity":5200,"opened_year":null}
 {"qid":"Q29043488","name":"Johan Cruijff Stadium","nation":"Q29","city":"Sant Joan Despí","capacity":6000,"opened_year":2019}
-{"qid":"Q29098113","name":"Casino Arizona Field","nation":"Q30","city":null,"capacity":null,"opened_year":null}
-{"qid":"Q29347805","name":"Hill Dickinson Stadium","nation":"Q408","city":"City of Liverpool","capacity":52769,"opened_year":2025}
+{"qid":"Q29098113","name":"Casino Arizona Field","nation":"Q30","city":"Arizona","capacity":null,"opened_year":null}
+{"qid":"Q29347805","name":"Hill Dickinson Stadium","nation":"Q145","city":null,"capacity":52769,"opened_year":2025}
 {"qid":"Q29352088","name":"Estadio Olímpico Francisco I. Madero","nation":"Q96","city":"Saltillo","capacity":null,"opened_year":null}
 {"qid":"Q29433664","name":"David Farrington Park","nation":"Q664","city":null,"capacity":null,"opened_year":null}
 {"qid":"Q29569113","name":"JYSK Park","nation":"Q35","city":"Silkeborg Municipality","capacity":null,"opened_year":2017}
