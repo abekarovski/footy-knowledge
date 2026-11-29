@@ -1878,7 +1878,7 @@
 {"qid":"Q952582","name":"Peterhead F.C.","nation":"Q22","city":"Peterhead","founded_year":1890,"stadiums":[{"stadium":"Q4852369","from_year":null,"to_year":null}]}
 {"qid":"Q953621","name":"FK Bežanija","nation":"Q403","city":"New Belgrade","founded_year":1921,"stadiums":[{"stadium":"Q7596301","from_year":null,"to_year":null}]}
 {"qid":"Q955789","name":"Clydebank F.C.","nation":"Q22","city":"Clydebank","founded_year":2003,"stadiums":[{"stadium":"Q20027865","from_year":null,"to_year":null},{"stadium":"Q140137915","from_year":null,"to_year":null}]}
-{"qid":"Q955872","name":"Welling United F.C.","nation":"Q183","city":"Welling","founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}]}
+{"qid":"Q955872","name":"Welling United F.C.","nation":"Q21","city":null,"founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}]}
 {"qid":"Q956200","name":"Seattle Sounders","nation":"Q30","city":"Seattle","founded_year":1973,"stadiums":[{"stadium":"Q6588210","from_year":null,"to_year":null}]}
 {"qid":"Q956779","name":"Club Deportivo Pamplona","nation":"Q29","city":null,"founded_year":1958,"stadiums":[]}
 {"qid":"Q957420","name":"Gainare Tottori","nation":"Q17","city":"Yonago","founded_year":1983,"stadiums":[{"stadium":"Q7828502","from_year":null,"to_year":null}]}
@@ -3092,7 +3092,7 @@
 {"qid":"Q3365295","name":"Paris Saint-Germain Féminine","nation":"Q142","city":"Paris","founded_year":1971,"stadiums":[{"stadium":"Q670499","from_year":null,"to_year":null},{"stadium":"Q21055012","from_year":null,"to_year":null}]}
 {"qid":"Q3373830","name":"Peamount United","nation":"Q27","city":null,"founded_year":1983,"stadiums":[]}
 {"qid":"Q3375671","name":"Persebaya Surabaya","nation":"Q252","city":"Surabaya","founded_year":1927,"stadiums":[{"stadium":"Q2090253","from_year":null,"to_year":null},{"stadium":"Q2090253","from_year":null,"to_year":null}]}
-{"qid":"Q3384346","name":"Club Atlético Central Norte","nation":"Q750","city":"Potosí","founded_year":1921,"stadiums":[]}
+{"qid":"Q3384346","name":"Club Atlético Central Norte","nation":"Q414","city":null,"founded_year":1921,"stadiums":[]}
 {"qid":"Q3391312","name":"A.S.D. Flaminia Civita Castellana","nation":"Q38","city":"Civita Castellana","founded_year":2008,"stadiums":[]}
 {"qid":"Q3392414","name":"Atlético Arteixo","nation":"Q29","city":"Arteixo","founded_year":1949,"stadiums":[]}
 {"qid":"Q3393891","name":"Poitiers FC","nation":"Q142","city":"Poitiers","founded_year":1921,"stadiums":[{"stadium":"Q3496030","from_year":null,"to_year":null}]}

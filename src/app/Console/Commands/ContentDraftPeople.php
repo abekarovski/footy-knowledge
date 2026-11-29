@@ -4,17 +4,17 @@ namespace App\Console\Commands;
 
 use App\Content\Drafting\DraftWriter;
 use App\Content\Drafting\PeopleDrafter;
+use App\Content\Wikidata\WikidataException;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * Drafts person entities from Wikidata into drafts/people-<date>.json. A person reviews each one, adds a tier 1 or 2
  * source and moves it into entities.json; content:sync never reads drafts/. A Wikidata failure after the client's
- * retries ends the command with one error line and no draft file.
+ * retries (a WikidataException) ends the command with one error line and no draft file; any other exception is a
+ * bug and propagates with its stack trace.
  */
 #[Signature('content:draft-people {--min-sitelinks=40 : Only footballers with at least this many Wikidata sitelinks}')]
 #[Description('Draft footballers from Wikidata into database/content/drafts/ (never the live pack)')]
@@ -31,7 +31,7 @@ class ContentDraftPeople extends Command
 
         try {
             $batch = $drafter->draft((int) $min);
-        } catch (RuntimeException|HttpClientException $e) {
+        } catch (WikidataException $e) {
             // squish: a RequestException message spans lines (status, then the body summary).
             $this->error('Nothing drafted: '.Str::squish($e->getMessage()));
 

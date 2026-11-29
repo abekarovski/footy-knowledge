@@ -1,5 +1,7 @@
 <?php
 
+use App\Content\Drafting\Datasets;
+use App\Content\Wikidata\WikidataClient;
 use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -328,6 +330,43 @@ it('prints one line, drafts nothing and fails when Wikidata fails after the retr
             ]]])
             : Http::response(['error' => ['code' => 'internal_api_error_DBConnectionError', 'info' => 'Cannot access the database']]),
         'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
+    ],
+]);
+
+it('lets an error that is not a Wikidata or download failure through with its stack trace, drafting nothing', function (string $command, array $arguments) {
+    Http::fake();
+    // A bug in the drafter or anything below it, not an answer of Wikidata.
+    app()->instance(WikidataClient::class, new class extends WikidataClient
+    {
+        public function sparql(string $query): array
+        {
+            throw new RuntimeException('A bug, not a Wikidata failure');
+        }
+    });
+
+    expect(fn () => Artisan::call($command, $arguments))->toThrow(RuntimeException::class, 'A bug, not a Wikidata failure')
+        ->and(draftingChanges())->toBe([]);
+    Http::assertNothingSent();
+})->with([
+    'people' => ['content:draft-people', []],
+    'winners' => ['content:draft-winners', ['competition' => 'Q19317']],
+]);
+
+it('content:draft-winners prints one line naming the dataset file, drafts nothing and fails when a dataset download fails', function (Closure $github, string $message) {
+    // Registered before the other fakes, so it answers every raw.githubusercontent.com request.
+    Http::fake(['https://raw.githubusercontent.com/*' => $github()]);
+    fakeDraftingServices('wikidata/editions-sparql.json', 'wikidata/editions-entities.json');
+
+    $exit = Artisan::call('content:draft-winners', ['competition' => 'Q19317']);
+
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toBe('Nothing drafted: Could not download '.Datasets::rawUrl(Datasets::FJELSTUL, Datasets::FJELSTUL_TOURNAMENTS).": {$message}\n")
+        ->and(draftingChanges())->toBe([]);
+})->with([
+    'HTTP 404' => [fn () => Http::response('404: Not Found', 404), 'HTTP request returned status code 404: 404: Not Found'],
+    'failed connection' => [
+        fn () => Http::failedConnection('cURL error 7: Failed to connect to raw.githubusercontent.com port 443'),
+        'cURL error 7: Failed to connect to raw.githubusercontent.com port 443',
     ],
 ]);
 

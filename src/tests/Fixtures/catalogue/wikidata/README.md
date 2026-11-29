@@ -47,6 +47,12 @@ Fifth pass (2026-11-29, owner decisions on issue #19): Monaco (Q235, label and P
 (Monaco national football team, P3441 MCO, P127 Q15091568) and that owner Q15091568 (Monegasque Football Federation,
 no P463), and Q114358158 (left winger, P279 Q11681748 only, like Q114358150 right winger).
 
+Sixth pass (2026-11-29, `CatalogueFetcher::WRONG_STATEMENTS`, review of PR #29): Hill Dickinson Stadium (Q29347805,
+P131 City of Liverpool Q1309863, on the list), City of Liverpool (Q1309863, the New South Wales local government
+area), New South Wales (Q3224), each with every property the fetch reads, and Australia (Q408) with P17, P131 and
+P3441 (it has no P131 and no P3441). Recorded with a generic User-Agent, one `wbgetentities` request per item, at
+least 1 s apart. `CatalogueFetchTest` reaches them only from a test pack that names Q29347805 as a stadium.
+
 ## sparql-national-teams.json
 
 The answer of `CatalogueFetcher::nationalTeamQuery()` for Norway (Q20), the United Kingdom (Q145), Malta (Q233),

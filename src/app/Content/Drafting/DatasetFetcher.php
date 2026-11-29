@@ -2,6 +2,7 @@
 
 namespace App\Content\Drafting;
 
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -14,11 +15,20 @@ class DatasetFetcher
     /** @var array<string, string> */
     private array $files = [];
 
+    /**
+     * The file at its pinned commit.
+     *
+     * @throws DatasetDownloadException on an HTTP error or a failed connection, naming the URL
+     */
     public function text(string $repo, string $path): string
     {
         $url = Datasets::rawUrl($repo, $path);
 
-        return $this->files[$url] ??= Http::withUserAgent(self::USER_AGENT)->timeout(120)->get($url)->throw()->body();
+        try {
+            return $this->files[$url] ??= Http::withUserAgent(self::USER_AGENT)->timeout(120)->get($url)->throw()->body();
+        } catch (HttpClientException $e) {
+            throw new DatasetDownloadException("Could not download {$url}: {$e->getMessage()}", previous: $e);
+        }
     }
 
     /**

@@ -3,6 +3,7 @@
 use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
+use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\Confederation;
 use App\Support\TextNormalizer;
@@ -734,6 +735,25 @@ it('ignores a confederation membership that ended, and keeps none when two are c
     'AFC, deprecated' => [fn () => [...memberOf('Q83276'), 'rank' => 'deprecated'], 'UEFA', null],
 ]);
 
+it('reads every non-deprecated P463, so a preferred FIFA membership does not hide a normal-rank confederation', function () {
+    // Synthetic: The Football Association (Q9500) with its P463 FIFA (Q253414) preferred; P463 UEFA (Q35572) stays
+    // normal.
+    fakeCatalogueWikidata(['Q9500' => function (array $fa) {
+        foreach ($fa['claims']['P463'] as $i => $statement) {
+            if (WikidataItems::item($statement) === 'Q253414') {
+                $fa['claims']['P463'][$i]['rank'] = 'preferred';
+            }
+        }
+
+        return $fa;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('nations', 'Q21')['confederation'])->toBe('UEFA')
+        ->and($output)->not->toContain('No confederation: Q21 ');
+});
+
 it('finds the national team of a nation no player\'s P54 reaches through the lookup, never a team of another nation', function (string $nation, ?string $code, ?string $confederation, ?string $line) {
     // Synthetic: Sean Dyche given P1532 $nation. Tanzania's lookup also answers the Zanzibar national team (Q690468:
     // P17 Tanzania, P1532 Zanzibar, ZAN), which is not Tanzania's. Northern Cyprus's code NCY is on NON_FIFA_CODES.
@@ -774,6 +794,80 @@ it('never gives a nation a code on NON_FIFA_CODES', function () {
         expect($code)->toMatch('/^[A-Z]{3}$/')->and($reason)->not->toBe('');
     }
 });
+
+/** @return array<string, mixed> a best P3441 (FIFA country code) statement */
+function fifaCodeStatement(string $code): array
+{
+    return ['mainsnak' => ['snaktype' => 'value', 'property' => 'P3441', 'datavalue' => ['value' => $code, 'type' => 'string']], 'rank' => 'normal'];
+}
+
+it('falls back to the national teams\' code when the nation\'s own P3441 is on NON_FIFA_CODES', function () {
+    // Synthetic: Malta (Q233, no P3441 of its own on 2026-11-29) given its own P3441 GBR, and Sean Dyche given P1532
+    // Malta; the lookup answers Malta's national teams, which hold MLT.
+    fakeCatalogueWikidata([
+        'Q233' => function (array $nation) {
+            $nation['claims']['P3441'] = [fifaCodeStatement('GBR')];
+
+            return $nation;
+        },
+        'Q10599' => function (array $person) {
+            $person['claims']['P1532'] = [itemStatement('P1532', 'Q233')];
+
+            return $person;
+        },
+    ]);
+
+    expect(runCatalogueFetch())->toContain('FIFA code dropped: GBR of Q233 (Malta): not a FIFA code ('.CatalogueFetcher::NON_FIFA_CODES['GBR'].'), left out');
+
+    expect(fetchedRow('nations', 'Q233'))->toMatchArray(['fifa_code' => 'MLT', 'confederation' => 'UEFA']);
+});
+
+it('looks up the national teams of a nation whose players\' national teams give no code or no confederation', function (string $teamQid, Closure $team, ?string $line) {
+    // Synthetic: Sean Dyche given P1532 Malta (Q233) and a P54 statement for one of Malta's national teams, so Malta
+    // has a national team from P54 and is no longer a nation the lookup asks for only because it has none. The men's
+    // team Q188782 holds MLT and is owned by the Malta Football Association (Q728575, P463 UEFA); the women's team
+    // Q65164317 (P17 Malta) has no P3441, no P127 and no P463 on 2026-11-29.
+    fakeCatalogueWikidata([
+        'Q10599' => function (array $person) use ($teamQid) {
+            $person['claims']['P1532'] = [itemStatement('P1532', 'Q233')];
+            $person['claims']['P54'][] = itemStatement('P54', $teamQid);
+
+            return $person;
+        },
+        $teamQid => $team,
+    ]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('nations', 'Q233'))->toMatchArray(['fifa_code' => 'MLT', 'confederation' => 'UEFA']);
+    $lookups = collect(catalogueFetchRequests())
+        ->filter(fn (Request $r) => str_starts_with($r->url(), 'https://query.wikidata.org/sparql?') && str_contains((string) $r['query'], 'VALUES ?nation'))
+        ->filter(fn (Request $r) => preg_match('/VALUES \?nation \{[^}]*\bwd:Q233\b[^}]*\}/', (string) $r['query']) === 1);
+    expect($lookups)->toHaveCount(1);
+    if ($line !== null) {
+        expect($output)->toContain($line);
+    }
+    // A national team is never a spell.
+    expect(collect(fetchedRow('people', 'Q10599')['spells'])->pluck('club')->all())->not->toContain($teamQid);
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'no code and no confederation' => ['Q65164317', fn (array $team) => $team, null],
+    'a code and no confederation' => ['Q188782', function (array $team) {
+        unset($team['claims']['P127']);
+
+        return $team;
+    }, null],
+    'a confederation and no code' => ['Q188782', function (array $team) {
+        unset($team['claims']['P3441']);
+
+        return $team;
+    }, null],
+    'only a code on NON_FIFA_CODES' => ['Q188782', function (array $team) {
+        $team['claims']['P3441'] = [fifaCodeStatement('NCY')];
+
+        return $team;
+    }, 'FIFA code dropped: NCY of Q233 (Malta): not a FIFA code ('.CatalogueFetcher::NON_FIFA_CODES['NCY'].'), left out'],
+]);
 
 it('maps the six confederation items and never FIFA', function () {
     expect(array_map(fn (Confederation $c) => $c->value, CatalogueFetcher::CONFEDERATIONS))->toBe([
@@ -966,6 +1060,63 @@ it('leaves a quarantined item out of the snapshot with the spells and club stadi
         ],
         // FC Barcelona keeps its ten recorded home venue statements.
         fn () => expect(fetchedRow('clubs', 'Q7156')['stadiums'])->toHaveCount(10),
+    ],
+]);
+
+it('keeps a reviewed item, property, value and reason per wrong statement', function () {
+    expect(CatalogueFetcher::WRONG_STATEMENTS)->not->toBeEmpty();
+    foreach (CatalogueFetcher::WRONG_STATEMENTS as $qid => $properties) {
+        expect($qid)->toMatch('/^Q[1-9]\d*$/')->and($properties)->not->toBeEmpty();
+        foreach ($properties as $property => $values) {
+            expect($property)->toBeIn([CatalogueFetcher::LOCATED_IN, CatalogueFetcher::HEADQUARTERS])->and($values)->not->toBeEmpty();
+            foreach ($values as $value => $reason) {
+                expect($value)->toMatch('/^Q[1-9]\d*$/')->and($reason)->toBeString()->not->toBe('');
+            }
+        }
+    }
+});
+
+it('leaves out a statement on WRONG_STATEMENTS, and reports it and one Wikidata no longer holds', function (array $changes, string $nation, ?string $city, string $line) {
+    // Hill Dickinson Stadium (Q29347805, Everton's ground in Liverpool, England; recorded) as a pack stadium, with
+    // Australia (Q408) as a pack nation. Its P131 is City of Liverpool (Q1309863), the local government area in New
+    // South Wales, Australia. Synthetic: Australia given its own P3441 AUS, so the P131 walk could stop there.
+    File::ensureDirectoryExists($this->packDir);
+    $pack = json_decode(File::get(FETCH_FIXTURES.'/pack/entities.json'), true, flags: JSON_THROW_ON_ERROR);
+    $pack[] = ['qid' => 'Q29347805', 'kind' => 'stadium', 'name' => 'Hill Dickinson Stadium', 'aliases' => []];
+    $pack[] = ['qid' => 'Q408', 'kind' => 'nation', 'name' => 'Australia', 'aliases' => []];
+    File::put("{$this->packDir}/entities.json", json_encode($pack, JSON_THROW_ON_ERROR));
+    config(['content.path' => $this->packDir]);
+    fakeCatalogueWikidata([
+        'Q408' => function (array $nation) {
+            $nation['claims']['P3441'] = [fifaCodeStatement('AUS')];
+
+            return $nation;
+        },
+        ...$changes,
+    ]);
+
+    $output = runCatalogueFetch();
+
+    // Without its P131 the stadium has no place to walk from and takes its P17, the United Kingdom.
+    expect(fetchedRow('stadiums', 'Q29347805'))->toMatchArray(['nation' => $nation, 'city' => $city])
+        ->and($output)->toContain($line);
+    expect(CatalogueSnapshot::load($this->out)->errors())->toBe([]);
+})->with([
+    'the wrong P131 on Wikidata' => [
+        [],
+        'Q145',
+        null,
+        'Skipped statement P131 Q1309863 of Q29347805: on CatalogueFetcher::WRONG_STATEMENTS ('.CatalogueFetcher::WRONG_STATEMENTS['Q29347805']['P131']['Q1309863'].'), left out',
+    ],
+    'the statement gone from Wikidata (synthetic: P131 New South Wales instead)' => [
+        ['Q29347805' => function (array $stadium) {
+            $stadium['claims']['P131'] = [itemStatement('P131', 'Q3224')];
+
+            return $stadium;
+        }],
+        'Q408',
+        'New South Wales',
+        'Skipped statement P131 Q1309863 of Q29347805: on CatalogueFetcher::WRONG_STATEMENTS but no longer on Wikidata, take it off the list',
     ],
 ]);
 

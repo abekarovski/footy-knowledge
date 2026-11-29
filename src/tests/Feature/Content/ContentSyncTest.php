@@ -3,6 +3,7 @@
 use App\Content\ContentPack;
 use App\Content\ContentSync;
 use App\Content\SyncReport;
+use App\Content\Wikidata\WikidataClient;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
@@ -680,6 +681,25 @@ it('content:sync --check-qids prints one line, writes nothing and fails when Wik
         'Wikidata wbgetentities error: {"code":"internal_api_error_DBConnectionError","info":"Cannot access the database"}',
     ],
 ]);
+
+it('content:sync --check-qids lets an error that is not a Wikidata failure through with its stack trace, writing nothing', function () {
+    Http::fake();
+    // A bug in checkQids() or anything below it, not an answer of Wikidata.
+    app()->instance(WikidataClient::class, new class extends WikidataClient
+    {
+        public function entities(array $qids): array
+        {
+            throw new RuntimeException('A bug, not a Wikidata failure');
+        }
+    });
+    $dir = ContentPackFixture::make();
+    $before = contentRowCounts();
+
+    expect(fn () => Artisan::call('content:sync', ['--check-qids' => true, '--path' => $dir]))
+        ->toThrow(RuntimeException::class, 'A bug, not a Wikidata failure')
+        ->and(contentRowCounts())->toBe($before);
+    Http::assertNothingSent();
+});
 
 it('ContentPackSeeder syncs the configured pack and DatabaseSeeder runs it instead of the prototype seeder', function () {
     config(['content.path' => ContentPackFixture::make()]);
