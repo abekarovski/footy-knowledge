@@ -143,6 +143,31 @@ call_line() {
     done
 }
 
+@test "--dry-run finds php running even when the service list outlives grep (no SIGPIPE)" {
+    clone_at "$SHA_A"
+    stub_when docker 'compose exec -T php php artisan migrate:status --pending*' 0 'INFO  No pending migrations.'
+    stub_docker
+    cp "$CO/docker/compose/docker-compose.server.yml" "$CO/docker-compose.yml"
+    # compose ps prints php first, then far more than a pipe buffer: a reader that stops at the first match makes the
+    # writer die of SIGPIPE.
+    mkdir -p "$STUB_BIN/generic"
+    mv "$STUB_BIN/docker" "$STUB_BIN/generic/docker"
+    cat > "$STUB_BIN/docker" <<'STUB'
+#!/bin/bash
+if [ "$*" = "compose ps --status running --services" ]; then
+    printf '%s\n' "$*" >> "$STUB_LOG/docker.log"
+    exec awk 'BEGIN { print "php"; for (i = 0; i < 200000; i++) print "service-" i }'
+fi
+exec "${0%/*}/generic/docker" "$@"
+STUB
+    chmod +x "$STUB_BIN/docker"
+
+    deploy --env staging --dir co --repo "$ORIGIN" --ref main --dry-run
+    assert_success
+    assert_output_contains "No pending migrations"
+    refute_output_contains "php is not running"
+}
+
 @test "--dry-run without a checkout clones nothing" {
     stub_docker
     deploy --env production --dir co --repo "$ORIGIN" --dry-run
@@ -170,6 +195,26 @@ call_line() {
     deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
     assert_success
     [ "$(head_of)" = "$SHA_A" ]
+}
+
+@test "a tag moved on origin is deployed at its new commit" {
+    local work="$BATS_TEST_TMPDIR/work"
+    clone_at "$SHA_B"
+    sha_c="$(origin_commit C)"
+    git -C "$work" tag v1.1.0 "$sha_c"
+    git -C "$work" push --quiet "$ORIGIN" v1.1.0
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.1.0
+    assert_success
+    [ "$(head_of)" = "$sha_c" ]
+    [ "$(git -C "$CO" rev-parse 'refs/tags/v1.1.0^{commit}')" = "$sha_c" ]
+
+    sha_d="$(origin_commit D)"
+    git -C "$work" tag -f v1.1.0 "$sha_d" >/dev/null
+    git -C "$work" push --quiet --force "$ORIGIN" v1.1.0
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.1.0
+    assert_success
+    [ "$(head_of)" = "$sha_d" ]
 }
 
 @test "--ref main checks out origin's main after a fetch" {
@@ -266,15 +311,48 @@ call_line() {
     [ "$(head_of)" = "$sha_m" ]
 }
 
-@test "a held lock stops the deploy" {
+@test "a lock held longer than FOOTY_DEPLOY_LOCK_WAIT stops the deploy" {
     clone_at "$SHA_A"
     stub_docker
     exec 8>"$CO/.git/footy-deploy.lock"
     flock -n 8
-    deploy --env staging --dir co --repo "$ORIGIN" --ref main
+    FOOTY_DEPLOY_LOCK_WAIT=1 deploy --env staging --dir co --repo "$ORIGIN" --ref main
     exec 8>&-
     assert_failure
+    assert_output_contains "waiting up to 1 s for the running deploy"
     assert_output_contains "another deploy is running"
+    [ "$(head_of)" = "$SHA_A" ]
+    [ "$(stub_count docker)" = 0 ]
+}
+
+@test "a lock released within FOOTY_DEPLOY_LOCK_WAIT is waited for, then the deploy runs" {
+    clone_at "$SHA_A"
+    stub_docker
+    # sleep is stubbed; the holder needs the real one.
+    real_sleep="$(PATH=/usr/bin:/bin command -v sleep)"
+    flock "$CO/.git/footy-deploy.lock" bash -c 'touch "$1"; "$2" 2' _ "$BATS_TEST_TMPDIR/held" "$real_sleep" \
+        >/dev/null 2>&1 3>&- &
+    holder=$!
+    for _ in $(seq 1 100); do
+        [ -e "$BATS_TEST_TMPDIR/held" ] && break
+        "$real_sleep" 0.05
+    done
+    [ -e "$BATS_TEST_TMPDIR/held" ]
+
+    FOOTY_DEPLOY_LOCK_WAIT=30 deploy --env staging --dir co --repo "$ORIGIN" --ref main
+    wait "$holder"
+    assert_success
+    assert_output_contains "waiting up to 30 s for the running deploy"
+    [ "$(head_of)" = "$SHA_B" ]
+    assert_log_contains docker "compose --profile tools build"
+}
+
+@test "a FOOTY_DEPLOY_LOCK_WAIT that is no number of seconds stops the deploy" {
+    clone_at "$SHA_A"
+    stub_docker
+    FOOTY_DEPLOY_LOCK_WAIT=soon deploy --env staging --dir co --repo "$ORIGIN" --ref main
+    assert_failure
+    assert_output_contains "FOOTY_DEPLOY_LOCK_WAIT"
     [ "$(head_of)" = "$SHA_A" ]
     [ "$(stub_count docker)" = 0 ]
 }

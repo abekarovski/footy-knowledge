@@ -28,8 +28,8 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - No AI attribution anywhere: commits, comments, docs.
 - Deploy workflows run on self-hosted runners of a public repo: they trigger only on `push` to `main` and
   `release: published`, never on `pull_request`/`pull_request_target`; `permissions: {}`; no `uses:`; no `${{ }}`
-  inside `run:` (values come in through env vars). Deploy scripts never print an env-file value (workflow logs are
-  public). Never approve a workflow run on a fork PR.
+  inside `run:` (values come in through env vars). Deploy scripts never print a secret (MySQL passwords, `APP_KEY`,
+  the registration token), because workflow logs are public. Never approve a workflow run on a fork PR.
 
 ## Commands
 

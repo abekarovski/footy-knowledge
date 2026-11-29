@@ -116,7 +116,8 @@ production. Each server runs one self-hosted GitHub Actions runner, and the depl
 
 Neither workflow triggers on `pull_request`, and pushing a tag alone deploys nothing. One deploy per environment runs
 at a time: a push while a deploy runs waits for it, a newer push replaces the one waiting, so the latest commit ends
-up deployed. The job times out after 30 minutes.
+up deployed. A runner deploy that finds a manual deploy running on the same checkout waits for it as well (the lock
+below, up to 15 minutes). The job times out after 30 minutes.
 
 ### What a deploy does
 
@@ -124,9 +125,11 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
 (`FOOTY_CHECKOUT` comes from the runner's `.env`). `deploy/server-deploy.sh` (header: `--help`):
 
 1. clones the repository when the checkout does not exist, takes a lock in its `.git` (a second deploy on the same
-   checkout, manual or runner, stops with "another deploy is running"), stops when the checkout has local changes,
-   fetches and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a detached HEAD, then
-   hands over to that commit's own `deploy/server-deploy.sh` for the rest;
+   checkout, manual or runner, prints that it waits for the running deploy and waits up to `FOOTY_DEPLOY_LOCK_WAIT`
+   seconds, default 900, which leaves the deploy itself 15 of the job's 30 minutes; after that it stops with
+   "another deploy is running"), stops when the checkout has local changes, fetches (a tag moved on `origin`
+   replaces the local one) and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a
+   detached HEAD, then hands over to that commit's own `deploy/server-deploy.sh` for the rest;
 2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
    Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
    `src/.env` only when they are missing, and sets the environment's values in `src/.env` (`APP_ENV`,
@@ -142,7 +145,7 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
 A failed step or an `/up` other than 200 fails the workflow run. A deploy never replaces data: the
 `footy-knowledge-db` volume, `docker/env/mysql.env` and the `APP_KEY` in `src/.env` stay as they are (a volume
 without its `mysql.env` stops the deploy). It never runs `docker compose down`, `git clean` or `artisan up`/`down`,
-and it prints no value from an env file: the workflow logs of this public repository are public.
+and it never prints a secret (MySQL passwords, `APP_KEY`): the workflow logs of this public repository are public.
 
 `--dry-run` changes nothing and prints the settings and the state: HEAD and whether the checkout is clean, the commit
 `--ref` resolves to, the volume's creation time, the sha256 of `mysql.env`, whether `APP_KEY` is set (a short sha256
@@ -164,8 +167,9 @@ gh run rerun <run-id>                                      # a workflow run agai
 
 `deploy/deploy.sh` sends this checkout's `deploy/server-deploy.sh` to a temp file on the server and runs it with
 the options (`--host`, `--ssh-user`, `--domain`, `--dir`, `--repo` override the defaults; `--help` lists them). It
-exits with the server script's exit code. A manual deploy while a runner deploy holds the lock stops at once; rerun
-it afterwards.
+exits with the server script's exit code. A manual deploy while a runner deploy holds the lock waits for it (up to
+900 s, then it stops with "another deploy is running"; rerun it afterwards). Its output also goes to
+`~/.local/state/claude-runs/deploy-<time>.log` on the developer machine; the path is printed at the end.
 
 ### Releases and rollback
 
@@ -236,6 +240,10 @@ Before the first registration, and as a standing rule:
   droplet and never left it); the script checks both exist and belong together before it starts Traefik.
 - `deploy/staging-tailscale.sh` (staging, sudo once): puts the server's Traefik behind the Tailscale Service
   `svc:footy-knowledge`, which ends TLS and passes plain HTTP to Traefik.
+
+`deploy/server-setup.sh` and `deploy/traefik-setup.sh` run from the developer machine over SSH. Their output also goes
+to `~/.local/state/claude-runs/server-setup-<time>.log` and `traefik-setup-<time>.log` on the developer machine; the
+path is printed at the end.
 
 ## Data layer
 

@@ -24,9 +24,11 @@
 #              migrations, the Traefik container, the /up code). Run it before and after a deploy to compare.
 #
 # What it does, as the user that owns the checkout, no sudo:
-#   1. clones the repo when the checkout does not exist; takes a lock in its .git (one deploy at a time); stops when
-#      the checkout has local changes; fetches, checks out the commit --ref resolves to (detached HEAD), then hands
-#      over to that commit's own copy of this script for the rest;
+#   1. clones the repo when the checkout does not exist; takes a lock in its .git (one deploy at a time: while another
+#      deploy holds it, waits up to $FOOTY_DEPLOY_LOCK_WAIT seconds, default 900, then stops with "another deploy is
+#      running"; the workflows time out after 30 minutes); stops when the checkout has local changes; fetches (tags
+#      moved on origin are updated), checks out the commit --ref resolves to (detached HEAD), then hands over to that
+#      commit's own copy of this script for the rest;
 #   2. writes docker-compose.yml from the checkout's docker/compose/docker-compose.server.yml, .env (LOG_ROOT), the
 #      Traefik labels for --domain, and creates the env files once (MySQL passwords generated here; existing files
 #      and the database volume are never replaced). src/.env gets the environment's values every run;
@@ -34,7 +36,8 @@
 #   4. builds the images, composer install --no-dev, npm ci, npm run build, APP_KEY once, migrate, db:seed, optimize;
 #   5. docker compose up -d, then checks /up through the server's Traefik for --domain; prints the deployed commit.
 # Never runs artisan up/down, git clean, docker compose down or removes a volume: maintenance mode, untracked files
-# and the database stay as they are. Prints no value from an env file. Safe to run again: every re-run is the update.
+# and the database stay as they are. Prints no secret (MySQL passwords, APP_KEY): the workflow logs are public. Safe to
+# run again: every re-run is the update.
 # The options of step 1 (--env, --ref, --dir, --repo) stay backward compatible: the runner calls the checkout's
 # current copy, the previous deploy's version.
 
@@ -74,6 +77,8 @@ case "$dir" in
     *) dir="$HOME/$dir" ;;
 esac
 lock_file="$dir/.git/footy-deploy.lock"
+lock_wait="${FOOTY_DEPLOY_LOCK_WAIT:-900}"
+[[ "$lock_wait" =~ ^[0-9]+$ ]] || die "FOOTY_DEPLOY_LOCK_WAIT=$lock_wait is no number of seconds."
 
 # The commit <ref> names with what is fetched: a tag, a branch of origin, then a commit.
 resolve() {
@@ -129,8 +134,12 @@ if [ "$dry_run" = true ]; then
     else
         echo "manifest.json: missing"
     fi
-    if [ -d "$dir/.git" ] && [ -f docker-compose.yml ] \
-        && docker compose ps --status running --services 2>/dev/null | grep -qx php; then
+    services=""
+    if [ -d "$dir/.git" ] && [ -f docker-compose.yml ]; then
+        # Captured first: grep -q stops at the first match, which under pipefail could fail on the writer's SIGPIPE.
+        services="$(docker compose ps --status running --services 2>/dev/null || true)"
+    fi
+    if grep -qx php <<<"$services"; then
         echo "pending migrations:"
         docker compose exec -T php php artisan migrate:status --pending --no-ansi 2>&1 || true
     else
@@ -150,9 +159,13 @@ if [ "${FOOTY_DEPLOY_STAGE:-}" != 2 ]; then
     cd "$dir"
     # One deploy at a time per checkout (runner and manual). fd 9 stays open through the hand-over below.
     exec 9>"$lock_file"
-    flock -n 9 || die "another deploy is running in $dir (lock $lock_file)."
+    if ! flock -n 9; then
+        echo "waiting up to $lock_wait s for the running deploy in $dir (lock $lock_file)"
+        flock -w "$lock_wait" 9 || die "another deploy is running in $dir (lock $lock_file), still after $lock_wait s."
+    fi
     [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short; die "$dir has local changes: resolve them first."; }
-    git fetch --quiet --tags origin
+    # --force: a tag moved on origin replaces the local one instead of failing every later fetch.
+    git fetch --quiet --tags --force origin
     if [ -n "$ref" ]; then
         sha="$(resolve "$ref")" || die "--ref $ref is no tag, branch of origin or commit."
     else
