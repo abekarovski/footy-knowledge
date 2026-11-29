@@ -26,6 +26,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
+- Deploy workflows run on self-hosted runners of a public repo: they trigger only on `push` to `main` and
+  `release: published`, never on `pull_request`/`pull_request_target`; `permissions: {}`; no `uses:`; no `${{ }}`
+  inside `run:` (values come in through env vars). Deploy scripts never print an env-file value (workflow logs are
+  public). Never approve a workflow run on a fork PR.
 
 ## Commands
 
@@ -43,6 +47,7 @@ docker compose run --rm artisan db:seed --force                             # co
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/ and .github/workflows/
 ```
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
@@ -88,6 +93,14 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
   the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
+- `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
+  the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
+  service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
+  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`). How to deploy and set
+  up a runner: README "Deploy".
+- `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
+  `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
+  the runner labels.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
   `app()->isLocal()`.

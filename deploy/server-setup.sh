@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Prepares a fresh Ubuntu server (e.g. a DigitalOcean droplet) for deploy/deploy.sh, from the developer machine:
+# Prepares a fresh Ubuntu server (e.g. a DigitalOcean droplet) for deploys, from the developer machine:
 #
 #   bash deploy/server-setup.sh [--host footy-prod] [--user deploy] [--swap 2G] [--dry-run]
 #

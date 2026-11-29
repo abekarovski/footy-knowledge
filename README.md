@@ -98,6 +98,145 @@ Screens:
 - `./e2e.sh --update-snapshots --grep @visual`: regenerates the screenshot baselines
   (`src/e2e/visual.spec.ts-snapshots/`, chromium).
 
+## Deploy
+
+Every push to `main` (every merged PR) deploys to staging; every published GitHub release deploys its tag to
+production. Each server runs one self-hosted GitHub Actions runner, and the deploy runs on the server itself.
+
+| | Staging | Production |
+|---|---|---|
+| Trigger | `push` to `main` | `release: published` (pre-releases included) |
+| Workflow | `.github/workflows/deploy-on-staging.yml` | `.github/workflows/deploy-on-production.yml` |
+| Runner labels | `self-hosted`, `staging` | `self-hosted`, `production` |
+| Concurrency group | `deploy-staging` | `deploy-production` |
+| URL | https://footy-knowledge.tail19737d.ts.net (tailnet only) | https://footy-knowledge.com (behind Cloudflare) |
+| Server | SSH alias `home-server` | SSH alias `footy-live-server` (user `deploy`); `footy-prod` logs in as root |
+| Runner user | `bekjar`, the owner of the checkout | `deploy` (docker group, no sudo) |
+| Checkout | `~bekjar/Projects/footy-knowledge` | `~deploy/footy-knowledge` |
+
+Neither workflow triggers on `pull_request`, and pushing a tag alone deploys nothing. One deploy per environment runs
+at a time: a push while a deploy runs waits for it, a newer push replaces the one waiting, so the latest commit ends
+up deployed. The job times out after 30 minutes.
+
+### What a deploy does
+
+The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "$GITHUB_SHA"` as the runner user
+(`FOOTY_CHECKOUT` comes from the runner's `.env`). `deploy/server-deploy.sh` (header: `--help`):
+
+1. clones the repository when the checkout does not exist, takes a lock in its `.git` (a second deploy on the same
+   checkout, manual or runner, stops with "another deploy is running"), stops when the checkout has local changes,
+   fetches and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a detached HEAD, then
+   hands over to that commit's own `deploy/server-deploy.sh` for the rest;
+2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
+   Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
+   `src/.env` only when they are missing, and sets the environment's values in `src/.env` (`APP_ENV`,
+   `APP_DEBUG=false`, `APP_URL`, `ASSET_URL`, `DB_*`, `SESSION_DOMAIN`, `SESSION_SECURE_COOKIE`,
+   `SANCTUM_STATEFUL_DOMAINS`);
+3. creates the `footy-knowledge` network and connects the server's Traefik (`traefik-reverse-proxy-*`) to it;
+4. builds the images, runs `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`,
+   `artisan key:generate` (only when `APP_KEY` is empty), `migrate --force`, `db:seed --force` (content pack and
+   catalogue sync, see Content) and `optimize`;
+5. `docker compose up -d --remove-orphans`, restarts `php` and `nginx`, checks `/up` through the server's Traefik
+   (up to 60 tries, 2 s apart) and prints `deployed <sha> (<git describe>)`.
+
+A failed step or an `/up` other than 200 fails the workflow run. A deploy never replaces data: the
+`footy-knowledge-db` volume, `docker/env/mysql.env` and the `APP_KEY` in `src/.env` stay as they are (a volume
+without its `mysql.env` stops the deploy). It never runs `docker compose down`, `git clean` or `artisan up`/`down`,
+and it prints no value from an env file: the workflow logs of this public repository are public.
+
+`--dry-run` changes nothing and prints the settings and the state: HEAD and whether the checkout is clean, the commit
+`--ref` resolves to, the volume's creation time, the sha256 of `mysql.env`, whether `APP_KEY` is set (a short sha256
+fingerprint, never the value), the mtime of `src/public/build/manifest.json`, the pending migrations, the Traefik
+container and the `/up` code. Run it before and after a deploy to compare.
+
+### Redeploy by hand
+
+From the developer machine, through the SSH alias (no sudo):
+
+```bash
+bash deploy/deploy.sh --env staging                        # main
+bash deploy/deploy.sh --env staging --ref <branch|tag|sha>
+bash deploy/deploy.sh --env production                     # the commit already checked out again
+bash deploy/deploy.sh --env production --ref <tag>
+bash deploy/deploy.sh --env production --dry-run           # the state only, changes nothing
+gh run rerun <run-id>                                      # a workflow run again, with that run's commit
+```
+
+`deploy/deploy.sh` sends this checkout's `deploy/server-deploy.sh` to a temp file on the server and runs it with
+the options (`--host`, `--ssh-user`, `--domain`, `--dir`, `--repo` override the defaults; `--help` lists them). It
+exits with the server script's exit code. A manual deploy while a runner deploy holds the lock stops at once; rerun
+it afterwards.
+
+### Releases and rollback
+
+```bash
+gh release create <tag> --generate-notes    # tags the latest main and deploys it to production
+```
+
+Rollback: rerun the deploy run of an older release (`gh run list --workflow deploy-on-production.yml`, then
+`gh run rerun <run-id>`), or `bash deploy/deploy.sh --env production --ref <older-tag>`. Only a commit that has
+`deploy/server-deploy.sh` can be deployed. Migrations do not roll back: the older code runs on the newer schema.
+
+### Runners
+
+One runner per server, registered to `abekarovski/footy-knowledge` as `footy-knowledge-<env>` with the label
+`<env>`, in `~<runner user>/actions-runner-footy-knowledge`, running as a systemd service (`./svc.sh install`)
+that starts at boot. `deploy/runner-setup.sh` sets it up from the developer machine (`gh` logged in as an admin of
+the repository); every step checks first, so it is safe to run again:
+
+```bash
+bash deploy/runner-setup.sh --env staging --dry-run       # preflight only: no token, no download, no change, no sudo
+bash deploy/runner-setup.sh --env staging                 # sudo asks for the password once
+bash deploy/runner-setup.sh --env production --dry-run    # logs in as root on footy-prod
+bash deploy/runner-setup.sh --env production
+gh api repos/abekarovski/footy-knowledge/actions/runners --jq '.runners[] | [.name, .status] | @tsv'
+```
+
+Run it in a terminal, not through a `!` line (staging asks for the sudo password). Its output also goes to
+`~/.local/state/claude-runs/runner-setup-<time>.log` on the developer machine. `--host`, `--admin-user`, `--user`,
+`--checkout` and `--name` override the defaults (`--help`). It:
+
+- picks `actions-runner-linux-<x64|arm64>-*.tar.gz` of the latest `actions/runner` release for the server's
+  `uname -m` and checks its sha256 digest (no version is pinned: the runner updates itself);
+- runs a preflight on the server and stops before any change on a problem: no systemd, a runner user that is root,
+  not in the `docker` group or not the owner of the checkout, `docker compose version` or
+  `git ls-remote origin HEAD` failing as the runner user without an SSH agent (that is how the service fetches;
+  when it fails, give that user a key GitHub accepts or set the checkout's `origin` to
+  `https://github.com/abekarovski/footy-knowledge.git`, the repository is public);
+- registers the runner with a one-hour registration token that never appears in a command line, the output or the
+  log, sets `FOOTY_CHECKOUT=<absolute checkout>` in the runner's `.env`, installs and starts the service, and waits
+  until GitHub lists the runner `online` with its label.
+
+Before the first registration, and as a standing rule:
+
+- Fork pull requests from every outside contributor need approval before their workflows run. A fork PR can add its
+  own workflow that targets `[self-hosted, staging]`; the approval is what stops it. A real `runner-setup.sh` run
+  stops unless the policy is set:
+
+  ```bash
+  gh api -X PUT repos/abekarovski/footy-knowledge/actions/permissions/fork-pr-contributor-approval \
+      -f approval_policy=all_external_contributors
+  ```
+
+  Never approve a workflow run on a fork PR.
+- The runner user is in the `docker` group, which is root-equivalent on that server: a job can do anything root can.
+  The boundary is the triggers (`push` to `main` and `release: published`, both need write access to the
+  repository) and the approval rule above. The workflows grant the token no permissions (`permissions: {}`), use no
+  actions and expand no `${{ }}` inside `run:`.
+- Bootstrap: the runner runs the checkout's current `deploy/server-deploy.sh` for the checkout step. A checkout from
+  before that script existed has none, so run one manual deploy first (`bash deploy/deploy.sh --env <env> --ref
+  <ref>`); it sends the script from the developer machine and leaves the checkout at a commit that has it.
+
+### Servers (once per server)
+
+- `deploy/server-setup.sh` (production, as root on `footy-prod`): packages, swap, SSH hardening, Docker, the `deploy`
+  user in the `docker` group, ufw (22, 80, 443).
+- `deploy/traefik-setup.sh` (production, as `deploy`): the Traefik in `~/traefik` from `deploy/traefik/`. It serves
+  the Cloudflare origin certificate from `~/traefik/certs/origin.crt` and `origin.key` (the key was generated on the
+  droplet and never left it); the script checks both exist and belong together before it starts Traefik.
+- `deploy/staging-tailscale.sh` (staging, sudo once): puts the server's Traefik behind the Tailscale Service
+  `svc:footy-knowledge`, which ends TLS and passes plain HTTP to Traefik.
+
 ## Data layer
 
 Three layers of tables (migrations in `src/database/migrations/`):

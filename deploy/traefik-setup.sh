@@ -9,7 +9,7 @@
 #
 # What it does on the server, in one SSH session, no sudo:
 #   1. checks ~/traefik/certs/origin.crt and origin.key exist and belong together (the Cloudflare origin
-#      certificate; the key is generated on the server, see deploy/README.md);
+#      certificate; the key is generated on the server, see README.md, "Deploy");
 #   2. copies this machine's deploy/traefik/docker-compose.yml and dynamic.yml to ~/traefik, and writes
 #      ~/traefik/.env with CLOUDFLARE_IPS fetched from https://www.cloudflare.com/ips-v4 and ips-v6;
 #   3. creates the footy-knowledge network, then docker compose up -d and waits for the healthcheck;

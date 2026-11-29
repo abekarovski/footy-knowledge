@@ -14,7 +14,7 @@
 # What it does on the server, in one SSH session (sudo asks for the password once):
 #   1. sudo tailscale set --operator=<ssh user>: later serve changes (and deploy checks) work without sudo;
 #   2. sudo tailscale serve --service=<service> --https=443 <target>: HTTPS with the tailnet certificate, then
-#      plain HTTP to Traefik, which routes by Host (deploy/deploy.sh --env staging sets the router);
+#      plain HTTP to Traefik, which routes by Host (every staging deploy, deploy/server-deploy.sh, sets the router);
 #   3. sudo tailscale serve advertise <name> for every --advertise;
 #   4. prints the serve config and status.
 # Output is also written to ~/.local/state/claude-runs/staging-tailscale-<time>.log on this machine.
