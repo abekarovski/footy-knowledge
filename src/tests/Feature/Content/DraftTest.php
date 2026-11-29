@@ -92,9 +92,12 @@ function draftingFixture(string $path): string
 
 /**
  * Fakes Wikidata (the given SPARQL result, entities from the given fixture, generated players for unknown ids)
- * and the raw.githubusercontent.com files of the datasets.
+ * and the raw.githubusercontent.com files of the datasets. $replace serves other text for a dataset file, keyed by
+ * its repository path (e.g. jfjelstul/worldcup/data-csv/matches.csv).
+ *
+ * @param  array<string, string>  $replace
  */
-function fakeDraftingServices(?string $sparqlFixture = null, ?string $entitiesFixture = null, array $extraQids = []): void
+function fakeDraftingServices(?string $sparqlFixture = null, ?string $entitiesFixture = null, array $extraQids = [], array $replace = []): void
 {
     $sparql = $sparqlFixture === null ? ['results' => ['bindings' => []]] : json_decode(draftingFixture($sparqlFixture), true);
     foreach ($extraQids as $qid) {
@@ -108,7 +111,7 @@ function fakeDraftingServices(?string $sparqlFixture = null, ?string $entitiesFi
         'openfootball/worldcup.json/2022/worldcup.json' => 'openfootball/worldcup-2022.json',
     ];
 
-    Http::fake(function (Request $request) use ($sparql, $known, $files) {
+    Http::fake(function (Request $request) use ($sparql, $known, $files, $replace) {
         $url = $request->url();
         if (str_starts_with($url, 'https://www.wikidata.org/w/api.php?')) {
             $entities = [];
@@ -126,7 +129,7 @@ function fakeDraftingServices(?string $sparqlFixture = null, ?string $entitiesFi
         }
         if (preg_match('#^https://raw\.githubusercontent\.com/([\w.-]+/[\w.-]+)/([0-9a-f]{40})/(.+)$#', $url, $m) === 1
             && isset($files["{$m[1]}/{$m[3]}"])) {
-            return Http::response(draftingFixture($files["{$m[1]}/{$m[3]}"]));
+            return Http::response($replace["{$m[1]}/{$m[3]}"] ?? draftingFixture($files["{$m[1]}/{$m[3]}"]));
         }
 
         return null;
@@ -283,6 +286,32 @@ it('drafts World Cup winners cross-checked against Fjelstul and martj42, leaving
     $json = File::get("{$this->pack}/drafts/winners-Q19317.json");
     expect($json)->not->toContain('1986 FIFA World Cup')->not->toContain('2018 FIFA World Cup')->not->toContain('2026 FIFA World Cup');
     expect(collect(wikidataRequests())->every(fn (Request $r) => $r->header('User-Agent') === ['FootyKnowledge/1.0 (content@example.org)']))->toBeTrue();
+});
+
+it('cites the final only for an edition whose tournaments.csv row has a final', function () {
+    // A 1950 deciding match with stage_name final, constructed for this test: tournaments.csv has final 0 for 1950
+    // and martj42 results.csv has no row for it. The winners draft cites no final for 1950 and still cites both
+    // finals of 1974 and 2022.
+    $matches = draftingFixture('fjelstul/matches.csv')
+        ."9999,WC-1950,1950 FIFA Men's World Cup,M-1950-22,Uruguay vs Brazil,final,not applicable,0,1,0,0,1950-07-16,15:00,S-999,Test Stadium,Rio de Janeiro,Brazil,T-85,Uruguay,URY,T-12,Brazil,BRA,2–1,2,1,1,-1,0,0,0-0,0,0,home team win,1,0,0\n";
+    expect(str_getcsv(explode("\n", draftingFixture('fjelstul/tournaments.csv'))[1])[17])->toBe('0');
+    fakeDraftingServices('wikidata/editions-sparql.json', 'wikidata/editions-entities.json', replace: [
+        'jfjelstul/worldcup/data-csv/matches.csv' => $matches,
+    ]);
+
+    $this->artisan('content:draft-winners', ['competition' => 'Q19317'])
+        ->expectsOutputToContain('3 drafted, 3 disagreements')
+        ->assertSuccessful();
+
+    $draft = collect(draftFile('winners-Q19317.json'))->keyBy('key');
+    $sources = fn (string $key) => collect($draft[$key]['sources'])->pluck('url')->all();
+    $tournaments = 'https://github.com/jfjelstul/worldcup/blob/35a8667f518b07469182ae16d35574dd0e7a00fb/data-csv/tournaments.csv';
+    $fjelstulMatches = 'https://github.com/jfjelstul/worldcup/blob/35a8667f518b07469182ae16d35574dd0e7a00fb/data-csv/matches.csv';
+    $results = 'https://github.com/martj42/international_results/blob/ca84241bb3eed854a1956a2fab442fe4daad40dd/results.csv';
+    expect($draft['1950-fifa-world-cup-winner']['answer'])->toBe('Uruguay')
+        ->and($sources('1950-fifa-world-cup-winner'))->toBe(['https://www.wikidata.org/w/index.php?title=Q132515&oldid=2500000005', $tournaments])
+        ->and(array_slice($sources('1974-fifa-world-cup-winner'), 1))->toBe([$tournaments, $fjelstulMatches, $results])
+        ->and(array_slice($sources('2022-fifa-world-cup-winner'), 1))->toBe([$tournaments, $fjelstulMatches, $results]);
 });
 
 it('refuses a competition it has no dataset for, before any request', function (string $competition, string $message) {

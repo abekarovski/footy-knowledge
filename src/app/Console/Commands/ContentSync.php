@@ -8,11 +8,15 @@ use App\Content\Wikidata\WikidataClient;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use RuntimeException;
 
 /**
  * Validates the content pack (database/content, or --path), also against the database (ContentPack::checkDatabase),
  * and syncs it into the database. A pack with errors is refused with every error listed, on a dry run too; warnings
- * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy.
+ * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy. With --check-qids,
+ * a failed Wikidata request is printed as one line and nothing is synced.
  */
 #[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); the User-Agent contact is CONTENT_CONTACT_EMAIL, else the repo URL}')]
 #[Description('Validate the content pack and sync it into the database')]
@@ -34,7 +38,13 @@ class ContentSync extends Command
         }
 
         if ($this->option('check-qids')) {
-            $pack->checkQids(app(WikidataClient::class));
+            try {
+                $pack->checkQids(app(WikidataClient::class));
+            } catch (RequestException|ConnectionException|RuntimeException $e) {
+                $this->error('Wikidata check failed: '.$e->getMessage());
+
+                return self::FAILURE;
+            }
         }
         foreach ($pack->warnings() as $warning) {
             $this->warn("Warning: $warning");
