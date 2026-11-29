@@ -6,6 +6,7 @@
 
 - [ ] `docker compose run --rm artisan test` passes
 - [ ] `./e2e.sh` passes and the flow was walked in the browser
+- [ ] `bash deploy/tests/run.sh` passes (when `deploy/` or `.github/` changes)
 
 ## Content (only when `src/database/content/` changes)
 

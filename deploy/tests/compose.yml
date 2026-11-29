@@ -1,0 +1,23 @@
+# Tests for deploy/ and .github/workflows/, run by deploy/tests/run.sh. No network, the repository read-only at
+# /repo, uid 1000. Paths are relative to this file, so it works in any checkout or worktree.
+name: footy-knowledge-deploy-tests
+
+services:
+  deploy-test:
+    build:
+      context: .
+      dockerfile: deploy-test.dockerfile
+    image: footy-knowledge-deploy-tests/deploy-test
+    network_mode: none
+    user: "1000:1000"
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
+
+  actionlint:
+    image: rhysd/actionlint:1.7.12
+    network_mode: none
+    user: "1000:1000"
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
