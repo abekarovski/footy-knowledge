@@ -244,6 +244,27 @@ STUB
     assert_log_contains docker "compose --profile tools build"
 }
 
+@test "production without --ref and without a checkout stops before the clone" {
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN"
+    assert_failure 1
+    assert_output_contains "no checkout in $CO yet: give --ref <tag> for the first production deploy."
+    [ ! -e "$CO" ]
+    [ "$(stub_count docker)" = 0 ]
+
+    deploy --env production --dir co --repo "$ORIGIN" --dry-run
+    assert_success
+    assert_output_contains "checkout: missing (a deploy stops: give --ref <tag> for the first production deploy)"
+    [ ! -e "$CO" ]
+}
+
+@test "production with --ref and without a checkout clones and deploys that ref" {
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
+    assert_success
+    [ "$(head_of)" = "$SHA_A" ]
+}
+
 @test "an unknown ref exits non-zero and leaves HEAD" {
     clone_at "$SHA_A"
     stub_docker
@@ -485,12 +506,34 @@ STUB
 
 @test "production labels route TLS on websecure" {
     stub_docker
-    deploy --env production --dir co --repo "$ORIGIN"
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
     assert_success
     grep -qx "traefik.http.routers.footy-knowledge.rule=Host(\`$DOMAIN_PRODUCTION\`)" "$CO/docker/labels/traefik.labels"
     grep -qx 'traefik.http.routers.footy-knowledge.entrypoints=websecure' "$CO/docker/labels/traefik.labels"
     grep -qx 'traefik.http.routers.footy-knowledge.tls=true' "$CO/docker/labels/traefik.labels"
     grep -qx 'APP_ENV=production' "$CO/src/.env"
+}
+
+@test "the deploy keeps the server's umask: only mysql.env is private" {
+    stub_docker
+    umask 027
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    [ "$(stat -c %a "$CO/docker/env/mysql.env")" = 600 ]
+    [ "$(stat -c %a "$CO/docker/env/php.env")" = 640 ]
+    [ "$(stat -c %a "$CO/docker/env/artisan.env")" = 640 ]
+    [ "$(stat -c %a "$CO/docker/labels/traefik.labels")" = 640 ]
+}
+
+@test "the deploy sets LOG_LEVEL=info in src/.env, over a hand edit" {
+    clone_at "$SHA_A"
+    grep -v '^LOG_LEVEL=' "$CO/src/.env.example" > "$CO/src/.env"
+    printf 'LOG_LEVEL=debug\n' >> "$CO/src/.env"
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN" --ref "$SHA_A"
+    assert_success
+    [ "$(grep -c '^LOG_LEVEL=' "$CO/src/.env")" = 1 ]
+    grep -qx 'LOG_LEVEL=info' "$CO/src/.env"
 }
 
 @test "a second run keeps mysql.env and the APP_KEY" {
@@ -594,7 +637,7 @@ STUB
 
 @test "production checks /up over https resolved to this server" {
     stub_docker
-    deploy --env production --dir co --repo "$ORIGIN"
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
     assert_success
     assert_log_contains curl "--resolve $DOMAIN_PRODUCTION:443:127.0.0.1"
     assert_log_contains curl "https://$DOMAIN_PRODUCTION/up"
@@ -625,6 +668,18 @@ STUB
     assert_success
     assert_log_contains docker "network create --driver bridge footy-knowledge"
     assert_log_contains docker "network connect footy-knowledge traefik-reverse-proxy-1"
+}
+
+@test "Traefik already on the network is found even when its network list outlives grep (no SIGPIPE)" {
+    # footy-knowledge first, then far more than a pipe buffer: a reader that stops at the first match makes the
+    # writers die of SIGPIPE.
+    stub_when docker 'inspect traefik-reverse-proxy-1 *' 0 \
+        "$(awk 'BEGIN { printf "footy-knowledge"; for (i = 0; i < 200000; i++) printf " net-%d", i }')"
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    assert_output_contains "traefik-reverse-proxy-1 is on network footy-knowledge"
+    refute_log_contains docker "network connect"
 }
 
 @test "no env-file secret ever reaches the output" {

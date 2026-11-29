@@ -127,16 +127,18 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
 1. takes a lock on `<checkout>.deploy.lock` next to the checkout, e.g. `~deploy/footy-knowledge.deploy.lock` (a
    second deploy on the same checkout, manual or runner, prints that it waits for the running deploy and waits up to
    `FOOTY_DEPLOY_LOCK_WAIT` seconds, default 900, which leaves the deploy itself 15 of the job's 30 minutes; after
-   that it stops with "another deploy is running"), clones the repository when the checkout does not exist, stops
+   that it stops with "another deploy is running"), clones the repository when the checkout does not exist (a
+   production deploy without `--ref` stops there instead: the first production deploy needs `--ref <tag>`), stops
    when the checkout has local changes, fetches (a tag moved on `origin` replaces the local one, a branch deleted on
    `origin` is dropped), stops when the commit `--ref` names (a tag, a branch of `origin` or a SHA) has no
    `deploy/server-deploy.sh` (the checkout stays where it is), checks that commit out as a detached HEAD, then hands
    over to that commit's own `deploy/server-deploy.sh` for the rest;
 2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
    Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
-   `src/.env` only when they are missing, and sets the environment's values in `src/.env` (`APP_ENV`,
-   `APP_DEBUG=false`, `APP_URL`, `ASSET_URL`, `DB_*`, `SESSION_DOMAIN`, `SESSION_SECURE_COOKIE`,
-   `SANCTUM_STATEFUL_DOMAINS`);
+   `src/.env` only when they are missing, and sets the environment's values in `src/.env` on every deploy
+   (`APP_ENV`, `APP_DEBUG=false`, `APP_URL`, `ASSET_URL`, `LOG_LEVEL=info`, `DB_*`, `SESSION_DOMAIN`,
+   `SESSION_SECURE_COOKIE`, `SANCTUM_STATEFUL_DOMAINS`): a hand edit of these keys on the server is overwritten by
+   the next deploy;
 3. creates the `footy-knowledge` network and connects the server's Traefik (`traefik-reverse-proxy-*`) to it;
 4. builds the images, runs `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`,
    `artisan key:generate` (only when `APP_KEY` is empty), `migrate --force`, `db:seed --force` (content pack and
@@ -167,7 +169,7 @@ From the developer machine, through the SSH alias (no sudo):
 ```bash
 bash deploy/deploy.sh --env staging                        # main
 bash deploy/deploy.sh --env staging --ref <branch|tag|sha>
-bash deploy/deploy.sh --env production                     # the commit already checked out again
+bash deploy/deploy.sh --env production                     # the commit already checked out again (not a first deploy)
 bash deploy/deploy.sh --env production --ref <tag>
 bash deploy/deploy.sh --env production --dry-run           # the state only, changes nothing
 gh run rerun <run-id>                                      # a workflow run again, with that run's commit (30 days)

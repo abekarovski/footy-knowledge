@@ -10,7 +10,8 @@
 #              production: https://footy-knowledge.com (Cloudflare, Full (strict); Traefik serves the origin
 #                          certificate on "websecure", deploy/traefik-setup.sh)
 #   --ref      what to deploy: a tag, a branch of origin or a commit SHA, checked out detached
-#              (staging default: main; production default: the commit already checked out, a redeploy)
+#              (staging default: main; production default: the commit already checked out, a redeploy; without a
+#              checkout yet, production stops before the clone: the first production deploy needs --ref <tag>)
 #   --dir      the checkout, absolute or relative to $HOME (default: $FOOTY_CHECKOUT when set, else
 #              staging: Projects/footy-knowledge, production: footy-knowledge)
 #   --repo     the git remote cloned when the checkout does not exist yet (staging:
@@ -33,7 +34,10 @@
 #      to that commit's own copy of this script for the rest;
 #   2. writes docker-compose.yml from the checkout's docker/compose/docker-compose.server.yml, .env (LOG_ROOT), the
 #      Traefik labels for --domain, and creates the env files once (MySQL passwords generated here; existing files
-#      and the database volume are never replaced). src/.env gets the environment's values every run;
+#      and the database volume are never replaced). src/.env gets the environment's values every run (APP_ENV,
+#      APP_DEBUG=false, APP_URL, ASSET_URL, LOG_LEVEL=info, DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD,
+#      SESSION_DOMAIN, SESSION_SECURE_COOKIE=true, SANCTUM_STATEFUL_DOMAINS): a hand edit of these keys on the server
+#      is overwritten by the next deploy;
 #   3. creates the footy-knowledge network and connects the server's Traefik (traefik-reverse-proxy-*) to it;
 #   4. builds the images, composer install --no-dev, npm ci, npm run build, APP_KEY once, migrate, db:seed, optimize;
 #   5. docker compose up -d, then checks /up through the server's Traefik for --domain; prints the deployed commit.
@@ -114,6 +118,8 @@ if [ "$dry_run" = true ]; then
         if [ -n "$ref" ]; then
             echo "target: $ref -> $(resolve "$ref" || echo "not found in what is fetched")"
         fi
+    elif [ "$env" = production ] && [ -z "$ref" ]; then
+        echo "checkout: missing (a deploy stops: give --ref <tag> for the first production deploy)"
     else
         echo "checkout: missing (a deploy clones $repo)"
     fi
@@ -165,6 +171,10 @@ if [ "${FOOTY_DEPLOY_STAGE:-}" != 2 ]; then
         flock -w "$lock_wait" 9 || die "another deploy is running in $dir (lock $lock_file), still after $lock_wait s."
     fi
     if [ ! -d "$dir/.git" ]; then
+        # Production's default is a redeploy of the commit checked out: without a checkout, a clone would deploy the
+        # default branch's tip instead.
+        [ "$env" != production ] || [ -n "$ref" ] \
+            || die "no checkout in $dir yet: give --ref <tag> for the first production deploy."
         git clone --quiet "$repo" "$dir"
     fi
     cd "$dir"
@@ -215,10 +225,9 @@ secret() { head -c 64 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | head -c 3
 if [ ! -f docker/env/mysql.env ]; then
     docker volume inspect footy-knowledge-db >/dev/null 2>&1 \
         && die "volume footy-knowledge-db exists but docker/env/mysql.env does not: its passwords are unknown."
-    umask 077
-    printf 'MYSQL_DATABASE=footy_knowledge\nMYSQL_USER=footy\nMYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' \
-        "$(secret)" "$(secret)" > docker/env/mysql.env
-    umask 022
+    # The umask only for this file: the rest of the deploy keeps the server's.
+    (umask 077; printf 'MYSQL_DATABASE=footy_knowledge\nMYSQL_USER=footy\nMYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' \
+        "$(secret)" "$(secret)" > docker/env/mysql.env)
     echo "created docker/env/mysql.env (generated passwords)"
 fi
 [ -f docker/env/php.env ] || { printf 'XDEBUG_ENABLED=false\n' > docker/env/php.env; echo "created docker/env/php.env"; }
@@ -263,7 +272,10 @@ step "Network and Traefik"
 docker network inspect footy-knowledge >/dev/null 2>&1 || { docker network create --driver bridge footy-knowledge >/dev/null; echo "created network footy-knowledge"; }
 traefik="$(docker ps --format '{{.Names}}' | grep '^traefik-reverse-proxy' | head -n 1 || true)"
 [ -n "$traefik" ] || die "no running traefik-reverse-proxy container on this server."
-if docker inspect "$traefik" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | tr ' ' '\n' | grep -qx footy-knowledge; then
+# Captured first: no pipe into grep -q, whose early exit could fail the check on the writer's SIGPIPE.
+networks="$(docker inspect "$traefik" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}')" \
+    || networks=""
+if [[ " $networks " == *" footy-knowledge "* ]]; then
     echo "$traefik is on network footy-knowledge"
 else
     docker network connect footy-knowledge "$traefik"

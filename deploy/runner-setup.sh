@@ -224,7 +224,10 @@ uid="$(id -u "$user")"
 [ -z "$owner" ] || [ "$owner" = "$user" ] || problem "$checkout is owned by $owner, not by the runner user $user"
 group="$(id -gn "$user")"
 user_home="$(home_of "$user")"
-id -nG "$user" | tr ' ' '\n' | grep -x docker >/dev/null || problem "$user is not in the docker group"
+# No pipe into grep: a reader that stops at its first match can kill the writer with SIGPIPE, failing the check
+# under pipefail.
+groups=" $(id -nG "$user") "
+[[ "$groups" == *" docker "* ]] || problem "$user is not in the docker group"
 
 can_run_as_user=no
 if [ "$is_root" = yes ] || [ "$me" = "$user" ]; then can_run_as_user=yes; fi
@@ -320,13 +323,16 @@ else
 fi
 
 step "3/7 dependencies"
-# The checks config.sh makes before it configures.
+# The checks config.sh makes before it configures. Each output is captured before grep reads it: under pipefail a
+# grep that stops at its first match could fail the check on the writer's SIGPIPE.
 deps_ok() {
-    local lib
+    local lib out
     for lib in libcoreclr.so libSystem.Security.Cryptography.Native.OpenSsl.so libSystem.IO.Compression.Native.so; do
-        if ldd "$dir/bin/$lib" 2>&1 | grep 'not found' >/dev/null; then return 1; fi
+        out="$(ldd "$dir/bin/$lib" 2>&1 || true)"
+        if grep -q 'not found' <<<"$out"; then return 1; fi
     done
-    ldconfig -NXv 2>&1 | grep libicu >/dev/null
+    out="$(ldconfig -NXv 2>&1 || true)"
+    grep -q libicu <<<"$out"
 }
 if deps_ok; then
     echo "present"

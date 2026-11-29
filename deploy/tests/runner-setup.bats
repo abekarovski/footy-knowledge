@@ -415,3 +415,89 @@ EOF
     assert_output_contains "PROBLEM: daemon has uid 1, not 1000: the tool containers (php, composer, npm) write into the checkout as uid 1000"
     assert_output_contains "would stop"
 }
+
+# Runs the payload's deps_ok under the payload's shell options against stubbed ldd and ldconfig, and prints
+# DEPS-OK or DEPS-MISSING.
+run_deps_ok() {
+    run bash "$SCRIPT" --env staging --dry-run </dev/null
+    assert_success
+    local p fn
+    p="$(payload_file)"
+    fn="$(sed -n '/^deps_ok() {$/,/^}$/p' "$p")"
+    [ -n "$fn" ] || { echo "no deps_ok() in the payload"; false; }
+    {
+        echo 'set -euo pipefail'
+        printf 'dir=%q\n' "$BATS_TEST_TMPDIR/runner"
+        printf '%s\n' "$fn"
+        echo 'if deps_ok; then echo DEPS-OK; else echo DEPS-MISSING; fi'
+    } > "$BATS_TEST_TMPDIR/deps.sh"
+    run bash "$BATS_TEST_TMPDIR/deps.sh" </dev/null
+}
+
+# A stub for <cmd> that prints <first line>, then far more than a pipe buffer: a reader that stops at its first match
+# makes it die of SIGPIPE.
+stub_long_output() {
+    cat > "$STUB_BIN/$1" <<STUB
+#!/bin/bash
+printf '%s\n' "\$*" >> "$STUB_LOG/$1.log"
+printf '%s\n' '$2'
+exec awk 'BEGIN { for (i = 0; i < 200000; i++) print "\tlibother" i ".so (0x0000)" }'
+STUB
+    chmod +x "$STUB_BIN/$1"
+}
+
+@test "the dependency check finds libicu even when ldconfig's list outlives grep (no SIGPIPE)" {
+    stub_add ldd
+    stub_output ldd $'\tlinux-vdso.so.1 (0x00007ffd)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000)'
+    stub_long_output ldconfig $'\tlibicuuc.so.74 -> libicuuc.so.74.2'
+    run_deps_ok
+    assert_success
+    assert_output_contains DEPS-OK
+    [ "$(stub_count ldd)" = 3 ]
+    assert_log_contains ldconfig "-NXv"
+}
+
+@test "the dependency check reports a library ldd does not find, even when ldd's list outlives grep" {
+    stub_long_output ldd $'\tliblttng-ust.so.0 => not found'
+    stub_add ldconfig
+    stub_output ldconfig $'\tlibicuuc.so.74 -> libicuuc.so.74.2'
+    run_deps_ok
+    assert_success
+    assert_output_contains DEPS-MISSING
+}
+
+@test "the dependency check reports a missing libicu" {
+    stub_add ldd
+    stub_output ldd $'\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000)'
+    stub_add ldconfig
+    stub_output ldconfig $'\tlibssl.so.3 -> libssl.so.3'
+    run_deps_ok
+    assert_success
+    assert_output_contains DEPS-MISSING
+}
+
+@test "the preflight finds the docker group even when the group list outlives grep (no SIGPIPE)" {
+    run bash "$SCRIPT" --env staging --checkout "$HOME/checkout" --dry-run </dev/null
+    assert_success
+    local p real_id
+    p="$(payload_file)"
+    git init -q --bare "$HOME/origin.git"
+    git clone -q "$HOME/origin.git" "$HOME/checkout" 2>/dev/null
+    git -C "$HOME/checkout" commit -q --allow-empty -m one
+    git -C "$HOME/checkout" push -q origin HEAD:main
+    stub_add systemctl
+    real_id="$(PATH=/usr/bin:/bin command -v id)"
+    cat > "$STUB_BIN/id" <<STUB
+#!/bin/bash
+if [ "\${1:-}" = -nG ]; then
+    exec awk 'BEGIN { printf "docker"; for (i = 0; i < 200000; i++) printf " group%d", i; print "" }'
+fi
+exec "$real_id" "\$@"
+STUB
+    chmod +x "$STUB_BIN/id"
+    run bash "$p" </dev/null
+    # no systemd in the test container: the dry run still says it would stop, but not for the docker group
+    assert_failure 1
+    assert_output_contains "would stop"
+    refute_output_contains "is not in the docker group"
+}

@@ -15,7 +15,8 @@
 #   --domain    the name the app is served on; Traefik routes it, Laravel builds its URLs and cookies for it
 #               (default: server-deploy.sh's for --env)
 #   --ref       what the server checks out, detached: a tag, a branch of origin or a commit SHA
-#               (staging default: main; production default: the commit already checked out, a redeploy)
+#               (staging default: main; production default: the commit already checked out, a redeploy; without a
+#               checkout yet, production stops before the clone: the first production deploy needs --ref <tag>)
 #   --dir       the checkout on the server, relative to the login user's home
 #               (staging: Projects/footy-knowledge, production: footy-knowledge)
 #   --repo      the git remote the server clones (staging: git@github.com:abekarovski/footy-knowledge.git,
