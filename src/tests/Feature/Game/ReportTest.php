@@ -50,6 +50,8 @@ it('resolves the other puzzle rounds to position 1', function (string $round, Ga
 ]);
 
 it('stores a Longest Word report without a puzzle and with the word in the note', function (string $word) {
+    setState($this->id, Game::LongestWord, ['phase' => 'done', 'word' => 'STRIKER']);
+
     sendReport($this->id, 'longest_word', "word:{$word}", 'Not a football word.')->assertNoContent();
 
     $row = ContentReport::query()->sole();
@@ -58,6 +60,104 @@ it('stores a Longest Word report without a puzzle and with the word in the note'
         ->and($row->target)->toBe("word:{$word}")
         ->and($row->note)->toBe("{$word}: Not a football word.");
 })->with(['STRIKER', '-']);
+
+/** The computer's word of the round, known to the test; it shows only once the round is done. */
+function knownBestWord(int $playId): string
+{
+    $round = playRoundOf($playId, Game::LongestWord)->round;
+    $round->secret = ['seed_word' => 'STRIKER', 'best_word' => 'STRIKERS'];
+    $round->save();
+
+    return 'STRIKERS';
+}
+
+/**
+ * The Longest Word states before the computer's word is shown (epoch ms: the clock running, or run out without a
+ * read since), then the done states.
+ *
+ * @return array<string, array{array<string, mixed>}>
+ */
+function longestWordBeforeReveal(): array
+{
+    return [
+        'pick' => [['phase' => 'pick']],
+        'play' => [['phase' => 'play', 'stopped_at' => 1_000, 'play_ends_at' => 9_999_999_999_999]],
+        'play, clock ran out but not read' => [['phase' => 'play', 'stopped_at' => 1_000, 'play_ends_at' => 64_000]],
+    ];
+}
+
+/** @return array<string, array{array<string, mixed>}> */
+function longestWordPhases(): array
+{
+    return longestWordBeforeReveal() + [
+        'done, no word' => [['phase' => 'done', 'word' => '']],
+        'done, a word' => [['phase' => 'done', 'word' => 'STRIKE']],
+    ];
+}
+
+it('refuses a Longest Word word that was never on screen and stores nothing', function (array $state) {
+    knownBestWord($this->id);
+    setState($this->id, Game::LongestWord, $state);
+
+    sendReport($this->id, 'longest_word', 'word:XYZ')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['target' => 'This report does not fit the round.']);
+    expect(ContentReport::query()->count())->toBe(0);
+})->with(longestWordPhases());
+
+it('takes word:- on Longest Word in every phase', function (array $state) {
+    knownBestWord($this->id);
+    setState($this->id, Game::LongestWord, $state);
+
+    sendReport($this->id, 'longest_word', 'word:-', 'The letters look odd.')->assertNoContent();
+    expect(ContentReport::query()->sole()->note)->toBe('-: The letters look odd.');
+})->with(longestWordPhases());
+
+it('takes the player\'s locked-in word and the computer\'s word once the round is done', function () {
+    $best = knownBestWord($this->id);
+    setState($this->id, Game::LongestWord, ['phase' => 'done', 'word' => 'STRIKE']);
+
+    sendReport($this->id, 'longest_word', 'word:STRIKE')->assertNoContent();
+    sendReport($this->id, 'longest_word', "word:{$best}")->assertNoContent();
+    expect(ContentReport::query()->orderBy('id')->pluck('target')->all())->toBe(['word:STRIKE', "word:{$best}"]);
+});
+
+it('answers the computer\'s word before the reveal exactly like a word never shown', function (array $state) {
+    $best = knownBestWord($this->id);
+    setState($this->id, Game::LongestWord, $state);
+
+    $never = sendReport($this->id, 'longest_word', 'word:XYZ');
+    $secret = sendReport($this->id, 'longest_word', "word:{$best}");
+
+    expect($secret->status())->toBe(422)->toBe($never->status())
+        ->and($secret->json())->toBe($never->json())
+        ->and($secret->getContent())->not->toContain($best)
+        ->and(ContentReport::query()->count())->toBe(0);
+})->with(longestWordBeforeReveal());
+
+it('answers the computer\'s word like a word never shown after Full Time ended the round early', function () {
+    $best = knownBestWord($this->id);
+    play($this->id, 'longest-word/stop')->assertOk();
+    play($this->id, 'finish')->assertOk();
+
+    $never = sendReport($this->id, 'longest_word', 'word:XYZ');
+    $secret = sendReport($this->id, 'longest_word', "word:{$best}");
+
+    expect($secret->status())->toBe(422)->toBe($never->status())
+        ->and($secret->json())->toBe($never->json())
+        ->and($secret->getContent())->not->toContain($best)
+        ->and(ContentReport::query()->count())->toBe(0);
+});
+
+it('answers 404 to another player for any Longest Word word and stores nothing', function () {
+    knownBestWord($this->id);
+    setState($this->id, Game::LongestWord, ['phase' => 'done', 'word' => 'STRIKE']);
+    $this->actingAs(User::factory()->create());
+
+    sendReport($this->id, 'longest_word', 'word:STRIKE')->assertNotFound();
+    sendReport($this->id, 'longest_word', 'word:XYZ')->assertNotFound();
+    expect(ContentReport::query()->count())->toBe(0);
+});
 
 it('answers 404 for a game of another player and stores nothing', function () {
     $this->actingAs(User::factory()->create());
@@ -119,6 +219,7 @@ it('takes reports on a finished game', function () {
 });
 
 it('lists the reports of a status with the puzzle key', function () {
+    setState($this->id, Game::LongestWord, ['phase' => 'done', 'word' => 'GOAL']);
     sendReport($this->id, 'quickfire', 'q:2', 'Option C is also right.')->assertNoContent();
     sendReport($this->id, 'longest_word', 'word:GOAL', 'Should count.')->assertNoContent();
     $label = puzzlesOf($this->id, Game::Quickfire)[1]->label;

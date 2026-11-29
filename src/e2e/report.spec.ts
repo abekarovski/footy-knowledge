@@ -77,6 +77,69 @@ test('every round page has a Report a problem link that sends a report', async (
     expect(await sendReport(page, 'Column B has two answers.')).toEqual({ round: 'associations', target: 'round', note: 'Column B has two answers.' });
 });
 
+// Quickfire once all ten are answered (issue #15): no question is on screen, so the form asks which one the report is
+// about, question 1 picked. The button stays through the last answer's pause, after it, after a reload and on the
+// finished game (Full Time, then back to the Quickfire tab).
+test('a finished Quickfire round can still be reported, about any of its questions', async ({ page }) => {
+    test.setTimeout(120_000);
+    const PAUSE_MS = 2200;
+    const button = page.getByRole('button', { name: LINK });
+    await page.clock.install();
+    await register(page);
+    await kickOff(page);
+    await tab(page, 'Quickfire');
+    await expect(page.getByTestId('round-intro')).toHaveCount(0);
+
+    const questions: string[] = [];
+    for (let i = 0; i < 10; i++) {
+        await expect(questionNumber(page)).toHaveText(`Question ${i + 1} of 10`);
+        questions.push(((await page.getByTestId('question').getByTestId('question-text').textContent()) ?? '').trim());
+        await page.getByRole('button', { name: 'Skip' }).click();
+        await expect(status(page)).toHaveText('Skipped');
+        await expect(button, `question ${i + 1}: while its answer shows`).toBeVisible();
+        await page.clock.fastForward(PAUSE_MS);
+    }
+    await expect(status(page)).toHaveText('0 points');
+    await expect(page.getByTestId('dock').getByText('0 of 10 right.')).toBeVisible();
+    await expect(button, 'after the last answer’s pause').toBeVisible();
+
+    // One choice per question, the first picked; picking question 4 reports question 4.
+    await button.click();
+    const radios = page.getByRole('dialog', { name: LINK }).getByRole('radio');
+    await expect(radios).toHaveCount(10);
+    for (const [i, q] of questions.entries()) {
+        await expect(page.getByRole('radio', { name: `Question ${i + 1}: ${q}`, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('radio', { name: `Question 1: ${questions[0]}`, exact: true })).toBeChecked();
+    await expect(page.getByLabel('What’s wrong with question 1?')).toBeVisible();
+    await page.getByRole('radio', { name: `Question 4: ${questions[3]}`, exact: true }).check();
+    await page.getByLabel('What’s wrong with question 4?').fill('Two options are right.');
+    const [response] = await Promise.all([
+        page.waitForResponse((r) => isReport(r.request())),
+        page.getByRole('button', { name: 'Send report' }).click(),
+    ]);
+    expect(response.status()).toBe(204);
+    expect(response.request().postDataJSON()).toEqual({ round: 'quickfire', target: 'q:4', note: 'Two options are right.' });
+    await expect(page.getByText(THANKS)).toBeVisible();
+
+    // A reload with the round done.
+    await page.reload();
+    await tab(page, 'Quickfire');
+    await expect(status(page)).toHaveText('0 points');
+    await expect(button, 'after a reload').toBeVisible();
+
+    // The finished game: Full Time (confirmed), then back to Quickfire.
+    await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish game' }).click();
+    await expect(page.getByTestId('final-score')).toBeVisible();
+    await expect(button).toHaveCount(0);
+    await tab(page, 'Quickfire');
+    await expect(button, 'on the finished game').toBeVisible();
+    await button.click();
+    await expect(radios).toHaveCount(10);
+    await expect(page.getByRole('radio', { name: `Question 1: ${questions[0]}`, exact: true })).toBeChecked();
+});
+
 test('with a word locked in, Longest Word lets the player report the computer’s word', async ({ page }) => {
     await register(page);
     await kickOff(page);

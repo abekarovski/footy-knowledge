@@ -263,6 +263,43 @@ Before the first registration, and as a standing rule:
 to `~/.local/state/claude-runs/server-setup-<time>.log` and `traefik-setup-<time>.log` on the developer machine; the
 path is printed at the end.
 
+## Maintenance mode
+
+While the quiz is in development, production runs in Laravel's maintenance mode: every page answers 503 with
+"The quiz is in development and coming soon." (`src/resources/views/errors/503.blade.php`, no Vue app), `/api/*`
+answers 503 JSON, and `/up` stays 200 for the healthchecks. Staging and local stay off unless switched on there.
+The developer keeps the full app through a bypass URL.
+
+One command per environment, run from the developer machine (staging and production over SSH, local in this
+checkout):
+
+```bash
+bash deploy/maintenance.sh --env production on        # artisan down --secret=..., prints the bypass URL
+bash deploy/maintenance.sh --env production off       # artisan up
+bash deploy/maintenance.sh --env production status    # on or off, the bypass URL when on, the codes of / and /up
+bash deploy/maintenance.sh --env staging on|off|status
+bash deploy/maintenance.sh --env local on|off|status
+```
+
+`--host`, `--ssh-user`, `--domain` and `--dir` override the defaults (`--help`). The script runs
+`docker compose run --rm -T artisan down|up` in the environment's checkout and stops when it has no
+`docker-compose.yml` (deploy first; locally `init.sh`). After switching it checks `/` and `/up` through that machine's
+Traefik: `on` fails unless `/` is 503 and `/up` 200, `off` fails unless both are 200.
+
+- Bypass URL: `https://<domain>/<MAINTENANCE_SECRET>`, e.g. `https://footy-knowledge.com/<MAINTENANCE_SECRET>`.
+  Opening it sets the `laravel_maintenance` cookie and redirects to `/`; that browser then gets the full app. The
+  cookie lasts 12 hours (fixed in Laravel); after that, open the bypass URL again. `on` and `status` print the URL.
+- The secret: `MAINTENANCE_SECRET=<32 letters and digits>` in `docker/env/maintenance.env` on the machine that runs
+  the app (git-ignored, mode 600). The first `on` generates it there; it is never sent from the developer machine and
+  never committed. `off` keeps the file, so the bypass URL stays the same across off and on.
+- Rotate the secret: on that machine, delete `docker/env/maintenance.env` (or write a new 32-character value into
+  it), then run `on` again. Cookies of the old secret stop working at once.
+- Deploys and restarts keep maintenance on: the state is the file `src/storage/framework/down` in the bind-mounted
+  `src/` (git-ignored), which a deploy (`deploy/server-deploy.sh`, from a runner or `deploy/deploy.sh`),
+  `docker compose up -d` and `docker compose restart` don't touch. Only `off` (`artisan up`) removes it.
+- Local maintenance must be off before `./e2e.sh`: with it on every page answers 503, and `maintenance.spec.ts`
+  stops when `src/storage/framework/down` already exists.
+
 ## Data layer
 
 Three layers of tables (migrations in `src/database/migrations/`):
