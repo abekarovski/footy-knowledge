@@ -159,6 +159,22 @@ class LongestWordRound extends Round
         ];
     }
 
+    /**
+     * The words the player can see on the board, the ones a report may name: the locked-in word, and the
+     * computer's word once the round is done. Read from view(), so a word before its reveal is never one of them.
+     *
+     * @return list<string>
+     */
+    public function wordsOnScreen(PlayRound $round): array
+    {
+        $view = $this->view($round);
+
+        return array_values(array_filter(
+            [$view['word'], $view['computer_word']],
+            fn (mixed $word) => is_string($word) && $word !== '',
+        ));
+    }
+
     public function score(PlayRound $round): int
     {
         $state = $round->state;

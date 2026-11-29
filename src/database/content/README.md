@@ -23,7 +23,8 @@ it never reads `drafts/`.
 ### Rules the sync enforces
 
 - `entities.json`: `qid` matches `Q[1-9][0-9]*` and is unique in the file. `kind` is one of `person`, `club`,
-  `nation`, `stadium`, `competition`. `name` is at most 150 characters. Each alias has a `type` of `nickname`,
+  `nation`, `stadium`. `competition` is refused until the pack format has a field for `competitions.type`. `name` is
+  at most 150 characters. Each alias has a `type` of `nickname`,
   `short`, `spelling` or `former`; the `name` alias is derived from `name`. No child attributes (no nation, spells,
   honours or club stadiums).
 - `entities.json` owns the name and aliases of its entities. Their child columns (nation, date of birth, position,
@@ -120,4 +121,5 @@ docker compose run --rm artisan db:seed --force                       # what a d
 
 `--check-qids` sends requests to Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)`: the contact is
 `CONTENT_CONTACT_EMAIL` from `docker/env/artisan.env` when set, else `https://github.com/abekarovski/footy-knowledge`.
-`--path=<dir>` syncs another pack directory instead of this one.
+When Wikidata still fails after the client's retries, it prints `Wikidata check failed: <message>`, syncs nothing
+and exits non-zero. `--path=<dir>` syncs another pack directory instead of this one.

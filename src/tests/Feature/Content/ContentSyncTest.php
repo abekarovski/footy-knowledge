@@ -3,6 +3,7 @@
 use App\Content\ContentPack;
 use App\Content\ContentSync;
 use App\Content\SyncReport;
+use App\Content\Wikidata\WikidataClient;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
@@ -653,6 +654,32 @@ it('content:sync --check-qids sends the contact email in the User-Agent of every
         expect($request->header('User-Agent'))->toBe(['FootyKnowledge/1.0 (content@example.org)']);
     }
 });
+
+it('content:sync --check-qids prints one line when Wikidata fails, syncs nothing and exits non-zero', function (Closure $answer, string $message) {
+    ContentPackFixture::useScratchCache();
+    Http::fake(['*' => $answer()]);
+    $before = contentRowCounts();
+
+    $this->artisan('content:sync', ['--check-qids' => true, '--path' => ContentPackFixture::make()])
+        ->expectsOutputToContain('Wikidata check failed: '.$message)
+        ->doesntExpectOutputToContain('Stack trace')
+        ->doesntExpectOutputToContain('Exception')
+        ->doesntExpectOutputToContain('synced')
+        ->assertFailed();
+
+    expect(contentRowCounts())->toBe($before)
+        ->and(Puzzle::query()->count())->toBe(0);
+})->with([
+    'HTTP 500' => [fn () => Http::response('Internal Server Error', 500), 'HTTP request returned status code 500'],
+    'connection refused on every attempt' => [
+        fn () => Http::failedConnection('cURL error 7: connection refused'),
+        'Wikidata request failed after '.WikidataClient::MAX_ATTEMPTS.' attempts: cURL error 7: connection refused',
+    ],
+    'wbgetentities error' => [
+        fn () => Http::response(['error' => ['code' => 'no-such-entity', 'info' => 'Could not find an entity']]),
+        'Wikidata wbgetentities error: {"code":"no-such-entity"',
+    ],
+]);
 
 it('ContentPackSeeder syncs the configured pack and DatabaseSeeder runs it instead of the prototype seeder', function () {
     config(['content.path' => ContentPackFixture::make()]);

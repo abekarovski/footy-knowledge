@@ -41,10 +41,18 @@ const shown = computed(() => {
     return { i: v.index, question: v.question, options: v.options, chosen: null, correct: -1, revealed: false };
 });
 
-// A report is about the question on screen (its answer while it shows), nothing once the last answer has gone.
+// A report is about the question on screen (its answer while it shows). Once the round is done (the last answer's
+// pause over, a reload, a finished game) the form asks which question, one choice per answered question (answers[i]
+// is question i + 1), the first picked. Only texts already in the view; nothing before it is revealed.
 useReportSubject(() => {
-    const n = shown.value ? shown.value.i + 1 : view.value.count;
-    return { round: 'quickfire', target: `q:${n}`, about: `question ${n}`, available: shown.value !== null };
+    const v = view.value;
+    const s = shown.value;
+    const n = s ? s.i + 1 : v.count;
+    const choices =
+        !s && v.done
+            ? v.answers.map((a, i) => ({ target: `q:${i + 1}`, about: `question ${i + 1}`, label: `Question ${i + 1}: ${a.question}` }))
+            : [];
+    return { round: 'quickfire', target: `q:${n}`, about: `question ${n}`, available: s !== null || v.done, choices };
 });
 
 type DotState = 'right' | 'wrong' | 'skipped' | 'empty';

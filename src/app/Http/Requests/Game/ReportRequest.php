@@ -12,10 +12,14 @@ use LogicException;
 
 /**
  * "Report a problem": round is a round's API key; target is q:<n> for a Quickfire question, word:<WORD> for the
- * Longest Word word on screen (word:- when there is none), round for the other rounds.
+ * Longest Word word on screen (word:- when there is none), round for the other rounds. Only the format is checked
+ * here; whether the word is on the player's screen is checked by ReportController after the game is found, so
+ * another player's game answers 404 whatever the word.
  */
 class ReportRequest extends FormRequest
 {
+    public const string DOES_NOT_FIT = 'This report does not fit the round.';
+
     /**
      * @return array<string, mixed>
      */
@@ -25,7 +29,7 @@ class ReportRequest extends FormRequest
             'round' => ['required', 'string', Rule::in(array_map(fn (Round $r) => $r->key(), Rounds::all()))],
             'target' => ['required', 'string', 'max:50', function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && ! $this->fits($value)) {
-                    $fail('This report does not fit the round.');
+                    $fail(self::DOES_NOT_FIT);
                 }
             }],
             'note' => ['required', 'string', 'max:500'],
