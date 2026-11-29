@@ -1,0 +1,67 @@
+{
+    "current_page": 2,
+    "data": [
+        {
+            "id": 5,
+            "score": 116,
+            "max": 194,
+            "finished_at": "2026-11-02T19:20:47+00:00",
+            "rounds": {
+                "longest_word": 20,
+                "connections": 16,
+                "quickfire": 50,
+                "steps": 20,
+                "associations": 10
+            }
+        },
+        {
+            "id": 3,
+            "score": 41,
+            "max": 194,
+            "finished_at": "2026-10-30T11:02:55+00:00",
+            "rounds": {
+                "longest_word": 6,
+                "connections": 4,
+                "quickfire": 15,
+                "steps": 16,
+                "associations": 0
+            }
+        }
+    ],
+    "first_page_url": "https://local-footy-knowledge.com/api/me/games?page=1",
+    "from": 11,
+    "last_page": 2,
+    "last_page_url": "https://local-footy-knowledge.com/api/me/games?page=2",
+    "links": [
+        {
+            "url": "https://local-footy-knowledge.com/api/me/games?page=1",
+            "label": "&laquo; Previous",
+            "page": 1,
+            "active": false
+        },
+        {
+            "url": "https://local-footy-knowledge.com/api/me/games?page=1",
+            "label": "1",
+            "page": 1,
+            "active": false
+        },
+        {
+            "url": "https://local-footy-knowledge.com/api/me/games?page=2",
+            "label": "2",
+            "page": 2,
+            "active": true
+        },
+        {
+            "url": null,
+            "label": "Next &raquo;",
+            "page": null,
+            "active": false
+        }
+    ],
+    "next_page_url": null,
+    "path": "https://local-footy-knowledge.com/api/me/games",
+    "per_page": 10,
+    "prev_page_url": "https://local-footy-knowledge.com/api/me/games?page=1",
+    "to": 12,
+    "total": 12
+}

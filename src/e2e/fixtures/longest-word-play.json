@@ -1,0 +1,250 @@
+{
+    "id": 44,
+    "status": "in_progress",
+    "total": 0,
+    "max": 194,
+    "finished_at": null,
+    "now": 1795899077943,
+    "rounds": {
+        "longest_word": {
+            "score": 0,
+            "max": 24,
+            "completed": false,
+            "view": {
+                "phase": "play",
+                "bag": [
+                    "N",
+                    "S",
+                    "E",
+                    "I",
+                    "N",
+                    "M",
+                    "L",
+                    "C",
+                    "A",
+                    "F",
+                    "T",
+                    "A"
+                ],
+                "stopped_at": 1795899074118,
+                "play_ends_at": 1795899137118,
+                "word": null,
+                "accepted": false,
+                "in_dictionary": null,
+                "letters_ok": null,
+                "computer_word": null
+            }
+        },
+        "connections": {
+            "score": 0,
+            "max": 20,
+            "completed": false,
+            "view": {
+                "title": "Match the player to his country",
+                "left": [
+                    {
+                        "id": 0,
+                        "text": "Luka Modri\u0107",
+                        "result": null
+                    },
+                    {
+                        "id": 1,
+                        "text": "Mohamed Salah",
+                        "result": null
+                    },
+                    {
+                        "id": 2,
+                        "text": "Robert Lewandowski",
+                        "result": null
+                    },
+                    {
+                        "id": 3,
+                        "text": "Erling Haaland",
+                        "result": null
+                    },
+                    {
+                        "id": 4,
+                        "text": "Kevin De Bruyne",
+                        "result": null
+                    },
+                    {
+                        "id": 5,
+                        "text": "Virgil van Dijk",
+                        "result": null
+                    },
+                    {
+                        "id": 6,
+                        "text": "Son Heung-min",
+                        "result": null
+                    },
+                    {
+                        "id": 7,
+                        "text": "Harry Kane",
+                        "result": null
+                    },
+                    {
+                        "id": 8,
+                        "text": "Antoine Griezmann",
+                        "result": null
+                    },
+                    {
+                        "id": 9,
+                        "text": "Pedri",
+                        "result": null
+                    }
+                ],
+                "right": [
+                    {
+                        "id": "59nvoxeYIcT1",
+                        "text": "Belgium",
+                        "linked": null
+                    },
+                    {
+                        "id": "FNA2oI7cw6Ca",
+                        "text": "Norway",
+                        "linked": null
+                    },
+                    {
+                        "id": "s1M2bIkjqL35",
+                        "text": "Netherlands",
+                        "linked": null
+                    },
+                    {
+                        "id": "5MUmBgYOSj17",
+                        "text": "Croatia",
+                        "linked": null
+                    },
+                    {
+                        "id": "9SVvzDgxUGGu",
+                        "text": "Poland",
+                        "linked": null
+                    },
+                    {
+                        "id": "XaNKNojGlGJP",
+                        "text": "France",
+                        "linked": null
+                    },
+                    {
+                        "id": "drPpJJl0XoFR",
+                        "text": "England",
+                        "linked": null
+                    },
+                    {
+                        "id": "cv4bD2mY0Nlc",
+                        "text": "Spain",
+                        "linked": null
+                    },
+                    {
+                        "id": "7V2EhdReIlxJ",
+                        "text": "South Korea",
+                        "linked": null
+                    },
+                    {
+                        "id": "yrz1iLji6RmY",
+                        "text": "Egypt",
+                        "linked": null
+                    }
+                ],
+                "remaining": 10,
+                "done": false,
+                "solution": null
+            }
+        },
+        "quickfire": {
+            "score": 0,
+            "max": 100,
+            "completed": false,
+            "view": {
+                "index": 0,
+                "count": 10,
+                "question": "Which country hosted the 2014 World Cup?",
+                "options": [
+                    "Brazil",
+                    "Germany",
+                    "South Africa",
+                    "Russia"
+                ],
+                "answers": [],
+                "right": 0,
+                "done": false
+            }
+        },
+        "steps": {
+            "score": 0,
+            "max": 20,
+            "completed": false,
+            "view": {
+                "step": 1,
+                "steps": 7,
+                "step_points": [
+                    20,
+                    18,
+                    16,
+                    14,
+                    12,
+                    10,
+                    8
+                ],
+                "worth": 20,
+                "clues": [
+                    "Born in Marseille in 1972"
+                ],
+                "guessed_this_step": false,
+                "tried": [],
+                "done": false,
+                "win": false,
+                "points": 0,
+                "answer": null
+            }
+        },
+        "associations": {
+            "score": 0,
+            "max": 30,
+            "completed": false,
+            "view": {
+                "fields": [],
+                "columns": [
+                    {
+                        "letter": "A",
+                        "solved": null,
+                        "solution": null,
+                        "clues": null
+                    },
+                    {
+                        "letter": "B",
+                        "solved": null,
+                        "solution": null,
+                        "clues": null
+                    },
+                    {
+                        "letter": "C",
+                        "solved": null,
+                        "solution": null,
+                        "clues": null
+                    },
+                    {
+                        "letter": "D",
+                        "solved": null,
+                        "solution": null,
+                        "clues": null
+                    }
+                ],
+                "final": {
+                    "result": null,
+                    "connection": null
+                },
+                "tried": [],
+                "worth": {
+                    "A": 5,
+                    "B": 5,
+                    "C": 5,
+                    "D": 5,
+                    "F": 30
+                },
+                "points": 0,
+                "message": "",
+                "done": false
+            }
+        }
+    }
+}

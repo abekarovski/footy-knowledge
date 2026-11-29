@@ -1,70 +1,51 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { errorMessage, reportProblem } from '../api';
+import { push } from '../composables/toasts';
+import type { ReportChoice, ReportSubject } from '../kit/report';
 import { useGame } from '../stores/game';
-import type { RoundKey } from '../types';
+import BaseButton from '../ui/BaseButton.vue';
+import Sheet from '../ui/Sheet.vue';
 
-/** What a report can be about: the target the API files it under, how the form names it, the option's label. */
-interface Choice {
-    target: string;
-    about: string;
-    label: string;
-}
+// The "Report a problem" form, in a sheet over the match (the HUD button of layouts/MatchShell opens it; the board on
+// screen gives the subject, kit/report.ts). What it is about is fixed when it opens: the round can move on (the next
+// Quickfire question) while the player types. With two choices (both Longest Word words) it asks which one, the first
+// picked. A sent report closes the sheet and says thanks in a toast (a polite live region); a refused one keeps the
+// sheet open and says why in an error toast.
 
-/**
- * target: what the API files the report under; about: how the form names it ("question 3", "this round");
- * available: false hides the link when there is nothing on screen to report (a form already open stays);
- * choices: with two or more, the form asks which one the report is about (the first is picked) instead of target.
- */
-const props = withDefaults(
-    defineProps<{ round: RoundKey; target: string; about: string; available?: boolean; choices?: Choice[] }>(),
-    { available: true, choices: () => [] },
-);
+const props = defineProps<{ open: boolean; subject: ReportSubject }>();
+const emit = defineEmits<{ close: [] }>();
 
 const MAX = 500;
 const store = useGame();
-const open = ref(false);
-const sent = ref(false);
 const sending = ref(false);
 const note = ref('');
-const error = ref('');
-/** Fixed when the form opens: the round can move on (the next Quickfire question) while the player types. */
-const options = ref<Choice[]>([]);
+const options = ref<ReportChoice[]>([]);
 const picked = ref(0);
-const reporting = computed(() => options.value[picked.value] ?? { target: props.target, about: props.about, label: '' });
+const reporting = computed(() => options.value[picked.value]);
 
-function onScreen(): Choice[] {
-    return props.choices.length > 1 ? props.choices.slice() : [{ target: props.target, about: props.about, label: '' }];
-}
-
-// Something new on screen (the next question, the computer's word) can be reported again.
 watch(
-    () => onScreen().map((c) => c.target).join(' '),
-    () => {
-        if (!open.value) sent.value = false;
+    () => props.open,
+    (open) => {
+        if (!open) return;
+        const s = props.subject;
+        options.value = s.choices && s.choices.length > 1 ? s.choices.slice() : [{ target: s.target, about: s.about, label: '' }];
+        picked.value = 0;
+        note.value = '';
     },
+    { immediate: true },
 );
-
-function start(): void {
-    options.value = onScreen();
-    picked.value = 0;
-    note.value = '';
-    error.value = '';
-    sent.value = false;
-    open.value = true;
-}
 
 async function send(): Promise<void> {
     const text = note.value.trim();
-    if (!text || sending.value || !store.game) return;
+    if (!text || sending.value || !store.game || !reporting.value) return;
     sending.value = true;
-    error.value = '';
     try {
-        await reportProblem(store.game.id, { round: props.round, target: reporting.value.target, note: text });
-        open.value = false;
-        sent.value = true;
+        await reportProblem(store.game.id, { round: props.subject.round, target: reporting.value.target, note: text });
+        emit('close');
+        push('Thanks, we’ll look into it.', 'success');
     } catch (e) {
-        error.value = errorMessage(e, 'Could not send the report. Try again.');
+        push(errorMessage(e, 'Could not send the report. Try again.'), 'error');
     } finally {
         sending.value = false;
     }
@@ -72,24 +53,46 @@ async function send(): Promise<void> {
 </script>
 
 <template>
-    <div class="report">
-        <form v-if="open" class="form" @submit.prevent="send">
-            <fieldset v-if="options.length > 1" class="pick">
-                <legend>What is the report about?</legend>
-                <label v-for="(c, i) in options" :key="c.target">
+    <Sheet :open="open" title="Report a problem" @close="emit('close')">
+        <form id="report-form" class="rp" novalidate @submit.prevent="send">
+            <div v-if="options.length > 1" class="rp" role="radiogroup" aria-labelledby="report-about">
+                <span id="report-about" class="t-display">What is the report about?</span>
+                <label v-for="(c, i) in options" :key="c.target" class="rp-choice">
                     <input v-model="picked" type="radio" name="report-target" :value="i" />
                     {{ c.label }}
                 </label>
-            </fieldset>
-            <label for="report-note">What’s wrong with {{ reporting.about }}?</label>
-            <textarea id="report-note" v-model="note" rows="3" :maxlength="MAX"></textarea>
-            <div class="row">
-                <button class="primary" type="submit" :disabled="sending || !note.trim()">Send report</button>
-                <button type="button" @click="open = false">Cancel</button>
             </div>
-            <p v-if="error" class="err">{{ error }}</p>
+            <label class="t-display" for="report-note">What’s wrong with {{ reporting?.about }}?</label>
+            <textarea id="report-note" v-model="note" class="rp-note" rows="3" :maxlength="MAX" data-autofocus></textarea>
         </form>
-        <p v-else-if="sent" class="hint" role="status">Thanks, we’ll look into it.</p>
-        <p v-else-if="available" class="center"><button class="link" @click="start">Report a problem</button></p>
-    </div>
+        <template #actions>
+            <BaseButton type="submit" form="report-form" :busy="sending" :disabled="!note.trim()">Send report</BaseButton>
+            <BaseButton variant="ghost" @click="emit('close')">Cancel</BaseButton>
+        </template>
+    </Sheet>
 </template>
+
+<style scoped>
+@layer kit {
+    .rp {
+        display: grid;
+        gap: 6px;
+        accent-color: var(--c-floodlight);
+    }
+
+    .rp-choice {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+    }
+
+    .rp-note {
+        padding: 10px 14px;
+        border: 2px solid var(--c-line);
+        border-radius: var(--r-tile);
+        background: var(--c-night);
+        resize: vertical;
+    }
+}
+</style>

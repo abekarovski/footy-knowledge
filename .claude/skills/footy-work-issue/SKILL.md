@@ -106,9 +106,9 @@ Read the diff (`git -C <worktree> diff` and untracked files) against the accepta
 every criterion has a test, and the tests were added before or with the code. When the change is
 player-facing (`src/resources/js`, `src/resources/css`, `src/e2e`, or an API the Vue app calls),
 walk the flow on `http://localhost:<port>` with the `claude-in-chrome` skill: register an
-`@e2e.test` account, do what the acceptance criteria describe, compare texts and look with
-`docs/reference/artifact.html`. A failure goes back to a footy-coder agent (step 5) with the exact
-output; then verify again.
+`@e2e.test` account, do what the acceptance criteria describe, compare texts with
+`docs/reference/artifact.html` and the look with the issue's text. A failure goes back to a
+footy-coder agent (step 5) with the exact output; then verify again.
 
 ## 7. Pre-commit checks
 

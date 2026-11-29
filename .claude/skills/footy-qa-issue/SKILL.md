@@ -69,9 +69,10 @@ prompt is self-contained, with every path and number written out:
 When step 1 found the PR player-facing, walk the flow it changes yourself on
 `http://localhost:<port>` with the `claude-in-chrome` skill: register a fresh account with an
 `@e2e.test` email (`artisan e2e:prune` removes those), do what the issue's acceptance criteria
-describe, and check the result against them and against `docs/reference/artifact.html` (texts,
-look). Note exactly what was clicked and what happened. If the browser tools are unavailable,
-say so in the result; the walk then counts as not done, not as passed.
+describe, and check the result against them, the texts against `docs/reference/artifact.html`
+and the look against the issue's text. Note exactly what was clicked and what happened. If the
+browser tools are unavailable, say so in the result; the walk then counts as not done, not as
+passed.
 
 ## 4. Remove the QA worktree and stack
 

@@ -1,0 +1,207 @@
+import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { currentRound, expect, expectHomeWithoutGame, kickOff, register, signedInNoGameStubs, stubApi, test } from './support';
+
+// Build budgets for issue #13, chromium project only (the config keeps this file out of mobile). The build checks
+// read public/build/manifest.json from the mounted src after the Vite build; the browser checks watch the requests.
+// Sizes are gzip level 9, in bytes; kB is 1000 bytes.
+
+/** One chunk in Vite's build manifest (public/build/manifest.json). */
+interface Chunk {
+    file: string;
+    isEntry?: boolean;
+    imports?: string[];
+    dynamicImports?: string[];
+    css?: string[];
+    assets?: string[];
+}
+
+type Manifest = Record<string, Chunk>;
+
+const ENTRY = 'resources/js/app.ts';
+const ENTRY_BUDGET = 70_000;
+const CSS_BUDGET = 12_000;
+
+/** The font files base.css declares: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext. */
+const FONTS = [
+    'barlow-condensed-latin-800-italic.woff2',
+    'barlow-condensed-latin-900-italic.woff2',
+    'barlow-condensed-latin-ext-800-italic.woff2',
+    'barlow-condensed-latin-ext-900-italic.woff2',
+    'barlow-latin-400-normal.woff2',
+    'barlow-latin-600-normal.woff2',
+    'barlow-latin-ext-400-normal.woff2',
+    'barlow-latin-ext-600-normal.woff2',
+];
+
+const FONT_FILE = /\.(woff2?|ttf|otf|eot)$/;
+
+function buildPath(file: string): string {
+    return fileURLToPath(new URL(`../public/build/${file}`, import.meta.url));
+}
+
+function manifest(): Manifest {
+    return JSON.parse(readFileSync(buildPath('manifest.json'), 'utf8'));
+}
+
+function gzipSize(file: string): number {
+    return gzipSync(readFileSync(buildPath(file)), { level: 9 }).length;
+}
+
+/** Every CSS file of the build: CSS entries and the CSS of every chunk. */
+function cssFiles(m: Manifest): string[] {
+    const files = new Set<string>();
+    for (const chunk of Object.values(m)) {
+        if (chunk.file.endsWith('.css')) files.add(chunk.file);
+        (chunk.css ?? []).forEach((file) => files.add(file));
+    }
+    return [...files].sort();
+}
+
+/** Every font file of the build: font entries and the font assets of every chunk. */
+function fontFiles(m: Manifest): string[] {
+    const files = new Set<string>();
+    for (const chunk of Object.values(m)) {
+        [chunk.file, ...(chunk.assets ?? [])].filter((file) => FONT_FILE.test(file)).forEach((file) => files.add(file));
+    }
+    return [...files].sort();
+}
+
+/** The paths of the .js files the page requests from now on (imports and modulepreload links alike). */
+function watchScripts(page: Page): string[] {
+    const paths: string[] = [];
+    page.on('request', (r) => {
+        const path = new URL(r.url()).pathname;
+        if (path.endsWith('.js')) paths.push(path);
+    });
+    return paths;
+}
+
+/** The files the browser loads before the app runs: the entry chunk and every chunk it imports statically. */
+function entryClosure(m: Manifest): string[] {
+    const seen = new Set<string>();
+    const walk = (key: string): void => {
+        if (seen.has(key)) return;
+        const chunk = m[key];
+        if (chunk === undefined) throw new Error(`manifest has no chunk ${key}`);
+        seen.add(key);
+        (chunk.imports ?? []).forEach(walk);
+    };
+    walk(ENTRY);
+    return [...seen].map((key) => m[key].file);
+}
+
+test.describe('stage 1', () => {
+    test('no assets/motion- file is in the entry closure', async () => {
+        const m = manifest();
+        expect(m[ENTRY]?.isEntry).toBe(true);
+        const closure = entryClosure(m);
+        expect(closure).toContain(m[ENTRY].file);
+        expect(closure.filter((file) => file.startsWith('assets/motion-'))).toEqual([]);
+    });
+});
+
+test.describe('stage 5', () => {
+    test.describe('build', () => {
+        test('the entry and its static imports are at most 70 kB gzip (level 9)', async () => {
+            const sizes = entryClosure(manifest()).map((file) => ({ file, gzip: gzipSize(file) }));
+            const total = sizes.reduce((sum, s) => sum + s.gzip, 0);
+            expect(total, `entry closure gzip: ${JSON.stringify(sizes)}`).toBeLessThanOrEqual(ENTRY_BUDGET);
+        });
+
+        test('all CSS is at most 12 kB gzip (level 9)', async () => {
+            const files = cssFiles(manifest());
+            expect(files.length, 'CSS files in the build').toBeGreaterThan(0);
+            // Each file is served and compressed on its own, so the budget is the sum of the files' gzip sizes.
+            const sizes = files.map((file) => ({ file, gzip: gzipSize(file) }));
+            const total = sizes.reduce((sum, s) => sum + s.gzip, 0);
+            expect(total, `CSS gzip: ${JSON.stringify(sizes)}`).toBeLessThanOrEqual(CSS_BUDGET);
+        });
+
+        test('font assets are woff2 only', async () => {
+            const fonts = fontFiles(manifest());
+            expect(fonts.length, 'font files in the build').toBeGreaterThan(0);
+            expect(fonts.filter((file) => !file.endsWith('.woff2'))).toEqual([]);
+        });
+
+        test('exactly the 8 expected font files ship', async () => {
+            const fonts = fontFiles(manifest());
+            // Vite names an asset <name>-<8 character hash>.<ext>.
+            expect(fonts.map((file) => file.replace(/^assets\//, '').replace(/-[\w-]{8}(\.\w+)$/, '$1')).sort()).toEqual(FONTS);
+            // And the CSS uses every one of them.
+            const css = cssFiles(manifest())
+                .map((file) => readFileSync(buildPath(file), 'utf8'))
+                .join('\n');
+            expect(fonts.filter((file) => !css.includes(`/build/${file}`)), 'font files no CSS refers to').toEqual([]);
+        });
+
+        test('confetti- is reachable only through dynamic imports', async () => {
+            const m = manifest();
+            const confetti = Object.entries(m).filter(([, chunk]) => chunk.file.startsWith('assets/confetti-'));
+            expect(confetti.length, 'confetti chunks in the build').toBeGreaterThan(0);
+            const keys = new Set(confetti.map(([key]) => key));
+            const staticImporters = Object.entries(m)
+                .filter(([, chunk]) => (chunk.imports ?? []).some((key) => keys.has(key)))
+                .map(([key]) => key);
+            expect(staticImporters, 'chunks importing a confetti chunk statically').toEqual([]);
+            const dynamicImporters = Object.values(m).filter((chunk) => (chunk.dynamicImports ?? []).some((key) => keys.has(key)));
+            expect(dynamicImporters.length, 'chunks importing a confetti chunk dynamically').toBeGreaterThan(0);
+            expect(entryClosure(m).filter((file) => file.startsWith('assets/confetti-'))).toEqual([]);
+        });
+    });
+
+    test.describe('browser', () => {
+        // Motion on: a chunk that loads only for animation must not hide behind reduced motion.
+        test.use({ reducedMotion: 'no-preference' });
+
+        test('/login requests no motion-*.js', async ({ page }) => {
+            const scripts = watchScripts(page);
+            await page.goto('/login');
+            await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+            await page.waitForLoadState('networkidle');
+            expect(scripts.length, 'scripts requested').toBeGreaterThan(0);
+            expect(scripts.filter((path) => path.includes('/assets/motion-'))).toEqual([]);
+        });
+
+        test('/ requests no motion-*.js', async ({ page }) => {
+            const scripts = watchScripts(page);
+            const unexpected = await stubApi(page, signedInNoGameStubs());
+            await page.goto('/');
+            await expectHomeWithoutGame(page);
+            await page.waitForLoadState('networkidle');
+            expect(scripts.length, 'scripts requested').toBeGreaterThan(0);
+            expect(scripts.filter((path) => path.includes('/assets/motion-'))).toEqual([]);
+            expect(unexpected, 'API calls the test did not stub').toEqual([]);
+        });
+
+        test('/play without a personal best requests no confetti-*.js', async ({ page }) => {
+            const scripts = watchScripts(page);
+            await register(page);
+            await kickOff(page);
+            // The round intro (motion on) ends by itself after 900 ms.
+            await expect(page.getByTestId('round-intro')).toHaveCount(0);
+            // A total of 0 is never a personal best.
+            await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+            await page.getByRole('dialog').getByRole('button', { name: 'Finish game' }).click();
+            await expect(page.getByTestId('final-score')).toHaveText(/^\s*0\s*\//);
+            // The burst, had it played, loads its chunk at once.
+            await page.waitForTimeout(1500);
+            await page.waitForLoadState('networkidle');
+            expect(scripts.some((path) => path.includes('/assets/Play-')), 'the Play chunk loaded').toBe(true);
+            expect(scripts.filter((path) => path.includes('/assets/confetti-'))).toEqual([]);
+        });
+
+        test('on Longest Word the Connections board chunk is requested before its tab is tapped', async ({ page }) => {
+            const board = `/build/${manifest()['resources/js/components/games/connections/ConnectionsBoard.vue'].file}`;
+            const scripts = watchScripts(page);
+            await register(page);
+            await kickOff(page);
+            await expect(currentRound(page, 'Longest Word')).toBeVisible();
+            await expect.poll(() => scripts.includes(board), `${board} requested`).toBe(true);
+            await expect(currentRound(page, 'Longest Word')).toBeVisible();
+            await expect(page.getByRole('tab', { name: 'Connections', exact: true, selected: true })).toHaveCount(0);
+        });
+    });
+});

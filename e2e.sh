@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Browser tests (src/e2e, Playwright) against the running local app at https://local-footy-knowledge.com.
 #
-# Builds the frontend, runs every spec in Chromium (desktop and mobile), then deletes the accounts the tests
-# created (artisan e2e:prune) whatever the result. Exit code is Playwright's.
+# Builds the frontend, runs every spec in the Playwright projects chromium and mobile (reduced motion) and motion
+# (motion on), then deletes the accounts the tests created (artisan e2e:prune) whatever the result. Exit code is
+# Playwright's.
 #
 # Needs: the stack up (./init.sh) and Traefik routing local-footy-knowledge.com.
 # Usage: ./e2e.sh [playwright args]     e.g. ./e2e.sh e2e/auth.spec.ts --project=chromium

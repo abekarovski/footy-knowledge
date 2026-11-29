@@ -25,7 +25,8 @@ at the same time in the same worktree on other files.
   `docker compose` directly, never against the main stack (project `footy-knowledge`) or another
   port. Nothing is installed on the host.
 - **Read `<worktree>/CLAUDE.md` first.** Its Rules are binding, in particular:
-  - `docs/reference/artifact.html` is the source of truth for rules, texts, scoring and CSS.
+  - `docs/reference/artifact.html` is the source of truth for rules, texts and scoring, not for
+    look and CSS (those follow the issue).
   - Answers never reach the browser before they are revealed: `Puzzle::$solution` and
     `Round::$secret` are hidden from serialisation (tested). Keep it that way for every new
     field and endpoint.
