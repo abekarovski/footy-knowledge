@@ -402,6 +402,8 @@ uploaded="$file"
 if [ "$admin_user" = root ]; then run="bash $file"; else run="sudo bash $file"; fi
 rc=0
 ssh -t "${ssh_login[@]}" "$host" "$run; rc=\$?; rm -f $file; exit \$rc" || rc=$?
+# 0: the session ran to its end, including the rm, so there is nothing left for on_exit to remove.
+[ "$rc" -ne 0 ] || uploaded=""
 [ "$rc" -eq 0 ] || { printf 'ERROR: the server part failed on %s (exit %s)\n' "$host" "$rc" >&2; exit "$rc"; }
 
 printf '\n==> waiting for %s to be online\n' "$name"

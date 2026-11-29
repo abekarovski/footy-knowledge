@@ -129,8 +129,9 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
    `FOOTY_DEPLOY_LOCK_WAIT` seconds, default 900, which leaves the deploy itself 15 of the job's 30 minutes; after
    that it stops with "another deploy is running"), clones the repository when the checkout does not exist, stops
    when the checkout has local changes, fetches (a tag moved on `origin` replaces the local one, a branch deleted on
-   `origin` is dropped) and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a detached
-   HEAD, then hands over to that commit's own `deploy/server-deploy.sh` for the rest;
+   `origin` is dropped), stops when the commit `--ref` names (a tag, a branch of `origin` or a SHA) has no
+   `deploy/server-deploy.sh` (the checkout stays where it is), checks that commit out as a detached HEAD, then hands
+   over to that commit's own `deploy/server-deploy.sh` for the rest;
 2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
    Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
    `src/.env` only when they are missing, and sets the environment's values in `src/.env` (`APP_ENV`,
@@ -142,6 +143,12 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
    catalogue sync, see Content) and `optimize`;
 5. `docker compose up -d --remove-orphans`, restarts `php` and `nginx`, checks `/up` through the server's Traefik
    (up to 60 tries, 2 s apart) and prints `deployed <sha> (<git describe>)`.
+
+A deploy is not atomic. `src` is bind-mounted into `php` and `nginx`, and the deploy changes it in place while they
+serve it: the checkout switches the code, `composer install` replaces `vendor`, `npm run build` empties
+`src/public/build` before it writes the new build, and `migrate` changes the schema under the running code. For part
+of a deploy (a few minutes) the site can answer with errors or a page without its assets. A failed step leaves it in
+that mixed state until the next deploy that succeeds.
 
 A failed step or an `/up` other than 200 fails the workflow run. A deploy never replaces data: the
 `footy-knowledge-db` volume, `docker/env/mysql.env` and the `APP_KEY` in `src/.env` stay as they are (a volume
@@ -163,7 +170,7 @@ bash deploy/deploy.sh --env staging --ref <branch|tag|sha>
 bash deploy/deploy.sh --env production                     # the commit already checked out again
 bash deploy/deploy.sh --env production --ref <tag>
 bash deploy/deploy.sh --env production --dry-run           # the state only, changes nothing
-gh run rerun <run-id>                                      # a workflow run again, with that run's commit
+gh run rerun <run-id>                                      # a workflow run again, with that run's commit (30 days)
 ```
 
 `deploy/deploy.sh` sends this checkout's `deploy/server-deploy.sh` to a temp file on the server and runs it with
@@ -178,9 +185,16 @@ exits with the server script's exit code. A manual deploy while a runner deploy 
 gh release create <tag> --generate-notes    # tags the latest main and deploys it to production
 ```
 
-Rollback: rerun the deploy run of an older release (`gh run list --workflow deploy-on-production.yml`, then
-`gh run rerun <run-id>`), or `bash deploy/deploy.sh --env production --ref <older-tag>`. Only a commit that has
-`deploy/server-deploy.sh` can be deployed. Migrations do not roll back: the older code runs on the newer schema.
+Rollback:
+
+```bash
+bash deploy/deploy.sh --env production --ref <older-tag>
+```
+
+Re-running the older release's deploy run (`gh run list --workflow deploy-on-production.yml`, then
+`gh run rerun <run-id>`) does the same, but GitHub re-runs a workflow run only up to 30 days after its first run. A
+tag older than the deploy scripts (a commit without `deploy/server-deploy.sh`) cannot be deployed: the deploy stops
+before the checkout moves. Migrations do not roll back: the older code runs on the newer schema.
 
 ### Runners
 

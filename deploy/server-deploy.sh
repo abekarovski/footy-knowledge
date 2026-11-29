@@ -28,8 +28,9 @@
 #      time: while another deploy holds it, waits up to $FOOTY_DEPLOY_LOCK_WAIT seconds, default 900, then stops with
 #      "another deploy is running"; the workflows time out after 30 minutes); clones the repo when the checkout does
 #      not exist; stops when the checkout has local changes; fetches (tags moved on origin are updated, branches
-#      deleted on origin are dropped), checks out the commit --ref resolves to (detached HEAD), then hands over to
-#      that commit's own copy of this script for the rest;
+#      deleted on origin are dropped), stops when the commit --ref resolves to has no deploy/server-deploy.sh (it
+#      predates this deploy; the checkout stays where it is), checks that commit out (detached HEAD), then hands over
+#      to that commit's own copy of this script for the rest;
 #   2. writes docker-compose.yml from the checkout's docker/compose/docker-compose.server.yml, .env (LOG_ROOT), the
 #      Traefik labels for --domain, and creates the env files once (MySQL passwords generated here; existing files
 #      and the database volume are never replaced). src/.env gets the environment's values every run;
@@ -176,9 +177,11 @@ if [ "${FOOTY_DEPLOY_STAGE:-}" != 2 ]; then
     else
         sha="$(git rev-parse HEAD)"
     fi
+    # Before the checkout: a commit without this script can't be deployed, and the checkout must stay where it is.
+    git cat-file -e "$sha:deploy/server-deploy.sh" 2>/dev/null \
+        || die "commit $sha has no deploy/server-deploy.sh: it predates this deploy."
     git checkout --quiet --detach "$sha"
     echo "at $(git log -1 --format='%h %s')"
-    [ -f deploy/server-deploy.sh ] || die "commit $sha has no deploy/server-deploy.sh: it predates this deploy."
     # The rest runs the deployed commit's own copy of this script.
     export FOOTY_DEPLOY_STAGE=2
     exec bash "$dir/deploy/server-deploy.sh" "${args[@]}"
@@ -225,12 +228,15 @@ if [ ! -f src/.env ]; then
     echo "created src/.env from src/.env.example"
 fi
 
-# KEY=value in src/.env: replaced when present, appended when not.
+# KEY=value in src/.env: replaced when present, appended when not. awk reads both from the environment: -v would
+# turn backslashes in the value into escapes.
 set_env() {
     local key="$1" value="$2"
     if grep -q "^$key=" src/.env; then
         local tmp; tmp="$(mktemp)"
-        awk -v k="$key" -v v="$value" 'index($0, k "=") == 1 { print k "=" v; next } { print }' src/.env > "$tmp"
+        SET_ENV_KEY="$key" SET_ENV_VALUE="$value" awk '
+            index($0, ENVIRON["SET_ENV_KEY"] "=") == 1 { print ENVIRON["SET_ENV_KEY"] "=" ENVIRON["SET_ENV_VALUE"]; next }
+            { print }' src/.env > "$tmp"
         cat "$tmp" > src/.env && rm -f "$tmp"
     else
         printf '%s=%s\n' "$key" "$value" >> src/.env

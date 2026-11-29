@@ -312,14 +312,28 @@ EOF
 }
 
 @test "the removal of the uploaded file uses the admin login" {
-    rm -rf "$STUB_LOG/gh.rules"
-    stub_when gh '*registration-token*' 0 "$TOKEN"
-    stub_when gh '*fork-pr-contributor-approval*' 0 all_external_contributors
-    stub_when gh '*releases/latest*' 0 "$(releases)"
-    stub_when gh '*actions/runners --jq*' 0 "$(printf '%s\t%s\t%s' footy-knowledge-production online self-hosted,Linux,X64,production)"
+    rm -rf "$STUB_LOG/ssh.rules"
+    stub_when ssh '*uname -m*' 0 x86_64
+    stub_when ssh '*cat > "$f"; printf*' 0 /tmp/tmp.fake1234
+    stub_when ssh '*-t -l root footy-prod*' 255
     run bash "$SCRIPT" --env production </dev/null
-    assert_success
+    assert_failure 255
     assert_log_contains ssh "-o BatchMode=yes -o ConnectTimeout=15 -l root footy-prod rm -f -- /tmp/tmp.fake1234"
+}
+
+@test "after a successful server session the uploaded file is not removed again and nothing warns" {
+    rm -rf "$STUB_LOG/ssh.rules"
+    stub_when ssh '*uname -m*' 0 x86_64
+    stub_when ssh '*cat > "$f"; printf*' 0 /tmp/tmp.fake1234
+    stub_when ssh '*-t home-server*' 0
+    # a cleanup connection would fail: the -t session already deleted the file
+    stub_when ssh '*rm -f -- /tmp/tmp.fake1234*' 255
+    run bash "$SCRIPT" --env staging </dev/null
+    assert_success
+    refute_output_contains "WARNING"
+    refute_output_contains "could not remove"
+    refute_log_contains ssh "ConnectTimeout=15 home-server rm -f"
+    [ "$(stub_calls ssh | grep -c -- '-t home-server')" = 1 ]
 }
 
 @test "the run waits until the runner is online" {

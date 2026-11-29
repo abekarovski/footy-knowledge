@@ -332,6 +332,24 @@ STUB
     assert_failure
 }
 
+@test "a --ref older than this script stops before the checkout moves" {
+    local work="$BATS_TEST_TMPDIR/work"
+    git -C "$work" rm --quiet deploy/server-deploy.sh
+    git -C "$work" commit --quiet -m "no deploy script"
+    sha_old="$(git -C "$work" rev-parse HEAD)"
+    git -C "$work" checkout --quiet HEAD~1 -- deploy/server-deploy.sh
+    git -C "$work" commit --quiet -m "deploy script back"
+    git -C "$work" push --quiet "$ORIGIN" main
+    clone_at "$SHA_A"
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref "$sha_old"
+    assert_failure
+    assert_output_contains "commit $sha_old has no deploy/server-deploy.sh: it predates this deploy."
+    [ "$(head_of)" = "$SHA_A" ]
+    [ -f "$CO/deploy/server-deploy.sh" ]
+    [ "$(stub_count docker)" = 0 ]
+}
+
 # --- lock ---
 
 @test "the lock file is next to the checkout, not in it" {
@@ -491,6 +509,21 @@ STUB
     grep -qx 'APP_KEY=base64:SENTINEL-APP-KEY' "$CO/src/.env"
     refute_log_contains docker "key:generate"
     assert_output_contains "APP_KEY already set"
+}
+
+@test "src/.env values with backslashes survive every run byte for byte" {
+    clone_at "$SHA_A"
+    # Literal backslashes: awk -v would turn \n into a newline and \\ into one backslash.
+    pw='a\\nb\tc\'
+    printf 'MYSQL_DATABASE=footy_knowledge\nMYSQL_USER=footy\nMYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=root\n' "$pw" \
+        > "$CO/docker/env/mysql.env"
+    stub_docker volume
+    for _ in 1 2; do
+        deploy --env staging --dir co --repo "$ORIGIN" --ref "$SHA_A"
+        assert_success
+        grep -qxF "DB_PASSWORD=$pw" "$CO/src/.env" || { grep '^DB_PASSWORD' "$CO/src/.env" | od -c; false; }
+        [ "$(grep -c '^DB_PASSWORD=' "$CO/src/.env")" = 1 ]
+    done
 }
 
 @test "an existing volume without mysql.env stops the deploy" {
