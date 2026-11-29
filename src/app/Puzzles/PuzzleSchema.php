@@ -2,6 +2,7 @@
 
 namespace App\Puzzles;
 
+use App\Enums\EntityKind;
 use App\Enums\PuzzleEntityRole;
 use Illuminate\Validation\Validator;
 
@@ -11,6 +12,13 @@ use Illuminate\Validation\Validator;
  */
 abstract class PuzzleSchema
 {
+    /**
+     * The kinds of entity a puzzle's context (puzzles.context_id) can be: what the puzzle is about.
+     *
+     * @var list<EntityKind>
+     */
+    public const array CONTEXT_KINDS = [EntityKind::Competition, EntityKind::Edition, EntityKind::Club, EntityKind::NationalTeam];
+
     /**
      * @return array<string, mixed>
      */
@@ -25,7 +33,7 @@ abstract class PuzzleSchema
     public function after(array $content, array $solution, Validator $validator): void {}
 
     /**
-     * The entities the solution uses, with their role. puzzle_entities is rebuilt from this.
+     * The entities the solution uses, with their role. puzzle_entities is rebuilt from this and the context (links()).
      *
      * @param  array<string, mixed>  $solution
      * @return list<array{int, PuzzleEntityRole}>
@@ -33,6 +41,23 @@ abstract class PuzzleSchema
     public function entityLinks(array $solution): array
     {
         return [];
+    }
+
+    /**
+     * Every link of a puzzle: entityLinks() of its solution, plus its context with role context. puzzle_entities is
+     * rebuilt from this; the same entity may be the context and have another role.
+     *
+     * @param  array<string, mixed>  $solution
+     * @return list<array{int, PuzzleEntityRole}>
+     */
+    final public function links(array $solution, ?int $contextId): array
+    {
+        $links = $this->entityLinks($solution);
+        if ($contextId !== null) {
+            $links[] = [$contextId, PuzzleEntityRole::Context];
+        }
+
+        return $links;
     }
 
     /**

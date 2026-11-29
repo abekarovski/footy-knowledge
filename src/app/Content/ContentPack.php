@@ -3,23 +3,26 @@
 namespace App\Content;
 
 use App\Content\Wikidata\WikidataClient;
+use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
+use App\Enums\ScopeKind;
 use App\Models\Entity;
 use App\Puzzles\AssociationsSchema;
+use App\Puzzles\PuzzleSchema;
 use App\Puzzles\QuickfireSchema;
 use App\Support\TextNormalizer;
 use Carbon\CarbonImmutable;
 use JsonException;
 
 /**
- * The content pack (database/content, format in its README.md): six JSON files, each one top-level array. load()
+ * The content pack (database/content, format in its README.md): seven JSON files, each one top-level array. load()
  * reads them and checks everything in one pass, so errors() lists every problem of the pack at once; warnings()
  * are reported but don't stop a sync. drafts/ is never read. checkDatabase() adds the errors that depend on what is
  * stored; content:sync, ContentPackSeeder and ContentSync::run() call it before a sync.
  */
 final class ContentPack
 {
-    public const array FILES = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words'];
+    public const array FILES = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words', 'scopes'];
 
     /** Alias types a pack may give; the name alias comes from the entity's name. */
     public const array ALIAS_TYPES = ['nickname', 'short', 'spelling', 'former'];
@@ -39,6 +42,23 @@ final class ContentPack
     private const string KEY = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
     private const string QID = '/^Q[1-9][0-9]*$/';
+
+    /** Longest scope slug (scopes.slug). */
+    private const int SLUG_MAX = 60;
+
+    /** Range of a scope's from_year and to_year. */
+    private const int YEAR_MIN = 1000;
+
+    private const int YEAR_MAX = 9999;
+
+    /**
+     * Kinds entities.json refuses, with the reason: their child rows need columns the pack format does not carry.
+     * They come from the catalogue snapshot.
+     */
+    private const array REFUSED_KINDS = [
+        'edition' => 'an edition needs a competition and a season, which the pack format does not carry',
+        'national_team' => 'national_teams.gender has no value in the pack format',
+    ];
 
     /** Entities per Wikidata query of checkQids(). */
     private const int QID_CHUNK = 50;
@@ -73,6 +93,7 @@ final class ContentPack
         $pack->checkStepByStep();
         $pack->checkAssociations();
         $pack->checkWords();
+        $pack->checkScopes();
         $pack->checkMinimums();
 
         return $pack;
@@ -140,6 +161,14 @@ final class ContentPack
     public function words(): array
     {
         return array_values(array_filter($this->files['words'], is_string(...)));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function scopes(): array
+    {
+        return $this->items('scopes');
     }
 
     /**
@@ -304,9 +333,11 @@ final class ContentPack
             $kind = $entity['kind'] ?? null;
             if (! is_string($kind) || EntityKind::tryFrom($kind) === null) {
                 $this->error('entities', "$label has unknown kind ".$this->show($kind));
-            } elseif ($kind === EntityKind::Competition->value) {
-                // competitions.type is NOT NULL; syncing one would fail in the middle of the sync.
-                $this->error('entities', (is_string($qid) ? $qid : 'item '.($i + 1)).': kind "competition" is not supported yet (competitions.type has no value in the pack format)');
+            } elseif (isset(self::REFUSED_KINDS[$kind])) {
+                // Their child rows have NOT NULL columns the pack can't fill; syncing one would fail in the middle.
+                $this->error('entities', "$label has kind \"$kind\", which the pack cannot hold (".self::REFUSED_KINDS[$kind].')');
+            } else {
+                $this->checkCompetitionType($label, $kind, $entity);
             }
             if (! $this->isText($entity['name'] ?? null, 150)) {
                 $this->error('entities', "$label needs a name of at most 150 characters");
@@ -360,6 +391,7 @@ final class ContentPack
             }
 
             $this->checkSources('quickfire', $label, $item['sources'] ?? null);
+            $this->checkContext('quickfire', $label, $item);
         }
     }
 
@@ -395,6 +427,7 @@ final class ContentPack
                 }
                 $this->checkSources('connections', $where, $pair['sources'] ?? null);
             }
+            $this->checkContext('connections', $label, $item);
         }
     }
 
@@ -403,6 +436,7 @@ final class ContentPack
         $steps = count((array) config('game.points.steps'));
         foreach ($this->puzzles('step_by_step') as [$label, $item]) {
             $this->checkQidRef('step_by_step', $label, $item['answer'] ?? null, "$label answer");
+            $this->checkContext('step_by_step', $label, $item);
             $this->checkTextList('step_by_step', "$label extra_aliases", $item['extra_aliases'] ?? []);
 
             $list = $item['steps'] ?? null;
@@ -425,6 +459,7 @@ final class ContentPack
     {
         $keys = AssociationsSchema::KEYS;
         foreach ($this->puzzles('associations') as [$label, $item]) {
+            $this->checkContext('associations', $label, $item);
             $columns = $item['columns'] ?? null;
             if (! is_array($columns) || ! array_is_list($columns) || count($columns) !== count($keys)) {
                 $this->error('associations', "$label needs exactly ".count($keys).' columns');
@@ -475,6 +510,63 @@ final class ContentPack
                 $this->error('words', "duplicate word \"$word\"");
             }
             $seen[$word] = true;
+        }
+    }
+
+    /**
+     * The scope definitions: slug, name, kind (ScopeKind) and the anchor entity, whose kind is the scope kind's
+     * anchorKind(); an era also has from_year and an optional to_year, the other kinds have neither.
+     */
+    private function checkScopes(): void
+    {
+        $slugs = [];
+        foreach ($this->files['scopes'] as $i => $scope) {
+            if (! is_array($scope)) {
+                $this->error('scopes', 'item '.($i + 1).' is not an object');
+
+                continue;
+            }
+
+            $slug = $scope['slug'] ?? null;
+            if (! is_string($slug) || preg_match(self::KEY, $slug) !== 1 || mb_strlen($slug) > self::SLUG_MAX) {
+                $this->error('scopes', 'item '.($i + 1).' has an invalid slug '.$this->show($slug).' (lowercase letters, digits and single hyphens, at most '.self::SLUG_MAX.')');
+                $label = 'item '.($i + 1);
+            } else {
+                if (isset($slugs[$slug])) {
+                    $this->error('scopes', "duplicate slug \"$slug\"");
+                }
+                $slugs[$slug] = true;
+                $label = "\"$slug\"";
+            }
+
+            if (! $this->isText($scope['name'] ?? null, 150)) {
+                $this->error('scopes', "$label needs a name of at most 150 characters");
+            }
+
+            $kind = ScopeKind::tryFrom(is_string($scope['kind'] ?? null) ? $scope['kind'] : '');
+            if ($kind === null) {
+                $this->error('scopes', "$label has unknown kind ".$this->show($scope['kind'] ?? null));
+            }
+
+            $anchor = $this->checkQidRef('scopes', $label, $scope['entity'] ?? null, "$label entity");
+            $anchorKind = $anchor === null ? null : $this->entities[$anchor]['kind'] ?? null;
+            if ($kind !== null && $anchor !== null && $anchorKind !== $kind->anchorKind()->value) {
+                $this->error('scopes', "$label entity \"$anchor\" is a ".(is_string($anchorKind) ? $anchorKind : $this->show($anchorKind))
+                    ."; a scope of kind {$kind->value} is anchored on a {$kind->anchorKind()->value}");
+            }
+
+            $hasYears = array_key_exists('from_year', $scope) || array_key_exists('to_year', $scope);
+            if ($kind === ScopeKind::Era) {
+                $from = $scope['from_year'] ?? null;
+                $to = $scope['to_year'] ?? null;
+                if (! $this->isYear($from)) {
+                    $this->error('scopes', "$label needs a from_year (a year from ".self::YEAR_MIN.' to '.self::YEAR_MAX.')');
+                } elseif ($to !== null && (! $this->isYear($to) || $to < $from)) {
+                    $this->error('scopes', "$label to_year must be a year from from_year ($from) to ".self::YEAR_MAX);
+                }
+            } elseif ($kind !== null && $hasYears) {
+                $this->error('scopes', "$label takes no from_year or to_year (only an era does)");
+            }
         }
     }
 
@@ -566,6 +658,58 @@ final class ContentPack
         }
 
         return $qid;
+    }
+
+    /**
+     * The optional context of a puzzle: a QID in entities.json of a kind in PuzzleSchema::CONTEXT_KINDS. Null is
+     * the same as no context.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function checkContext(string $file, string $label, array $item): void
+    {
+        if (($item['context'] ?? null) === null) {
+            return;
+        }
+
+        $qid = $this->checkQidRef($file, $label, $item['context'], "$label context");
+        if ($qid === null) {
+            return;
+        }
+        $kind = $this->entities[$qid]['kind'] ?? null;
+        if (! in_array(EntityKind::tryFrom(is_string($kind) ? $kind : ''), PuzzleSchema::CONTEXT_KINDS, true)) {
+            $this->error($file, "$label context \"$qid\" is a ".(is_string($kind) ? $kind : $this->show($kind))
+                .'; a context is a competition, edition, club or national team');
+        }
+    }
+
+    /**
+     * A competition needs a type (CompetitionType, competitions.type is NOT NULL); no other kind takes one.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    private function checkCompetitionType(string $label, string $kind, array $entity): void
+    {
+        $values = array_map(fn (CompetitionType $t) => $t->value, CompetitionType::cases());
+        $types = implode(', ', array_slice($values, 0, -1)).' or '.end($values);
+        $type = $entity['type'] ?? null;
+        if ($kind !== EntityKind::Competition->value) {
+            if (array_key_exists('type', $entity)) {
+                $this->error('entities', "$label has a type, which only a competition takes");
+            }
+        } elseif ($type === null) {
+            $this->error('entities', "$label is a competition and needs a type ($types)");
+        } elseif (! is_string($type) || CompetitionType::tryFrom($type) === null) {
+            $this->error('entities', "$label has unknown type ".$this->show($type)." ($types)");
+        }
+    }
+
+    /**
+     * @phpstan-assert-if-true int $value
+     */
+    private function isYear(mixed $value): bool
+    {
+        return is_int($value) && $value >= self::YEAR_MIN && $value <= self::YEAR_MAX;
     }
 
     private function checkSources(string $file, string $where, mixed $sources): void

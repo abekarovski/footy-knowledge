@@ -8,6 +8,7 @@ use App\Game\Rounds\Rounds;
 use App\Models\Play;
 use App\Models\PlayRound;
 use App\Models\RoundSet;
+use App\Models\Scope;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,11 +25,12 @@ class GameService
 
     /**
      * Starts a new game with fresh content for every round. A game still in progress is finished first, with the
-     * score it has: a player has at most one solo game in progress.
+     * score it has: a player has at most one solo game in progress. With a scope, every round's puzzles come from
+     * that scope and the round set keeps it (round_sets.scope_id); no player can choose one yet.
      */
-    public function start(User $user): Play
+    public function start(User $user, ?Scope $scope = null): Play
     {
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $scope) {
             // Serializes concurrent starts of the same player.
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
@@ -37,9 +39,9 @@ class GameService
             }
 
             // Content first: NoContentException leaves nothing behind.
-            $prepared = array_map(fn ($handler) => [$handler, $handler->prepare()], Rounds::all());
+            $prepared = array_map(fn ($handler) => [$handler, $handler->prepare($scope)], Rounds::all());
 
-            $set = RoundSet::query()->create(['kind' => RoundSetKind::Solo]);
+            $set = RoundSet::query()->create(['kind' => RoundSetKind::Solo, 'scope_id' => $scope?->id]);
             $play = Play::query()->create([
                 'user_id' => $user->id,
                 'round_set_id' => $set->id,

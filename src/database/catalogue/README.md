@@ -76,6 +76,9 @@ Where each value comes from (`App\Catalogue\Fetch\CatalogueFetcher`):
 Storage of partial dates: `people.born_on`, `spells.started_on` and `spells.ended_on` are set only for a full
 `YYYY-MM-DD` date, else null; `spells.started_year` and `spells.ended_year` are set whenever the date has a year.
 
+A snapshot spell's `club` is stored in `spells.team_id` with `spells.team_kind` `club`. The table also takes
+national team spells (`team_kind` `national_team`, a national team career), which the snapshot does not carry yet.
+
 ## Refreshing
 
 Locally only (`catalogue:fetch` refuses outside `APP_ENV` `local`):

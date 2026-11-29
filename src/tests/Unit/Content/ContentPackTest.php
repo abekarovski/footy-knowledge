@@ -181,12 +181,175 @@ it('fails on an unknown alias type', function (string $type) {
     expect($errors)->toBe(["entities.json: \"Q700001\" alias \"The Fixtures\" has unknown type \"$type\""]);
 })->with(['legend', 'name']);
 
-it('fails on an entity of kind competition, which the pack cannot sync yet', function () {
-    // competitions.type is NOT NULL and the pack format has no value for it.
-    $errors = packErrors(['entities' => fn (array $entities) => [...$entities, ['qid' => 'Q600001', 'kind' => 'competition', 'name' => 'Fixture Cup', 'aliases' => []]]]);
+/**
+ * The valid fixture's entities plus a Fixture Cup competition (Q600001), a Fixture League (Q600002) and $extra.
+ *
+ * @param  list<array<string, mixed>>  $extra
+ * @return Closure(list<array<string, mixed>>): list<array<string, mixed>>
+ */
+function withCompetitions(array $extra = []): Closure
+{
+    return fn (array $entities) => [
+        ...$entities,
+        ['qid' => 'Q600001', 'kind' => 'competition', 'type' => 'cup', 'name' => 'Fixture Cup', 'aliases' => []],
+        ['qid' => 'Q600002', 'kind' => 'competition', 'type' => 'league', 'name' => 'Fixture League', 'aliases' => []],
+        ...$extra,
+    ];
+}
 
-    expect($errors)->toBe(['entities.json: Q600001: kind "competition" is not supported yet (competitions.type has no value in the pack format)']);
+it('accepts a competition with a type of every competition type', function (string $type) {
+    $pack = ContentPack::load(ContentPackFixture::make(['entities' => fn (array $entities) => [
+        ...$entities, ['qid' => 'Q600001', 'kind' => 'competition', 'type' => $type, 'name' => 'Fixture Cup', 'aliases' => []],
+    ]]));
+
+    expect($pack->errors())->toBe([])
+        ->and($pack->entities()[21]['type'])->toBe($type);
+})->with(['league', 'cup', 'continental', 'international', 'award']);
+
+it('fails on a competition without a type or with an unknown type, and on a type on another kind', function (array $entity, string $error) {
+    expect(packErrors(['entities' => fn (array $entities) => [...$entities, $entity]]))->toBe([$error]);
+})->with([
+    'competition without type' => [
+        ['qid' => 'Q600001', 'kind' => 'competition', 'name' => 'Fixture Cup', 'aliases' => []],
+        'entities.json: "Q600001" is a competition and needs a type (league, cup, continental, international or award)',
+    ],
+    'competition with an unknown type' => [
+        ['qid' => 'Q600001', 'kind' => 'competition', 'type' => 'friendly', 'name' => 'Fixture Cup', 'aliases' => []],
+        'entities.json: "Q600001" has unknown type "friendly" (league, cup, continental, international or award)',
+    ],
+    'type on a club' => [
+        ['qid' => 'Q700002', 'kind' => 'club', 'type' => 'league', 'name' => 'Second Fixture Club', 'aliases' => []],
+        'entities.json: "Q700002" has a type, which only a competition takes',
+    ],
+]);
+
+it('fails on an entity of kind edition or national_team, which the pack cannot hold', function (string $kind, string $error) {
+    $errors = packErrors(['entities' => fn (array $entities) => [...$entities, ['qid' => 'Q600001', 'kind' => $kind, 'name' => 'Fixture Team', 'aliases' => []]]]);
+
+    expect($errors)->toBe([$error]);
+})->with([
+    'edition' => ['edition', 'entities.json: "Q600001" has kind "edition", which the pack cannot hold (an edition needs a competition and a season, which the pack format does not carry)'],
+    'national_team' => ['national_team', 'entities.json: "Q600001" has kind "national_team", which the pack cannot hold (national_teams.gender has no value in the pack format)'],
+]);
+
+it('accepts a competition or club context on each of the four games', function (string $file, string $method, string $context) {
+    $pack = ContentPack::load(ContentPackFixture::make([
+        'entities' => withCompetitions(),
+        $file => function (array $items) use ($context) {
+            $items[0]['context'] = $context;
+
+            return $items;
+        },
+    ]));
+
+    expect($pack->errors())->toBe([])
+        ->and($pack->{$method}()[0]['context'])->toBe($context);
+})->with([
+    'quickfire' => ['quickfire', 'quickfire', 'Q600001'],
+    'connections' => ['connections', 'connections', 'Q600002'],
+    'step by step' => ['step_by_step', 'stepByStep', 'Q700001'],
+    'associations' => ['associations', 'associations', 'Q600001'],
+]);
+
+it('fails on a context with an unknown QID or of a kind a context cannot be', function (string $file, string $context, string $error) {
+    $errors = packErrors([
+        'entities' => withCompetitions(),
+        $file => function (array $items) use ($context) {
+            $items[0]['context'] = $context;
+
+            return $items;
+        },
+    ]);
+
+    expect($errors)->toBe([$error]);
+})->with([
+    'unknown qid' => ['quickfire', 'Q123456789', 'quickfire.json: "fixture-question-one" uses unknown qid "Q123456789"'],
+    'person' => ['connections', 'Q900001', 'connections.json: "fixture-player-nation" context "Q900001" is a person; a context is a competition, edition, club or national team'],
+    'nation' => ['step_by_step', 'Q800001', 'step_by_step.json: "fixture-club" context "Q800001" is a nation; a context is a competition, edition, club or national team'],
+    'empty' => ['associations', '', 'associations.json: "fixture-association" context needs a qid'],
+]);
+
+it('loads the scopes of scopes.json', function () {
+    $scopes = [
+        ['slug' => 'fixture-cup', 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
+        ['slug' => 'fixture-nation', 'name' => 'Fixture Nation', 'kind' => 'nation', 'entity' => 'Q800001'],
+        ['slug' => 'fixture-club', 'name' => 'Fixture Club', 'kind' => 'club', 'entity' => 'Q700001'],
+        ['slug' => 'fixture-league-since-1992', 'name' => 'Fixture League since 1992', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => 1992],
+        ['slug' => 'fixture-league-90s', 'name' => 'Fixture League in the 90s', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => 1990, 'to_year' => 1999],
+    ];
+    $pack = ContentPack::load(ContentPackFixture::make(['entities' => withCompetitions(), 'scopes' => fn () => $scopes]));
+
+    expect($pack->errors())->toBe([])
+        ->and($pack->scopes())->toBe($scopes)
+        ->and(ContentPack::load(ContentPackFixture::DIR.'/valid')->scopes())->toBe([]);
 });
+
+it('fails on a missing scopes.json', function () {
+    expect(packErrors(['scopes' => null]))->toBe(['scopes.json: missing']);
+});
+
+it('fails on an invalid scope', function (mixed $scope, string $error) {
+    $errors = packErrors([
+        'entities' => withCompetitions(),
+        'scopes' => fn () => [['slug' => 'fixture-cup', 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'], $scope],
+    ]);
+
+    expect($errors)->toBe([$error]);
+})->with([
+    'bad slug' => [
+        ['slug' => 'Fixture_Cup', 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
+        'scopes.json: item 2 has an invalid slug "Fixture_Cup" (lowercase letters, digits and single hyphens, at most 60)',
+    ],
+    'slug over 60 characters' => [
+        ['slug' => str_repeat('a', 61), 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
+        'scopes.json: item 2 has an invalid slug "'.str_repeat('a', 61).'" (lowercase letters, digits and single hyphens, at most 60)',
+    ],
+    'duplicate slug' => [
+        ['slug' => 'fixture-cup', 'name' => 'Fixture Cup again', 'kind' => 'competition', 'entity' => 'Q600001'],
+        'scopes.json: duplicate slug "fixture-cup"',
+    ],
+    'no name' => [
+        ['slug' => 'fixture-two', 'name' => '', 'kind' => 'competition', 'entity' => 'Q600001'],
+        'scopes.json: "fixture-two" needs a name of at most 150 characters',
+    ],
+    'unknown kind' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'league', 'entity' => 'Q600001'],
+        'scopes.json: "fixture-two" has unknown kind "league"',
+    ],
+    'unknown anchor' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'competition', 'entity' => 'Q42'],
+        'scopes.json: "fixture-two" uses unknown qid "Q42"',
+    ],
+    'anchor of the wrong kind' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'nation', 'entity' => 'Q700001'],
+        'scopes.json: "fixture-two" entity "Q700001" is a club; a scope of kind nation is anchored on a nation',
+    ],
+    'era anchored on a club' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'era', 'entity' => 'Q700001', 'from_year' => 1992],
+        'scopes.json: "fixture-two" entity "Q700001" is a club; a scope of kind era is anchored on a competition',
+    ],
+    'era without from_year' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'era', 'entity' => 'Q600002'],
+        'scopes.json: "fixture-two" needs a from_year (a year from 1000 to 9999)',
+    ],
+    'era with a text from_year' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => '1992'],
+        'scopes.json: "fixture-two" needs a from_year (a year from 1000 to 9999)',
+    ],
+    'to_year before from_year' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => 1992, 'to_year' => 1991],
+        'scopes.json: "fixture-two" to_year must be a year from from_year (1992) to 9999',
+    ],
+    'years on a competition scope' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'competition', 'entity' => 'Q600002', 'from_year' => 1992],
+        'scopes.json: "fixture-two" takes no from_year or to_year (only an era does)',
+    ],
+    'to_year on a nation scope' => [
+        ['slug' => 'fixture-two', 'name' => 'Two', 'kind' => 'nation', 'entity' => 'Q800001', 'to_year' => 2000],
+        'scopes.json: "fixture-two" takes no from_year or to_year (only an era does)',
+    ],
+    'not an object' => ['fixture-two', 'scopes.json: item 2 is not an object'],
+]);
 
 it('fails on fewer Quickfire questions than one round asks', function () {
     // The fixture has 11; a round asks config game.quickfire.questions (10).

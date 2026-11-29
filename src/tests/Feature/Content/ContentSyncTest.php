@@ -4,19 +4,24 @@ use App\Content\ContentPack;
 use App\Content\ContentSync;
 use App\Content\SyncReport;
 use App\Content\Wikidata\WikidataClient;
+use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
+use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\RoundSetKind;
+use App\Enums\ScopeKind;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\LexiconWord;
 use App\Models\Puzzle;
+use App\Models\PuzzleEntity;
 use App\Models\Round;
 use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
+use App\Models\Scope;
 use Database\Seeders\ContentPackSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
@@ -62,7 +67,7 @@ function playPuzzle(Puzzle $puzzle): void
  */
 function contentRowCounts(): array
 {
-    return collect(['entities', 'entity_aliases', 'people', 'clubs', 'nations', 'puzzles', 'puzzle_entities', 'lexicon_words'])
+    return collect(['entities', 'entity_aliases', 'people', 'clubs', 'nations', 'competitions', 'puzzles', 'puzzle_entities', 'lexicon_words', 'scopes'])
         ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->count()])->all();
 }
 
@@ -156,6 +161,7 @@ it('reports only unchanged rows and writes nothing on a second run with the same
             'step_by_step: 1 unchanged',
             'associations: 1 unchanged',
             'words: 3 unchanged',
+            'scopes: nothing',
         ]);
 });
 
@@ -422,7 +428,7 @@ function outsideTestTransaction(Closure $callback): mixed
         return $callback();
     } finally {
         DB::statement('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['puzzle_entities', 'puzzles', 'entity_aliases', 'people', 'clubs', 'nations', 'stadiums', 'competitions', 'entities', 'lexicon_words'] as $table) {
+        foreach (['puzzle_scopes', 'scope_entities', 'scopes', 'puzzle_entities', 'puzzles', 'entity_aliases', 'people', 'clubs', 'nations', 'stadiums', 'competitions', 'entities', 'lexicon_words'] as $table) {
             DB::table($table)->delete();
         }
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
@@ -472,6 +478,7 @@ it('retries the whole sync after a deadlock and commits the second attempt', fun
             'step_by_step: 1 created',
             'associations: 1 created',
             'words: 3 created',
+            'scopes: nothing',
         ]);
 });
 
@@ -690,4 +697,208 @@ it('ContentPackSeeder syncs the configured pack and DatabaseSeeder runs it inste
     $this->seed();
     expect(Puzzle::query()->count())->toBe(14)
         ->and(EntityAlias::query()->where('alias', 'Zinedine Zidane')->exists())->toBeFalse();
+});
+
+/**
+ * Changes to the valid fixture pack: two competitions (Fixture Cup Q600001, a cup; Fixture League Q600002, a
+ * league), a context on the first puzzle of every game (Step by Step's is its own answer, Fixture Club) and
+ * $scopes as scopes.json.
+ *
+ * @param  list<array<string, mixed>>  $scopes
+ * @param  array<string, string>  $types  competition type by QID, instead of cup and league
+ * @return array<string, callable(mixed): mixed>
+ */
+function withContexts(array $scopes = [], array $types = []): array
+{
+    $first = fn (string $context) => fn (array $items) => [[...$items[0], 'context' => $context], ...array_slice($items, 1)];
+
+    return [
+        'entities' => fn (array $entities) => [
+            ...$entities,
+            ['qid' => 'Q600001', 'kind' => 'competition', 'type' => $types['Q600001'] ?? 'cup', 'name' => 'Fixture Cup', 'aliases' => []],
+            ['qid' => 'Q600002', 'kind' => 'competition', 'type' => $types['Q600002'] ?? 'league', 'name' => 'Fixture League', 'aliases' => []],
+        ],
+        'quickfire' => $first('Q600001'),
+        'connections' => $first('Q600002'),
+        'step_by_step' => $first('Q700001'),
+        'associations' => $first('Q600001'),
+        'scopes' => fn () => $scopes,
+    ];
+}
+
+/** The id of the entity with this QID. */
+function entityId(string $qid): int
+{
+    return Entity::query()->where('wikidata_qid', $qid)->valueOrFail('id');
+}
+
+/**
+ * The entity ids of the puzzle's context rows in puzzle_entities.
+ *
+ * @return list<int>
+ */
+function contextLinks(Puzzle $puzzle): array
+{
+    return PuzzleEntity::query()->where('puzzle_id', $puzzle->id)->where('role', PuzzleEntityRole::Context)
+        ->pluck('entity_id')->all();
+}
+
+/** The fixture scopes: one of each kind. */
+const FIXTURE_SCOPES = [
+    ['slug' => 'fixture-cup', 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
+    ['slug' => 'fixture-nation', 'name' => 'Fixture Nation', 'kind' => 'nation', 'entity' => 'Q800001'],
+    ['slug' => 'fixture-club', 'name' => 'Fixture Club', 'kind' => 'club', 'entity' => 'Q700001'],
+    ['slug' => 'fixture-league-90s', 'name' => 'Fixture League in the 90s', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => 1990, 'to_year' => 1999],
+];
+
+it('stores the context of every pack puzzle that names one as context_id with exactly one context row, and none on the others', function () {
+    syncFixturePack(withContexts());
+    $cup = entityId('Q600001');
+    $club = entityId('Q700001');
+    $stepByStep = seededPuzzle(Game::StepByStep, 'fixture-club');
+
+    expect(seededPuzzle(Game::Quickfire, 'fixture-question-one')->context_id)->toBe($cup)
+        ->and(contextLinks(seededPuzzle(Game::Quickfire, 'fixture-question-one')))->toBe([$cup])
+        ->and(contextLinks(seededPuzzle(Game::Connections, 'fixture-player-nation')))->toBe([entityId('Q600002')])
+        ->and(contextLinks($stepByStep))->toBe([$club])
+        ->and(PuzzleEntity::query()->where('puzzle_id', $stepByStep->id)->where('role', PuzzleEntityRole::Answer)->pluck('entity_id')->all())->toBe([$club])
+        ->and(contextLinks(seededPuzzle(Game::Associations, 'fixture-association')))->toBe([$cup])
+        ->and(seededPuzzle(Game::Quickfire, 'fixture-question-two')->context_id)->toBeNull()
+        ->and(contextLinks(seededPuzzle(Game::Quickfire, 'fixture-question-two')))->toBe([])
+        ->and(PuzzleEntity::query()->where('role', PuzzleEntityRole::Context)->count())->toBe(4)
+        ->and(seededPuzzle(Game::Quickfire, 'fixture-question-one')->toArray())->not->toHaveKey('context_id');
+});
+
+it('gives a played puzzle a context in place and takes it away again: same row, its round still reads it', function () {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    playPuzzle($played);
+
+    $this->artisan('content:sync', ['--path' => ContentPackFixture::make(withContexts())])
+        ->expectsOutputToContain('quickfire: 1 updated, 10 unchanged')
+        ->assertSuccessful();
+
+    $current = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    $round = RoundPuzzle::query()->where('puzzle_id', $played->id)->firstOrFail();
+    expect($current->id)->toBe($played->id)
+        ->and($current->status)->toBe(PuzzleStatus::Published)
+        ->and($current->supersedes_id)->toBeNull()
+        ->and($current->context_id)->toBe(entityId('Q600001'))
+        ->and(contextLinks($current))->toBe([entityId('Q600001')])
+        ->and($round->puzzle?->id)->toBe($played->id)
+        ->and($round->puzzle?->content)->toEqual($played->content)
+        ->and(Puzzle::query()->where('game', Game::Quickfire)->count())->toBe(11);
+
+    $report = syncFixturePack();
+
+    expect(seededPuzzle(Game::Quickfire, 'fixture-question-one')->id)->toBe($played->id)
+        ->and($played->fresh()?->context_id)->toBeNull()
+        ->and(contextLinks($played))->toBe([])
+        ->and($report->count('quickfire', SyncReport::UPDATED))->toBe(1)
+        ->and($report->count('quickfire', SyncReport::SUPERSEDED))->toBe(0);
+});
+
+it('supersedes a played puzzle whose content changed together with its context, and the new row has the context', function () {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    playPuzzle($played);
+    $changes = withContexts();
+    $context = $changes['quickfire'];
+    $changes['quickfire'] = function (array $items) use ($context) {
+        $items[0]['question'] = 'Which fixture option is correct?';
+
+        return $context($items);
+    };
+
+    $report = syncFixturePack($changes);
+
+    $new = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    expect($new->id)->not->toBe($played->id)
+        ->and($new->supersedes_id)->toBe($played->id)
+        ->and($new->context_id)->toBe(entityId('Q600001'))
+        ->and(contextLinks($new))->toBe([entityId('Q600001')])
+        ->and($played->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($played->fresh()?->context_id)->toBeNull()
+        ->and($report->count('quickfire', SyncReport::SUPERSEDED))->toBe(1);
+});
+
+it('content:sync --dry-run writes no competition, context or scope', function () {
+    syncFixturePack();
+    $before = contentRowCounts();
+
+    $this->artisan('content:sync', ['--dry-run' => true, '--path' => ContentPackFixture::make(withContexts(FIXTURE_SCOPES))])
+        ->expectsOutputToContain('Dry run')
+        ->expectsOutputToContain('entities: 2 created, 21 unchanged')
+        ->expectsOutputToContain('quickfire: 1 updated, 10 unchanged')
+        ->expectsOutputToContain('scopes: 4 created')
+        ->assertSuccessful();
+
+    expect(contentRowCounts())->toBe($before)
+        ->and(Puzzle::query()->whereNotNull('context_id')->count())->toBe(0);
+});
+
+it('creates a competition with its type, updates a changed type and leaves an equal one alone', function () {
+    $report = syncFixturePack(withContexts());
+
+    $cup = Entity::query()->where('wikidata_qid', 'Q600001')->firstOrFail();
+    expect($cup->kind)->toBe(EntityKind::Competition)
+        ->and($cup->competition?->type)->toBe(CompetitionType::Cup)
+        ->and(Entity::query()->where('wikidata_qid', 'Q600002')->firstOrFail()->competition?->type)->toBe(CompetitionType::League)
+        ->and($report->count('entities', SyncReport::CREATED))->toBe(23);
+
+    $report = syncFixturePack(withContexts(types: ['Q600001' => 'continental']));
+
+    expect($cup->fresh()?->competition?->type)->toBe(CompetitionType::Continental)
+        ->and($report->count('entities', SyncReport::UPDATED))->toBe(1)
+        ->and($report->count('entities', SyncReport::UNCHANGED))->toBe(22);
+});
+
+it('writes nothing on a second run of a pack with competitions, contexts and scopes', function () {
+    syncFixturePack(withContexts(FIXTURE_SCOPES));
+    $report = null;
+
+    $writes = contentWrites(function () use (&$report) {
+        $report = syncFixturePack(withContexts(FIXTURE_SCOPES));
+    });
+
+    expect($writes)->toBe([])
+        ->and($report->lines())->toBe([
+            'entities: 23 unchanged',
+            'quickfire: 11 unchanged',
+            'connections: 1 unchanged',
+            'step_by_step: 1 unchanged',
+            'associations: 1 unchanged',
+            'words: 3 unchanged',
+            'scopes: 4 unchanged',
+        ]);
+});
+
+it('creates the scopes of scopes.json, updates a changed one by slug and keeps one that left the pack', function () {
+    $report = syncFixturePack(withContexts(FIXTURE_SCOPES));
+
+    $scopes = Scope::query()->orderBy('slug')->get()->keyBy('slug');
+    expect($report->count('scopes', SyncReport::CREATED))->toBe(4)
+        ->and($scopes->keys()->all())->toBe(['fixture-club', 'fixture-cup', 'fixture-league-90s', 'fixture-nation'])
+        ->and($scopes['fixture-cup']->only(['name', 'kind', 'entity_id', 'from_year', 'to_year']))
+        ->toBe(['name' => 'Fixture Cup', 'kind' => ScopeKind::Competition, 'entity_id' => entityId('Q600001'), 'from_year' => null, 'to_year' => null])
+        ->and($scopes['fixture-nation']->only(['kind', 'entity_id']))->toBe(['kind' => ScopeKind::Nation, 'entity_id' => entityId('Q800001')])
+        ->and($scopes['fixture-club']->only(['kind', 'entity_id']))->toBe(['kind' => ScopeKind::Club, 'entity_id' => entityId('Q700001')])
+        ->and($scopes['fixture-league-90s']->only(['name', 'kind', 'entity_id', 'from_year', 'to_year']))
+        ->toBe(['name' => 'Fixture League in the 90s', 'kind' => ScopeKind::Era, 'entity_id' => entityId('Q600002'), 'from_year' => 1990, 'to_year' => 1999]);
+
+    // The cup scope is renamed, the era loses its end and the club scope leaves the pack.
+    $report = syncFixturePack(withContexts([
+        ['slug' => 'fixture-cup', 'name' => 'The Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
+        FIXTURE_SCOPES[1],
+        ['slug' => 'fixture-league-90s', 'name' => 'Fixture League since 1990', 'kind' => 'era', 'entity' => 'Q600002', 'from_year' => 1990],
+    ]));
+
+    $after = Scope::query()->get()->keyBy('slug');
+    expect($report->lines())->toContain('scopes: 2 updated, 1 unchanged')
+        ->and($after)->toHaveCount(4)
+        ->and($after['fixture-cup']->id)->toBe($scopes['fixture-cup']->id)
+        ->and($after['fixture-cup']->name)->toBe('The Fixture Cup')
+        ->and($after['fixture-league-90s']->id)->toBe($scopes['fixture-league-90s']->id)
+        ->and($after['fixture-league-90s']->only(['name', 'from_year', 'to_year']))->toBe(['name' => 'Fixture League since 1990', 'from_year' => 1990, 'to_year' => null])
+        ->and($after['fixture-club']->only(['id', 'name', 'kind', 'entity_id']))->toBe($scopes['fixture-club']->only(['id', 'name', 'kind', 'entity_id']));
 });

@@ -1,5 +1,8 @@
 <?php
 
+use App\Catalogue\EntityWriter;
+use App\Enums\CompetitionType;
+use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\PuzzleStatus;
 use App\Enums\RoundSetKind;
@@ -213,6 +216,27 @@ it('never sends an answer of an unrevealed round', function () {
         ->and($rounds['longest_word']['view']['computer_word'])->toBeNull()
         ->and(json_encode($game))->not->toContain('seed_word')
         ->and(json_encode($game))->not->toContain('best_word');
+});
+
+it('never sends a puzzle\'s context', function () {
+    seedContent();
+    $context = app(EntityWriter::class)->create(EntityKind::Competition, 'Qzx Context Trophy', ['type' => CompetitionType::Cup]);
+    Puzzle::query()->get()->each(fn (Puzzle $puzzle) => $puzzle->update(['context_id' => $context->id]));
+    expect(Puzzle::query()->whereNull('context_id')->count())->toBe(0);
+
+    $game = startGame();
+    $id = $game['id'];
+    $bodies = [json_encode($game, JSON_UNESCAPED_UNICODE)];
+    foreach (range(0, 9) as $i) {
+        $bodies[] = play($id, 'quickfire/answer', ['index' => $i, 'option' => 0])->assertOk()->getContent();
+    }
+    $bodies[] = test()->getJson('/api/games/current')->assertOk()->getContent();
+    $bodies[] = play($id, 'finish')->assertOk()->getContent();
+
+    foreach ($bodies as $body) {
+        expect($body)->not->toContain('context')
+            ->and($body)->not->toContain('Qzx Context Trophy');
+    }
 });
 
 it('lists finished games on the leaderboard and in the player history', function () {

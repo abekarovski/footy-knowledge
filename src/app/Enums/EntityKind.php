@@ -10,4 +10,6 @@ enum EntityKind: string
     case Nation = 'nation';
     case Stadium = 'stadium';
     case Competition = 'competition';
+    case Edition = 'edition';
+    case NationalTeam = 'national_team';
 }

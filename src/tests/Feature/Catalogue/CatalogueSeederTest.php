@@ -24,7 +24,8 @@ it('db:seed syncs the content pack, then the catalogue snapshot, and a second se
 
     $this->seed();
 
-    expect(Entity::query()->count())->toBe(64)
+    // The 64 entities of the fixture snapshot and the five competitions of the content pack.
+    expect(Entity::query()->count())->toBe(69)
         ->and(Entity::query()->where('wikidata_qid', 'Q8682')->value('name'))->toBe('Real Madrid')
         ->and(Spell::query()->count())->toBe(40)
         ->and(Puzzle::query()->count())->toBeGreaterThan(0);
@@ -33,7 +34,7 @@ it('db:seed syncs the content pack, then the catalogue snapshot, and a second se
         ->expectsOutputToContain('people: 20 unchanged')
         ->expectsOutputToContain('spells: 40 unchanged')
         ->assertSuccessful();
-    expect(Entity::query()->count())->toBe(64);
+    expect(Entity::query()->count())->toBe(69);
 });
 
 it('db:seed fails on a content pack error before the catalogue writes anything', function () {
