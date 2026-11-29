@@ -26,6 +26,11 @@ it never reads `drafts/`.
   `nation`, `stadium`, `competition`. `name` is at most 150 characters. Each alias has a `type` of `nickname`,
   `short`, `spelling` or `former`; the `name` alias is derived from `name`. No child attributes (no nation, spells,
   honours or club stadiums).
+- `entities.json` owns the name and aliases of its entities. Their child columns (nation, date of birth, position,
+  city, capacity...), spells and club stadiums come from the Wikidata catalogue snapshot in
+  `src/database/catalogue/` (`catalogue:sync`, run by `db:seed` after this sync), which never renames a pack entity
+  or touches its aliases. `catalogue:fetch` puts every QID here into the snapshot under the same kind, and
+  `LiveCatalogueTest` fails until it does: a new entity here needs a `catalogue:fetch` run in the same pull request.
 - Puzzle `key`: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), at most 150 characters, unique within its file. The key is
   the puzzle's identity in the database (`puzzles.label`): renaming a key retires the old puzzle and creates a new
   one.
@@ -113,5 +118,6 @@ docker compose run --rm artisan content:sync                          # write th
 docker compose run --rm artisan db:seed --force                       # what a deploy runs (includes the sync)
 ```
 
-`--check-qids` sends requests to Wikidata and refuses to run while `CONTENT_CONTACT_EMAIL` in
-`docker/env/artisan.env` is empty. `--path=<dir>` syncs another pack directory instead of this one.
+`--check-qids` sends requests to Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)`: the contact is
+`CONTENT_CONTACT_EMAIL` from `docker/env/artisan.env` when set, else `https://github.com/abekarovski/footy-knowledge`.
+`--path=<dir>` syncs another pack directory instead of this one.

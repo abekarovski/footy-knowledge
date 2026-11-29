@@ -4,6 +4,7 @@ use App\Support\TextNormalizer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 /*
@@ -34,11 +35,11 @@ beforeEach(function () {
         'content.drafts_path' => "{$this->pack}/drafts",
         'content.cache_path' => $this->cacheDir,
         'content.contact_email' => 'content@example.org',
-        'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)',
     ]);
     $this->before = draftingSnapshot($this->pack);
     $this->liveBefore = liveContentHashes();
     Http::preventStrayRequests();
+    Sleep::fake();
 });
 
 afterEach(function () {
@@ -221,19 +222,23 @@ it('asks Wikidata for at most 50 ids per request and sends the User-Agent on eve
         && str_contains((string) $r['query'], '?sitelinks >= 40'));
 });
 
-it('refuses to run without a contact e-mail, before any request', function (string $command, array $arguments) {
-    Http::fake();
+it('runs with the repo URL as the User-Agent contact when the contact e-mail is empty', function (string $command, array $arguments, string $draft) {
+    $this->travelTo('2026-11-28 12:00:00');
+    fakeDraftingServices(...($command === 'content:draft-people'
+        ? ['wikidata/people-sparql.json', 'wikidata/people-entities.json']
+        : ['wikidata/editions-sparql.json', 'wikidata/editions-entities.json']));
     config(['content.contact_email' => '']);
 
-    $this->artisan($command, $arguments)
-        ->expectsOutputToContain('CONTENT_CONTACT_EMAIL is empty')
-        ->assertFailed();
+    $this->artisan($command, $arguments)->assertSuccessful();
 
-    Http::assertNothingSent();
-    expect(draftingChanges())->toBe([]);
+    expect(draftingChanges())->toBe([$draft])
+        ->and(wikidataRequests())->not->toBeEmpty();
+    foreach (wikidataRequests() as $request) {
+        expect($request->header('User-Agent'))->toBe(['FootyKnowledge/1.0 (https://github.com/abekarovski/footy-knowledge)']);
+    }
 })->with([
-    'people' => ['content:draft-people', []],
-    'winners' => ['content:draft-winners', ['competition' => 'Q19317']],
+    'people' => ['content:draft-people', [], 'drafts/people-2026-11-28.json'],
+    'winners' => ['content:draft-winners', ['competition' => 'Q19317'], 'drafts/winners-Q19317.json'],
 ]);
 
 it('drafts World Cup winners cross-checked against Fjelstul and martj42, leaving out every disagreement', function () {

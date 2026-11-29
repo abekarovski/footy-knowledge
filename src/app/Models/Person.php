@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Position;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $entity_id
  * @property \Carbon\CarbonImmutable|null $born_on
  * @property int|null $nation_id
- * @property string|null $position
+ * @property Position|null $position
  * @property string|null $foot
  */
 #[Fillable(['entity_id', 'born_on', 'nation_id', 'position', 'foot'])]
@@ -50,6 +51,7 @@ class Person extends Model
     {
         return [
             'born_on' => 'immutable_date',
+            'position' => Position::class,
         ];
     }
 }

@@ -4,8 +4,6 @@ namespace App\Console\Commands;
 
 use App\Content\Drafting\DraftWriter;
 use App\Content\Drafting\WinnersDrafter;
-use App\Content\Wikidata\MissingContactException;
-use App\Content\Wikidata\WikidataClient;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -19,7 +17,7 @@ use Illuminate\Support\Str;
 #[Description('Draft competition winners from Wikidata, cross-checked against the datasets, into database/content/drafts/')]
 class ContentDraftWinners extends Command
 {
-    public function handle(WikidataClient $wikidata, WinnersDrafter $drafter, DraftWriter $writer): int
+    public function handle(WinnersDrafter $drafter, DraftWriter $writer): int
     {
         $competition = (string) $this->argument('competition');
         if (preg_match('/^Q[1-9]\d*$/', $competition) !== 1) {
@@ -33,14 +31,7 @@ class ContentDraftWinners extends Command
             return self::FAILURE;
         }
 
-        try {
-            $wikidata->assertContact();
-            $batch = $drafter->draft($competition);
-        } catch (MissingContactException $e) {
-            $this->error($e->getMessage());
-
-            return self::FAILURE;
-        }
+        $batch = $drafter->draft($competition);
 
         foreach ($batch->skipped as $skipped) {
             $this->line("Skipped {$skipped}");

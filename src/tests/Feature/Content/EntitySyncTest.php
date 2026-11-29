@@ -3,9 +3,14 @@
 use App\Catalogue\EntityWriter;
 use App\Enums\AliasType;
 use App\Enums\EntityKind;
+use App\Enums\Position;
+use App\Enums\SpellRole;
 use App\Models\Club;
+use App\Models\ClubStadium;
 use App\Models\Entity;
 use App\Models\EntityAlias;
+use App\Models\Person;
+use App\Models\Spell;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -113,4 +118,120 @@ it('writes nothing when the entity is already in sync', function () {
     app(EntityWriter::class)->syncByQid(EntityKind::Person, 'Q1835', 'Zinedine Zidane', $aliases);
 
     expect($writes)->toBe([]);
+});
+
+// syncCatalogue(), replaceSpells(), replaceClubStadiums(): the writes of catalogue:sync.
+
+it('syncCatalogue creates a missing entity with its QID, child columns and only the name alias', function () {
+    $nation = app(EntityWriter::class)->syncCatalogue(EntityKind::Nation, 'Q414', 'Argentina', ['fifa_code' => 'ARG'], false);
+    $person = app(EntityWriter::class)->syncCatalogue(EntityKind::Person, 'Q615', 'Lionel Messi', [
+        'born_on' => '1987-06-24', 'nation_id' => $nation->id, 'position' => Position::Forward,
+    ], true);
+
+    $row = Person::query()->findOrFail($person->id);
+    expect($person->wikidata_qid)->toBe('Q615')
+        ->and($person->kind)->toBe(EntityKind::Person)
+        ->and($row->born_on?->format('Y-m-d'))->toBe('1987-06-24')
+        ->and($row->nation_id)->toBe($nation->id)
+        ->and($row->position)->toBe(Position::Forward)
+        ->and(syncedAliases($person))->toBe([['Lionel Messi', 'name']])
+        ->and($nation->nation?->fifa_code)->toBe('ARG');
+});
+
+it('syncCatalogue updates the child columns and, with keepName, never the name or aliases', function () {
+    $entity = app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q8682', 'Real Madrid', [['alias' => 'Los Blancos', 'type' => AliasType::Nickname]]);
+
+    $synced = app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q8682', 'Real Madrid CF', ['city' => 'Madrid', 'founded_year' => 1902], true);
+
+    expect($synced->id)->toBe($entity->id)
+        ->and($synced->fresh()?->name)->toBe('Real Madrid')
+        ->and(syncedAliases($synced))->toBe([['Los Blancos', 'nickname'], ['Real Madrid', 'name']])
+        ->and(Club::query()->findOrFail($entity->id)->only(['city', 'founded_year']))->toBe(['city' => 'Madrid', 'founded_year' => 1902]);
+});
+
+it('syncCatalogue without keepName renames the entity and its name alias, dropping another alias with the new norm', function () {
+    $entity = app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', [
+        ['alias' => 'AFC Ajax', 'type' => AliasType::Spelling],
+        ['alias' => 'Godenzonen', 'type' => AliasType::Nickname],
+    ]);
+
+    app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', [], false);
+
+    expect($entity->fresh()?->name)->toBe('AFC Ajax')
+        ->and(syncedAliases($entity))->toBe([['AFC Ajax', 'name'], ['Godenzonen', 'nickname']]);
+});
+
+it('syncCatalogue writes nothing when the entity is already in line', function () {
+    app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', ['city' => 'Amsterdam'], false);
+
+    $writes = [];
+    DB::listen(function ($query) use (&$writes) {
+        if (preg_match('/^\s*(insert|update|delete)/i', $query->sql) === 1) {
+            $writes[] = $query->sql;
+        }
+    });
+    app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', ['city' => 'Amsterdam'], false);
+
+    expect($writes)->toBe([]);
+});
+
+it('syncCatalogue throws when the QID belongs to another kind', function () {
+    app(EntityWriter::class)->syncCatalogue(EntityKind::Club, 'Q81888', 'AFC Ajax', [], false);
+
+    expect(fn () => app(EntityWriter::class)->syncCatalogue(EntityKind::Stadium, 'Q81888', 'AFC Ajax', [], false))
+        ->toThrow(RuntimeException::class, 'Q81888 is a club, not a stadium');
+    expect(Entity::query()->count())->toBe(1);
+});
+
+it('syncCatalogue never adopts a row without a QID by its name', function () {
+    $prototype = app(EntityWriter::class)->create(EntityKind::Person, 'Luka Modrić');
+
+    $synced = app(EntityWriter::class)->syncCatalogue(EntityKind::Person, 'Q483837', 'Luka Modrić', [], false);
+
+    expect($synced->id)->not->toBe($prototype->id)
+        ->and($prototype->fresh()?->wikidata_qid)->toBeNull()
+        ->and(Entity::query()->where('name', 'Luka Modrić')->count())->toBe(2);
+});
+
+it('replaceSpells keeps matching player spells, deletes the rest, adds the missing ones and leaves coach spells', function () {
+    $writer = app(EntityWriter::class);
+    $person = $writer->syncCatalogue(EntityKind::Person, 'Q615', 'Lionel Messi', [], false);
+    $barca = $writer->syncCatalogue(EntityKind::Club, 'Q7156', 'FC Barcelona', [], false);
+    $psg = $writer->syncCatalogue(EntityKind::Club, 'Q483020', 'Paris Saint-Germain F.C.', [], false);
+    $barcaSpell = ['club_id' => $barca->id, 'started_on' => '2004-10-16', 'ended_on' => '2021-08-05', 'started_year' => 2004, 'ended_year' => 2021, 'is_loan' => false];
+    $loan = ['club_id' => $psg->id, 'started_on' => null, 'ended_on' => null, 'started_year' => 2021, 'ended_year' => null, 'is_loan' => true];
+    $coach = Spell::query()->create(['person_id' => $person->id, 'club_id' => $barca->id, 'role' => SpellRole::Coach, 'started_year' => 2030]);
+
+    expect($writer->replaceSpells($person->id, [$barcaSpell, $loan, $loan]))->toBe(['created' => 3, 'deleted' => 0]);
+    $kept = Spell::query()->where('person_id', $person->id)->where('club_id', $barca->id)->where('role', SpellRole::Player)->value('id');
+
+    expect($writer->replaceSpells($person->id, [$barcaSpell, $loan]))->toBe(['created' => 0, 'deleted' => 1])
+        ->and($writer->replaceSpells($person->id, [$barcaSpell, [...$loan, 'is_loan' => false]]))->toBe(['created' => 1, 'deleted' => 1])
+        ->and($writer->replaceSpells($person->id, [$barcaSpell, [...$loan, 'is_loan' => false]]))->toBe(['created' => 0, 'deleted' => 0]);
+
+    $spells = Spell::query()->where('person_id', $person->id)->where('role', SpellRole::Player)->orderBy('id')->get();
+    expect($spells)->toHaveCount(2)
+        ->and($spells[0]->id)->toBe($kept)
+        ->and($spells[1]->only(['club_id', 'started_on', 'ended_on', 'started_year', 'ended_year', 'is_loan', 'fee_eur']))
+        ->toBe(['club_id' => $psg->id, 'started_on' => null, 'ended_on' => null, 'started_year' => 2021, 'ended_year' => null, 'is_loan' => false, 'fee_eur' => null])
+        ->and($coach->fresh())->not->toBeNull();
+
+    expect($writer->replaceSpells($person->id, []))->toBe(['created' => 0, 'deleted' => 2])
+        ->and(Spell::query()->where('person_id', $person->id)->pluck('id')->all())->toBe([$coach->id]);
+});
+
+it('replaceClubStadiums diffs the rows on stadium and years', function () {
+    $writer = app(EntityWriter::class);
+    $club = $writer->syncCatalogue(EntityKind::Club, 'Q9617', 'Arsenal F.C.', [], false);
+    $highbury = $writer->syncCatalogue(EntityKind::Stadium, 'Q990102', 'Highbury', [], false);
+    $emirates = $writer->syncCatalogue(EntityKind::Stadium, 'Q163995', 'Emirates Stadium', [], false);
+    $old = ['stadium_id' => $highbury->id, 'from_year' => 1913, 'to_year' => 2006];
+    $new = ['stadium_id' => $emirates->id, 'from_year' => 2006, 'to_year' => null];
+
+    expect($writer->replaceClubStadiums($club->id, [$old, $new]))->toBe(['created' => 2, 'deleted' => 0])
+        ->and($writer->replaceClubStadiums($club->id, [$old, $new]))->toBe(['created' => 0, 'deleted' => 0])
+        ->and($writer->replaceClubStadiums($club->id, [[...$old, 'from_year' => null], $new]))->toBe(['created' => 1, 'deleted' => 1])
+        ->and(ClubStadium::query()->where('club_id', $club->id)->orderBy('stadium_id')->get()
+            ->map(fn (ClubStadium $cs) => [$cs->stadium_id, $cs->from_year, $cs->to_year])->all())
+        ->toBe([[$highbury->id, null, 2006], [$emirates->id, 2006, null]]);
 });

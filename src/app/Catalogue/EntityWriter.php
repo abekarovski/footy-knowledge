@@ -4,12 +4,15 @@ namespace App\Catalogue;
 
 use App\Enums\AliasType;
 use App\Enums\EntityKind;
+use App\Enums\SpellRole;
 use App\Models\Club;
+use App\Models\ClubStadium;
 use App\Models\Competition;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\Nation;
 use App\Models\Person;
+use App\Models\Spell;
 use App\Models\Stadium;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
@@ -22,9 +25,65 @@ use RuntimeException;
  *
  * Aliases are strings (type nickname) or ['alias' => string, 'type' => AliasType]. An alias whose norm() is
  * already one of the entity's aliases is skipped.
+ *
+ * Entities are never deleted here. Spells and club_stadiums rows are child data of the Wikidata catalogue:
+ * replaceSpells() and replaceClubStadiums() may delete and recreate them.
+ *
+ * @phpstan-type SpellRow array{club_id: int, started_on: ?string, ended_on: ?string, started_year: ?int, ended_year: ?int, is_loan: bool}
+ * @phpstan-type ClubStadiumRow array{stadium_id: int, from_year: ?int, to_year: ?int}
  */
 class EntityWriter
 {
+    /**
+     * What replaceSpells() compares two spells on.
+     *
+     * @param  SpellRow  $row
+     */
+    public static function spellKey(array $row): string
+    {
+        return implode('|', [
+            $row['club_id'], $row['started_on'] ?? '-', $row['ended_on'] ?? '-', $row['started_year'] ?? '-', $row['ended_year'] ?? '-',
+            $row['is_loan'] ? 1 : 0,
+        ]);
+    }
+
+    /**
+     * A stored player spell as a replaceSpells() row.
+     *
+     * @return SpellRow
+     */
+    public static function spellRow(Spell $spell): array
+    {
+        return [
+            'club_id' => $spell->club_id,
+            'started_on' => $spell->started_on?->format('Y-m-d'),
+            'ended_on' => $spell->ended_on?->format('Y-m-d'),
+            'started_year' => $spell->started_year,
+            'ended_year' => $spell->ended_year,
+            'is_loan' => $spell->is_loan,
+        ];
+    }
+
+    /**
+     * What replaceClubStadiums() compares two rows on.
+     *
+     * @param  ClubStadiumRow  $row
+     */
+    public static function clubStadiumKey(array $row): string
+    {
+        return implode('|', [$row['stadium_id'], $row['from_year'] ?? '-', $row['to_year'] ?? '-']);
+    }
+
+    /**
+     * A stored club_stadiums row as a replaceClubStadiums() row.
+     *
+     * @return ClubStadiumRow
+     */
+    public static function clubStadiumRow(ClubStadium $row): array
+    {
+        return ['stadium_id' => $row->stadium_id, 'from_year' => $row->from_year, 'to_year' => $row->to_year];
+    }
+
     /**
      * @param  array<string, mixed>  $attributes  child-table columns
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
@@ -95,6 +154,171 @@ class EntityWriter
     }
 
     /**
+     * The entity with this Wikidata QID, brought in line with the catalogue snapshot (catalogue:sync): found by its
+     * QID only (a row without a QID is never adopted by its name), else created with the QID, the child columns and
+     * only its name alias. An existing one gets the given child columns; with $keepName false a new name renames
+     * the entity and its name alias (another alias with the new name's norm() is deleted first). With $keepName
+     * true (an entity of the content pack, which owns names and aliases) the name and aliases are never touched.
+     * Other aliases are never touched either. An entity already in line is not written.
+     *
+     * @param  array<string, mixed>  $attributes  child-table columns
+     *
+     * @throws RuntimeException when the QID belongs to an entity of another kind
+     */
+    public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
+    {
+        return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {
+            $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
+            if ($entity === null) {
+                return $this->insert($kind, $name, $attributes, [], $qid);
+            }
+            if ($entity->kind !== $kind) {
+                throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
+            }
+
+            $child = $this->childClass($kind)::query()->lockForUpdate()->findOrFail($entity->id);
+            $child->fill($attributes);
+            if ($child->isDirty()) {
+                $child->save();
+            }
+            if (! $keepName && $entity->name !== $name) {
+                $this->rename($entity, $name);
+            }
+
+            return $entity;
+        });
+    }
+
+    /**
+     * Makes the person's player spells exactly $rows, compared as a multiset on spellKey(): matching rows stay,
+     * the others are deleted, the missing ones inserted (fee_eur never set). Coach spells are never touched.
+     *
+     * @param  list<SpellRow>  $rows
+     * @return array{created: int, deleted: int}
+     */
+    public function replaceSpells(int $personId, array $rows): array
+    {
+        return DB::transaction(function () use ($personId, $rows) {
+            $stored = [];
+            $spells = Spell::query()->where('person_id', $personId)->where('role', SpellRole::Player)->orderBy('id')->lockForUpdate()->get();
+            foreach ($spells as $spell) {
+                $stored[self::spellKey(self::spellRow($spell))][] = $spell->id;
+            }
+
+            $missing = [];
+            foreach ($rows as $row) {
+                $key = self::spellKey($row);
+                if (($stored[$key] ?? []) !== []) {
+                    array_shift($stored[$key]);
+                } else {
+                    $missing[] = $row;
+                }
+            }
+
+            $deleted = array_merge([], ...array_values($stored));
+            if ($deleted !== []) {
+                Spell::query()->whereKey($deleted)->delete();
+            }
+            if ($missing !== []) {
+                $now = now();
+                Spell::query()->insert(array_map(fn (array $row) => [
+                    'person_id' => $personId,
+                    'club_id' => $row['club_id'],
+                    'role' => SpellRole::Player->value,
+                    'started_on' => $row['started_on'],
+                    'ended_on' => $row['ended_on'],
+                    'started_year' => $row['started_year'],
+                    'ended_year' => $row['ended_year'],
+                    'is_loan' => $row['is_loan'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], $missing));
+            }
+
+            return ['created' => count($missing), 'deleted' => count($deleted)];
+        });
+    }
+
+    /**
+     * Makes the club's home stadium rows exactly $rows, compared as a multiset on (stadium_id, from_year, to_year)
+     * like replaceSpells().
+     *
+     * @param  list<ClubStadiumRow>  $rows
+     * @return array{created: int, deleted: int}
+     */
+    public function replaceClubStadiums(int $clubId, array $rows): array
+    {
+        return DB::transaction(function () use ($clubId, $rows) {
+            $stored = [];
+            foreach (ClubStadium::query()->where('club_id', $clubId)->orderBy('id')->lockForUpdate()->get() as $row) {
+                $stored[self::clubStadiumKey(self::clubStadiumRow($row))][] = $row->id;
+            }
+
+            $missing = [];
+            foreach ($rows as $row) {
+                $key = self::clubStadiumKey($row);
+                if (($stored[$key] ?? []) !== []) {
+                    array_shift($stored[$key]);
+                } else {
+                    $missing[] = $row;
+                }
+            }
+
+            $deleted = array_merge([], ...array_values($stored));
+            if ($deleted !== []) {
+                ClubStadium::query()->whereKey($deleted)->delete();
+            }
+            if ($missing !== []) {
+                $now = now();
+                ClubStadium::query()->insert(array_map(fn (array $row) => [
+                    'club_id' => $clubId,
+                    'stadium_id' => $row['stadium_id'],
+                    'from_year' => $row['from_year'],
+                    'to_year' => $row['to_year'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], $missing));
+            }
+
+            return ['created' => count($missing), 'deleted' => count($deleted)];
+        });
+    }
+
+    /** Clears the nation's fifa_code (unique), so catalogue:sync can give the code to another nation. */
+    public function clearFifaCode(int $nationId): void
+    {
+        Nation::query()->whereKey($nationId)->update(['fifa_code' => null]);
+    }
+
+    /**
+     * Renames the entity and its name alias; another alias with the new name's norm() is deleted first, so
+     * (entity_id, alias_norm) stays unique.
+     */
+    private function rename(Entity $entity, string $name): void
+    {
+        $entity->update(['name' => $name]);
+
+        $norm = TextNormalizer::norm($name);
+        $nameAlias = null;
+        foreach ($entity->aliases()->orderBy('id')->lockForUpdate()->get() as $row) {
+            if ($row->type === AliasType::Name && $nameAlias === null) {
+                $nameAlias = $row;
+            } elseif ($row->alias_norm === $norm) {
+                $row->delete();
+            }
+        }
+
+        if ($norm === '') {
+            return;
+        }
+        if ($nameAlias === null) {
+            EntityAlias::query()->create(['entity_id' => $entity->id, 'alias' => $name, 'alias_norm' => $norm, 'type' => AliasType::Name]);
+        } else {
+            $nameAlias->update(['alias' => $name, 'alias_norm' => $norm]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
      */
@@ -103,7 +327,7 @@ class EntityWriter
         return DB::transaction(function () use ($kind, $name, $attributes, $aliases, $qid) {
             $entity = Entity::query()->create(['kind' => $kind, 'name' => $name, 'wikidata_qid' => $qid]);
             $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
-            $this->addAliases($entity, [['alias' => $name, 'type' => AliasType::Name], ...$aliases]);
+            $this->addAliases($entity, [['alias' => $name, 'type' => AliasType::Name], ...$aliases], []);
 
             return $entity;
         });
@@ -160,10 +384,11 @@ class EntityWriter
 
     /**
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
+     * @param  list<string>|null  $known  the entity's alias norms when the caller knows them (a new entity: none)
      */
-    private function addAliases(Entity $entity, array $aliases): void
+    private function addAliases(Entity $entity, array $aliases, ?array $known = null): void
     {
-        $known = $entity->aliases()->pluck('alias_norm')->all();
+        $known ??= $entity->aliases()->pluck('alias_norm')->all();
         foreach ($aliases as $alias) {
             ['alias' => $text, 'type' => $type] = is_string($alias) ? ['alias' => $alias, 'type' => AliasType::Nickname] : $alias;
             $norm = TextNormalizer::norm($text);

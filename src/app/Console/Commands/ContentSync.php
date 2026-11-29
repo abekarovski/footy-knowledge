@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Content\ContentPack;
 use App\Content\ContentSync as Sync;
-use App\Content\Wikidata\MissingContactException;
 use App\Content\Wikidata\WikidataClient;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -15,24 +14,12 @@ use Illuminate\Console\Command;
  * and syncs it into the database. A pack with errors is refused with every error listed, on a dry run too; warnings
  * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy.
  */
-#[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); needs CONTENT_CONTACT_EMAIL}')]
+#[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); the User-Agent contact is CONTENT_CONTACT_EMAIL, else the repo URL}')]
 #[Description('Validate the content pack and sync it into the database')]
 class ContentSync extends Command
 {
     public function handle(Sync $sync): int
     {
-        $client = null;
-        if ($this->option('check-qids')) {
-            $client = app(WikidataClient::class);
-            try {
-                $client->assertContact();
-            } catch (MissingContactException $e) {
-                $this->error($e->getMessage());
-
-                return self::FAILURE;
-            }
-        }
-
         $path = $this->option('path');
         $path = is_string($path) && $path !== '' ? $path : (string) config('content.path');
         $pack = ContentPack::load($path);
@@ -46,14 +33,8 @@ class ContentSync extends Command
             return self::FAILURE;
         }
 
-        if ($client !== null) {
-            try {
-                $pack->checkQids($client);
-            } catch (MissingContactException $e) {
-                $this->error($e->getMessage());
-
-                return self::FAILURE;
-            }
+        if ($this->option('check-qids')) {
+            $pack->checkQids(app(WikidataClient::class));
         }
         foreach ($pack->warnings() as $warning) {
             $this->warn("Warning: $warning");

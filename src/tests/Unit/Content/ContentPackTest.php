@@ -256,7 +256,7 @@ it('fails on a facts_as_of that is not a YYYY-MM-DD date', function () {
 });
 
 it('warns about a Wikidata label or instance mismatch with --check-qids without failing', function () {
-    config(['content.contact_email' => 'content@example.org', 'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)']);
+    config(['content.contact_email' => 'content@example.org']);
     ContentPackFixture::useScratchCache();
     $names = collect(ContentPack::load(ContentPackFixture::DIR.'/valid')->entities())->pluck('name', 'qid')->all();
     // Q900002 is labelled differently on Wikidata; Q800003 (a nation) is not an instance of country.
@@ -290,7 +290,7 @@ it('warns about a Wikidata label or instance mismatch with --check-qids without 
 });
 
 it('accepts a name that matches an English Wikidata alias instead of the label', function () {
-    config(['content.contact_email' => 'content@example.org', 'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)']);
+    config(['content.contact_email' => 'content@example.org']);
     ContentPackFixture::useScratchCache();
     // The pack calls Q700001 "Fixture Club"; Wikidata labels it "Fixture Club F.C." with "Fixture Club" as an
     // English alias (like Liverpool / "Liverpool F.C."). Q900001 has neither as label or alias.
@@ -323,7 +323,7 @@ it('accepts a name that matches an English Wikidata alias instead of the label',
 });
 
 it('warns about a QID that Wikidata redirects, with the target QID, and checks the target\'s class', function () {
-    config(['content.contact_email' => 'content@example.org', 'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)']);
+    config(['content.contact_email' => 'content@example.org']);
     ContentPackFixture::useScratchCache();
     $names = collect(ContentPack::load(ContentPackFixture::DIR.'/valid')->entities())->pluck('name', 'qid')->all();
     // Q900002 was merged into Q123: wbgetentities answers under the id asked for, with the target's id and a

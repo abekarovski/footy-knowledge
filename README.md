@@ -33,7 +33,7 @@ run again: env files, keys and data are never overwritten. A local run:
    connects Traefik to it,
 6. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
 7. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
-   seeds (`db:seed` syncs the content pack, idempotent),
+   seeds (`db:seed` syncs the content pack and loads the catalogue snapshot, idempotent),
 8. starts the stack and checks `http://localhost:$NGINX_HTTP_PORT/up` and `https://local-footy-knowledge.com/up`.
 
 Traefik serves its default certificate, so the browser shows a certificate warning for local-footy-knowledge.com: accept it
@@ -135,12 +135,14 @@ section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`,
   pack is disabled and its row kept.
 
 A second run with the same pack reports only `unchanged` and writes nothing. `--check-qids` sends requests to
-Wikidata and needs `CONTENT_CONTACT_EMAIL` (the contact in the User-Agent Wikimedia asks for) in the git-ignored
-`docker/env/artisan.env`; with it empty the command refuses to run and exits non-zero. Never put an address in the
-repository: `artisan.env.example` keeps it empty.
+Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for: the contact is
+`CONTENT_CONTACT_EMAIL` from the git-ignored `docker/env/artisan.env` when set, else the repository URL
+`https://github.com/abekarovski/footy-knowledge`. Never put an address in the repository: `artisan.env.example` keeps
+it empty.
 
-Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder`, the same
-sync; a pack with errors stops the seed.
+Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
+same sync) and then `CatalogueSeeder` (`catalogue:sync`, below); a pack or snapshot with errors stops the seed, and a
+pack error stops it before the catalogue writes anything.
 
 ### Report a problem
 
@@ -169,8 +171,9 @@ docker compose run --rm artisan content:draft-results fjelstul 2022       # draf
 
 - `content:draft-people` drafts footballers with at least `--min-sitelinks` (default 40) Wikidata sitelinks,
   `content:draft-winners` "Who won ...?" Quickfire items, `content:draft-results` World Cup match scores.
-- `content:draft-people` and `content:draft-winners` call Wikidata and need `CONTENT_CONTACT_EMAIL`, like
-  `--check-qids`. Wikidata items are cached by QID and revision in `src/storage/app/content-cache/` (git-ignored).
+- `content:draft-people` and `content:draft-winners` call Wikidata with the same User-Agent as `--check-qids`
+  (`CONTENT_CONTACT_EMAIL`, else the repository URL). Wikidata items are cached by QID and revision in
+  `src/storage/app/content-cache/` (git-ignored).
 - `content:draft-winners` accepts only `Q19317` (FIFA World Cup), the one competition with datasets to cross-check
   against. `content:draft-results` accepts the source `fjelstul` or `worldcup` (openfootball) and a men's World Cup
   year from 1930 to 2022; it calls no Wikidata.
@@ -193,3 +196,30 @@ docker compose run --rm -T --no-deps --entrypoint node npm -e "$(cat docs/refere
 `PrototypeContentSeeder` imports it, but only as the Pest fixture behind `seedContent()` in `src/tests/Pest.php`;
 `db:seed` does not run it, and it is not edited for content. On a database seeded with it, the next sync retires
 its 16 puzzles.
+
+## Catalogue
+
+The catalogue beyond the pack's entities (footballers with at least 30 Wikidata sitelinks, their clubs and spells,
+the clubs' home stadiums, the nations of all of them) comes from Wikidata through a committed snapshot in
+`src/database/catalogue/`: `nations.jsonl`, `stadiums.jsonl`, `clubs.jsonl`, `people.jsonl`. Its `README.md` has
+the format, the column ownership, the refresh steps and the measured timings. Servers never call Wikidata: they load
+the committed files.
+
+```bash
+docker compose run --rm artisan catalogue:sync --dry-run    # validate, print what would change, write nothing
+docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too)
+docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
+```
+
+- `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then
+  matches entities by `wikidata_qid` in one transaction and prints one line per section (`nations`, `stadiums`,
+  `clubs`, `people`, `spells`, `club_stadiums`). Pack entities keep the name and aliases of
+  `src/database/content/entities.json`; the snapshot fills their child columns, spells and club stadiums. A second
+  run reports only `unchanged` and writes nothing. `--path=<dir>` loads another snapshot directory.
+- `catalogue:fetch` refuses to run outside `APP_ENV` `local` (and `testing`). It writes the four files only when the
+  whole fetch succeeded and prints what it left out: teams whose P31 class `App\Catalogue\Fetch\TeamClassifier`
+  does not know, positions `App\Catalogue\Fetch\PositionResolver` cannot map, dropped FIFA codes. Review that
+  report and the git diff of the four files, then commit them. `--min-sitelinks=<n>` (default 30) changes the
+  threshold, `--path=<dir>` the output directory (a path inside the container, where `src/` is `/var/www/html`).
+  Its Wikidata requests use the same User-Agent and cache as `--check-qids`; a full run takes 7 to 12 minutes and
+  about 1.1 GB of memory, the cache grows to about 2.9 GB.

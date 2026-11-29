@@ -21,7 +21,10 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\Fixtures\ContentPackFixture;
+
+beforeEach(fn () => Sleep::fake());
 
 afterEach(fn () => ContentPackFixture::cleanup());
 
@@ -623,18 +626,22 @@ it('content:sync sends no HTTP request without --check-qids', function () {
     Http::assertNothingSent();
 });
 
-it('content:sync --check-qids refuses to run and exits non-zero when the contact email is empty', function () {
-    Http::fake();
+it('content:sync --check-qids runs with the repo URL as the User-Agent contact when the contact email is empty', function () {
     config(['content.contact_email' => '']);
+    fakeWikidata();
 
-    $this->artisan('content:sync', ['--check-qids' => true, '--path' => ContentPackFixture::make()])->assertFailed();
+    $this->artisan('content:sync', ['--check-qids' => true, '--path' => ContentPackFixture::make()])->assertSuccessful();
 
-    Http::assertNothingSent();
-    expect(contentRowCounts()['entities'])->toBe(0);
+    $recorded = Http::recorded();
+    expect($recorded)->not->toBeEmpty()
+        ->and(contentRowCounts()['entities'])->toBeGreaterThan(0);
+    foreach ($recorded as [$request]) {
+        expect($request->header('User-Agent'))->toBe(['FootyKnowledge/1.0 (https://github.com/abekarovski/footy-knowledge)']);
+    }
 });
 
-it('content:sync --check-qids sends the configured User-Agent with every Wikidata request', function () {
-    config(['content.contact_email' => 'content@example.org', 'content.user_agent' => 'FootyKnowledge/1.0 (content@example.org)']);
+it('content:sync --check-qids sends the contact email in the User-Agent of every Wikidata request when it is set', function () {
+    config(['content.contact_email' => 'content@example.org']);
     fakeWikidata();
 
     $this->artisan('content:sync', ['--check-qids' => true, '--path' => ContentPackFixture::make()])->assertSuccessful();

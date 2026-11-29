@@ -1,0 +1,568 @@
+<?php
+
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+/*
+ * catalogue:fetch against the recorded Wikidata answers in tests/Fixtures/catalogue/wikidata (what they hold and when
+ * they were recorded: its README.md). The fake answers every wbgetentities id from entities.json and every people
+ * query with the rows of sparql-people.json inside its sitelink range; an id it has no recording for is answered as
+ * missing and listed in $this->unrecorded, which every run expects to stay empty.
+ */
+
+const FETCH_FIXTURES = __DIR__.'/../../Fixtures/catalogue/wikidata';
+
+const SNAPSHOT_FILES = ['nations', 'stadiums', 'clubs', 'people'];
+
+const SNAPSHOT_KEYS = [
+    'nations' => ['qid', 'name', 'fifa_code'],
+    'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
+    'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
+    'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
+];
+
+beforeEach(function () {
+    $this->out = storage_path('framework/testing/catalogue-fetch-'.Str::random(10));
+    $this->cacheDir = storage_path('framework/testing/catalogue-fetch-cache-'.Str::random(10));
+    $this->unrecorded = new ArrayObject;
+    config([
+        'content.path' => FETCH_FIXTURES.'/pack',
+        'content.cache_path' => $this->cacheDir,
+        'content.contact_email' => '',
+    ]);
+});
+
+afterEach(function () {
+    File::deleteDirectory($this->out);
+    File::deleteDirectory($this->cacheDir);
+});
+
+/** @return array<string, array<string, mixed>> */
+function fetchFixtureEntities(): array
+{
+    static $entities = null;
+
+    return $entities ??= json_decode(File::get(FETCH_FIXTURES.'/entities.json'), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/**
+ * Fakes Wikidata with the recordings. $changes maps a QID to a callback that gets the recorded entity and returns
+ * the one to answer with.
+ *
+ * @param  array<string, callable(array<string, mixed>): array<string, mixed>>  $changes
+ * @param  list<array<string, mixed>>|null  $sparqlRows  rows to answer every people query with instead
+ */
+function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null): void
+{
+    $entities = fetchFixtureEntities();
+    foreach ($changes as $qid => $change) {
+        $entities[$qid] = $change($entities[$qid]);
+    }
+    $recorded = json_decode(File::get(FETCH_FIXTURES.'/sparql-people.json'), true, flags: JSON_THROW_ON_ERROR);
+    $unrecorded = test()->unrecorded;
+
+    Http::fake(function (Request $request) use ($entities, $recorded, $sparqlRows, $unrecorded) {
+        $url = $request->url();
+        if (str_starts_with($url, 'https://www.wikidata.org/w/api.php?') && $request['action'] === 'wbgetentities') {
+            $answer = [];
+            foreach (explode('|', (string) $request['ids']) as $qid) {
+                if (isset($entities[$qid])) {
+                    $answer[$qid] = $entities[$qid];
+                } else {
+                    $unrecorded[] = $qid;
+                    $answer[$qid] = ['id' => $qid, 'missing' => ''];
+                }
+            }
+
+            return Http::response(['entities' => $answer, 'success' => 1]);
+        }
+        if (str_starts_with($url, 'https://query.wikidata.org/sparql?')) {
+            $query = (string) $request['query'];
+            preg_match('/\?sitelinks >= (\d+)/', $query, $from);
+            preg_match('/\?sitelinks < (\d+)/', $query, $to);
+            $rows = $sparqlRows ?? array_values(array_filter(
+                $recorded['results']['bindings'],
+                fn (array $row) => (int) $row['sitelinks']['value'] >= (int) ($from[1] ?? PHP_INT_MAX)
+                    && (! isset($to[1]) || (int) $row['sitelinks']['value'] < (int) $to[1]),
+            ));
+
+            return Http::response(['head' => ['vars' => ['item']], 'results' => ['bindings' => $rows]]);
+        }
+
+        return null;
+    });
+}
+
+/** @return list<Request> */
+function catalogueFetchRequests(): array
+{
+    return collect(Http::recorded())->map(fn (array $pair) => $pair[0])->values()->all();
+}
+
+/** @return array<string, array<string, mixed>> the lines of one snapshot file, keyed by QID */
+function fetchedRows(string $kind): array
+{
+    $rows = [];
+    foreach (File::lines(test()->out."/{$kind}.jsonl") as $line) {
+        if ($line !== '') {
+            $row = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            $rows[$row['qid']] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/** @return array<string, mixed> */
+function fetchedRow(string $kind, string $qid): array
+{
+    return fetchedRows($kind)[$qid] ?? throw new RuntimeException("{$qid} is not in {$kind}.jsonl");
+}
+
+/** @return array<string, string> the snapshot files' contents by name */
+function fetchedFiles(string $dir): array
+{
+    return collect(File::files($dir, true))->mapWithKeys(fn (SplFileInfo $f) => [$f->getFilename() => File::get($f->getPathname())])
+        ->sortKeys()->all();
+}
+
+/** Runs catalogue:fetch, expects it to succeed with every request recorded, and returns its output. */
+function runCatalogueFetch(array $options = []): string
+{
+    $status = Artisan::call('catalogue:fetch', ['--path' => test()->out, ...$options]);
+    $output = Artisan::output();
+    expect($status)->toBe(0, $output)
+        ->and(test()->unrecorded->getArrayCopy())->toBe([]);
+
+    return $output;
+}
+
+it('writes four sorted JSON Lines files with every key in the fixed order', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    expect(array_keys(fetchedFiles($this->out)))->toBe(['clubs.jsonl', 'nations.jsonl', 'people.jsonl', 'stadiums.jsonl']);
+    $seen = [];
+    foreach (SNAPSHOT_FILES as $kind) {
+        $content = File::get("{$this->out}/{$kind}.jsonl");
+        expect($content)->not->toBe('')->toEndWith("\n");
+        $numbers = [];
+        foreach (explode("\n", mb_rtrim($content, "\n")) as $line) {
+            $row = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            expect(array_keys($row))->toBe(SNAPSHOT_KEYS[$kind])
+                ->and($line)->toBe(json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+                ->and($row['name'])->toBeString()->not->toBe('')
+                ->and(mb_strlen($row['name']))->toBeLessThanOrEqual(150)
+                ->and($seen)->not->toHaveKey($row['qid']);
+            $seen[$row['qid']] = $kind;
+            $numbers[] = (int) mb_substr($row['qid'], 1);
+        }
+        $sorted = $numbers;
+        sort($sorted);
+        expect($numbers)->toBe($sorted);
+    }
+
+    // Every reference points at a QID of the matching file.
+    $nations = fetchedRows('nations');
+    $stadiums = fetchedRows('stadiums');
+    $clubs = fetchedRows('clubs');
+    foreach ($stadiums as $stadium) {
+        expect($stadium['nation'] === null || isset($nations[$stadium['nation']]))->toBeTrue();
+    }
+    foreach ($clubs as $club) {
+        expect($club['nation'] === null || isset($nations[$club['nation']]))->toBeTrue();
+        foreach ($club['stadiums'] as $home) {
+            expect(array_keys($home))->toBe(['stadium', 'from_year', 'to_year'])
+                ->and($stadiums)->toHaveKey($home['stadium']);
+        }
+    }
+    foreach (fetchedRows('people') as $person) {
+        expect($person['nation'] === null || isset($nations[$person['nation']]))->toBeTrue();
+        foreach ($person['spells'] as $spell) {
+            expect(array_keys($spell))->toBe(['club', 'start', 'end', 'loan'])
+                ->and($clubs)->toHaveKey($spell['club']);
+        }
+    }
+});
+
+it('writes byte-identical files when run twice on the same answers', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+    $first = fetchedFiles($this->out);
+    runCatalogueFetch();
+
+    expect(fetchedFiles($this->out))->toBe($first);
+});
+
+it('asks one SPARQL query per sitelink range and everything else through wbgetentities, at most 50 ids each', function (array $options, array $ranges, bool $withDyche) {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch($options);
+
+    $sparql = [];
+    foreach (catalogueFetchRequests() as $request) {
+        if (str_starts_with($request->url(), 'https://query.wikidata.org/sparql?')) {
+            $sparql[] = (string) $request['query'];
+
+            continue;
+        }
+        expect($request->url())->toStartWith('https://www.wikidata.org/w/api.php?')
+            ->and($request['action'])->toBe('wbgetentities')
+            ->and(count(explode('|', (string) $request['ids'])))->toBeLessThanOrEqual(50);
+    }
+    expect($sparql)->toHaveCount(count($ranges));
+    foreach ($ranges as $i => $range) {
+        expect($sparql[$i])->toContain('wdt:P106 wd:Q937857')->toContain($range);
+    }
+    expect(array_key_exists('Q10599', fetchedRows('people')))->toBe($withDyche);
+})->with([
+    'default threshold 30' => [[], ['FILTER(?sitelinks >= 30 && ?sitelinks < 40)', 'FILTER(?sitelinks >= 40 && ?sitelinks < 60)', 'FILTER(?sitelinks >= 60)'], true],
+    '--min-sitelinks=40' => [['--min-sitelinks' => '40'], ['FILTER(?sitelinks >= 40 && ?sitelinks < 50)', 'FILTER(?sitelinks >= 50 && ?sitelinks < 70)', 'FILTER(?sitelinks >= 70)'], false],
+]);
+
+it('keeps clubs, never national, youth or reserve teams, and no spell to them', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    $clubs = fetchedRows('clubs');
+    expect($clubs)->toHaveKeys(['Q7156', 'Q8682', 'Q18656', 'Q75729', 'Q1543', 'Q522899', 'Q3558590', 'Q65070115'])
+        ->not->toHaveKey('Q267245')->not->toHaveKey('Q7579547')->not->toHaveKey('Q47762')
+        ->not->toHaveKey('Q204238')->not->toHaveKey('Q3590758')->not->toHaveKey('Q23848735')
+        ->not->toHaveKey('Q1387375');
+
+    expect(fetchedRow('people', 'Q11571')['spells'])->toBe([
+        ['club' => 'Q3434146', 'start' => '1992', 'end' => '1995', 'loan' => false],
+        ['club' => 'Q216459', 'start' => '1995', 'end' => '1997', 'loan' => false],
+        ['club' => 'Q75729', 'start' => '2002', 'end' => '2003', 'loan' => false],
+        ['club' => 'Q18656', 'start' => '2003', 'end' => '2009', 'loan' => false],
+        ['club' => 'Q8682', 'start' => '2009', 'end' => '2018', 'loan' => false],
+        ['club' => 'Q1422', 'start' => '2018', 'end' => '2021-08-26', 'loan' => false],
+        ['club' => 'Q18656', 'start' => '2021-08-27', 'end' => '2022-11-22', 'loan' => false],
+        ['club' => 'Q482764', 'start' => '2023-01', 'end' => null, 'loan' => false],
+    ]);
+    // Women's clubs count as clubs.
+    expect(collect(fetchedRow('people', 'Q4721366')['spells'])->pluck('club')->unique()->sort()->values()->all())
+        ->toBe(['Q3558590', 'Q5010402', 'Q522899', 'Q592748', 'Q65070115']);
+});
+
+it('gives people a nation from P1532, else from a single P27, else none', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    $people = fetchedRows('people');
+    expect($people['Q10520']['nation'])->toBe('Q21') // P1532 England, P27 United Kingdom
+        ->and($people['Q11571']['nation'])->toBe('Q45')
+        ->and($people['Q10599']['nation'])->toBe('Q145') // no P1532, one P27
+        ->and($people['Q31442']['nation'])->toBeNull(); // no P1532, two P27
+    expect(fetchedRows('nations'))->toHaveKeys(['Q21', 'Q45', 'Q145']);
+});
+
+it('maps positions to the four groups and leaves the rest null', function () {
+    fakeCatalogueWikidata();
+
+    expect(runCatalogueFetch())->toMatch('/Q21707087\s*\|\s*inverted winger\s*\|\s*1/')
+        ->toMatch('/Q65658786\s*\|\s*left-back\s*\|\s*1/');
+
+    $positions = collect(fetchedRows('people'))->map(fn (array $p) => $p['position'])->all();
+    expect($positions)->toBe([
+        'Q10520' => 'midfielder',
+        'Q10599' => 'defender',
+        'Q11571' => 'midfielder', // wing half is the first best P413, forward the second
+        'Q31442' => 'forward',
+        'Q68060' => 'goalkeeper',
+        'Q184586' => 'midfielder', // wing half
+        'Q265646' => null, // left-back (a handball position) has no P279
+        'Q3945419' => null, // inverted winger never reaches a group
+        'Q4721366' => 'midfielder',
+    ]);
+});
+
+it('marks loans and keeps the dates at Wikidata precision', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    expect(fetchedRow('people', 'Q10520'))->toMatchArray(['name' => 'David Beckham', 'born' => '1975-05-02'])
+        ->and(collect(fetchedRow('people', 'Q10520')['spells'])->where('club', 'Q1543')->values()->all())->toBe([
+            ['club' => 'Q1543', 'start' => '2009-01-07', 'end' => '2009-07', 'loan' => true],
+            ['club' => 'Q1543', 'start' => '2010-01', 'end' => '2010-03', 'loan' => true],
+        ])
+        ->and(fetchedRow('people', 'Q10599')['spells'])->toBe([
+            ['club' => 'Q19490', 'start' => '1989', 'end' => '1990', 'loan' => false],
+            ['club' => 'Q48935', 'start' => '1990', 'end' => '1997', 'loan' => false],
+            ['club' => 'Q19456', 'start' => '1997', 'end' => '1999', 'loan' => false],
+            ['club' => 'Q18520', 'start' => '1999', 'end' => '1999', 'loan' => true],
+            ['club' => 'Q19487', 'start' => '1999', 'end' => '2002', 'loan' => false],
+            ['club' => 'Q2714', 'start' => '2002', 'end' => '2005', 'loan' => false],
+            ['club' => 'Q48945', 'start' => '2005', 'end' => '2007', 'loan' => false],
+        ])
+        // The first best date of birth of two.
+        ->and(fetchedRow('people', 'Q68060')['born'])->toBe('1978-01-28');
+});
+
+it('keeps clubs of generic classes that play association football, and moves the spells of a multi-sports club to its football club', function () {
+    // Sean Dyche never played in Argentina or Greece: the spells are added to his recorded item for this test.
+    $spell = fn (string $club, string $from, string $to) => [
+        'mainsnak' => ['snaktype' => 'value', 'property' => 'P54', 'datavalue' => ['value' => ['id' => $club], 'type' => 'wikibase-entityid']],
+        'rank' => 'normal',
+        'qualifiers' => [
+            'P580' => [['snaktype' => 'value', 'property' => 'P580', 'datavalue' => ['value' => ['time' => "+{$from}-00-00T00:00:00Z", 'precision' => 9], 'type' => 'time']]],
+            'P582' => [['snaktype' => 'value', 'property' => 'P582', 'datavalue' => ['value' => ['time' => "+{$to}-00-00T00:00:00Z", 'precision' => 9], 'type' => 'time']]],
+        ],
+    ];
+    fakeCatalogueWikidata(['Q10599' => function (array $person) use ($spell) {
+        $person['claims']['P54'][] = $spell('Q170703', '2001', '2003');
+        $person['claims']['P54'][] = $spell('Q2819143', '2004', '2005');
+        $person['claims']['P54'][] = $spell('Q201584', '2004', '2005');
+
+        return $person;
+    }]);
+
+    $output = runCatalogueFetch();
+
+    $clubs = fetchedRows('clubs');
+    $spells = array_values(array_filter(
+        fetchedRow('people', 'Q10599')['spells'],
+        fn (array $s) => in_array($s['club'], ['Q170703', 'Q2819143', 'Q201584'], true),
+    ));
+    expect($clubs)->toHaveKeys(['Q170703', 'Q201584'])
+        ->and($clubs)->not->toHaveKey('Q2819143')
+        ->and($clubs['Q170703']['name'])->toBe('Boca Juniors')
+        ->and($spells)->toBe([
+            ['club' => 'Q170703', 'start' => '2001', 'end' => '2003', 'loan' => false],
+            ['club' => 'Q201584', 'start' => '2004', 'end' => '2005', 'loan' => false],
+        ])
+        ->and($output)->toContain('Skipped team Q2819143 (A.E.K.): its spells go to its football club Q201584')
+        ->and($output)->not->toContain('Skipped team Q170703');
+});
+
+it('cuts a day that is not in the calendar to its month and reports it', function () {
+    // Wikidata holds such dates (2026-11-29: Q188746's spell from 2014-02-29, Q11860513's to 2016-06-31).
+    fakeCatalogueWikidata(['Q10599' => function (array $person) {
+        $person['claims']['P569'][0]['mainsnak']['datavalue']['value']['time'] = '+1971-06-31T00:00:00Z';
+
+        return $person;
+    }]);
+
+    expect(runCatalogueFetch())->toContain('Skipped day of Q10599: 1971-06-31 is not a calendar date, 1971-06 kept');
+
+    expect(fetchedRow('people', 'Q10599')['born'])->toBe('1971-06');
+});
+
+it('writes no fee or market value anywhere', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    foreach (fetchedFiles($this->out) as $content) {
+        expect($content)->not->toContain('fee')->not->toContain('market')->not->toContain('P2130');
+    }
+});
+
+it('fills club and stadium fields, with every home venue statement of FC Barcelona', function () {
+    fakeCatalogueWikidata();
+
+    expect(runCatalogueFetch())->toContain('Skipped stadium Q12305088: no English label');
+
+    expect(fetchedRow('clubs', 'Q7156'))->toBe([
+        'qid' => 'Q7156',
+        'name' => 'FC Barcelona',
+        'nation' => 'Q29',
+        'city' => 'Barcelona',
+        'founded_year' => 1899,
+        'stadiums' => [
+            ['stadium' => 'Q9368373', 'from_year' => 1899, 'to_year' => 1900],
+            ['stadium' => 'Q12305087', 'from_year' => 1900, 'to_year' => 1901],
+            ['stadium' => 'Q12305089', 'from_year' => 1905, 'to_year' => 1909],
+            ['stadium' => 'Q1030045', 'from_year' => 1909, 'to_year' => 1922],
+            ['stadium' => 'Q918580', 'from_year' => 1922, 'to_year' => 1957],
+            ['stadium' => 'Q159848', 'from_year' => 1957, 'to_year' => 2023],
+            ['stadium' => 'Q275715', 'from_year' => 2023, 'to_year' => 2025],
+            ['stadium' => 'Q275715', 'from_year' => 2025, 'to_year' => 2025],
+            ['stadium' => 'Q29043488', 'from_year' => 2025, 'to_year' => 2025],
+            ['stadium' => 'Q159848', 'from_year' => 2025, 'to_year' => null],
+        ],
+    ]);
+    expect(fetchedRow('clubs', 'Q1543'))->toMatchArray(['name' => 'AC Milan', 'nation' => 'Q38', 'city' => 'Milan', 'founded_year' => 1899]);
+
+    // Capacity of the preferred P1083 statement; city is the English label of P131.
+    expect(fetchedRow('stadiums', 'Q159848'))->toBe([
+        'qid' => 'Q159848',
+        'name' => 'Camp Nou',
+        'nation' => 'Q29',
+        'city' => 'La Maternitat i Sant Ramon',
+        'capacity' => 105000,
+        'opened_year' => 1957,
+    ]);
+    // The 1901-1905 ground has no English label.
+    expect(fetchedRows('stadiums'))->not->toHaveKey('Q12305088');
+});
+
+it('takes FIFA codes from the national teams, which add no nation themselves', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    $codes = collect(fetchedRows('nations'))->map(fn (array $n) => $n['fifa_code'])->all();
+    expect($codes)->toMatchArray([
+        'Q21' => 'ENG', 'Q25' => 'WAL', 'Q29' => 'ESP', 'Q38' => 'ITA', 'Q45' => 'POR', 'Q851' => 'KSA',
+        'Q145' => null, 'Q20' => null,
+    ]);
+    // Alexia Putellas played for Catalonia's women's team (Q20977930), but no person, club or stadium is Catalan.
+    expect(fetchedRows('nations'))->not->toHaveKey('Q5705');
+});
+
+it('drops a FIFA code two nations claim from both', function () {
+    // The United Kingdom (Sean Dyche's only P27) given Spain's code: both nations lose it.
+    fakeCatalogueWikidata(['Q145' => function (array $nation) {
+        $nation['claims']['P3441'] = [[
+            'mainsnak' => ['snaktype' => 'value', 'property' => 'P3441', 'datavalue' => ['value' => 'ESP', 'type' => 'string']],
+            'rank' => 'normal',
+        ]];
+
+        return $nation;
+    }]);
+
+    expect(runCatalogueFetch())->toContain('FIFA code dropped: ESP: claimed by Q29, Q145');
+
+    expect(fetchedRow('nations', 'Q29')['fifa_code'])->toBeNull()
+        ->and(fetchedRow('nations', 'Q145')['fifa_code'])->toBeNull()
+        ->and(fetchedRow('nations', 'Q21')['fifa_code'])->toBe('ENG');
+});
+
+it('gives clubs and stadiums the first nation their P131 chain reaches, else their P17', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    $clubs = fetchedRows('clubs');
+    $stadiums = fetchedRows('stadiums');
+    // P17 United Kingdom for all four. Manchester United's headquarters: Manchester, Manchester, Greater Manchester,
+    // North West England, England. Old Trafford's P131 holds England itself. Cardiff City's P1532 is England (the
+    // league it plays in); Cardiff is in Wales.
+    expect($clubs['Q18656']['nation'])->toBe('Q21')
+        ->and($stadiums['Q83457']['nation'])->toBe('Q21')
+        ->and($clubs['Q18662']['nation'])->toBe('Q25')
+        ->and($stadiums['Q867902']['nation'])->toBe('Q25')
+        // No nation of a person or the pack on the chain: P17.
+        ->and($clubs['Q483020']['nation'])->toBe('Q142')
+        ->and($clubs['Q7156']['nation'])->toBe('Q29');
+});
+
+it('walks up from the home venues of a club without headquarters', function () {
+    // Manchester United without its P159: Old Trafford's P131 still reaches England.
+    fakeCatalogueWikidata(['Q18656' => function (array $club) {
+        unset($club['claims']['P159']);
+
+        return $club;
+    }]);
+
+    runCatalogueFetch();
+
+    expect(fetchedRow('clubs', 'Q18656'))->toMatchArray(['nation' => 'Q21', 'city' => null]);
+});
+
+it('walks past a nation without a FIFA code', function () {
+    // Alexia Putellas given Catalonia as country for sport: Catalonia is a nation, Barcelona's clubs stay Spanish.
+    fakeCatalogueWikidata(['Q4721366' => function (array $person) {
+        $person['claims']['P1532'] = [[
+            'mainsnak' => ['snaktype' => 'value', 'property' => 'P1532', 'datavalue' => ['value' => ['entity-type' => 'item', 'numeric-id' => 5705, 'id' => 'Q5705'], 'type' => 'wikibase-entityid']],
+            'rank' => 'normal',
+        ]];
+
+        return $person;
+    }]);
+
+    runCatalogueFetch();
+
+    expect(fetchedRow('people', 'Q4721366')['nation'])->toBe('Q5705')
+        ->and(fetchedRow('nations', 'Q5705')['fifa_code'])->toBeNull()
+        ->and(fetchedRow('clubs', 'Q7156')['nation'])->toBe('Q29')
+        ->and(fetchedRow('clubs', 'Q522899')['nation'])->toBe('Q29');
+});
+
+it('puts every pack entity in the file of its pack kind', function () {
+    fakeCatalogueWikidata();
+
+    runCatalogueFetch();
+
+    expect(fetchedRows('people'))->toHaveKeys(['Q68060', 'Q265646'])
+        ->and(fetchedRows('clubs'))->toHaveKey('Q7156')
+        ->and(fetchedRows('nations'))->toHaveKeys(['Q21', 'Q20'])
+        ->and(fetchedRows('stadiums'))->toHaveKey('Q159848');
+    // Anja Andersen is not a P106 footballer item (not in the SPARQL answer), only in the pack.
+    expect(fetchedRow('people', 'Q265646'))->toMatchArray(['name' => 'Anja Andersen', 'nation' => 'Q35', 'spells' => []]);
+});
+
+it('reports the P31 classes of skipped teams', function () {
+    fakeCatalogueWikidata();
+
+    // Anja Andersen's two teams are handball teams (Q10517054).
+    expect(runCatalogueFetch())->toMatch('/Q10517054\s*\|\s*handball team\s*\|\s*2/')
+        ->toContain('Skipped team Q1387375 (Ikast Håndbold): P31 class not recognised (Q10517054)');
+});
+
+it('raises the PHP memory limit for the fetch', function () {
+    fakeCatalogueWikidata();
+    $limit = ini_get('memory_limit');
+
+    try {
+        runCatalogueFetch();
+
+        expect(ini_get('memory_limit'))->toBe(App\Console\Commands\CatalogueFetch::MEMORY_LIMIT);
+    } finally {
+        ini_set('memory_limit', (string) $limit);
+    }
+});
+
+it('refuses outside the local and testing environments, before any request', function () {
+    Http::fake();
+    $this->app['env'] = 'production';
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out])
+        ->expectsOutputToContain('catalogue:fetch runs only locally')
+        ->assertFailed();
+
+    Http::assertNothingSent();
+    expect(File::exists($this->out))->toBeFalse();
+});
+
+it('refuses an invalid --min-sitelinks, before any request', function (string $value) {
+    Http::fake();
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out, '--min-sitelinks' => $value])
+        ->expectsOutputToContain('--min-sitelinks must be a positive whole number')
+        ->assertFailed();
+
+    Http::assertNothingSent();
+    expect(File::exists($this->out))->toBeFalse();
+})->with(['zero' => '0', 'text' => 'many', 'negative' => '-5']);
+
+it('refuses a people query answer without rows and writes nothing', function () {
+    fakeCatalogueWikidata(sparqlRows: []);
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out])
+        ->expectsOutputToContain('no footballers')
+        ->assertFailed();
+
+    expect(File::exists($this->out))->toBeFalse();
+});
+
+it('leaves the old snapshot in place when the fetch fails', function () {
+    File::ensureDirectoryExists($this->out);
+    foreach (SNAPSHOT_FILES as $kind) {
+        File::put("{$this->out}/{$kind}.jsonl", "old\n");
+    }
+    Http::fake(['query.wikidata.org/*' => Http::response('', 500)]);
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out])->assertFailed();
+
+    expect(fetchedFiles($this->out))->toBe(['clubs.jsonl' => "old\n", 'nations.jsonl' => "old\n", 'people.jsonl' => "old\n", 'stadiums.jsonl' => "old\n"]);
+});

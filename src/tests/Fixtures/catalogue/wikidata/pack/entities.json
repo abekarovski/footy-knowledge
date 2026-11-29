@@ -1,0 +1,8 @@
+[
+    {"qid": "Q68060", "kind": "person", "name": "Gianluigi Buffon", "aliases": []},
+    {"qid": "Q265646", "kind": "person", "name": "Anja Andersen", "aliases": []},
+    {"qid": "Q7156", "kind": "club", "name": "Barcelona", "aliases": []},
+    {"qid": "Q21", "kind": "nation", "name": "England", "aliases": []},
+    {"qid": "Q20", "kind": "nation", "name": "Norway", "aliases": []},
+    {"qid": "Q159848", "kind": "stadium", "name": "Camp Nou", "aliases": []}
+]

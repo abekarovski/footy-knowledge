@@ -2,7 +2,10 @@
 
 namespace App\Content;
 
-/** What one ContentSync run did (or would do, on a dry run): per section, how many rows got each action. */
+/**
+ * What one ContentSync or CatalogueSync run did (or would do, on a dry run): per section, how many rows got each
+ * action. The sections default to ContentSync's; CatalogueSync passes its own.
+ */
 final class SyncReport
 {
     public const array SECTIONS = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words'];
@@ -19,15 +22,23 @@ final class SyncReport
 
     public const string DISABLED = 'disabled';
 
+    public const string DELETED = 'deleted';
+
     public const string UNCHANGED = 'unchanged';
 
     /** Report order of the actions. */
     private const array ACTIONS = [
-        self::CREATED, self::UPDATED, self::SUPERSEDED, self::RETIRED, self::ENABLED, self::DISABLED, self::UNCHANGED,
+        self::CREATED, self::UPDATED, self::SUPERSEDED, self::RETIRED, self::ENABLED, self::DISABLED, self::DELETED,
+        self::UNCHANGED,
     ];
 
     /** @var array<string, array<string, int>> */
     private array $counts = [];
+
+    /**
+     * @param  list<string>  $sections  the sections lines() reports, in this order
+     */
+    public function __construct(private readonly array $sections = self::SECTIONS) {}
 
     public function add(string $section, string $action, int $count = 1): void
     {
@@ -63,7 +74,7 @@ final class SyncReport
     public function lines(): array
     {
         $lines = [];
-        foreach (self::SECTIONS as $section) {
+        foreach ($this->sections as $section) {
             $parts = [];
             foreach (self::ACTIONS as $action) {
                 if ($this->count($section, $action) > 0) {

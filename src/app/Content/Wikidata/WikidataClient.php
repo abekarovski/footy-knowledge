@@ -2,14 +2,24 @@
 
 namespace App\Content\Wikidata;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use JsonException;
 use RuntimeException;
 
 /**
- * Read-only Wikidata access for the content tools (content:sync --check-qids, content:draft-*). Every request sends
- * config('content.user_agent'); none is sent while config('content.contact_email') is empty.
+ * Read-only Wikidata access for the content and catalogue tools (content:sync --check-qids, content:draft-*,
+ * catalogue:fetch). Every request sends the User-Agent FootyKnowledge/1.0 (<contact>), the contact being
+ * config('content.contact_email') when set, else config('content.contact_url') (Wikimedia User-Agent policy).
+ *
+ * Requests are at least MIN_INTERVAL_MS apart. HTTP 429, HTTP 503, a maxlag error, a truncated or invalid SPARQL
+ * answer and a dropped or timed-out connection are retried up to MAX_ATTEMPTS times in all, after the Retry-After
+ * the answer sends, else after BACKOFF_SECONDS. wbgetentities sends maxlag=MAXLAG.
  *
  * Every entity fetched is kept in config('content.cache_path') as <QID>-<lastrevid>.json: the exact revision a draft
  * source permalink (index.php?title=<QID>&oldid=<lastrevid>) points to. A cached entity is served from that file as
@@ -33,22 +43,39 @@ class WikidataClient
     /** Seconds per SPARQL request: the query service stops a query at 60 s, this waits a little longer for its answer. */
     public const int SPARQL_TIMEOUT = 65;
 
+    /** Attempts per request, the first included, when Wikidata answers HTTP 429, HTTP 503 or a maxlag error. */
+    public const int MAX_ATTEMPTS = 5;
+
+    /** Seconds to wait before the 2nd, 3rd, 4th and 5th attempt when the answer has no usable Retry-After. */
+    public const array BACKOFF_SECONDS = [1, 2, 4, 8];
+
+    /** Minimum milliseconds between the start of two requests. */
+    public const int MIN_INTERVAL_MS = 200;
+
+    /**
+     * maxlag of every wbgetentities request: the value Manual:Maxlag_parameter recommends for automated clients. A
+     * lagged API answers HTTP 200 with error.code "maxlag" and a Retry-After header.
+     */
+    public const int MAXLAG = 5;
+
     private const string QID = '/^Q[1-9]\d*$/';
+
+    /** When the last request started, in milliseconds (Carbon time, so tests can move it); null before the first. */
+    private ?int $lastRequestAt = null;
 
     /**
      * The full items, keyed by QID (raw wbgetentities entity arrays, including lastrevid), in the order asked. Ids
      * Wikidata reports as missing are left out. A redirected id (a merged item) is kept and cached under the id
      * asked for, as wbgetentities answers it: with the target's id, title and lastrevid and redirects: {from, to}.
+     * Ids an answer leaves out (neither returned nor reported missing) are asked for again in a later request.
      *
      * @param  list<string>  $qids
      * @return array<string, array<string, mixed>>
      *
-     * @throws MissingContactException
+     * @throws RuntimeException when an answer holds none of the ids asked for
      */
     public function entities(array $qids): array
     {
-        $this->assertContact();
-
         $qids = array_values(array_unique($qids));
         $cached = [];
         foreach ($qids as $qid) {
@@ -76,13 +103,23 @@ class WikidataClient
         }
 
         $fetch = [...array_values(array_diff($qids, array_keys($cached))), ...$stale];
-        foreach (array_chunk(array_values(array_intersect($qids, $fetch)), self::MAX_IDS) as $chunk) {
-            foreach ($this->get($chunk, self::PROPS, ['languages' => 'en']) as $qid => $entity) {
+        $queue = array_chunk(array_values(array_intersect($qids, $fetch)), self::MAX_IDS);
+        while (($chunk = array_shift($queue)) !== null) {
+            $answer = $this->get($chunk, self::PROPS, ['languages' => 'en']);
+            foreach ($answer as $qid => $entity) {
                 if (array_key_exists('missing', $entity)) {
                     continue;
                 }
                 $entities[$qid] = $entity;
                 $this->keep($qid, $entity);
+            }
+            // A large answer can leave ids out without a word (2026-11-29: 41 of 50 countries): ask for them again.
+            $unanswered = array_values(array_diff($chunk, array_map(strval(...), array_keys($answer))));
+            if (count($unanswered) === count($chunk)) {
+                throw new RuntimeException('Wikidata answered none of '.implode('|', $chunk));
+            }
+            if ($unanswered !== []) {
+                $queue[] = $unanswered;
             }
         }
 
@@ -91,31 +128,42 @@ class WikidataClient
     }
 
     /**
-     * The result rows of a SPARQL query (results.bindings).
+     * The result rows of a SPARQL query (results.bindings). A query that runs into the service's 60 s limit is
+     * answered with HTTP 200 and a body cut off by a Java stack trace; such a body, or one without a results.bindings
+     * array, is retried like a 503 (the service may answer from its cache the next time).
      *
      * @return list<array<string, mixed>>
      *
-     * @throws MissingContactException
+     * @throws RuntimeException when the last attempt is still truncated or invalid
      */
     public function sparql(string $query): array
     {
-        $this->assertContact();
+        $bindings = null;
+        $this->send(
+            fn () => $this->http(self::SPARQL_TIMEOUT)->accept('application/sparql-results+json')
+                ->get(self::SPARQL_URL, ['query' => $query, 'format' => 'json']),
+            function (Response $response) use (&$bindings): ?string {
+                if (! $response->successful()) {
+                    return null;
+                }
+                try {
+                    $decoded = json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    $decoded = null;
+                }
+                if (! is_array($decoded) || ! is_array($decoded['results']['bindings'] ?? null)) {
+                    return 'SPARQL answer truncated or invalid: '.mb_substr($response->body(), 0, 200);
+                }
+                $bindings = $decoded['results']['bindings'];
 
-        $response = $this->http(self::SPARQL_TIMEOUT)->accept('application/sparql-results+json')
-            ->get(self::SPARQL_URL, ['query' => $query, 'format' => 'json'])->throw();
+                return null;
+            },
+        )->throw();
 
-        /** @var list<array<string, mixed>> $bindings */
-        $bindings = array_values((array) $response->json('results.bindings', []));
+        /** @var list<array<string, mixed>> $rows */
+        $rows = array_values((array) $bindings);
 
-        return $bindings;
-    }
-
-    /** @throws MissingContactException */
-    public function assertContact(): void
-    {
-        if (mb_trim((string) config('content.contact_email')) === '') {
-            throw new MissingContactException;
-        }
+        return $rows;
     }
 
     /**
@@ -127,13 +175,14 @@ class WikidataClient
      */
     private function get(array $ids, string $props, array $extra = []): array
     {
-        $response = $this->http(self::API_TIMEOUT)->get(self::API_URL, [
+        $response = $this->send(fn () => $this->http(self::API_TIMEOUT)->get(self::API_URL, [
             'action' => 'wbgetentities',
             'ids' => implode('|', $ids),
             'format' => 'json',
             'props' => $props,
+            'maxlag' => self::MAXLAG,
             ...$extra,
-        ])->throw();
+        ]))->throw();
 
         if ($response->json('error') !== null) {
             throw new RuntimeException('Wikidata wbgetentities error: '.json_encode($response->json('error')));
@@ -145,9 +194,84 @@ class WikidataClient
         return $entities;
     }
 
+    /**
+     * Sends $request, at least MIN_INTERVAL_MS after the previous one, and retries it while Wikidata answers HTTP
+     * 429, HTTP 503, a maxlag error or an answer $invalid names a reason for, or the connection fails,
+     * MAX_ATTEMPTS times in all. Any other answer is returned as it is.
+     *
+     * @param  callable(): Response  $request
+     * @param  (callable(Response): ?string)|null  $invalid  why an answer is unusable, null when it is usable
+     *
+     * @throws RuntimeException when the last attempt is still answered with HTTP 429, HTTP 503, a maxlag error or
+     *                          an unusable answer, or its connection still fails
+     */
+    private function send(callable $request, ?callable $invalid = null): Response
+    {
+        for ($attempt = 1; ; $attempt++) {
+            $this->pace();
+            try {
+                $response = $request();
+            } catch (ConnectionException $e) {
+                // A dropped or timed-out connection (cURL error 18 on a long SPARQL answer): retried like a 503.
+                if ($attempt === self::MAX_ATTEMPTS) {
+                    throw new RuntimeException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$e->getMessage()}", previous: $e);
+                }
+                Sleep::for(self::BACKOFF_SECONDS[$attempt - 1])->seconds();
+
+                continue;
+            }
+
+            $reason = match (true) {
+                in_array($response->status(), [429, 503], true) => 'HTTP '.$response->status(),
+                $response->json('error.code') === 'maxlag' => 'maxlag',
+                $invalid !== null => $invalid($response),
+                default => null,
+            };
+            if ($reason === null) {
+                return $response;
+            }
+            if ($attempt === self::MAX_ATTEMPTS) {
+                throw new RuntimeException('Wikidata request failed after '.self::MAX_ATTEMPTS." attempts: {$reason}");
+            }
+
+            Sleep::for($this->retryAfter($response) ?? self::BACKOFF_SECONDS[$attempt - 1])->seconds();
+        }
+    }
+
+    /** Waits until MIN_INTERVAL_MS have passed since the previous request started, then marks this one as started. */
+    private function pace(): void
+    {
+        if ($this->lastRequestAt !== null) {
+            $wait = self::MIN_INTERVAL_MS - (Carbon::now()->getTimestampMs() - $this->lastRequestAt);
+            if ($wait > 0) {
+                Sleep::for($wait)->milliseconds();
+            }
+        }
+        $this->lastRequestAt = Carbon::now()->getTimestampMs();
+    }
+
+    /** The seconds the Retry-After header asks for (delay-seconds or an HTTP date), null when absent or unreadable. */
+    private function retryAfter(Response $response): ?int
+    {
+        $value = mb_trim($response->header('Retry-After'));
+        if ($value === '') {
+            return null;
+        }
+        if (ctype_digit($value)) {
+            return (int) $value;
+        }
+
+        $at = strtotime($value);
+
+        return $at === false ? null : max(0, $at - Carbon::now()->getTimestamp());
+    }
+
     private function http(int $timeout): PendingRequest
     {
-        return Http::withUserAgent((string) config('content.user_agent'))->timeout($timeout);
+        $email = mb_trim((string) config('content.contact_email'));
+        $contact = $email !== '' ? $email : (string) config('content.contact_url');
+
+        return Http::withUserAgent("FootyKnowledge/1.0 ({$contact})")->timeout($timeout);
     }
 
     /**
