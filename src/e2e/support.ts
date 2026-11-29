@@ -532,6 +532,16 @@ export function gamesLink(scope: Page | Locator) {
     return scope.getByRole('link', { name: 'Games', exact: true });
 }
 
+/** An in-app navigation through the app's own router (no link on the page leads there): `$router.push(path)`. */
+export async function routerPush(page: Page, path: string): Promise<void> {
+    await page.evaluate(async (to) => {
+        const host = document.querySelector('#app') as unknown as {
+            __vue_app__: { config: { globalProperties: { $router: { push: (to: string) => Promise<unknown> } } } };
+        };
+        await host.__vue_app__.config.globalProperties.$router.push(to);
+    }, path);
+}
+
 /** The Games page's link that starts (or continues) a single play of the game with this key. */
 export function singlePlayLink(page: Page, key: string) {
     return page.getByRole('link').and(page.locator(`[href="/games/${key}/play"]`));

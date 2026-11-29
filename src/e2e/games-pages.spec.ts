@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { GAMES } from '../resources/js/stores/game';
-import { expect, fixture, gamesLink, outOf, signedInStubs, singlePlayLink, stubApi, test } from './support';
+import { expect, fixture, gamesLink, outOf, routerPush, signedInStubs, singlePlayLink, stubApi, test } from './support';
 
 // The Games tab of issue #25: /games, a game's page (/games/:key) and its leaderboard (/games/:key/leaderboard).
 // Every API call is stubbed with the fixtures in src/e2e/fixtures (single-game-stats.json, single-leaderboard.json;
@@ -113,6 +113,17 @@ test.describe('an unknown game', () => {
             expect(unexpected, 'API calls the test did not stub').toEqual([]);
         });
     }
+
+    // Only :key changes, so the route stays the same one: a per-route beforeEnter guard does not run on this push.
+    test('a push from a known game to an unknown one on the same route goes to /games', async ({ page }) => {
+        const unexpected = await open(page, '/games/quickfire');
+        await expect(page.getByTestId('single-best')).toBeVisible();
+
+        await routerPush(page, '/games/bogus');
+        await expect(page).toHaveURL(/\/games$/);
+        await expect(singlePlayLink(page, 'quickfire')).toBeVisible();
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
 });
 
 const GAMES_PATHS = ['/games', '/games/quickfire', '/games/quickfire/leaderboard'];

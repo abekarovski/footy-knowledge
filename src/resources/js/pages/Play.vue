@@ -69,18 +69,27 @@ const boards = Object.fromEntries(
     ]),
 ) as Record<RoundKey, Component>;
 
-/** The match on /play; the single play of the route's game on /games/:key/play (an unknown key never gets here). */
-const scopeKey = computed(() => {
+/**
+ * The play this page shows: the match on /play, the single play of the route's game on /games/:key/play (an unknown key
+ * never gets here). Undefined on any other route, so an instance on its way out never opens or starts a play there.
+ */
+const routeScope = computed((): GameScope | undefined => {
+    if (route.name === 'play') return { mode: 'match' };
     const key = route.params.key;
-    return typeof key === 'string' && Object.hasOwn(registry, key) ? (key as RoundKey) : null;
+    if (route.name !== 'game-play' || typeof key !== 'string' || !Object.hasOwn(registry, key)) return undefined;
+    return { mode: 'single', key: key as RoundKey };
 });
 
 watch(
-    scopeKey,
-    (key) => {
-        const scope: GameScope = key ? { mode: 'single', key } : { mode: 'match' };
-        store.open(scope);
-        if (!store.game && !store.loading) void store.loadCurrent();
+    () => (routeScope.value?.mode === 'single' ? routeScope.value.key : routeScope.value?.mode),
+    () => {
+        const next = routeScope.value;
+        if (!next) return;
+        store.open(next);
+        // A single play finished earlier (Full Time, then the player left) is not shown again: its game starts anew.
+        // The match keeps its finished game until Home clears it.
+        const over = next.mode === 'single' && store.finished;
+        if ((!store.game || over) && !store.loading) void store.loadCurrent();
     },
     { immediate: true },
 );

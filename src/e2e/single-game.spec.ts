@@ -17,6 +17,7 @@ import {
     quickfireOption,
     quickfireQuestion,
     register,
+    routerPush,
     type SingleGame,
     singlePlayLink,
     startSingle,
@@ -278,4 +279,85 @@ test('a match and a single play of the same game live side by side', async ({ pa
     await expect(currentRound(page, 'Quickfire')).toBeVisible();
     await expect(page.getByTestId('score')).toHaveText(outOf(-5, single.max));
     await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 2 of 10', { timeout: 15_000 });
+});
+
+test('a game whose single play finished earlier in the session opens a new play from the Games tab', async ({ page }) => {
+    await register(page);
+    const first = await startSingle(page, 'Quickfire');
+    const q = await quickfireQuestion(page);
+    await quickfireOption(page, q.options[q.answer]).click();
+    await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
+    await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText(FINISH_NOW);
+    await page.getByRole('button', { name: 'Finish game' }).click();
+    await expectFullTime(page, 'Quickfire', 10, first.max);
+
+    // Home, Games, Play on Quickfire, all in the app: a new play, not the finished one.
+    await goHome(page);
+    await gamesLink(page).click();
+    await expect(page).toHaveURL(/\/games$/);
+    await singlePlayLink(page, 'quickfire').click();
+    await expect(page).toHaveURL(/\/games\/quickfire\/play$/);
+    await expect(currentRound(page, 'Quickfire')).toBeVisible();
+    await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 1 of 10', { timeout: 15_000 });
+    await expect(page.getByTestId('score')).toHaveText(outOf(0, first.max));
+    await expect(page.getByTestId('finished-banner')).toHaveCount(0);
+
+    // The earlier play is in the game's history.
+    await page.goto('/games/quickfire');
+    await expect(page.getByTestId('single-history-row')).toHaveCount(1);
+    await expect(page.getByTestId('single-history-row')).toContainText(new RegExp(`(^|\\D)10\\s*/\\s*${first.max}(\\D|$)`));
+});
+
+test.describe('without view transitions (the <Transition mode="out-in"> fallback of App.vue and AppShell.vue)', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() => {
+            delete (Document.prototype as { startViewTransition?: unknown }).startViewTransition;
+            delete (document as { startViewTransition?: unknown }).startViewTransition;
+        });
+    });
+
+    /** How long a test waits for requests that must not come (there is no event for "none came"). */
+    const SETTLE = 1_000;
+
+    /** Every API POST to `path` the page sends from now on. */
+    function postsTo(page: Page, path: string): string[] {
+        const seen: string[] = [];
+        page.on('request', (r) => {
+            if (r.method() === 'POST' && new URL(r.url()).pathname === path) seen.push(r.url());
+        });
+        return seen;
+    }
+
+    test('leaving a single play for the Leaderboard starts no match', async ({ page }) => {
+        await register(page);
+        expect(await page.evaluate(() => typeof document.startViewTransition), 'the fallback is on').toBe('undefined');
+        await startSingle(page, 'Quickfire');
+
+        const matches = postsTo(page, '/api/games');
+        const board = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/leaderboard');
+        await page.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard', exact: true }).click();
+        await expect(page).toHaveURL(/\/leaderboard$/);
+        await board;
+        await expect(page.getByTestId('loading')).toHaveCount(0);
+        // The old page's read of the match in progress and the start after its 404 would be on the wire by now.
+        await page.waitForTimeout(SETTLE);
+        expect(matches, 'POST /api/games').toEqual([]);
+    });
+
+    // /play -> /games leaves the scope as it is (no :key), so only a navigation straight to a game's page shows it.
+    test('leaving a match for a game’s page starts no single play', async ({ page }) => {
+        await register(page);
+        expect(await page.evaluate(() => typeof document.startViewTransition), 'the fallback is on').toBe('undefined');
+        await kickOff(page);
+
+        const singles = postsTo(page, '/api/single-games');
+        const stats = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/single-games/quickfire');
+        await routerPush(page, '/games/quickfire');
+        await expect(page).toHaveURL(/\/games\/quickfire$/);
+        await stats;
+        await expect(page.getByTestId('loading')).toHaveCount(0);
+        await page.waitForTimeout(SETTLE);
+        expect(singles, 'POST /api/single-games').toEqual([]);
+    });
 });
