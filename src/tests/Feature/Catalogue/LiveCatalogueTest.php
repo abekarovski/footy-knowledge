@@ -41,10 +41,17 @@ it('holds every content pack entity under its pack kind', function () {
         $qids[$file] = array_flip(array_column(liveCatalogue()->lines($file), 'qid'));
     }
 
+    // Competitions have no snapshot file: catalogue:fetch takes only the kinds above.
+    $checked = 0;
     expect($pack)->not->toBeEmpty();
     foreach ($pack as $entity) {
+        if (! isset(LIVE_CATALOGUE_FILES[$entity['kind']])) {
+            continue;
+        }
         expect(isset($qids[LIVE_CATALOGUE_FILES[$entity['kind']]][$entity['qid']]))->toBeTrue("{$entity['kind']} {$entity['qid']}");
+        $checked++;
     }
+    expect($checked)->toBe(count(array_filter($pack, fn (array $entity) => $entity['kind'] !== 'competition')));
 });
 
 it('has no spell at a team on the reviewed exclusion list', function () {

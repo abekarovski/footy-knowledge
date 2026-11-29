@@ -1,12 +1,15 @@
 <?php
 
 use App\Catalogue\EntityWriter;
+use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\RoundSetKind;
+use App\Enums\TeamGender;
+use App\Models\Entity;
 use App\Models\Puzzle;
 use App\Models\Round;
 use App\Models\RoundPuzzle;
@@ -138,16 +141,20 @@ it('derives puzzle_entities from the solution', function () {
     expect($links())->toBe([[$modric->id, PuzzleEntityRole::Left]]);
 });
 
-it('never serialises a puzzle solution or a round secret', function () {
-    $puzzle = makePuzzle(Game::Quickfire);
+it('never serialises a puzzle solution, its context or a round secret', function () {
+    $euros = app(EntityWriter::class)->create(EntityKind::Competition, 'UEFA European Championship', ['type' => CompetitionType::International]);
+    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id]);
+    $puzzle->load('context');
     $round = Round::query()->create([
         'round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id,
         'game' => Game::LongestWord, 'position' => 1,
         'payload' => ['letters' => mb_str_split('ACADEMYOAEDR')], 'secret' => ['seed_word' => 'ACADEMY', 'best_word' => 'ACADEMY'],
     ]);
 
-    expect($puzzle->toArray())->not->toHaveKey('solution')->toHaveKey('content')
+    expect($puzzle->relationLoaded('context'))->toBeTrue()
+        ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('context_id')->not->toHaveKey('context')->toHaveKey('content')
         ->and($puzzle->toJson())->not->toContain('answer_index')
+        ->and($puzzle->toJson())->not->toContain('UEFA European Championship')
         ->and($round->toArray())->not->toHaveKey('secret')->toHaveKey('payload')
         ->and($round->toJson())->not->toContain('seed_word');
 });
@@ -171,4 +178,80 @@ it('freezes content and solution once a round uses the puzzle', function () {
     $unused = makePuzzle(Game::Quickfire);
     $unused->update(['content' => $content]);
     expect($unused->fresh()?->content['question'])->toBe('Who won Euro 2020?');
+});
+
+/** An entity of $kind that a context can name or not, with the child columns its table needs. */
+function contextEntity(EntityKind $kind, string $name): Entity
+{
+    $writer = app(EntityWriter::class);
+
+    return match ($kind) {
+        EntityKind::Competition => $writer->create($kind, $name, ['type' => CompetitionType::International]),
+        EntityKind::Edition => $writer->create($kind, $name, ['competition_id' => contextEntity(EntityKind::Competition, "$name Cup")->id, 'season' => '2016']),
+        EntityKind::NationalTeam => $writer->create($kind, $name, ['gender' => TeamGender::Men]),
+        default => $writer->create($kind, $name),
+    };
+}
+
+/**
+ * @return list<array{int, PuzzleEntityRole}>
+ */
+function linksOf(Puzzle $puzzle): array
+{
+    return $puzzle->entityLinks()->orderBy('entity_id')->orderBy('role')->get()->map(fn ($l) => [$l->entity_id, $l->role])->all();
+}
+
+it('links a Quickfire puzzle to its context and nothing else, and one without a context to nothing', function () {
+    $euros = contextEntity(EntityKind::Competition, 'UEFA European Championship');
+
+    $with = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id]);
+    $without = makePuzzle(Game::Quickfire);
+
+    expect(linksOf($with))->toBe([[$euros->id, PuzzleEntityRole::Context]])
+        ->and($with->fresh()?->context?->id)->toBe($euros->id)
+        ->and(linksOf($without))->toBe([]);
+});
+
+it('links the same entity as context and answer of one puzzle', function () {
+    $ajax = contextEntity(EntityKind::Club, 'Ajax');
+    $data = validPuzzleData(Game::StepByStep);
+    $data['solution']['answer']['entity_id'] = $ajax->id;
+
+    $puzzle = makePuzzle(Game::StepByStep, [...$data, 'context_id' => $ajax->id]);
+
+    expect(linksOf($puzzle))->toBe([[$ajax->id, PuzzleEntityRole::Answer], [$ajax->id, PuzzleEntityRole::Context]]);
+});
+
+it('takes a competition, edition, club or national team as context', function (EntityKind $kind) {
+    $context = contextEntity($kind, 'Context');
+
+    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $context->id]);
+
+    expect(linksOf($puzzle))->toBe([[$context->id, PuzzleEntityRole::Context]]);
+})->with([EntityKind::Competition, EntityKind::Edition, EntityKind::Club, EntityKind::NationalTeam]);
+
+it('refuses a context of another kind or an unknown context', function (EntityKind|int $kind) {
+    $id = $kind instanceof EntityKind ? contextEntity($kind, 'Context')->id : $kind;
+
+    expect(fn () => makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $id]))
+        ->toThrow(ValidationException::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+})->with(['person' => EntityKind::Person, 'nation' => EntityKind::Nation, 'stadium' => EntityKind::Stadium, 'unknown id' => 999_999]);
+
+it('rebuilds the links when only the context of a played puzzle changes, without locking it', function () {
+    $euros = contextEntity(EntityKind::Competition, 'UEFA European Championship');
+    $worldCup = contextEntity(EntityKind::Competition, 'FIFA World Cup');
+    $played = makePuzzle(Game::Quickfire);
+    $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::Quickfire, 'position' => 3]);
+    RoundPuzzle::query()->create(['round_id' => $round->id, 'puzzle_id' => $played->id, 'position' => 1]);
+
+    $played->update(['context_id' => $euros->id]);
+    expect(linksOf($played))->toBe([[$euros->id, PuzzleEntityRole::Context]]);
+
+    $played->fresh()?->update(['context_id' => $worldCup->id]);
+    expect(linksOf($played))->toBe([[$worldCup->id, PuzzleEntityRole::Context]]);
+
+    $played->fresh()?->update(['context_id' => null]);
+    expect(linksOf($played))->toBe([])
+        ->and($played->fresh()?->roundPuzzles()->count())->toBe(1);
 });

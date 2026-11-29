@@ -4,15 +4,18 @@ namespace App\Content;
 
 use App\Catalogue\EntityWriter;
 use App\Enums\AliasType;
+use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
+use App\Enums\ScopeKind;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\LexiconWord;
 use App\Models\Puzzle;
+use App\Models\Scope;
 use App\Puzzles\AssociationsSchema;
 use App\Puzzles\PuzzleLockedException;
 use App\Support\TextNormalizer;
@@ -24,9 +27,10 @@ use LogicException;
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
  * back), run again from the start after a deadlock (ATTEMPTS). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
  * case-sensitively), the current one being the newest row. A puzzle a round used keeps its content and solution: a change to them is a
- * new row that supersedes it, and it is retired. Seeded puzzles and words that left the pack are retired or
- * disabled, never deleted; other sources are never touched, except a disabled word the pack lists: the pack enables
- * it as a seed word, so it can disable it again.
+ * new row that supersedes it, and it is retired. Its context (puzzles.context_id) is metadata and changes in place.
+ * Seeded puzzles and words that left the pack are retired or disabled, never deleted; other sources are never
+ * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
+ * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
  */
 class ContentSync
 {
@@ -78,6 +82,7 @@ class ContentSync
                 $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
                 $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
                 $this->words($pack->words(), $report);
+                $this->scopes($pack->scopes(), $report);
                 if ($dryRun) {
                     throw $dryRunRollback;
                 }
@@ -103,7 +108,8 @@ class ContentSync
                 ?? Entity::query()->where('kind', $kind)->where('name', $item['name'])->whereNull('wikidata_qid')->orderBy('id')->first();
             $snapshot = $before === null ? null : $this->snapshot($before);
 
-            $entity = $this->writer->syncByQid($kind, $item['qid'], $item['name'], $aliases);
+            $attributes = $kind === EntityKind::Competition ? ['type' => CompetitionType::from($item['type'])] : [];
+            $entity = $this->writer->syncByQid($kind, $item['qid'], $item['name'], $aliases, $attributes);
             $this->answers[$item['qid']] = ['text' => $item['name'], 'entity_id' => $entity->id];
 
             $report->add('entities', match (true) {
@@ -115,7 +121,8 @@ class ContentSync
     }
 
     /**
-     * Name, QID and aliases of an entity as stored, to tell whether syncByQid() changed it.
+     * Name, QID, aliases and the child columns the pack sets (a competition's type) of an entity as stored, to tell
+     * whether syncByQid() changed it.
      *
      * @return array<string, mixed>
      */
@@ -128,35 +135,45 @@ class ContentSync
             'qid' => $entity->wikidata_qid,
             'aliases' => $entity->aliases()->orderBy('alias_norm')->get()
                 ->map(fn (EntityAlias $a) => [$a->alias, $a->type->value])->all(),
+            'type' => $entity->kind === EntityKind::Competition ? $entity->competition?->type->value : null,
         ];
+    }
+
+    /** The entity id of a puzzle item's context, null without one. */
+    private function context(mixed $qid): ?int
+    {
+        return is_string($qid) ? $this->answers[$qid]['entity_id'] : null;
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
      */
     private function quickfire(array $item): array
     {
         $answer = TextNormalizer::norm($item['answer']);
         $index = array_find_key($item['options'], fn (string $option) => TextNormalizer::norm($option) === $answer);
 
-        return [$item['key'], ['question' => $item['question'], 'options' => $item['options']], ['answer_index' => $index], $item['facts_as_of'] ?? null];
+        return [
+            $item['key'], ['question' => $item['question'], 'options' => $item['options']], ['answer_index' => $index],
+            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null),
+        ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
      */
     private function connections(array $item): array
     {
         $pairs = array_map(fn (array $pair) => ['left' => $this->answers[$pair['left']], 'right' => $this->answers[$pair['right']]], $item['pairs']);
 
-        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null];
+        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
      */
     private function stepByStep(array $item): array
     {
@@ -165,12 +182,13 @@ class ContentSync
             ['steps' => array_column($item['steps'], 'text')],
             ['answer' => $this->answers[$item['answer']], 'extra_aliases' => $item['extra_aliases'] ?? []],
             $item['facts_as_of'] ?? null,
+            $this->context($item['context'] ?? null),
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
      */
     private function associations(array $item): array
     {
@@ -187,17 +205,17 @@ class ContentSync
             'keyword_groups' => $item['final']['keyword_groups'] ?? [],
         ];
 
-        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null];
+        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
     }
 
     /**
-     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string}>  $puzzles  key, content, solution, facts_as_of
+     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}>  $puzzles  key, content, solution, facts_as_of, context entity id
      */
     private function puzzles(string $section, array $puzzles, SyncReport $report): void
     {
         $game = self::GAMES[$section];
-        foreach ($puzzles as [$key, $content, $solution, $factsAsOf]) {
-            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf));
+        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId]) {
+            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId));
         }
 
         // Labels are compared in PHP: MySQL's collation would match the key "ajax" to the label "Ajax". Selected
@@ -217,12 +235,13 @@ class ContentSync
     }
 
     /**
-     * Creates, updates or supersedes one puzzle; returns the SyncReport action.
+     * Creates, updates or supersedes one puzzle; returns the SyncReport action. Only content and solution are frozen
+     * on a played puzzle: facts_as_of and the context are updated in place.
      *
      * @param  array<string, mixed>  $content
      * @param  array<string, mixed>  $solution
      */
-    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf): string
+    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId): string
     {
         // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
         // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
@@ -230,7 +249,7 @@ class ContentSync
         $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key)
             ->orderByDesc('id')->lockForUpdate()->get()
             ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
-        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf];
+        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId];
 
         if ($current === null) {
             $this->create($game, $key, $content, $solution, $published);
@@ -239,7 +258,8 @@ class ContentSync
         }
 
         $sameData = Puzzle::sameJson($current->content, $content) && Puzzle::sameJson($current->solution, $solution);
-        if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf) {
+        if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf
+            && $current->context_id === $contextId) {
             return SyncReport::UNCHANGED;
         }
 
@@ -285,6 +305,40 @@ class ContentSync
             'game' => $game, 'source' => PuzzleSource::Seed, 'label' => $key, 'content' => $content, 'solution' => $solution,
             'published_at' => now(), ...$attributes,
         ]);
+    }
+
+    /**
+     * Creates or updates the pack's scopes by slug. A scope that left the pack is kept: a round set may reference it.
+     *
+     * @param  list<array<string, mixed>>  $scopes
+     */
+    private function scopes(array $scopes, SyncReport $report): void
+    {
+        $existing = Scope::query()->whereIn('slug', array_column($scopes, 'slug'))->lockForUpdate()->get()->keyBy('slug');
+        foreach ($scopes as $item) {
+            $attributes = [
+                'name' => $item['name'],
+                'kind' => ScopeKind::from($item['kind']),
+                'entity_id' => $this->answers[$item['entity']]['entity_id'],
+                'from_year' => $item['from_year'] ?? null,
+                'to_year' => $item['to_year'] ?? null,
+            ];
+            $scope = $existing->get($item['slug']);
+            if ($scope === null) {
+                Scope::query()->create(['slug' => $item['slug'], ...$attributes]);
+                $report->add('scopes', SyncReport::CREATED);
+
+                continue;
+            }
+
+            $scope->fill($attributes);
+            if ($scope->isDirty()) {
+                $scope->save();
+                $report->add('scopes', SyncReport::UPDATED);
+            } else {
+                $report->add('scopes', SyncReport::UNCHANGED);
+            }
+        }
     }
 
     /**

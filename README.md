@@ -302,18 +302,38 @@ Traefik: `on` fails unless `/` is 503 and `/up` 200, `off` fails unless both are
 
 ## Data layer
 
-Three layers of tables (migrations in `src/database/migrations/`):
+Four layers of tables (migrations in `src/database/migrations/`):
 
-- **Catalogue**: `entities` (person, club, nation, stadium, competition) with one child table per kind (`people`,
-  `clubs`, `nations`, `stadiums`, `competitions`). A child row can only point at an entity of its kind: its `kind`
-  column is a stored generated constant inside a composite foreign key to `entities (id, kind)`. `entity_aliases`
-  holds every accepted spelling of an entity (one alias of type `name` per entity), shared by all games. Facts:
-  `spells`, `club_stadiums`, `honours`. Nothing in the catalogue cascades on delete.
+- **Catalogue**: `entities` (person, club, nation, stadium, competition, edition, national_team) with one child table
+  per kind (`people`, `clubs`, `nations`, `stadiums`, `competitions`, `editions`, `national_teams`). A child row can
+  only point at an entity of its kind: its `kind` column is a stored generated constant inside a composite foreign
+  key to `entities (id, kind)`. `entity_aliases` holds every accepted spelling of an entity (one alias of type `name`
+  per entity), shared by all games. Nothing in the catalogue cascades on delete.
+  - `editions`: one season of a competition (`competition_id`, `season` "2022" or "2022-23" with `first_year` and
+    `last_year` derived from it, unique per competition; nullable host nation, start and end date). Its QID is
+    `entities.wikidata_qid`. `national_teams`: nullable `nation_id`, `gender` (`men`, `women`).
+  - Facts: `spells`, `club_stadiums`, `honours`, `edition_teams`, `squads`. `honours` has `edition_id` (the
+    competition and season come from the edition) and `winner_id`, unique per edition and winner.
+  - A team is a club or a national team, never anything else. `spells`, `edition_teams` and `squads` name it with
+    the pair `team_id` + `team_kind`: `team_kind` references the lookup table `team_kinds` (exactly `club` and
+    `national_team`), and `(team_id, team_kind)` references `entities (id, kind)`. A national team career is a spell
+    at a national team (`team_kind` `national_team`); a snapshot spell is a club spell.
+  - `edition_teams`: the teams of an edition with final position (the winner is 1), stage reached (`Stage`) and
+    played, won, drawn, lost, goals for and against, points. `squads`: the people of a team in an edition (shirt
+    number); its `(edition_id, team_id, team_kind)` must be a row of `edition_teams`.
+  - No importer fills `editions` (other than from `honours`), `edition_teams`, `squads`, `national_teams` or
+    national team spells yet.
 - **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
-  `content` (what a player sees) and `solution` (never serialised); `puzzle_entities` is derived from the solution on
-  every save. `lexicon_words` is the Longest Word word list; `word_suggestions` are player-suggested words for review.
-- **Play**: `round_sets` (solo, duel, daily) with `rounds` and `round_puzzles`; `plays`, `play_rounds`, `guesses`;
-  `duels`; `leaderboard_entries`.
+  `content` (what a player sees), `solution` and `context_id` (the competition, edition, club or national team the
+  puzzle is about), both never serialised; `puzzle_entities` is derived from the solution and the context on every
+  save (the context with role `context`). `lexicon_words` is the Longest Word word list; `word_suggestions` are
+  player-suggested words for review.
+- **Scopes**: `scopes` (`slug`, `name`, `kind` competition, nation, club or era, the anchor `entity_id`, whose kind
+  the database checks against `kind`, and an era's `from_year`/`to_year`), from the pack's `scopes.json`.
+  `scope_entities` (the entities inside a scope) and `puzzle_scopes` (the puzzles that belong to it) are derived by
+  `App\Scopes\ScopeResolver`, never written by hand.
+- **Play**: `round_sets` (solo, duel, daily; nullable `scope_id`, the scope its puzzles came from) with `rounds` and
+  `round_puzzles`; `plays`, `play_rounds`, `guesses`; `duels`; `leaderboard_entries`.
 
 Rules enforced in code:
 
@@ -324,12 +344,24 @@ Rules enforced in code:
   edit as a new puzzle with `supersedes_id` and retire the old one.
 - `App\Support\TextNormalizer::norm()` is the prototype's `norm()`; `lexiconWord()` gives the 2 to 12 letter A-Z
   form Longest Word uses.
+- `App\Scopes\ScopeResolver` derives a scope's entities from its kind and anchor:
+  - competition: the competition, its editions, their teams, the people in their squads, and the people with a spell
+    at a club of an edition whose years overlap the edition's (a spell with no start year never overlaps, one with
+    no end year is still running);
+  - era: the same, for the editions whose first year is in `from_year`..`to_year` (`1992` takes 1992-93 on);
+  - nation: the nation, its men's national teams, the people with a spell at one of them, and the editions those
+    teams played with their competitions (`people.nation_id` does not count);
+  - club: the club, the people with a spell at it, and the editions it played with their competitions.
+- A puzzle (of any status) belongs to a scope when it links at least one person, club, national team, competition
+  or edition (any role, `context` included) and every one of them is in the scope. Nation and stadium links never
+  decide. A game with a `scope_id` picks only published puzzles of that scope; no player can choose a scope yet.
 
 ## Content
 
 The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
-puzzles, Longest Word words) is the content pack in `src/database/content/`: `entities.json`, `quickfire.json`,
-`connections.json`, `step_by_step.json`, `associations.json`, `words.json`. Its `README.md` has the file format, the
+puzzles, Longest Word words, scope definitions) is the content pack in `src/database/content/`: `entities.json`,
+`quickfire.json`, `connections.json`, `step_by_step.json`, `associations.json`, `words.json`, `scopes.json`. A puzzle
+may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format, the
 source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
 edit puzzles or words in the database by hand.
 
@@ -345,13 +377,16 @@ docker compose run --rm artisan content:sync --path=<dir>             # sync ano
 `content:sync` validates the whole pack first: a pack with errors is refused with every error listed and nothing is
 written; warnings (a `facts_as_of` older than `content.stale_after_days`, 90; a Wikidata mismatch) are printed and
 the sync goes on. Then, in one transaction, it brings the database in line with the pack and prints one line per
-section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`, `words`), e.g.
-`quickfire: 2 created, 1 retired, 7 unchanged`:
+section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`, `words`, `scopes`), e.g.
+`quickfire: 2 created, 1 retired, 7 unchanged`, followed by the `scope_entities` and `puzzle_scopes` lines of the
+scope resolution (not on a dry run):
 
 - entities are matched by `wikidata_qid` (`EntityWriter::syncByQid()`): created, or name and aliases updated;
-- a new puzzle key is created and published; a changed `facts_as_of`, or a changed content or answer of a puzzle no
-  round has used, updates the row in place; a changed content or answer of a played puzzle creates a new published
-  row with `supersedes_id` and retires the old one; a key that left the pack is retired, never deleted;
+- a new puzzle key is created and published; a changed `facts_as_of` or `context`, or a changed content or answer
+  of a puzzle no round has used, updates the row in place; a changed content or answer of a played puzzle creates a
+  new published row with `supersedes_id` and retires the old one; a key that left the pack is retired, never
+  deleted;
+- scopes are matched by `slug`: created or updated, never deleted (a round set may reference one);
 - a new word is created (`source` `seed`), a disabled one that is back in the pack is enabled, a word that left the
   pack is disabled and its row kept.
 
@@ -362,8 +397,26 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync) and then `CatalogueSeeder` (`catalogue:sync`, below); a pack or snapshot with errors stops the seed, and a
-pack error stops it before the catalogue writes anything.
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ScopeSeeder` (the scope resolution, below); a
+pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything.
+
+### Scopes
+
+A scope ("World Cup", "Spain", "Premier League since 1992") is a rule over the catalogue, defined in `scopes.json`.
+Which entities and puzzles are in it is derived (Data layer, above), never tagged by hand. `db:seed` seeds
+`premier-league`, `world-cup`, `spain-nt` and `pl-since-1992`.
+
+```bash
+docker compose run --rm artisan scopes:resolve     # derive scope_entities and puzzle_scopes, write only what differs
+docker compose run --rm artisan scopes:coverage    # published puzzles per scope and game, and the gaps
+```
+
+- The resolution runs after every `content:sync` and `catalogue:sync` that is not a dry run and in `db:seed`;
+  `scopes:resolve` is for a manual run. A puzzle whose links change (new, new solution, new context) gets its own
+  `puzzle_scopes` rows updated on save. A second run writes nothing.
+- `scopes:coverage` prints one line per scope and game (`world-cup quickfire: 3 published, minimum 10`) for every
+  game but Longest Word, then `Below the minimum:` with every scope and game that has fewer published puzzles than
+  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). It is a report and always exits 0.
 
 ### Report a problem
 
@@ -435,9 +488,10 @@ docker compose run --rm artisan catalogue:fetch             # local only: rewrit
 
 - `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then
   matches entities by `wikidata_qid` in one transaction and prints one line per section (`nations`, `stadiums`,
-  `clubs`, `people`, `spells`, `club_stadiums`). Pack entities keep the name and aliases of
-  `src/database/content/entities.json`; the snapshot fills their child columns, spells and club stadiums. A second
-  run reports only `unchanged` and writes nothing. `--path=<dir>` loads another snapshot directory.
+  `clubs`, `people`, `spells`, `club_stadiums`), then the scope resolution's lines (not on a dry run). Pack entities
+  keep the name and aliases of `src/database/content/entities.json`; the snapshot fills their child columns, spells
+  and club stadiums. A second run reports only `unchanged` and writes nothing. `--path=<dir>` loads another
+  snapshot directory.
 - `catalogue:fetch` refuses to run outside `APP_ENV` `local` (and `testing`). It writes the four files only when the
   whole fetch succeeded and prints what it left out: teams whose P31 class `App\Catalogue\Fetch\TeamClassifier`
   does not know, positions `App\Catalogue\Fetch\PositionResolver` cannot map, dropped FIFA codes. Review that

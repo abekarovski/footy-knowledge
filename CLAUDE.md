@@ -11,6 +11,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
+  `scope_entities` and `puzzle_scopes` are derived by `App\Scopes\ScopeResolver`, never written by hand.
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
@@ -42,7 +43,9 @@ docker compose run --rm npm run typecheck                                   # vu
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
 docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing
 docker compose run --rm artisan catalogue:fetch                             # local only: rewrite the snapshot from Wikidata
-docker compose run --rm artisan db:seed --force                             # content pack sync, then catalogue sync (idempotent)
+docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, scopes (idempotent)
+docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
+docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game, gaps
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
@@ -58,13 +61,16 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 ## Layout
 
 - `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model).
-- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `EntityAlias`,
-  `Spell`, `ClubStadium`, `Honour`), content (`Puzzle`, `PuzzleEntity`, `LexiconWord`, `WordSuggestion`,
-  `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet`, `Round`, `RoundPuzzle`, `Play`,
+- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `Edition`,
+  `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` + `team_kind`: a club or a national team),
+  `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`), `Squad`), scopes (`Scope`, kind
+  `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`, `WordSuggestion`, `ContentReport`
+  on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`), `Round`, `RoundPuzzle`, `Play`,
   `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`).
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
-  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Fetch/`
+  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Season`
+  (`years()`: "2022" and "2022-23" to first and last year, used by `Edition`), `Fetch/`
   (`CatalogueFetcher`, `TeamClassifier`, `PositionResolver`, `SnapshotWriter`; used only by `catalogue:fetch`).
   Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
@@ -72,9 +78,16 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
   `content:draft-people|winners|results` in `src/app/Console/Commands/`.
-- `src/app/Game/`: the game API. `GameService` (start, current, refresh, finish, act under a row lock) stores a solo
-  game as a `RoundSet` (kind solo) with one `Play`; `Rounds/` has one handler per game (`prepare`, actions, `view`,
-  `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`, `associations`).
+- `src/app/Scopes/`: `ScopeResolver` (`resolve()`: `scope_entities` from each scope's rule, then `puzzle_scopes`
+  from `puzzle_entities`, one transaction, writes only what differs; `resolvePuzzle()`, called by
+  `Puzzle::syncEntities()`). Run by `ScopeSeeder`, `scopes:resolve`, and `content:sync` and `catalogue:sync` after a
+  sync that is not a dry run. `scopes:coverage` prints the published puzzles per scope and game and the combinations
+  below what one round needs (a report, always exits 0).
+- `src/app/Game/`: the game API. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
+  stores a solo game as a `RoundSet` (kind solo, `scope_id`) with one `Play`; `Rounds/` has one handler per game
+  (`prepare(?Scope)`: with a scope, puzzles only from `puzzle_scopes`; `puzzlesNeeded()`: Quickfire 10, Connections,
+  Step by Step and Associations 1, Longest Word 0; actions, `view`, `score`) and `Rounds` (play order, API keys:
+  `longest_word`, `connections`, `quickfire`, `steps`, `associations`). No player can choose a scope yet.
   Every answer is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
 - `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
   so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
@@ -93,11 +106,11 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/database/content/`: the content pack (six JSON files, `README.md`, `drafts/` that `content:sync` never reads).
+- `src/database/content/`: the content pack (seven JSON files, `README.md`, `drafts/` that `content:sync` never reads).
 - `src/database/catalogue/`: the Wikidata catalogue snapshot (`nations`, `stadiums`, `clubs`, `people` `.jsonl`,
   `README.md`).
-- `src/database/seeders/`: `ContentPackSeeder` and then `CatalogueSeeder` (run by `db:seed`: the `content:sync` and
-  `catalogue:sync` syncs), `PrototypeContentSeeder`
+- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ScopeSeeder` (run by `db:seed`: the
+  `content:sync` and `catalogue:sync` syncs, then `ScopeResolver::resolve()`), `PrototypeContentSeeder`
   (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points

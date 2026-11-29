@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
-// The pack (config content.path) is the live one, database/content: its 49 entities are all in the fixture snapshot.
+// The pack (config content.path) is the live one, database/content: of its 54 entities, the 49 that are not
+// competitions are all in the fixture snapshot, which has no competitions file.
 
 afterEach(function () {
     CatalogueFixture::cleanup();
@@ -104,7 +105,7 @@ function playerSpellsOf(string $qid): array
 {
     return Spell::query()->where('person_id', entityByQid($qid)->id)->where('role', SpellRole::Player)->get()
         ->map(fn (Spell $s) => [
-            (string) Entity::query()->findOrFail($s->club_id)->wikidata_qid,
+            (string) Entity::query()->findOrFail($s->team_id)->wikidata_qid,
             $s->started_on?->format('Y-m-d'), $s->ended_on?->format('Y-m-d'), $s->started_year, $s->ended_year, $s->is_loan,
         ])->sortBy(fn (array $row) => json_encode($row))->values()->all();
 }
@@ -142,9 +143,10 @@ it('creates the catalogue on the first run and fills the child columns of the pa
             'club_stadiums: 12 created',
         ])
         ->and(catalogueTableCounts())->toBe([
-            'entities' => 64, 'entity_aliases' => 64 + 18, 'people' => 20, 'clubs' => 15, 'nations' => 17, 'stadiums' => 12,
+            'entities' => 69, 'entity_aliases' => 69 + 18, 'people' => 20, 'clubs' => 15, 'nations' => 17, 'stadiums' => 12,
             'spells' => 40, 'club_stadiums' => 12,
-        ]);
+        ])
+        ->and(DB::table('spells')->distinct()->pluck('team_kind')->all())->toBe(['club']);
 
     $messi = Person::query()->findOrFail(entityByQid('Q615')->id);
     $barcelona = Club::query()->findOrFail(entityByQid('Q7156')->id);
@@ -195,14 +197,14 @@ it('reports nothing created, updated or deleted on a second run and sends no INS
         ->and(catalogueTableCounts())->toBe($before);
 });
 
-it('keeps the name and aliases of all 49 pack entities when the snapshot labels them differently', function () {
+it('keeps the name and aliases of all 54 pack entities when the snapshot labels them differently', function () {
     syncLivePack();
     $before = packNamesAndAliases();
     $relabel = fn (array $lines) => array_map(fn (array $line) => [...$line, 'name' => 'Wikidata '.$line['name']], $lines);
 
     runCatalogueSync(['nations' => $relabel, 'stadiums' => $relabel, 'clubs' => $relabel, 'people' => $relabel]);
 
-    expect($before)->toHaveCount(49)
+    expect($before)->toHaveCount(54)
         ->and(packNamesAndAliases())->toBe($before)
         ->and(entityByQid('Q8682')->name)->toBe('Real Madrid')
         ->and(Club::query()->findOrFail(entityByQid('Q8682')->id)->founded_year)->toBe(1902)
@@ -253,9 +255,9 @@ it('stores born_on, started_on and ended_on only at day precision and the years 
 it('replaces the player spells of a snapshot person, leaving coach spells and absent people alone', function () {
     runCatalogueSync();
     $messi = entityByQid('Q615');
-    $coach = Spell::query()->create(['person_id' => $messi->id, 'club_id' => entityByQid('Q7156')->id, 'role' => SpellRole::Coach, 'started_on' => '2030-07-01']);
+    $coach = Spell::query()->create(['person_id' => $messi->id, 'team_id' => entityByQid('Q7156')->id, 'team_kind' => EntityKind::Club, 'role' => SpellRole::Coach, 'started_on' => '2030-07-01']);
     $absent = app(EntityWriter::class)->syncCatalogue(EntityKind::Person, 'Q990999', 'Absent Player', [], false);
-    $absentSpell = Spell::query()->create(['person_id' => $absent->id, 'club_id' => entityByQid('Q9616')->id, 'role' => SpellRole::Player, 'started_year' => 2001]);
+    $absentSpell = Spell::query()->create(['person_id' => $absent->id, 'team_id' => entityByQid('Q9616')->id, 'team_kind' => EntityKind::Club, 'role' => SpellRole::Player, 'started_year' => 2001]);
 
     $report = runCatalogueSync(['people' => fn (array $lines) => changeLine($lines, 'Q615', fn (array $l) => [...$l, 'spells' => [
         ['club' => 'Q7156', 'start' => '2004-10-16', 'end' => '2021-08-05', 'loan' => false],

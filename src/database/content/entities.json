@@ -374,5 +374,40 @@
         "type": "spelling"
       }
     ]
+  },
+  {
+    "qid": "Q19317",
+    "kind": "competition",
+    "type": "international",
+    "name": "FIFA World Cup",
+    "aliases": []
+  },
+  {
+    "qid": "Q260858",
+    "kind": "competition",
+    "type": "international",
+    "name": "UEFA European Championship",
+    "aliases": []
+  },
+  {
+    "qid": "Q18756",
+    "kind": "competition",
+    "type": "continental",
+    "name": "UEFA Champions League",
+    "aliases": []
+  },
+  {
+    "qid": "Q166177",
+    "kind": "competition",
+    "type": "award",
+    "name": "Ballon d'Or",
+    "aliases": []
+  },
+  {
+    "qid": "Q9448",
+    "kind": "competition",
+    "type": "league",
+    "name": "Premier League",
+    "aliases": []
   }
 ]
