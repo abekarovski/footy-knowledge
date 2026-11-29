@@ -43,6 +43,7 @@ docker compose run --rm artisan db:seed --force                             # co
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
+bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 ```
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
@@ -90,7 +91,13 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
   `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
-  `app()->isLocal()`.
+  `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
+  and coming soon."), standalone HTML without `@vite`, a form or session helpers; it inlines `tokens.css` and loads
+  the two fonts from `src/public/fonts/`. It renders every HTML 503; `/api/*` gets 503 JSON.
+- `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
+  from `@fontsource` for the 503 page only; outside the Vite build, so not in the font budget.
+- `deploy/maintenance.sh`: maintenance mode on, off or status per environment (`artisan down --secret`, the secret
+  in the git-ignored `docker/env/maintenance.env` on the machine that runs the app; README "Maintenance mode").
 
 ### Frontend (`src/resources/js`)
 
@@ -156,12 +163,14 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `fx` (sound, haptics), `manifest`, `devkit*`, `layout` (viewports,
   no overflow, no scroll during play, targets), `visual` (`@visual` screenshots, baselines in
-  `visual.spec.ts-snapshots/`), `budget`, `motion`. `tools/icons.ts` renders the icons (not a test).
+  `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and removes
+  `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons (not a
+  test).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
-  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget` and `@visual`), `motion` (Pixel 7, motion
-  on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
+  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
+  (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
 - `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`)
-  and then `artisan e2e:prune` deletes the test accounts.
+  and then `artisan e2e:prune` deletes the test accounts. Local maintenance mode must be off before it runs.
 
 ## Decisions that differ from the original
 
