@@ -282,6 +282,46 @@ EOF
     [ "$(stub_count sleep)" = 0 ]
 }
 
+@test "a server session that never runs the payload still removes the uploaded file, keeping the exit code" {
+    rm -rf "$STUB_LOG/ssh.rules"
+    stub_when ssh '*uname -m*' 0 x86_64
+    stub_when ssh '*cat > "$f"; printf*' 0 /tmp/tmp.fake1234
+    # ssh's own exit code when the connection or the authentication fails
+    stub_when ssh '*-t home-server*' 255
+    run bash "$SCRIPT" --env staging </dev/null
+    assert_failure 255
+    assert_output_contains "log: "
+    # after the -t session, a non-tty session removes the token file
+    local t r
+    t="$(stub_calls ssh | grep -n -- '-t home-server' | head -n 1 | cut -d: -f1)"
+    r="$(stub_calls ssh | grep -nxF -- '-o BatchMode=yes -o ConnectTimeout=15 home-server rm -f -- /tmp/tmp.fake1234' | head -n 1 | cut -d: -f1)"
+    [ -n "$t" ] && [ -n "$r" ] && [ "$r" -gt "$t" ] || { echo "no removal after the -t session:"; stub_calls ssh; false; }
+    [ "$(stub_count sleep)" = 0 ]
+}
+
+@test "a failing removal of the uploaded file is reported and keeps the exit code" {
+    rm -rf "$STUB_LOG/ssh.rules"
+    stub_when ssh '*uname -m*' 0 x86_64
+    stub_when ssh '*cat > "$f"; printf*' 0 /tmp/tmp.fake1234
+    stub_when ssh '*-t home-server*' 130
+    stub_when ssh '*rm -f -- /tmp/tmp.fake1234*' 255
+    run bash "$SCRIPT" --env staging </dev/null
+    assert_failure 130
+    assert_output_contains "could not remove /tmp/tmp.fake1234 on home-server"
+    assert_output_contains "log: "
+}
+
+@test "the removal of the uploaded file uses the admin login" {
+    rm -rf "$STUB_LOG/gh.rules"
+    stub_when gh '*registration-token*' 0 "$TOKEN"
+    stub_when gh '*fork-pr-contributor-approval*' 0 all_external_contributors
+    stub_when gh '*releases/latest*' 0 "$(releases)"
+    stub_when gh '*actions/runners --jq*' 0 "$(printf '%s\t%s\t%s' footy-knowledge-production online self-hosted,Linux,X64,production)"
+    run bash "$SCRIPT" --env production </dev/null
+    assert_success
+    assert_log_contains ssh "-o BatchMode=yes -o ConnectTimeout=15 -l root footy-prod rm -f -- /tmp/tmp.fake1234"
+}
+
 @test "the run waits until the runner is online" {
     run bash "$SCRIPT" --env staging </dev/null
     assert_success

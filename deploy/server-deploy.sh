@@ -24,11 +24,12 @@
 #              migrations, the Traefik container, the /up code). Run it before and after a deploy to compare.
 #
 # What it does, as the user that owns the checkout, no sudo:
-#   1. clones the repo when the checkout does not exist; takes a lock in its .git (one deploy at a time: while another
-#      deploy holds it, waits up to $FOOTY_DEPLOY_LOCK_WAIT seconds, default 900, then stops with "another deploy is
-#      running"; the workflows time out after 30 minutes); stops when the checkout has local changes; fetches (tags
-#      moved on origin are updated), checks out the commit --ref resolves to (detached HEAD), then hands over to that
-#      commit's own copy of this script for the rest;
+#   1. takes a lock on <dir>.deploy.lock next to the checkout (e.g. ~/footy-knowledge.deploy.lock; one deploy at a
+#      time: while another deploy holds it, waits up to $FOOTY_DEPLOY_LOCK_WAIT seconds, default 900, then stops with
+#      "another deploy is running"; the workflows time out after 30 minutes); clones the repo when the checkout does
+#      not exist; stops when the checkout has local changes; fetches (tags moved on origin are updated, branches
+#      deleted on origin are dropped), checks out the commit --ref resolves to (detached HEAD), then hands over to
+#      that commit's own copy of this script for the rest;
 #   2. writes docker-compose.yml from the checkout's docker/compose/docker-compose.server.yml, .env (LOG_ROOT), the
 #      Traefik labels for --domain, and creates the env files once (MySQL passwords generated here; existing files
 #      and the database volume are never replaced). src/.env gets the environment's values every run;
@@ -76,7 +77,8 @@ case "$dir" in
     /*) ;;
     *) dir="$HOME/$dir" ;;
 esac
-lock_file="$dir/.git/footy-deploy.lock"
+# Next to the checkout, not in it: the lock is taken before the first clone.
+lock_file="${dir%/}.deploy.lock"
 lock_wait="${FOOTY_DEPLOY_LOCK_WAIT:-900}"
 [[ "$lock_wait" =~ ^[0-9]+$ ]] || die "FOOTY_DEPLOY_LOCK_WAIT=$lock_wait is no number of seconds."
 
@@ -153,19 +155,22 @@ fi
 
 if [ "${FOOTY_DEPLOY_STAGE:-}" != 2 ]; then
     step "Checkout"
-    if [ ! -d "$dir/.git" ]; then
-        git clone --quiet "$repo" "$dir"
-    fi
-    cd "$dir"
-    # One deploy at a time per checkout (runner and manual). fd 9 stays open through the hand-over below.
+    # One deploy at a time per checkout (runner and manual), also around the first clone. fd 9 stays open through
+    # the hand-over below.
+    mkdir -p "${lock_file%/*}"
     exec 9>"$lock_file"
     if ! flock -n 9; then
         echo "waiting up to $lock_wait s for the running deploy in $dir (lock $lock_file)"
         flock -w "$lock_wait" 9 || die "another deploy is running in $dir (lock $lock_file), still after $lock_wait s."
     fi
+    if [ ! -d "$dir/.git" ]; then
+        git clone --quiet "$repo" "$dir"
+    fi
+    cd "$dir"
     [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short; die "$dir has local changes: resolve them first."; }
-    # --force: a tag moved on origin replaces the local one instead of failing every later fetch.
-    git fetch --quiet --tags --force origin
+    # --force: a tag moved on origin replaces the local one instead of failing every later fetch. --prune: a branch
+    # deleted on origin is no longer a --ref (tags are kept: --tags exempts them from pruning).
+    git fetch --quiet --prune --tags --force origin
     if [ -n "$ref" ]; then
         sha="$(resolve "$ref")" || die "--ref $ref is no tag, branch of origin or commit."
     else

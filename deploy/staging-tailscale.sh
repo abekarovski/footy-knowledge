@@ -43,6 +43,7 @@ case "$service" in svc:*) ;; *) die "--service must start with svc: ($service)" 
 log=~/.local/state/claude-runs/staging-tailscale-$(date +%Y%m%d-%H%M%S).log
 mkdir -p "${log%/*}"
 exec > >(tee -a "$log") 2>&1
+trap 'printf "\nlog: %s\n" "$log"' EXIT
 
 remote="set -e
 echo '==> 1/4 operator'
@@ -62,5 +63,3 @@ tailscale serve status"
 
 echo "server: $host"
 ssh -t "$host" "bash -c $(printf %q "$remote")"
-
-printf '\nlog: %s\n' "$log"

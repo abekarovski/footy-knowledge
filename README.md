@@ -124,12 +124,13 @@ below, up to 15 minutes). The job times out after 30 minutes.
 The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "$GITHUB_SHA"` as the runner user
 (`FOOTY_CHECKOUT` comes from the runner's `.env`). `deploy/server-deploy.sh` (header: `--help`):
 
-1. clones the repository when the checkout does not exist, takes a lock in its `.git` (a second deploy on the same
-   checkout, manual or runner, prints that it waits for the running deploy and waits up to `FOOTY_DEPLOY_LOCK_WAIT`
-   seconds, default 900, which leaves the deploy itself 15 of the job's 30 minutes; after that it stops with
-   "another deploy is running"), stops when the checkout has local changes, fetches (a tag moved on `origin`
-   replaces the local one) and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a
-   detached HEAD, then hands over to that commit's own `deploy/server-deploy.sh` for the rest;
+1. takes a lock on `<checkout>.deploy.lock` next to the checkout, e.g. `~deploy/footy-knowledge.deploy.lock` (a
+   second deploy on the same checkout, manual or runner, prints that it waits for the running deploy and waits up to
+   `FOOTY_DEPLOY_LOCK_WAIT` seconds, default 900, which leaves the deploy itself 15 of the job's 30 minutes; after
+   that it stops with "another deploy is running"), clones the repository when the checkout does not exist, stops
+   when the checkout has local changes, fetches (a tag moved on `origin` replaces the local one, a branch deleted on
+   `origin` is dropped) and checks out the commit `--ref` names (a tag, a branch of `origin` or a SHA) as a detached
+   HEAD, then hands over to that commit's own `deploy/server-deploy.sh` for the rest;
 2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
    Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
    `src/.env` only when they are missing, and sets the environment's values in `src/.env` (`APP_ENV`,
@@ -208,7 +209,8 @@ Run it in a terminal, not through a `!` line (staging asks for the sudo password
   when it fails, give that user a key GitHub accepts or set the checkout's `origin` to
   `https://github.com/abekarovski/footy-knowledge.git`, the repository is public);
 - registers the runner with a one-hour registration token that never appears in a command line, the output or the
-  log, sets `FOOTY_CHECKOUT=<absolute checkout>` in the runner's `.env`, installs and starts the service, and waits
+  log (it goes up in a temp file on the server, deleted after the run and, when the run's SSH session fails, by a
+  second session on exit), sets `FOOTY_CHECKOUT=<absolute checkout>` in the runner's `.env`, installs and starts the service, and waits
   until GitHub lists the runner `online` with its label.
 
 Before the first registration, and as a standing rule:

@@ -137,7 +137,7 @@ call_line() {
     refute_output_contains "SENTINEL"
     [ "$(head_of)" = "$SHA_A" ]
     [ "$(tree_state)" = "$before" ]
-    [ ! -e "$CO/.git/footy-deploy.lock" ]
+    [ ! -e "$HOME/co.deploy.lock" ]
     for c in ' build' 'compose run' ' up ' 'restart' 'network create' 'network connect'; do
         refute_log_contains docker "$c"
     done
@@ -311,10 +311,70 @@ STUB
     [ "$(head_of)" = "$sha_m" ]
 }
 
+@test "a branch deleted on origin is no longer deployable" {
+    local work="$BATS_TEST_TMPDIR/work"
+    clone_at "$SHA_A"
+    git -C "$work" branch feature "$SHA_A"
+    git -C "$work" push --quiet "$ORIGIN" feature
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN" --ref feature
+    assert_success
+    [ "$(head_of)" = "$SHA_A" ]
+
+    git -C "$work" push --quiet "$ORIGIN" --delete feature
+    : > "$STUB_LOG/docker.log"
+    deploy --env staging --dir co --repo "$ORIGIN" --ref feature
+    assert_failure
+    assert_output_contains "--ref feature is no tag, branch of origin or commit"
+    [ "$(head_of)" = "$SHA_A" ]
+    [ "$(stub_count docker)" = 0 ]
+    run git -C "$CO" rev-parse --verify --quiet refs/remotes/origin/feature
+    assert_failure
+}
+
+# --- lock ---
+
+@test "the lock file is next to the checkout, not in it" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    [ -f "$HOME/co.deploy.lock" ]
+    [ ! -e "$CO/.git/footy-deploy.lock" ]
+    [ -z "$(git -C "$CO" status --porcelain)" ]
+}
+
+@test "the lock's parent is created, and a trailing slash in --dir is ignored" {
+    stub_docker
+    deploy --env staging --dir "$BATS_TEST_TMPDIR/new/parent/co/" --repo "$ORIGIN"
+    assert_success
+    [ -f "$BATS_TEST_TMPDIR/new/parent/co.deploy.lock" ]
+    [ "$(git -C "$BATS_TEST_TMPDIR/new/parent/co" rev-parse HEAD)" = "$SHA_B" ]
+}
+
+@test "a held lock stops the deploy before the first clone" {
+    stub_docker
+    exec 8>"$HOME/co.deploy.lock"
+    flock -n 8
+    FOOTY_DEPLOY_LOCK_WAIT=1 deploy --env staging --dir co --repo "$ORIGIN"
+    exec 8>&-
+    assert_failure
+    assert_output_contains "waiting up to 1 s for the running deploy in $CO (lock $HOME/co.deploy.lock)"
+    assert_output_contains "another deploy is running"
+    [ ! -e "$CO" ]
+    [ "$(stub_count docker)" = 0 ]
+}
+
+@test "--dry-run takes no lock" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN" --dry-run
+    assert_success
+    [ ! -e "$HOME/co.deploy.lock" ]
+}
+
 @test "a lock held longer than FOOTY_DEPLOY_LOCK_WAIT stops the deploy" {
     clone_at "$SHA_A"
     stub_docker
-    exec 8>"$CO/.git/footy-deploy.lock"
+    exec 8>"$HOME/co.deploy.lock"
     flock -n 8
     FOOTY_DEPLOY_LOCK_WAIT=1 deploy --env staging --dir co --repo "$ORIGIN" --ref main
     exec 8>&-
@@ -330,7 +390,7 @@ STUB
     stub_docker
     # sleep is stubbed; the holder needs the real one.
     real_sleep="$(PATH=/usr/bin:/bin command -v sleep)"
-    flock "$CO/.git/footy-deploy.lock" bash -c 'touch "$1"; "$2" 2' _ "$BATS_TEST_TMPDIR/held" "$real_sleep" \
+    flock "$HOME/co.deploy.lock" bash -c 'touch "$1"; "$2" 2' _ "$BATS_TEST_TMPDIR/held" "$real_sleep" \
         >/dev/null 2>&1 3>&- &
     holder=$!
     for _ in $(seq 1 100); do

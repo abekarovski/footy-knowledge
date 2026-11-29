@@ -26,7 +26,8 @@
 #      -f approval_policy=all_external_contributors);
 #   3. a real run asks GitHub for a registration token (valid for one hour), uploads the server part with the token
 #      to a mode-600 temp file over a non-tty SSH session, and runs it as root in a second session with a tty
-#      (staging: sudo asks for the password once); the file is deleted afterwards. The token is never in a
+#      (staging: sudo asks for the password once); the file is deleted afterwards, and when that session fails
+#      (no connection, Ctrl-C at the sudo prompt) a non-tty session deletes it on exit. The token is never in a
 #      command line, the output or the log;
 #   4. waits until GitHub lists the runner online with its label (150 s; a failing listing is retried, and when it
 #      still fails at the end the run stops with gh's error).
@@ -95,7 +96,24 @@ fi
 log=~/.local/state/claude-runs/runner-setup-$(date +%Y%m%d-%H%M%S).log
 mkdir -p "${log%/*}"
 exec > >(tee -a "$log") 2>&1
-trap 'printf "\nlog: %s\n" "$log"' EXIT
+uploaded="" gh_err_file=""
+# On every exit, keeping the exit code: removes the uploaded server part (it holds the registration token) in case
+# the session that runs it never did (no connection, Ctrl-C at the sudo prompt), best effort, then prints the log.
+# Called only by the trap below.
+# shellcheck disable=SC2317
+on_exit() {
+    local rc=$?
+    if [ -n "$uploaded" ]; then
+        ssh -o BatchMode=yes -o ConnectTimeout=15 "${ssh_login[@]}" "$host" rm -f -- "$uploaded" \
+            </dev/null >/dev/null 2>&1 \
+            || printf 'WARNING: could not remove %s on %s (the server part with the registration token): remove it by hand\n' \
+                "$uploaded" "$host" >&2
+    fi
+    [ -z "$gh_err_file" ] || rm -f -- "$gh_err_file"
+    printf '\nlog: %s\n' "$log"
+    exit "$rc"
+}
+trap on_exit EXIT
 
 ssh_login=()
 [ -z "$admin_user" ] || ssh_login=(-l "$admin_user")
@@ -380,6 +398,7 @@ file="$(payload | ssh -o BatchMode=yes "${ssh_login[@]}" "$host" 'f="$(mktemp)";
 token=""
 file="${file//[[:space:]]/}"
 [[ "$file" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "unexpected temp file name from $host: $file"
+uploaded="$file"
 if [ "$admin_user" = root ]; then run="bash $file"; else run="sudo bash $file"; fi
 rc=0
 ssh -t "${ssh_login[@]}" "$host" "$run; rc=\$?; rm -f $file; exit \$rc" || rc=$?
@@ -388,7 +407,6 @@ ssh -t "${ssh_login[@]}" "$host" "$run; rc=\$?; rm -f $file; exit \$rc" || rc=$?
 printf '\n==> waiting for %s to be online\n' "$name"
 # gh's stderr of the last listing: a failing listing is retried, and only reported when it still fails at the end.
 gh_err_file="$(mktemp)"
-trap 'rm -f -- "$gh_err_file"; printf "\nlog: %s\n" "$log"' EXIT
 gh_err="" status=""
 for i in $(seq 1 30); do
     gh_rc=0
