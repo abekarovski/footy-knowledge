@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Footy Knowledge</title>
+  <defs>
+    <radialGradient id="glow" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0.35" stop-color="#ffd21f" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffd21f" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="ball"><circle r="166"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#0a0e1a"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g transform="translate(256 256)">
+    <circle r="190" fill="#ffd21f"/>
+    <g fill="#0a0e1a" stroke="#0a0e1a" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+      <polygon points="0,-66 62.8,-20.4 38.8,53.4 -38.8,53.4 -62.8,-20.4"/>
+      <path d="M0 -66V-122M62.8 -20.4L116 -37.7M38.8 53.4L71.7 98.7M-38.8 53.4L-71.7 98.7M-62.8 -20.4L-116 -37.7" fill="none"/>
+      <g clip-path="url(#ball)" stroke="none">
+        <polygon points="0.0,-118.0 -68.5,-167.8 -42.3,-248.2 42.3,-248.2 68.5,-167.8"/>
+        <polygon points="112.2,-36.5 138.4,-117.0 223.0,-117.0 249.2,-36.5 180.7,13.3"/>
+        <polygon points="69.4,95.5 154.0,95.5 180.2,176.0 111.7,225.7 43.2,176.0"/>
+        <polygon points="-69.4,95.5 -43.2,176.0 -111.7,225.7 -180.2,176.0 -154.0,95.5"/>
+        <polygon points="-112.2,-36.5 -180.7,13.3 -249.2,-36.5 -223.0,-117.0 -138.4,-117.0"/>
+      </g>
+    </g>
+  </g>
+</svg>

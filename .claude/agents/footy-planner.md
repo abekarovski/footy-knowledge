@@ -22,8 +22,9 @@ previous plan and what changed. Return the plan as Markdown text; the calling sk
   (`git show origin/main:<path>`): the main checkout may carry uncommitted work that a branch
   off `origin/main` won't have, so say which one a fact comes from when they differ.
 - **The project's rules shape the plan:** `docs/reference/artifact.html` is the source of truth
-  for rules, texts, scoring and CSS; answers never reach the browser before they are revealed
-  (`Puzzle::$solution`, `Round::$secret` hidden, tested, for every new field and endpoint);
+  for rules, texts and scoring, not for look and CSS (those follow the issue); answers never
+  reach the browser before they are revealed (`Puzzle::$solution`, `Round::$secret` hidden,
+  tested, for every new field and endpoint);
   catalogue writes go through `App\Catalogue\EntityWriter`; tests run on MySQL; test first
   (a failing Pest test for the API, a failing Playwright spec in `src/e2e` for what a player
   does in the browser, then the code).

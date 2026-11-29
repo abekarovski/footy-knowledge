@@ -1,0 +1,237 @@
+<script setup lang="ts">
+// The HUD parts of kit/ for /dev/kit (e2e/devkit-kit-hud.spec.ts and the visual baselines): ScoreBug, RoundRail in
+// both layouts, StatusLine, RoundResult, RoundIntro and PointsFly, each state in an element with
+// data-testid="kit-<part>-<state>". Titles and the rule text come from GAMES, as the match shell's will.
+import { computed, ref, useTemplateRef, type Component } from 'vue';
+import AssociationsGlyph from '../../components/games/associations/Glyph.vue';
+import ConnectionsGlyph from '../../components/games/connections/Glyph.vue';
+import LongestWordGlyph from '../../components/games/longest-word/Glyph.vue';
+import QuickfireGlyph from '../../components/games/quickfire/Glyph.vue';
+import StepByStepGlyph from '../../components/games/step-by-step/Glyph.vue';
+import PointsFly from '../../kit/PointsFly.vue';
+import RoundIntro from '../../kit/RoundIntro.vue';
+import RoundRail, { type RailRound } from '../../kit/RoundRail.vue';
+import RoundResult from '../../kit/RoundResult.vue';
+import ScoreBug from '../../kit/ScoreBug.vue';
+import StatusLine from '../../kit/StatusLine.vue';
+import { GAMES } from '../../stores/game';
+import BaseButton from '../../ui/BaseButton.vue';
+
+const KIT: Record<string, { kit?: string; glyph?: Component; max: number; score: number | null }> = {
+    longest_word: { kit: '--kit-longest-word', glyph: LongestWordGlyph, max: 24, score: 18 },
+    connections: { kit: '--kit-connections', glyph: ConnectionsGlyph, max: 20, score: 14 },
+    quickfire: { kit: '--kit-quickfire', glyph: QuickfireGlyph, max: 100, score: 35 },
+    steps: { kit: '--kit-steps', glyph: StepByStepGlyph, max: 20, score: null },
+    associations: { kit: '--kit-associations', glyph: AssociationsGlyph, max: 30, score: null },
+    end: { max: 194, score: null },
+};
+
+const rounds: RailRound[] = GAMES.map((g) => {
+    const k = KIT[g.key];
+    return { key: g.key, title: g.title, kit: k.kit, glyph: k.glyph, done: k.score !== null, score: k.score ?? 0, max: k.max };
+});
+
+const railCurrent = ref('quickfire');
+const listCurrent = ref('quickfire');
+
+// ScoreBug: the done rounds' total; PointsFly lands on its score.
+const total = ref(rounds.reduce((sum, r) => sum + (r.done ? r.score : 0), 0));
+const bug = useTemplateRef<InstanceType<typeof ScoreBug>>('bug');
+const points = useTemplateRef<InstanceType<typeof PointsFly>>('points');
+
+/** As the match does: the score changes at once, the chip flies on top from the tapped element. */
+function award(delta: number, event: MouseEvent): void {
+    const from = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const to = bug.value?.scoreRect();
+    total.value += delta;
+    if (to) points.value?.fly({ from, to, delta });
+}
+
+// RoundIntro: plays over a demo stage with a board button under it.
+const quickfire = computed(() => GAMES.find((g) => g.key === 'quickfire')!);
+const intro = ref<'idle' | 'playing' | 'done'>('idle');
+const introReason = ref('');
+const introMs = ref(0);
+const boardTaps = ref(0);
+let introStart = 0;
+
+function playIntro(): void {
+    introStart = performance.now();
+    introReason.value = '';
+    intro.value = 'playing';
+}
+
+function introDone(reason: string): void {
+    introMs.value = Math.round(performance.now() - introStart);
+    introReason.value = reason;
+    intro.value = 'done';
+}
+</script>
+
+<template>
+    <section class="hud-demos" data-testid="devkit-kit-hud">
+        <h2 class="hud-demos-title t-display">Kit: HUD</h2>
+
+        <h3 class="hud-demos-sub t-display">ScoreBug</h3>
+        <div class="hud-demos-row">
+            <ScoreBug
+                ref="bug"
+                data-testid="kit-scorebug-default"
+                name="Floodlight Fan"
+                :total="total"
+                :max="194"
+                label="Quickfire: 35 of 100"
+                kit="--kit-quickfire"
+            />
+            <ScoreBug data-testid="kit-scorebug-plain" name="A very long player name for the plate" :total="0" :max="194" />
+        </div>
+        <div class="hud-demos-row">
+            <BaseButton data-testid="kit-scorebug-add" variant="secondary" size="sm" @click="total += 10">+10</BaseButton>
+            <BaseButton data-testid="kit-scorebug-subtract" variant="secondary" size="sm" @click="total -= 5">-5</BaseButton>
+            <BaseButton data-testid="kit-points-plus" variant="secondary" size="sm" @click="award(10, $event)">
+                Fly +10
+            </BaseButton>
+            <BaseButton data-testid="kit-points-minus" variant="secondary" size="sm" @click="award(-5, $event)">
+                Fly -5
+            </BaseButton>
+        </div>
+        <PointsFly ref="points" />
+
+        <h3 class="hud-demos-sub t-display">RoundRail</h3>
+        <div class="hud-demos-rail" data-testid="kit-rail-rail">
+            <RoundRail :rounds="rounds" :current="railCurrent" panel-id="kit-rail-rail-panel" @select="railCurrent = $event" />
+            <p id="kit-rail-rail-panel" class="hud-demos-text" role="tabpanel">
+                Selected: <b data-testid="kit-rail-selected">{{ railCurrent }}</b>
+            </p>
+        </div>
+        <div class="hud-demos-list" data-testid="kit-rail-list">
+            <RoundRail
+                :rounds="rounds"
+                :current="listCurrent"
+                layout="list"
+                panel-id="kit-rail-list-panel"
+                @select="listCurrent = $event"
+            />
+            <p id="kit-rail-list-panel" class="hud-demos-text" role="tabpanel">
+                Selected: <b data-testid="kit-rail-selected">{{ listCurrent }}</b>
+            </p>
+        </div>
+
+        <h3 class="hud-demos-sub t-display">StatusLine</h3>
+        <div class="hud-demos-grid">
+            <StatusLine data-testid="kit-status-neutral" head="Question 3 of 10" detail="Pick one of the four answers." />
+            <StatusLine data-testid="kit-status-right" state="right" head="Correct, +10" detail="Luka Modrić" />
+            <StatusLine data-testid="kit-status-wrong" state="wrong" head="Not that one, −5">
+                The answer was <b>Toni Kroos</b>.
+            </StatusLine>
+        </div>
+
+        <h3 class="hud-demos-sub t-display">RoundResult</h3>
+        <RoundResult
+            data-testid="kit-result-plate"
+            head="Round over"
+            detail="You linked 7 of 10."
+            :points="14"
+            :max="20"
+            kit="--kit-connections"
+        >
+            <template #actions>
+                <BaseButton>Next: Quickfire</BaseButton>
+            </template>
+        </RoundResult>
+
+        <h3 class="hud-demos-sub t-display">RoundIntro</h3>
+        <div class="hud-demos-row">
+            <BaseButton data-testid="kit-intro-play" variant="secondary" size="sm" @click="playIntro">Play intro</BaseButton>
+            <p class="hud-demos-text">
+                State: <b data-testid="kit-intro-state">{{ intro }}</b>, reason:
+                <b data-testid="kit-intro-reason">{{ introReason }}</b>, after
+                <b data-testid="kit-intro-ms">{{ introMs }}</b> ms, board taps:
+                <b data-testid="kit-intro-taps">{{ boardTaps }}</b>
+            </p>
+        </div>
+        <div class="hud-demos-stage" data-testid="kit-intro-stage">
+            <BaseButton data-testid="kit-intro-board" variant="secondary" @click="boardTaps++">A board tile</BaseButton>
+            <RoundIntro
+                v-if="intro === 'playing'"
+                :title="quickfire.title"
+                :rule="quickfire.description ?? ''"
+                :max="100"
+                kit="--kit-quickfire"
+                :glyph="QuickfireGlyph"
+                @done="introDone"
+            />
+        </div>
+    </section>
+</template>
+
+<style scoped>
+@layer kit {
+    .hud-demos {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .hud-demos-title {
+        margin: 0;
+        font-size: var(--fs-28);
+    }
+
+    .hud-demos-sub {
+        margin: 16px 0 0;
+        font-size: var(--fs-20);
+        color: var(--c-mute);
+    }
+
+    .hud-demos-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .hud-demos-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+    }
+
+    .hud-demos-rail {
+        display: grid;
+        gap: 8px;
+        max-width: 480px;
+        padding: 8px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-tile);
+        background: var(--c-night);
+    }
+
+    .hud-demos-list {
+        display: grid;
+        gap: 8px;
+        max-width: 280px;
+    }
+
+    .hud-demos-text {
+        margin: 0;
+        color: var(--c-mute);
+    }
+
+    .hud-demos-text b {
+        color: var(--c-chalk);
+    }
+
+    .hud-demos-stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 320px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-card);
+        background: var(--c-night);
+        overflow: hidden;
+    }
+}
+</style>

@@ -121,6 +121,7 @@ it('answers 401 to guests on every game route', function (string $method, string
     ['POST', '/api/games/1/associations/open'],
     ['GET', '/api/leaderboard'],
     ['GET', '/api/me/games'],
+    ['GET', '/api/me/stats'],
 ]);
 
 it('finishes on request and refuses moves afterwards', function () {
@@ -247,4 +248,34 @@ it('lists finished games on the leaderboard and in the player history', function
         ->and($mine['data'][0]['score'])->toBe(10)
         ->and($mine['data'][0]['max'])->toBe(194)
         ->and($mine['data'][0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 10, 'steps' => 0, 'associations' => 0]);
+});
+
+it('marks the caller\'s rows on the leaderboard', function () {
+    seedContent();
+    $alice = User::factory()->create(['name' => 'Alice']);
+    $bob = User::factory()->create(['name' => 'Bob']);
+
+    $a = startGame($alice);
+    $right = (int) puzzlesOf($a['id'], Game::Quickfire)[0]->solution['answer_index'];
+    play($a['id'], 'quickfire/answer', ['index' => 0, 'option' => $right]);
+    play($a['id'], 'finish');
+
+    $b = startGame($bob);
+    foreach (puzzlesOf($b['id'], Game::Quickfire) as $i => $puzzle) {
+        play($b['id'], 'quickfire/answer', ['index' => $i, 'option' => $puzzle->solution['answer_index']]);
+    }
+    play($b['id'], 'finish');
+
+    $this->actingAs($alice);
+    $board = $this->getJson('/api/leaderboard')->assertOk()->json('data');
+    expect(array_column($board, 'name'))->toBe(['Bob', 'Alice'])
+        ->and(array_column($board, 'is_me'))->toBe([false, true]);
+    foreach ($board as $row) {
+        expect($row['is_me'])->toBeBool()
+            ->and(array_keys($row))->toBe(['rank', 'game_id', 'name', 'score', 'max', 'finished_at', 'is_me']);
+    }
+
+    $this->actingAs($bob);
+    $board = $this->getJson('/api/leaderboard')->assertOk()->json('data');
+    expect(array_column($board, 'is_me'))->toBe([true, false]);
 });

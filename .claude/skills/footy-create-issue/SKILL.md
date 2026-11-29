@@ -30,8 +30,9 @@ the main checkout or a worktree mid-flight at the same time (`_shared/worktree-c
    earlier in this conversation. Footy Knowledge is a football quiz in five games (Longest Word,
    Connections, Quickfire, Step by Step, Associations): Laravel 13 API + Vue 3 SPA, MySQL, Docker;
    accounts, leaderboards and 1v1 duels; `docs/reference/artifact.html` is the original
-   single-file quiz and the source of truth for rules, texts, scoring and CSS. Pull concrete
-   details (files, models, games, routes) into the draft so it is specific to this codebase.
+   single-file quiz and the source of truth for rules, texts and scoring, not for look and CSS.
+   Pull concrete details (files, models, games, routes) into the draft so it is specific to this
+   codebase.
 
 2. **Draft the issue with one Agent call: `subagent_type: "general-purpose"`, `model: "haiku"`.**
    Don't draft it yourself. The prompt is self-contained and includes:

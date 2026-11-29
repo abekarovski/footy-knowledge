@@ -1,0 +1,533 @@
+<script setup lang="ts">
+import { useEventListener, useMediaQuery } from '@vueuse/core';
+import { Flag } from 'lucide-vue-next';
+import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { api } from '../api';
+import ReportProblem from '../components/ReportProblem.vue';
+import { useGameFx } from '../fx/useGameFx';
+import ActionDock from '../kit/ActionDock.vue';
+import GameStage from '../kit/GameStage.vue';
+import PointsFly from '../kit/PointsFly.vue';
+import { reportSubject, type ReportSubject } from '../kit/report';
+import RoundRail, { type RailRound } from '../kit/RoundRail.vue';
+import ScoreBug from '../kit/ScoreBug.vue';
+import { on } from '../stores/gameEvents';
+import type { Tone } from '../ui/ProgressRing.vue';
+import Icon from '../ui/Icon.vue';
+import Sheet from '../ui/Sheet.vue';
+
+// The match screen: HUD (score bug, round rail, Home, Rules, New game), stage (the board, in the default slot), dock
+// and, from 1024 px, three columns: the round list, the board and a side panel (the rule, the tried guesses and the
+// top five of the leaderboard). It fills the viewport and never scrolls itself: the stage scrolls inside when the
+// board is taller than it. Both rails are in the DOM and CSS shows one: the phone rail below 1024 px, the list from
+// 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the dock: `hideDock` hides it there
+// (it stays mounted, so the boards' teleport targets are kept) and the stage takes its room.
+//
+// "Report a problem" is a HUD button on every round page (at the end of the rail's row below 1024 px, so the score
+// bug keeps its width; beside New game from 1024 px): the board on screen says what a report is about
+// (kit/report.ts), the button opens components/ReportProblem in a sheet. When the board has nothing to report
+// (Quickfire between its last answer and the result) the button keeps its place, hidden, so nothing moves.
+//
+// It also owns what is true for the whole match: sound and haptics on game events (useGameFx), and the points flying
+// from the last tap in the stage or the dock to the score bug.
+
+defineProps<{
+    name: string;
+    total: number;
+    max: number;
+    rounds: RailRound[];
+    /** The selected round's key. */
+    current: string;
+    /** The selected round's rule (GAMES in stores/game.ts); empty on Full Time. */
+    rule: string;
+    ruleTitle: string;
+    /** The stage's colour: the round's tone, floodlight on Full Time. */
+    kit: Tone;
+    /** The finished-game notice, under the HUD (in its row from 1024 px); empty for none. */
+    banner?: string;
+    /** Hide the dock (Full Time, which has nothing in it). */
+    hideDock?: boolean;
+}>();
+
+const emit = defineEmits<{ select: [key: string]; newGame: [] }>();
+
+const STAGE_ID = 'match-stage';
+/** A tap older than this does not start a points flight (a timer scored, not the tap). */
+const TAP_MAX_AGE_MS = 4000;
+
+interface LeaderRow {
+    rank: number;
+    game_id: number;
+    name: string;
+    score: number;
+    max: number;
+    is_me: boolean;
+}
+
+const root = useTemplateRef<HTMLElement>('root');
+const bug = useTemplateRef<InstanceType<typeof ScoreBug>>('bug');
+const points = useTemplateRef<InstanceType<typeof PointsFly>>('points');
+const rulesOpen = ref(false);
+const report = reportSubject();
+const reportOpen = ref(false);
+// The form stays mounted from the first board on, with the last subject: unmounting it while its sheet still fades
+// out (a tab tapped right after a send) would leave the closing sheet behind.
+const reportForm = shallowRef<ReportSubject | null>(null);
+watch(
+    report,
+    (subject) => {
+        if (subject) reportForm.value = subject;
+        else reportOpen.value = false;
+    },
+    { immediate: true },
+);
+const wide = useMediaQuery('(min-width: 1024px)');
+const top = ref<LeaderRow[]>([]);
+
+useGameFx();
+
+// Points flights: from the box of the last thing tapped in the stage or the dock, else from the middle of the stage.
+let lastTap: { rect: DOMRect; at: number } | null = null;
+
+function noteTap(event: PointerEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || !target.closest('[data-testid="stage"], [data-testid="dock"]')) return;
+    const control = target.closest('button, [role="button"], a, input, [role="option"]') ?? target;
+    lastTap = { rect: control.getBoundingClientRect(), at: performance.now() };
+}
+
+useEventListener(root, 'pointerdown', noteTap, { capture: true, passive: true });
+
+function flightStart(): DOMRect | null {
+    if (lastTap && performance.now() - lastTap.at < TAP_MAX_AGE_MS) return lastTap.rect;
+    const stage = root.value?.querySelector('[data-testid="stage"]')?.getBoundingClientRect();
+    return stage ? new DOMRect(stage.left + stage.width / 2, stage.top + stage.height / 2, 0, 0) : null;
+}
+
+const offs = [
+    on('points', ({ delta }) => {
+        const from = flightStart();
+        const to = bug.value?.scoreRect();
+        if (from && to) points.value?.fly({ from, to, delta });
+    }),
+];
+onBeforeUnmount(() => offs.forEach((off) => off()));
+
+// The top five of the leaderboard, for the side panel: fetched once the panel is on screen and again after a
+// game finishes. A failure leaves the list empty; the panel is not worth an error screen.
+async function loadTop(): Promise<void> {
+    try {
+        top.value = (await api.get<{ data: LeaderRow[] }>('/leaderboard')).data.data.slice(0, 5);
+    } catch {
+        // the panel just stays without it
+    }
+}
+
+let loadedTop = false;
+watch(
+    wide,
+    (isWide) => {
+        if (isWide && !loadedTop) {
+            loadedTop = true;
+            void loadTop();
+        }
+    },
+    { immediate: true },
+);
+offs.push(
+    on('gameFinished', () => {
+        if (wide.value) void loadTop();
+    }),
+);
+
+</script>
+
+<template>
+    <div ref="root" class="match" data-testid="match">
+        <header class="hud">
+            <div class="hud-actions">
+                <RouterLink to="/" class="hud-btn hud-home" aria-label="Home">
+                    <Icon name="Home" :size="24" />
+                    <span class="hud-text" aria-hidden="true">Home</span>
+                </RouterLink>
+                <button v-if="rule" type="button" class="hud-btn hud-rules" aria-label="Rules" @click="rulesOpen = true">
+                    <Icon name="Info" :size="24" />
+                    <span class="hud-text" aria-hidden="true">Rules</span>
+                </button>
+                <button
+                    v-if="rule"
+                    type="button"
+                    class="hud-btn hud-report"
+                    aria-label="Report a problem"
+                    :style="report && report.available !== false ? undefined : { visibility: 'hidden' }"
+                    @click="reportOpen = true"
+                >
+                    <Flag :size="24" :stroke-width="2.25" aria-hidden="true" focusable="false" />
+                    <span class="hud-text" aria-hidden="true">Report</span>
+                </button>
+                <button type="button" class="hud-btn hud-new" aria-label="New game" @click="emit('newGame')">
+                    <Icon name="RotateCcw" :size="24" />
+                    <span class="hud-text" aria-hidden="true">New game</span>
+                </button>
+            </div>
+            <ScoreBug ref="bug" class="hud-bug" :name="name" :total="total" :max="max" />
+            <RoundRail class="hud-rail" layout="rail" :rounds="rounds" :current="current" :panel-id="STAGE_ID" @select="emit('select', $event)" />
+            <p v-if="banner" class="hud-banner" data-testid="finished-banner">{{ banner }}</p>
+        </header>
+
+        <div class="list" data-testid="round-list">
+            <RoundRail layout="list" :rounds="rounds" :current="current" :panel-id="STAGE_ID" @select="emit('select', $event)" />
+        </div>
+
+        <GameStage :id="STAGE_ID" class="stage" :kit="kit" scroll>
+            <slot />
+        </GameStage>
+
+        <ActionDock v-show="!hideDock" class="dock" />
+
+        <aside class="side" data-testid="side-panel" aria-label="About this round">
+            <template v-if="rule">
+                <h2 class="side-title t-display">{{ ruleTitle }}</h2>
+                <p class="side-rule">{{ rule }}</p>
+            </template>
+            <div id="side-tried" class="side-tried"></div>
+            <section v-if="top.length" class="side-top" aria-labelledby="side-top-title">
+                <h2 id="side-top-title" class="side-title t-display">Top five</h2>
+                <ol class="side-rows">
+                    <li v-for="row in top" :key="row.game_id" class="side-row" :data-me="row.is_me ? 'true' : 'false'" data-testid="side-leaderboard-row">
+                        <span class="side-rank t-number">{{ row.rank }}</span>
+                        <span class="side-name">{{ row.name }}</span>
+                        <span class="side-score t-number">{{ row.score }}</span>
+                    </li>
+                </ol>
+            </section>
+        </aside>
+
+        <PointsFly ref="points" />
+
+        <Sheet :open="rulesOpen" :title="ruleTitle" @close="rulesOpen = false">
+            <p class="rules-text">{{ rule }}</p>
+        </Sheet>
+        <ReportProblem v-if="reportForm" :open="reportOpen" :subject="reportForm" @close="reportOpen = false" />
+    </div>
+</template>
+
+<style scoped>
+@layer kit {
+    /* The match fills the viewport and does not scroll; the stage scrolls inside itself. */
+    .match {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            'hud'
+            'stage'
+            'dock';
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    .hud {
+        position: relative;
+        grid-area: hud;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            'home bug rules new'
+            'rail rail rail report';
+        align-items: center;
+        gap: 6px 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-actions {
+        display: contents;
+    }
+
+    .hud-home {
+        grid-area: home;
+    }
+
+    .hud-rules {
+        grid-area: rules;
+    }
+
+    .hud-new {
+        grid-area: new;
+    }
+
+    .hud-report {
+        grid-area: report;
+    }
+
+    .hud-bug {
+        grid-area: bug;
+        justify-self: start;
+    }
+
+    /* 2 px gaps: from 360 px wide six 44 px tabs fit beside the report button. */
+    .hud > .hud-rail {
+        grid-area: rail;
+        gap: 2px;
+    }
+
+    /* The notice takes no height of its own (lead decision 23): below 1024 px a 14 px line in the gap between the HUD
+       (4 px bottom padding) and the board (the stage's 12 px top padding); from 1024 px a pill in the HUD row. */
+    .hud-banner {
+        position: absolute;
+        inset: calc(100% - 3px) 12px auto;
+        z-index: 1;
+        width: fit-content;
+        margin: 0 auto;
+        padding: 0 8px;
+        border-radius: var(--r-chip);
+        background: var(--c-night-2);
+        font: 600 var(--fs-12) / 14px var(--font-text);
+    }
+
+    .hud-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 48px;
+        min-height: 48px;
+        padding: 0 12px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-tile);
+        background: var(--c-night-2);
+        color: var(--c-chalk);
+        font: 800 italic var(--fs-16) / 1 var(--font-display);
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        text-transform: uppercase;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Pressed: down 2 px, unless motion is reduced. */
+    @media (prefers-reduced-motion: no-preference) {
+        .hud-btn:active {
+            transform: translateY(2px);
+        }
+    }
+
+    /* Icon only below 480 px; the buttons keep their names for assistive tech. */
+    @media (max-width: 479.98px) {
+        .hud-text {
+            display: none;
+        }
+    }
+
+    .list,
+    .side {
+        display: none;
+    }
+
+    .match > .stage {
+        grid-area: stage;
+        min-height: 0;
+    }
+
+    .match > .dock {
+        grid-area: dock;
+    }
+
+    .rules-text {
+        margin: 0;
+        font: 400 var(--fs-16) / 1.5 var(--font-text);
+    }
+
+    /* Short screens below 1024 px (a landscape phone, or a phone with the keyboard open): the HUD folds to one row. */
+    @media (max-height: 639.98px) and (max-width: 1023.98px) {
+        .hud {
+            padding-top: max(4px, env(safe-area-inset-top));
+        }
+    }
+
+    @media (max-height: 639.98px) and (min-width: 640px) and (max-width: 1023.98px) {
+        .hud {
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+            grid-template-areas: 'home bug rail rules report new';
+        }
+    }
+
+    /* Narrow and short: the score bug and the rail share the row, the three buttons take a row of their own. */
+    @media (max-height: 639.98px) and (max-width: 639.98px) {
+        .hud {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                'bug rail'
+                'actions actions';
+        }
+
+        .hud-actions {
+            grid-area: actions;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .hud-bug :deep(.kit-bug-name) {
+            padding: 4px 6px;
+            font-size: var(--fs-14);
+        }
+
+        .hud-bug :deep(.kit-bug-score) {
+            padding: 4px 8px;
+            font-size: var(--fs-20);
+        }
+
+        .hud-bug :deep(.kit-bug-max) {
+            font-size: var(--fs-12);
+        }
+
+        .hud-btn {
+            min-height: 44px;
+        }
+
+        /* The buttons row gives way while a text input has the focus (the on-screen keyboard is up). */
+        .match:has(input:focus) .hud-actions {
+            display: none;
+        }
+    }
+
+    /* Narrow and short, and below 360 px wide (the rail beside the report button): 40 px tabs with no gaps. */
+    @media (max-height: 639.98px) and (max-width: 639.98px), (max-width: 359.98px) {
+        .hud > .hud-rail {
+            gap: 0;
+        }
+
+        .hud-rail :deep(.kit-rail-tab) {
+            min-width: 40px;
+        }
+    }
+
+    /* On a short screen the dock gives the stage the room: tighter padding and gaps. */
+    @media (max-height: 700px) and (max-width: 1023.98px) {
+        .match > .dock {
+            --dock-gap: 6px;
+
+            padding-top: 8px;
+            padding-bottom: max(8px, env(safe-area-inset-bottom));
+        }
+    }
+
+    /* From 1024 px: the round list, the board and the side panel in three columns, the left nav rail beside them. */
+    @media (min-width: 1024px) {
+        .match {
+            grid-template-columns: 264px minmax(0, 1fr) 320px;
+            grid-template-areas:
+                'hud hud hud'
+                'list stage side'
+                'list dock side';
+        }
+
+        .hud {
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            grid-template-areas: 'bug banner report new';
+            padding: 16px 24px 8px;
+        }
+
+        .hud-banner {
+            position: static;
+            grid-area: banner;
+            padding: 6px 10px;
+            border: 1px solid var(--c-line);
+            font-size: var(--fs-14);
+            line-height: 1.25;
+        }
+
+        .hud > .hud-rail,
+        .hud-actions > .hud-home,
+        .hud-actions > .hud-rules {
+            display: none;
+        }
+
+        .list {
+            grid-area: list;
+            display: block;
+            min-height: 0;
+            padding: 8px 8px 16px 24px;
+            overflow-y: auto;
+        }
+
+        .side {
+            grid-area: side;
+            display: block;
+            min-height: 0;
+            padding: 8px 24px 16px 8px;
+            overflow-y: auto;
+        }
+
+        .match > .dock {
+            border-radius: var(--r-card);
+            margin-bottom: 16px;
+        }
+    }
+
+    .side-title {
+        margin: 0 0 6px;
+        color: var(--c-mute);
+        font-size: var(--fs-16);
+    }
+
+    .side-rule {
+        margin: 0 0 16px;
+        font: 400 var(--fs-16) / 1.5 var(--font-text);
+    }
+
+    .side-tried {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+    }
+
+    .side-tried:empty {
+        display: none;
+    }
+
+    .side-rows {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .side-row {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 4px 10px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-chip);
+        background: var(--c-night-2);
+    }
+
+    .side-row[data-me='true'] {
+        border-color: var(--c-you);
+    }
+
+    .side-rank {
+        color: var(--c-mute);
+        font-size: var(--fs-16);
+    }
+
+    .side-name {
+        overflow: hidden;
+        font: 600 var(--fs-14) / 1.2 var(--font-text);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .side-score {
+        color: var(--c-you);
+        font-size: var(--fs-20);
+    }
+}
+</style>
