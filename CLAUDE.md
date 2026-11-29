@@ -84,8 +84,9 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
   every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (one `<nav aria-label="Main">`: bottom bar below 1024 px, hidden on `/play`; left rail from
   1024 px, also on `/play`; Account sheet with the name, the Sound switch and Log out), `MatchShell` (HUD: ScoreBug,
-  RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from 1024 px the round list and the side panel with
-  the rule, `#side-tried` and the top five of the leaderboard; sound and haptics through `useGameFx`).
+  RoundRail, Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage;
+  dock; from 1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the
+  leaderboard; sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`), `NumberRoll`, `ProgressRing`, `Chip`.
@@ -128,9 +129,10 @@ docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # re
 
 ### Browser tests (`src/e2e`)
 
-- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`, `register`/`kickOff`/`login`/`logout`,
-  a fixture that fails a test on console errors, unexpected API errors or "Something went wrong"
-  (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses for stubbed pages.
+- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`,
+  `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
+  "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
+  for stubbed pages.
 - Specs: `auth`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,

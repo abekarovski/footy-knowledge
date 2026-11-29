@@ -163,9 +163,10 @@ sync; a pack with errors stops the seed.
 
 ### Report a problem
 
-Every round has a "Report a problem" link. It sends `POST /api/games/{game}/report` (`round`, `target`, `note` of at
-most 500 characters), which stores a `pending` row in `content_reports` and answers 204 with an empty body, so a
-report never tells the player anything about the answer. The puzzle is the reported Quickfire question or the
+Every round (not Full Time) has a "Report a problem" button in the match HUD that opens the form in a sheet. It
+sends `POST /api/games/{game}/report` (`round`, `target`, `note` of at most 500 characters), which stores a
+`pending` row in `content_reports` and answers 204 with an empty body, so a report never tells the player anything
+about the answer. The puzzle is the reported Quickfire question or the
 round's puzzle; for Longest Word there is none and the word is at the start of the note. To read them:
 
 ```bash
