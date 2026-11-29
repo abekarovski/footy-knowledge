@@ -1,0 +1,122 @@
+name: footy-knowledge
+
+# A server behind its Traefik: staging (plain HTTP on "web", TLS terminated in front of Traefik by a Tailscale
+# Service) or production (TLS on "websecure" with the Cloudflare origin certificate). Written to the checkout as
+# docker-compose.yml by deploy/deploy.sh.
+# No host ports, no Xdebug, no test database, no e2e. LOG_ROOT comes from the checkout's .env (deploy/deploy.sh).
+
+networks:
+  footy-knowledge:
+    name: footy-knowledge
+    external: true
+
+x-html-volume: &html-volume "./src:/var/www/html"
+
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx.dockerfile
+    restart: unless-stopped
+    depends_on:
+      php:
+        condition: service_healthy
+    volumes:
+      - *html-volume
+      - "${LOG_ROOT:?set LOG_ROOT in .env}/nginx:/var/log/nginx"
+    label_file:
+      - ./docker/labels/traefik.labels
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/up || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  php:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+    restart: unless-stopped
+    init: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ./docker/env/php.env
+    volumes:
+      - *html-volume
+      - "${LOG_ROOT:?set LOG_ROOT in .env}/php:/var/log/php"
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "php-fpm-healthcheck" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  mysql:
+    build:
+      context: .
+      dockerfile: mysql.dockerfile
+    restart: unless-stopped
+    volumes:
+      - "${LOG_ROOT:?set LOG_ROOT in .env}/mysql:/var/log/mysql"
+      - footy-knowledge-db:/var/lib/mysql
+    env_file:
+      - ./docker/env/mysql.env
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  composer:
+    build:
+      context: .
+      dockerfile: composer.dockerfile
+    profiles: [ "tools" ]
+    volumes:
+      - *html-volume
+    entrypoint: [ 'composer', '--ignore-platform-reqs' ]
+    networks:
+      - footy-knowledge
+
+  artisan:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+    profiles: [ "tools" ]
+    env_file:
+      - ./docker/env/artisan.env
+    volumes:
+      - *html-volume
+      - "${LOG_ROOT:?set LOG_ROOT in .env}/php:/var/log/php"
+    entrypoint: [ 'php', '/var/www/html/artisan' ]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - footy-knowledge
+
+  npm:
+    image: node:22.22.1
+    profiles: [ "tools" ]
+    user: node
+    working_dir: /var/www/html
+    volumes:
+      - *html-volume
+    entrypoint: [ 'npm' ]
+    networks:
+      - footy-knowledge
+
+volumes:
+  footy-knowledge-db:
+    name: footy-knowledge-db
