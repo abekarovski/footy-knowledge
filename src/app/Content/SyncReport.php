@@ -8,7 +8,7 @@ namespace App\Content;
  */
 final class SyncReport
 {
-    public const array SECTIONS = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words'];
+    public const array SECTIONS = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words', 'scopes'];
 
     public const string CREATED = 'created';
 

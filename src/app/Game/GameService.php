@@ -9,6 +9,7 @@ use App\Game\Rounds\Rounds;
 use App\Models\Play;
 use App\Models\PlayRound;
 use App\Models\RoundSet;
+use App\Models\Scope;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,18 +28,20 @@ class GameService
 
     /**
      * Starts a new match with fresh content for every round. A match still in progress is finished first, with the
-     * score it has: a player has at most one match in progress. Single plays are left alone.
+     * score it has: a player has at most one match in progress. Single plays are left alone. With a scope, every
+     * round's puzzles come from that scope and the round set keeps it (round_sets.scope_id); no player can choose one
+     * yet.
      */
-    public function start(User $user): Play
+    public function start(User $user, ?Scope $scope = null): Play
     {
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $scope) {
             $this->lockUser($user);
 
             foreach ($this->inProgress($user)->matches()->lockForUpdate()->get() as $current) {
                 $this->markFinished($current);
             }
 
-            return $this->create($user, RoundSetKind::Solo, Rounds::all());
+            return $this->create($user, RoundSetKind::Solo, Rounds::all(), $scope);
         });
     }
 
@@ -155,16 +158,17 @@ class GameService
     }
 
     /**
-     * A new play on a new round set with one round per handler, at positions 1..n.
+     * A new play on a new round set with one round per handler, at positions 1..n; with a scope, the rounds' puzzles
+     * come from it and the round set keeps it.
      *
      * @param  list<Round>  $handlers
      */
-    private function create(User $user, RoundSetKind $kind, array $handlers): Play
+    private function create(User $user, RoundSetKind $kind, array $handlers, ?Scope $scope = null): Play
     {
         // Content first: NoContentException leaves nothing behind.
-        $prepared = array_map(fn (Round $handler) => [$handler, $handler->prepare()], $handlers);
+        $prepared = array_map(fn (Round $handler) => [$handler, $handler->prepare($scope)], $handlers);
 
-        $set = RoundSet::query()->create(['kind' => $kind]);
+        $set = RoundSet::query()->create(['kind' => $kind, 'scope_id' => $scope?->id]);
         $play = Play::query()->create([
             'user_id' => $user->id,
             'round_set_id' => $set->id,

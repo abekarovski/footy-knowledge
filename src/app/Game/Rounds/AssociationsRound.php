@@ -5,6 +5,7 @@ namespace App\Game\Rounds;
 use App\Enums\Game;
 use App\Game\RoundActionException;
 use App\Models\PlayRound;
+use App\Models\Scope;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
 use RuntimeException;
@@ -36,12 +37,17 @@ class AssociationsRound extends Round
         return 'associations';
     }
 
-    public function prepare(): array
+    public function puzzlesNeeded(): int
+    {
+        return 1;
+    }
+
+    public function prepare(?Scope $scope = null): array
     {
         return [
             'payload' => null,
             'secret' => null,
-            'puzzle_ids' => $this->pickPuzzles(1, 'No published Associations puzzle: run the database seeder.'),
+            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Associations puzzle: run the database seeder.', $scope),
             'state' => ['opened' => [], 'solved' => [], 'final' => null, 'tried' => [], 'points' => 0, 'message' => ''],
         ];
     }

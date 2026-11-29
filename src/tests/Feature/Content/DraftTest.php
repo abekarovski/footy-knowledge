@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 
 const DRAFTING_FIXTURES = __DIR__.'/../../Fixtures/content/drafting';
 
-const LIVE_PACK_FILES = ['entities.json', 'quickfire.json', 'connections.json', 'step_by_step.json', 'associations.json', 'words.json'];
+const LIVE_PACK_FILES = ['entities.json', 'quickfire.json', 'connections.json', 'step_by_step.json', 'associations.json', 'words.json', 'scopes.json'];
 
 const GITHUB_PERMALINK = '#^https://github\.com/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/\S+$#';
 
@@ -59,7 +59,7 @@ function draftingSnapshot(string $dir): array
     return $hashes;
 }
 
-/** @return array<string, string|null> sha1 of the six live pack files in src/database/content (null when absent) */
+/** @return array<string, string|null> sha1 of the seven live pack files in src/database/content (null when absent) */
 function liveContentHashes(): array
 {
     $hashes = [];

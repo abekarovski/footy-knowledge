@@ -8,9 +8,11 @@ use App\Enums\SpellRole;
 use App\Models\Club;
 use App\Models\ClubStadium;
 use App\Models\Competition;
+use App\Models\Edition;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\Nation;
+use App\Models\NationalTeam;
 use App\Models\Person;
 use App\Models\Spell;
 use App\Models\Stadium;
@@ -28,9 +30,10 @@ use RuntimeException;
  * already one of the entity's aliases is skipped.
  *
  * Entities are never deleted here. Spells and club_stadiums rows are child data of the Wikidata catalogue:
- * replaceSpells() and replaceClubStadiums() may delete and recreate them.
+ * replaceSpells() and replaceClubStadiums() may delete and recreate them. A spell's team is a club or a national
+ * team (team_id, team_kind).
  *
- * @phpstan-type SpellRow array{club_id: int, started_on: ?string, ended_on: ?string, started_year: ?int, ended_year: ?int, is_loan: bool}
+ * @phpstan-type SpellRow array{team_id: int, team_kind: EntityKind, started_on: ?string, ended_on: ?string, started_year: ?int, ended_year: ?int, is_loan: bool}
  * @phpstan-type ClubStadiumRow array{stadium_id: int, from_year: ?int, to_year: ?int}
  */
 class EntityWriter
@@ -43,7 +46,7 @@ class EntityWriter
     public static function spellKey(array $row): string
     {
         return implode('|', [
-            $row['club_id'], $row['started_on'] ?? '-', $row['ended_on'] ?? '-', $row['started_year'] ?? '-', $row['ended_year'] ?? '-',
+            $row['team_id'], $row['team_kind']->value, $row['started_on'] ?? '-', $row['ended_on'] ?? '-', $row['started_year'] ?? '-', $row['ended_year'] ?? '-',
             $row['is_loan'] ? 1 : 0,
         ]);
     }
@@ -56,7 +59,8 @@ class EntityWriter
     public static function spellRow(Spell $spell): array
     {
         return [
-            'club_id' => $spell->club_id,
+            'team_id' => $spell->team_id,
+            'team_kind' => $spell->team_kind,
             'started_on' => $spell->started_on?->format('Y-m-d'),
             'ended_on' => $spell->ended_on?->format('Y-m-d'),
             'started_year' => $spell->started_year,
@@ -124,16 +128,18 @@ class EntityWriter
      * The entity with this Wikidata QID, brought in line with the content pack: found by its QID first, else a
      * row of the same kind and name without a QID is adopted, else it is created. A new name renames the entity
      * and its one name alias. Aliases not given any more are deleted (never the name alias), missing ones are
-     * added, and one whose norm() is already there takes the given spelling and type. An entity already in line
-     * is not written.
+     * added, and one whose norm() is already there takes the given spelling and type. Given child columns are
+     * written to the child row (created when missing) when they differ; without any the child row is not touched.
+     * An entity already in line is not written.
      *
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases  without the name alias
+     * @param  array<string, mixed>  $attributes  child-table columns the pack sets (a competition's type)
      *
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
-    public function syncByQid(EntityKind $kind, string $qid, string $name, array $aliases): Entity
+    public function syncByQid(EntityKind $kind, string $qid, string $name, array $aliases, array $attributes = []): Entity
     {
-        return DB::transaction(function () use ($kind, $qid, $name, $aliases) {
+        return DB::transaction(function () use ($kind, $qid, $name, $aliases, $attributes) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity !== null && $entity->kind !== $kind) {
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
@@ -141,12 +147,15 @@ class EntityWriter
             $entity ??= Entity::query()->where('kind', $kind)->where('name', $name)->whereNull('wikidata_qid')
                 ->orderBy('id')->lockForUpdate()->first();
             if ($entity === null) {
-                return $this->insert($kind, $name, [], $aliases, $qid);
+                return $this->insert($kind, $name, $attributes, $aliases, $qid);
             }
 
             $entity->fill(['wikidata_qid' => $qid, 'name' => $name]);
             if ($entity->isDirty()) {
                 $entity->save();
+            }
+            if ($attributes !== []) {
+                $this->syncChild($kind, $entity, $attributes);
             }
             $this->syncAliases($entity, $name, $aliases);
 
@@ -190,15 +199,7 @@ class EntityWriter
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
             }
 
-            $child = $this->childClass($kind)::query()->lockForUpdate()->find($entity->id);
-            if ($child === null) {
-                $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
-            } else {
-                $child->fill($attributes);
-                if ($child->isDirty()) {
-                    $child->save();
-                }
-            }
+            $this->syncChild($kind, $entity, $attributes);
             if (! $keepName && $entity->name !== $name) {
                 $this->rename($entity, $name);
             }
@@ -241,7 +242,8 @@ class EntityWriter
                 $now = now();
                 Spell::query()->insert(array_map(fn (array $row) => [
                     'person_id' => $personId,
-                    'club_id' => $row['club_id'],
+                    'team_id' => $row['team_id'],
+                    'team_kind' => $row['team_kind']->value,
                     'role' => SpellRole::Player->value,
                     'started_on' => $row['started_on'],
                     'ended_on' => $row['ended_on'],
@@ -330,6 +332,25 @@ class EntityWriter
             EntityAlias::query()->create(['entity_id' => $entity->id, 'alias' => $name, 'alias_norm' => $norm, 'type' => AliasType::Name]);
         } else {
             $nameAlias->update(['alias' => $name, 'alias_norm' => $norm]);
+        }
+    }
+
+    /**
+     * Gives the entity's child row the columns in $attributes, creating the row when it is missing; an unchanged
+     * row is not written.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function syncChild(EntityKind $kind, Entity $entity, array $attributes): void
+    {
+        $child = $this->childClass($kind)::query()->lockForUpdate()->find($entity->id);
+        if ($child === null) {
+            $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
+        } else {
+            $child->fill($attributes);
+            if ($child->isDirty()) {
+                $child->save();
+            }
         }
     }
 
@@ -426,6 +447,8 @@ class EntityWriter
             EntityKind::Nation => Nation::class,
             EntityKind::Stadium => Stadium::class,
             EntityKind::Competition => Competition::class,
+            EntityKind::Edition => Edition::class,
+            EntityKind::NationalTeam => NationalTeam::class,
         };
     }
 }

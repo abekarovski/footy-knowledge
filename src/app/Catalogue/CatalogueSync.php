@@ -238,7 +238,7 @@ class CatalogueSync
                     [$endedOn, $endedYear] = CatalogueSnapshot::date($spell['end']);
 
                     return [
-                        'club_id' => $this->ids[$spell['club']], 'started_on' => $startedOn, 'ended_on' => $endedOn,
+                        'team_id' => $this->ids[$spell['club']], 'team_kind' => EntityKind::Club, 'started_on' => $startedOn, 'ended_on' => $endedOn,
                         'started_year' => $startedYear, 'ended_year' => $endedYear, 'is_loan' => $spell['loan'],
                     ];
                 }, $line['spells']);

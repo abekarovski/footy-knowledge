@@ -24,7 +24,7 @@ it('backfills started_year and ended_year of the spells stored before the migrat
 
         $now = now();
         $row = fn (string $role, ?string $start, ?string $end) => [
-            'person_id' => $person->id, 'club_id' => $club->id, 'role' => $role, 'started_on' => $start, 'ended_on' => $end,
+            'person_id' => $person->id, 'team_id' => $club->id, 'team_kind' => 'club', 'role' => $role, 'started_on' => $start, 'ended_on' => $end,
             'is_loan' => false, 'created_at' => $now, 'updated_at' => $now,
         ];
         DB::table('spells')->insert([

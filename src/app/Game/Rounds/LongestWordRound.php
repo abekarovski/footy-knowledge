@@ -8,6 +8,7 @@ use App\Game\NoContentException;
 use App\Game\RoundActionException;
 use App\Game\Support\Dictionary;
 use App\Models\PlayRound;
+use App\Models\Scope;
 use App\Models\WordSuggestion;
 use Random\Randomizer;
 
@@ -33,7 +34,14 @@ class LongestWordRound extends Round
         return 'longest_word';
     }
 
-    public function prepare(): array
+    /** Longest Word plays on the lexicon, never on puzzles. */
+    public function puzzlesNeeded(): int
+    {
+        return 0;
+    }
+
+    /** The letters come from the lexicon: a scope never changes them. */
+    public function prepare(?Scope $scope = null): array
     {
         return [
             'payload' => ['letters' => ($draw = $this->draw())['letters']],

@@ -10,7 +10,9 @@ use App\Models\Guess;
 use App\Models\PlayRound;
 use App\Models\Puzzle;
 use App\Models\RoundPuzzle;
+use App\Models\Scope;
 use App\Support\TextNormalizer;
+use Illuminate\Database\Query\Builder;
 
 /**
  * One of the five games. prepare() picks the content of a new round (stored on rounds and round_puzzles) and the
@@ -28,9 +30,14 @@ abstract class Round
     abstract public function key(): string;
 
     /**
+     * With a scope, the round's puzzles come only from the puzzles that belong to it (puzzle_scopes).
+     *
      * @return array{payload: array<string, mixed>|null, secret: array<string, mixed>|null, puzzle_ids: list<int>, state: array<string, mixed>}
      */
-    abstract public function prepare(): array;
+    abstract public function prepare(?Scope $scope = null): array;
+
+    /** How many published puzzles one round of this game uses (0: the game has no puzzles). */
+    abstract public function puzzlesNeeded(): int;
 
     /**
      * @return array<string, mixed>
@@ -97,15 +104,20 @@ abstract class Round
     }
 
     /**
-     * Ids of $count different published puzzles of this game, in random order.
+     * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
+     * belong to it.
      *
      * @return list<int>
      */
-    protected function pickPuzzles(int $count, string $missing): array
+    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null): array
     {
         $ids = Puzzle::query()
             ->where('game', $this->game())
             ->where('status', PuzzleStatus::Published)
+            ->when($scope, fn ($query, Scope $scope) => $query->whereExists(fn (Builder $q) => $q
+                ->from('puzzle_scopes')
+                ->whereColumn('puzzle_scopes.puzzle_id', 'puzzles.id')
+                ->where('puzzle_scopes.scope_id', $scope->id)))
             ->inRandomOrder()
             ->limit($count)
             ->pluck('id')

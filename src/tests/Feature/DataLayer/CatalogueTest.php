@@ -2,11 +2,13 @@
 
 use App\Catalogue\EntityWriter;
 use App\Enums\AliasType;
+use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\PuzzleSource;
 use App\Enums\SpellRole;
 use App\Models\Club;
+use App\Models\Edition;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\Person;
@@ -90,9 +92,41 @@ it('refuses to delete an entity a puzzle uses', function () {
 it('refuses to delete a person who has a spell', function () {
     $person = writer()->create(EntityKind::Person, 'Luka Modrić');
     $club = writer()->create(EntityKind::Club, 'Tottenham');
-    Spell::query()->create(['person_id' => $person->id, 'club_id' => $club->id, 'role' => SpellRole::Player]);
+    Spell::query()->create(['person_id' => $person->id, 'team_id' => $club->id, 'team_kind' => EntityKind::Club, 'role' => SpellRole::Player]);
 
     expect(fn () => DB::table('people')->where('entity_id', $person->id)->delete())
         ->toThrow(QueryException::class, 'foreign key constraint fails')
         ->and(Club::query()->count())->toBe(1);
+});
+
+it('creates an edition entity with its child row, name alias and the years of its season', function () {
+    $league = writer()->create(EntityKind::Competition, 'Premier League', ['type' => CompetitionType::League]);
+    $england = writer()->create(EntityKind::Nation, 'England');
+
+    $edition = writer()->create(EntityKind::Edition, '1999-00 Premier League', [
+        'competition_id' => $league->id, 'season' => '1999-00', 'host_nation_id' => $england->id,
+        'started_on' => '1999-08-07', 'ended_on' => '2000-05-14',
+    ]);
+
+    $details = $edition->details();
+    expect($details)->toBeInstanceOf(Edition::class)
+        ->and(DB::table('editions')->where('entity_id', $edition->id)->value('kind'))->toBe('edition')
+        ->and($details?->getAttribute('first_year'))->toBe(1999)
+        ->and($details?->getAttribute('last_year'))->toBe(2000)
+        ->and($details?->getAttribute('started_on')?->format('Y-m-d'))->toBe('1999-08-07')
+        ->and(Edition::query()->findOrFail($edition->id)->competition?->entity_id)->toBe($league->id)
+        ->and(Edition::query()->findOrFail($edition->id)->hostNation?->entity_id)->toBe($england->id)
+        ->and($edition->aliases()->pluck('alias')->all())->toBe(['1999-00 Premier League']);
+
+    // A new season moves the years with it.
+    $details?->update(['season' => '2003']);
+    expect(Edition::query()->findOrFail($edition->id)->only(['first_year', 'last_year']))->toBe(['first_year' => 2003, 'last_year' => 2003]);
+});
+
+it('refuses an edition whose season it cannot read', function () {
+    $league = writer()->create(EntityKind::Competition, 'Premier League', ['type' => CompetitionType::League]);
+
+    expect(fn () => writer()->create(EntityKind::Edition, 'Premier League 2022/23', ['competition_id' => $league->id, 'season' => '2022/23']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Edition::query()->count())->toBe(0);
 });
