@@ -14,8 +14,9 @@ import BaseButton from '../ui/BaseButton.vue';
 import Chip from '../ui/Chip.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
-// Home: the way into a match. It reads the game in progress (a 404 is the normal "no game" answer, not an error),
-// the last five finished games, the top three of the leaderboard and the player's stats, and shows them together.
+// Home: the way into a match. It reads the match in progress (a 404 is the normal "no game" answer, not an error),
+// the last five finished matches, the top three of the leaderboard and the player's stats, and shows them together.
+// Single plays (the Games tab) show nowhere here: every endpoint it reads counts matches only.
 
 interface RecentGame {
     id: number;
@@ -66,7 +67,7 @@ const rounds = computed(() =>
         ? (Object.keys(game.value.rounds) as RoundKey[]).map((key) => ({
               key,
               title: GAMES.find((g) => g.key === key)?.title ?? key,
-              done: game.value?.rounds[key].completed ?? false,
+              done: game.value?.rounds[key]?.completed ?? false,
               ...KITS[key],
           }))
         : [],
@@ -96,8 +97,9 @@ async function load(): Promise<void> {
         game.value = current;
         // /play opens the game in the store when there is one. With no game in progress, or another game than the one
         // in the store (started in another tab), the store is cleared, so "Kick off" and "Continue match" open the game
-        // Home shows (read again at /play), never a finished game left behind.
-        if (!current || (store.game && store.game.id !== current.id)) store.clear();
+        // Home shows (read again at /play), never a finished game left behind. A single play in the store is left
+        // alone: /play opens the match scope, which drops it.
+        if (store.scope.mode === 'match' && (!current || (store.game && store.game.id !== current.id))) store.clear();
         recent.value = games.data.data.slice(0, 5);
         top.value = board.data.data.slice(0, 3);
         stats.value = mineStats.data;
@@ -112,6 +114,8 @@ async function newGame(): Promise<void> {
     if (!(await confirm.ask('Start a new game? Your score will be cleared and new letters drawn.', 'Start over'))) return;
     starting.value = true;
     startError.value = '';
+    // Home's New game is always a match, also when the store last showed a single play.
+    store.open({ mode: 'match' });
     await store.start();
     starting.value = false;
     if (store.error) startError.value = store.error;

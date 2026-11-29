@@ -12,13 +12,15 @@ import { reportSubject, type ReportSubject } from '../kit/report';
 import RoundRail, { type RailRound } from '../kit/RoundRail.vue';
 import ScoreBug from '../kit/ScoreBug.vue';
 import { on } from '../stores/gameEvents';
+import type { LeaderRow } from '../types';
 import type { Tone } from '../ui/ProgressRing.vue';
 import Icon from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
 
 // The match screen: HUD (score bug, round rail, Home, Rules, New game), stage (the board, in the default slot), dock
 // and, from 1024 px, three columns: the round list, the board and a side panel (the rule, the tried guesses and the
-// top five of the leaderboard). It fills the viewport and never scrolls itself: the stage scrolls inside when the
+// top five of the leaderboard: the match's, or the game's for a single play, `leaderboard`). The rail shows the rounds
+// it is given and Full Time: five for a match, one for a single play. It fills the viewport and never scrolls itself: the stage scrolls inside when the
 // board is taller than it. Both rails are in the DOM and CSS shows one: the phone rail below 1024 px, the list from
 // 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the dock: `hideDock` hides it there
 // (it stays mounted, so the boards' teleport targets are kept) and the stage takes its room.
@@ -31,38 +33,34 @@ import Sheet from '../ui/Sheet.vue';
 // It also owns what is true for the whole match: sound and haptics on game events (useGameFx), and the points flying
 // from the last tap in the stage or the dock to the score bug.
 
-defineProps<{
-    name: string;
-    total: number;
-    max: number;
-    rounds: RailRound[];
-    /** The selected round's key. */
-    current: string;
-    /** The selected round's rule (GAMES in stores/game.ts); empty on Full Time. */
-    rule: string;
-    ruleTitle: string;
-    /** The stage's colour: the round's tone, floodlight on Full Time. */
-    kit: Tone;
-    /** The finished-game notice, under the HUD (in its row from 1024 px); empty for none. */
-    banner?: string;
-    /** Hide the dock (Full Time, which has nothing in it). */
-    hideDock?: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        name: string;
+        total: number;
+        max: number;
+        rounds: RailRound[];
+        /** The selected round's key. */
+        current: string;
+        /** The selected round's rule (GAMES in stores/game.ts); empty on Full Time. */
+        rule: string;
+        ruleTitle: string;
+        /** The stage's colour: the round's tone, floodlight on Full Time. */
+        kit: Tone;
+        /** The finished-game notice, under the HUD (in its row from 1024 px); empty for none. */
+        banner?: string;
+        /** Hide the dock (Full Time, which has nothing in it). */
+        hideDock?: boolean;
+        /** The API path of the side panel's leaderboard (`{ data: LeaderRow[] }`). */
+        leaderboard?: string;
+    }>(),
+    { leaderboard: '/leaderboard' },
+);
 
 const emit = defineEmits<{ select: [key: string]; newGame: [] }>();
 
 const STAGE_ID = 'match-stage';
 /** A tap older than this does not start a points flight (a timer scored, not the tap). */
 const TAP_MAX_AGE_MS = 4000;
-
-interface LeaderRow {
-    rank: number;
-    game_id: number;
-    name: string;
-    score: number;
-    max: number;
-    is_me: boolean;
-}
 
 const root = useTemplateRef<HTMLElement>('root');
 const bug = useTemplateRef<InstanceType<typeof ScoreBug>>('bug');
@@ -113,22 +111,25 @@ const offs = [
 ];
 onBeforeUnmount(() => offs.forEach((off) => off()));
 
-// The top five of the leaderboard, for the side panel: fetched once the panel is on screen and again after a
-// game finishes. A failure leaves the list empty; the panel is not worth an error screen.
+// The top five of the leaderboard, for the side panel: fetched once the panel is on screen (again for another
+// leaderboard) and after a game finishes. A failure leaves the list empty; the panel is not worth an error screen.
 async function loadTop(): Promise<void> {
+    const path = props.leaderboard;
     try {
-        top.value = (await api.get<{ data: LeaderRow[] }>('/leaderboard')).data.data.slice(0, 5);
+        const rows = (await api.get<{ data: LeaderRow[] }>(path)).data.data.slice(0, 5);
+        if (path === props.leaderboard) top.value = rows;
     } catch {
         // the panel just stays without it
     }
 }
 
-let loadedTop = false;
+let loadedTop: string | null = null;
 watch(
-    wide,
-    (isWide) => {
-        if (isWide && !loadedTop) {
-            loadedTop = true;
+    [wide, () => props.leaderboard],
+    ([isWide, path]) => {
+        if (isWide && loadedTop !== path) {
+            if (loadedTop !== null) top.value = [];
+            loadedTop = path;
             void loadTop();
         }
     },

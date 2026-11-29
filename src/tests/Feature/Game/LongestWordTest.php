@@ -148,3 +148,72 @@ it('validates the input', function () {
     play($this->id, 'longest-word/submit', ['word' => '123'])->assertUnprocessable()->assertJsonPath('message', 'Type a word, or choose No word.');
     play($this->id, 'longest-word/accept', [])->assertUnprocessable()->assertJsonValidationErrors('accept');
 });
+
+/** A new single Longest Word play on the known board STRIKERBOAXZ, stopped; returns its id. */
+function stoppedSingleLongestWord(): int
+{
+    $id = startSingle('longest_word', auth()->user())['id'];
+    $round = playRoundOf($id, Game::LongestWord)->round;
+    $round->payload = ['letters' => mb_str_split('STRIKERBOAXZ')];
+    $round->save();
+    play($id, 'longest-word/stop')->assertOk();
+
+    return $id;
+}
+
+it('keeps a single play with a word outside the list open, so the player can count it, until Full Time', function () {
+    $id = stoppedSingleLongestWord();
+
+    $game = play($id, 'longest-word/submit', ['word' => 'TRIBE'])->assertOk()->json();
+    expect($game['status'])->toBe('in_progress')
+        ->and(lw($game)['completed'])->toBeTrue()
+        ->and(lw($game)['score'])->toBe(0);
+
+    $game = play($id, 'longest-word/accept', ['accept' => true])->assertOk()->json();
+    expect($game['status'])->toBe('in_progress')->and($game['total'])->toBe(10)->and(lw($game)['score'])->toBe(10);
+    expect(WordSuggestion::query()->sole()->word)->toBe('TRIBE');
+
+    $done = play($id, 'finish')->assertOk()->json();
+    expect($done['status'])->toBe('finished')->and($done['total'])->toBe(10)->and($done['mode'])->toBe('single');
+    play($id, 'longest-word/accept', ['accept' => false])->assertConflict()
+        ->assertJsonPath('message', 'This game is finished. Start a new one.');
+});
+
+it('finishes a single play on submit with a word in the list or with no word', function (?string $word, int $score) {
+    $id = stoppedSingleLongestWord();
+
+    $game = play($id, 'longest-word/submit', ['word' => $word])->assertOk()->json();
+
+    expect($game['status'])->toBe('finished')
+        ->and($game['finished_at'])->not->toBeNull()
+        ->and($game['total'])->toBe($score);
+    play($id, 'longest-word/accept', ['accept' => true])->assertConflict();
+})->with([
+    'in the list' => ['STRIKER', 14],
+    'no word' => [null, 0],
+]);
+
+it('finishes a single play when the clock runs out without a submit', function () {
+    $id = stoppedSingleLongestWord();
+    $this->travel(63 + 4)->seconds();
+
+    $game = $this->getJson("/api/games/{$id}")->assertOk()->json();
+    expect($game['status'])->toBe('finished')->and(lw($game)['view']['word'])->toBe('');
+});
+
+it('keeps a match open when its last round ends with a word outside the list, so the player can count it', function () {
+    play($this->id, 'connections/finish')->assertOk();
+    foreach (range(0, 9) as $i) {
+        play($this->id, 'quickfire/answer', ['index' => $i, 'option' => null])->assertOk();
+    }
+    setState($this->id, Game::StepByStep, ['step' => 7]);
+    play($this->id, 'steps/give-up')->assertOk();
+    play($this->id, 'associations/give-up')->assertOk();
+    play($this->id, 'longest-word/stop')->assertOk();
+
+    expect(play($this->id, 'longest-word/submit', ['word' => 'TRIBE'])->assertOk()->json('status'))->toBe('in_progress');
+    $game = play($this->id, 'longest-word/accept', ['accept' => true])->assertOk()->json();
+    expect($game['status'])->toBe('in_progress')->and($game['total'])->toBe(10);
+
+    expect(play($this->id, 'finish')->assertOk()->json('total'))->toBe(10);
+});

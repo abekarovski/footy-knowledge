@@ -93,7 +93,7 @@ function game(id: number, over: Partial<Record<(typeof KEYS)[number], { score: n
     const rounds = {} as Record<string, unknown>;
     for (const k of KEYS) rounds[k] = { score: 0, max: 10, completed: false, view: {}, ...over[k] };
     const total = KEYS.reduce((sum, k) => sum + (over[k]?.score ?? 0), 0);
-    return { id, status: finished ? 'finished' : 'in_progress', total, max: 50, finished_at: null, now: 0, rounds: rounds as unknown as Rounds };
+    return { id, status: finished ? 'finished' : 'in_progress', total, max: 50, mode: 'match', finished_at: null, now: 0, rounds: rounds as unknown as Rounds };
 }
 
 function record(): { seen: unknown[]; off: () => void } {

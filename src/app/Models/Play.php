@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\Game;
+use App\Enums\RoundSetKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -51,6 +55,30 @@ class Play extends Model
     public function isFinished(): bool
     {
         return $this->finished_at !== null;
+    }
+
+    /**
+     * Plays of the five-game match (solo round sets).
+     *
+     * @param  Builder<Play>  $query
+     */
+    #[Scope]
+    protected function matches(Builder $query): void
+    {
+        $query->whereHas('roundSet', fn (Builder $q) => $q->where('kind', RoundSetKind::Solo));
+    }
+
+    /**
+     * Single plays of one game (single round sets whose one round is that game).
+     *
+     * @param  Builder<Play>  $query
+     */
+    #[Scope]
+    protected function singles(Builder $query, Game $game): void
+    {
+        $query->whereHas('roundSet', fn (Builder $q) => $q
+            ->where('kind', RoundSetKind::Single)
+            ->whereHas('rounds', fn (Builder $r) => $r->where('game', $game)));
     }
 
     protected function casts(): array

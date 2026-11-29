@@ -3,6 +3,7 @@
     "status": "finished",
     "total": 0,
     "max": 194,
+    "mode": "match",
     "finished_at": "2026-11-28T14:24:20+00:00",
     "now": 1795875860413,
     "rounds": {

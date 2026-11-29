@@ -38,6 +38,19 @@ final class Rounds
         throw new LogicException("No round handler for {$game->value}.");
     }
 
+    /** The handler with this API key, or null for an unknown key. */
+    public static function forKey(string $key): ?Round
+    {
+        foreach (self::all() as $handler) {
+            if ($handler->key() === $key) {
+                return $handler;
+            }
+        }
+
+        return null;
+    }
+
+    /** The maximum of the five-game match. */
     public static function maxTotal(): int
     {
         return array_sum(array_map(fn (Round $r) => $r->max(), self::all()));
