@@ -1,5 +1,5 @@
 # Production Traefik on the droplet, copied to ~/traefik by deploy/traefik-setup.sh. The container is
-# traefik-reverse-proxy-1, the name deploy/deploy.sh looks for.
+# traefik-reverse-proxy-1, the name deploy/server-deploy.sh looks for.
 #
 # Cloudflare proxies footy-knowledge.com (Full (strict)): Traefik serves the Cloudflare origin certificate from
 # ./certs (origin.crt, origin.key; the key was generated on the droplet and never left it) and redirects http to

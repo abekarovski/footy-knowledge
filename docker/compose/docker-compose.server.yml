@@ -2,8 +2,9 @@ name: footy-knowledge
 
 # A server behind its Traefik: staging (plain HTTP on "web", TLS terminated in front of Traefik by a Tailscale
 # Service) or production (TLS on "websecure" with the Cloudflare origin certificate). Written to the checkout as
-# docker-compose.yml by deploy/deploy.sh.
-# No host ports, no Xdebug, no test database, no e2e. LOG_ROOT comes from the checkout's .env (deploy/deploy.sh).
+# docker-compose.yml by deploy/server-deploy.sh.
+# No host ports, no Xdebug, no test database, no e2e. LOG_ROOT comes from the checkout's .env
+# (deploy/server-deploy.sh).
 
 networks:
   footy-knowledge:
