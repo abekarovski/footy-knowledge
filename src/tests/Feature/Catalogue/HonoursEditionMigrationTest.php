@@ -72,6 +72,54 @@ it('runs on an empty honours table', function () {
     }
 });
 
+it('refuses an unreadable season before it changes the schema, so a fixed table migrates on the next run', function () {
+    $migration = honoursMigration();
+    $writer = app(EntityWriter::class);
+    $league = $writer->create(EntityKind::Competition, 'Premier League', ['type' => CompetitionType::League]);
+    $cup = $writer->create(EntityKind::Competition, 'FIFA World Cup', ['type' => CompetitionType::International]);
+    $city = $writer->create(EntityKind::Club, 'Manchester City');
+    $entityIds = [$league->id, $cup->id, $city->id];
+
+    try {
+        $migration->down();
+
+        $now = now();
+        $row = fn (int $competition, string $season) => [
+            'competition_id' => $competition, 'season' => $season, 'winner_id' => $city->id, 'created_at' => $now, 'updated_at' => $now,
+        ];
+        DB::table('honours')->insert([
+            $row($league->id, '1999-2000'),
+            $row($cup->id, '2022/23'),
+            $row($league->id, '2022-23'),
+        ]);
+        $before = honourTriples();
+
+        expect(fn () => $migration->up())->toThrow(
+            RuntimeException::class,
+            "honours has seasons that are neither YYYY nor YYYY-YY: competition $league->id season \"1999-2000\", competition $cup->id season \"2022/23\"",
+        );
+
+        // Nothing changed: the schema, the rows, no edition.
+        expect(Schema::hasColumns('honours', ['competition_id', 'season']))->toBeTrue()
+            ->and(Schema::hasColumn('honours', 'edition_id'))->toBeFalse()
+            ->and(honourTriples())->toBe($before)
+            ->and(DB::table('editions')->count())->toBe(0);
+
+        // Once the seasons are fixed, the same migration runs.
+        DB::table('honours')->where('season', '1999-2000')->update(['season' => '1999-00']);
+        DB::table('honours')->where('season', '2022/23')->update(['season' => '2022']);
+        $migration->up();
+
+        expect(DB::table('honours')->whereNull('edition_id')->count())->toBe(0)
+            ->and(Edition::query()->orderBy('season')->pluck('season')->all())->toBe(['1999-00', '2022', '2022-23']);
+    } finally {
+        if (! Schema::hasColumn('honours', 'edition_id')) {
+            DB::table('honours')->delete();
+        }
+        cleanUpHonoursMigration($migration, $entityIds);
+    }
+});
+
 it('moves every honours season into one edition per competition and season, and back', function () {
     $migration = honoursMigration();
     $writer = app(EntityWriter::class);
