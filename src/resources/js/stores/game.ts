@@ -54,16 +54,18 @@ function firstRound(g: Game): RoundKey {
 export type ActResult = { ok: true } | { ok: false; message: string; status?: number };
 
 function sameScope(a: GameScope, b: GameScope): boolean {
-    return a.mode === 'match' ? b.mode === 'match' : b.mode === 'single' && a.key === b.key;
+    if (a.mode === 'single') return b.mode === 'single' && a.key === b.key;
+    return a.mode === b.mode;
 }
 
 /** Where the play in progress of a scope is read and a new one is started. */
 function currentPath(scope: GameScope): string {
+    if (scope.mode === 'versus') return '/versus/current/game';
     return scope.mode === 'match' ? '/games/current' : `/single-games/${scope.key}/current`;
 }
 
 export const useGame = defineStore('game', () => {
-    /** The play the match screen shows: the match (/play) or the single play of one game (/games/:key/play). */
+    /** The play the match screen shows: the match (/play), the single play of one game (/games/:key/play) or the battle (/versus/play). */
     const scope = ref<GameScope>({ mode: 'match' });
     const game = ref<Game | null>(null);
     const loading = ref(false);
@@ -103,9 +105,9 @@ export const useGame = defineStore('game', () => {
     }
 
     /**
-     * Switches the match screen to another play: the match, or the single play of one game. With another scope than
-     * the current one the game is dropped (the caller then loads the scope's play) and the tab is the stored match tab,
-     * or the single play's round. The same scope changes nothing.
+     * Switches the match screen to another play: the match, the single play of one game or the battle. With another
+     * scope than the current one the game is dropped (the caller then loads the scope's play) and the tab is the
+     * stored match tab, the single play's round or a battle's first round. The same scope changes nothing.
      */
     function open(next: GameScope): void {
         if (sameScope(scope.value, next)) return;
@@ -113,7 +115,7 @@ export const useGame = defineStore('game', () => {
         game.value = null;
         loading.value = false;
         error.value = '';
-        tab.value = next.mode === 'match' ? storedTab() : next.key;
+        tab.value = next.mode === 'match' ? storedTab() : next.mode === 'single' ? next.key : GAMES[0].key;
     }
 
     /** The play in progress of the scope, or a new one when there is none. */
@@ -127,7 +129,9 @@ export const useGame = defineStore('game', () => {
         } catch (e) {
             if (scope.value !== at) return;
             if (status(e) === 404) {
-                await start();
+                // A battle is never started from here (an invite starts it): no battle in progress means no game.
+                if (at.mode === 'versus') game.value = null;
+                else await start();
             } else {
                 error.value = errorMessage(e, 'Could not load your game.');
             }
@@ -136,9 +140,10 @@ export const useGame = defineStore('game', () => {
         }
     }
 
-    /** A new play in the scope: a match, or a single play of the scope's game. */
+    /** A new play in the scope: a match, or a single play of the scope's game. Never a battle: an accepted invite starts that. */
     async function start(): Promise<void> {
         const at = scope.value;
+        if (at.mode === 'versus') return;
         loading.value = true;
         error.value = '';
         try {

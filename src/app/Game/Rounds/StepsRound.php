@@ -5,6 +5,7 @@ namespace App\Game\Rounds;
 use App\Enums\Game;
 use App\Game\RoundActionException;
 use App\Models\PlayRound;
+use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
@@ -37,12 +38,12 @@ class StepsRound extends Round
         return 1;
     }
 
-    public function prepare(?Scope $scope = null): array
+    public function prepare(?Scope $scope = null, ?RoundSet $previous = null): array
     {
         return [
             'payload' => null,
             'secret' => null,
-            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Step by Step puzzle: run the database seeder.', $scope),
+            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Step by Step puzzle: run the database seeder.', $scope, $this->previousPuzzleIds($previous)),
             'state' => ['step' => 1, 'guessed' => [], 'tried' => [], 'done' => false, 'win' => false, 'points' => 0],
         ];
     }

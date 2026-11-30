@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fixture, GUEST, gameWithRoundsDone, outOf, signedInNoGameStubs, signedInStubs, stubApi, test, type Stubs } from './support';
+import { BATTLE, expect, fixture, GUEST, gameWithRoundsDone, outOf, signedInNoGameStubs, signedInStubs, stubApi, test, type Stubs } from './support';
 
 // Screenshot baselines for issue #13, chromium project only (the mobile project leaves out @visual). Every /api/**
 // call is stubbed with the fixtures below and the clock is frozen, so a screenshot depends on the code alone.
@@ -39,6 +39,8 @@ for (const v of VIEWPORTS) {
                 // animations: 'disabled' resets to its first frame.
                 const unexpected = await stubApi(page);
                 await page.clock.install({ time: FROZEN_AT });
+                // The versus demos count down to a fixed time: the clock must not run, or the notice's digits change between shots.
+                await page.clock.setFixedTime(FROZEN_AT);
                 await page.goto('/dev/kit');
 
                 await expect(page.getByRole('heading', { name: 'Dev kit', level: 1 })).toBeVisible();
@@ -276,6 +278,135 @@ for (const v of VIEWPORTS) {
                     await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
                     await expect(page.getByRole('button', { name: 'Final answer' })).toBeVisible();
                     await expect(page.getByTestId('status-head')).toHaveText('0 points so far');
+                });
+            });
+        });
+
+        // Versus mode (issue #39): the page, a battle's HUD, the invite banner and the result, on the fixtures of
+        // versus-current.json and versus-game.json. The clock is fixed, so every countdown reads the same on each run.
+        test.describe('stage 5 (versus)', () => {
+            const MS = FROZEN_AT.getTime();
+
+            /** Opens `path`, waits for `ready`, settles, checks there is no overflow and takes the shot. */
+            async function capture(page: Page, name: string, unexpected: string[], path: string, ready: () => Promise<void>): Promise<void> {
+                await page.addInitScript(
+                    ({ duel, game }) => {
+                        // The VS intro and the round intros of the fixture's battle count as seen, so the HUD is on screen at once.
+                        localStorage.setItem(`footy-vs-${duel}`, 'true');
+                        localStorage.setItem(`footy-intro-${game}`, JSON.stringify(['longest_word', 'connections', 'quickfire', 'steps', 'associations']));
+                    },
+                    { duel: BATTLE.duelId, game: BATTLE.gameId },
+                );
+                await page.clock.install({ time: FROZEN_AT });
+                await page.clock.setFixedTime(FROZEN_AT);
+                await page.goto(path);
+                await ready();
+                await expect(page.getByTestId('loading')).toHaveCount(0);
+                await settle(page);
+
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+
+                await expect(page).toHaveScreenshot(`${name}-${v.width}x${v.height}.png`, {
+                    fullPage: true,
+                    animations: 'disabled',
+                    caret: 'hide',
+                });
+                expect(unexpected, 'API calls the test did not stub').toEqual([]);
+            }
+
+            /** The battle fixtures with every clock value at the frozen time. */
+            function battle(extra: Stubs = {}): Stubs {
+                const current = () => fixture<{ duel: object }>('versus-current.json');
+                return signedInStubs({
+                    'GET /api/versus/current': () => ({ json: { ...current(), now: MS } }),
+                    'GET /api/versus/current/game': () => ({ json: { ...fixture<object>('versus-game.json'), now: MS } }),
+                    [`GET /api/versus/duels/${BATTLE.duelId}`]: () => ({ json: { ...current().duel, now: MS } }),
+                    'POST /api/versus/heartbeat': { json: {} },
+                    ...extra,
+                });
+            }
+
+            test('Versus', async ({ page }) => {
+                const unexpected = await stubApi(page, signedInStubs({ 'GET /api/me/versus/stats': { json: { played: 3, won: 2, drawn: 0, lost: 1, points: 140 } } }));
+                await capture(page, 'versus', unexpected, '/versus', async () => {
+                    await expect(page.getByRole('heading', { name: 'Versus', level: 1 })).toBeVisible();
+                    await expect(page.getByTestId('versus-stat-played').locator('dd')).toHaveText('3');
+                });
+            });
+
+            test('battle HUD', async ({ page }) => {
+                // The opponent has Longest Word and Connections done (34 points); the player has not started.
+                const unexpected = await stubApi(page, battle());
+                await capture(page, 'versus-battle', unexpected, '/versus/play', async () => {
+                    await expect(page.getByRole('tab', { name: 'Longest Word', exact: true, selected: true })).toBeVisible();
+                    await expect(page.getByTestId('opponent-score')).toHaveText('34');
+                    await expect(page.getByTestId('opponent-round-connections')).toHaveAttribute('data-done', 'true');
+                    await expect(page.getByTestId('hud-forfeit')).toBeVisible();
+                });
+            });
+
+            test('battle HUD with the opponent disconnected', async ({ page }) => {
+                const duel = fixture<{ duel: { opponent: object } }>('versus-current.json').duel;
+                const away = { ...duel, opponent: { ...duel.opponent, away_until_ms: MS + 25_000 } };
+                const unexpected = await stubApi(
+                    page,
+                    battle({
+                        'GET /api/versus/current': () => ({ json: { invite: null, duel: away, now: MS, heartbeat_ms: 3000 } }),
+                        'GET /api/versus/current/game': () => ({ json: { ...fixture<object>('versus-game.json'), now: MS, versus: away } }),
+                    }),
+                );
+                await capture(page, 'versus-battle-away', unexpected, '/versus/play', async () => {
+                    await expect(page.getByTestId('versus-notice')).toContainText('Jo Striker disconnected');
+                    await expect(page.getByTestId('versus-notice-time')).toHaveText('0:25');
+                });
+            });
+
+            test('invite banner over Home', async ({ page }) => {
+                const invite = {
+                    id: 5,
+                    status: 'pending',
+                    role: 'opponent',
+                    challenger: { id: BATTLE.opponent, name: 'Jo Striker' },
+                    opponent: { id: BATTLE.me, name: 'Sam Keeper' },
+                    expires_at_ms: MS + 12_000,
+                    duel_id: null,
+                };
+                const unexpected = await stubApi(
+                    page,
+                    signedInNoGameStubs({ 'GET /api/versus/current': { json: { invite, duel: null, now: MS, heartbeat_ms: 3000 } } }),
+                );
+                await capture(page, 'versus-invite', unexpected, '/', async () => {
+                    await expect(page.getByRole('link', { name: 'Kick off' })).toBeVisible();
+                    await expect(page.getByTestId('invite-banner')).toContainText('Jo Striker challenged you.');
+                    await expect(page.getByTestId('invite-countdown')).toHaveText('12');
+                });
+            });
+
+            test('result', async ({ page }) => {
+                const current = fixture<{ duel: Record<string, unknown> }>('versus-current.json');
+                const duel = structuredClone(current.duel) as {
+                    status: string;
+                    finished_at_ms: number | null;
+                    me: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+                    opponent: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+                    result: object | null;
+                };
+                const mine: Record<string, number> = { longest_word: 16, connections: 16, quickfire: 65, steps: 16, associations: 5 };
+                for (const [key, score] of Object.entries(mine)) Object.assign(duel.me.rounds[key], { score, completed: true });
+                duel.me.total = Object.values(mine).reduce((sum, n) => sum + n, 0);
+                duel.me.finished = true;
+                duel.opponent.finished = true;
+                for (const key of Object.keys(duel.opponent.rounds)) duel.opponent.rounds[key].completed = true;
+                duel.status = 'finished';
+                duel.finished_at_ms = MS;
+                duel.result = { outcome: 'win', reason: 'completed', winner_id: BATTLE.me, forfeited_by: null };
+                const game = { ...fixture<object>('finished-game-played.json'), id: BATTLE.gameId, mode: 'versus', versus: duel };
+                const unexpected = await stubApi(page, signedInStubs({ 'GET /api/versus/current/game': { json: game } }));
+                await capture(page, 'versus-result', unexpected, '/versus/play', async () => {
+                    await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+                    await expect(page.getByTestId('versus-headline')).toHaveText('Sam Keeper wins.');
+                    await expect(page.getByTestId('versus-rematch')).toBeEnabled();
                 });
             });
         });

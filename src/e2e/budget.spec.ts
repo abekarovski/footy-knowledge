@@ -22,6 +22,8 @@ type Manifest = Record<string, Chunk>;
 
 const ENTRY = 'resources/js/app.ts';
 const ENTRY_BUDGET = 70_000;
+// Owner decision 2026-11-30: all CSS at most 20 000 B gzip -9. #39 (versus mode: the invite banner, the opponent bug,
+// the VS intro, the notice, the Versus pages and the result) measured 14 865 B gzip -9 (one file, `style-*.css`).
 const CSS_BUDGET = 20_000;
 
 /** The font files base.css declares: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext. */
@@ -177,6 +179,14 @@ test.describe('stage 5', () => {
             // The code of the store, the bell and the realtime module holds these strings; the entry's code does not.
             const held = entryClosure(manifest()).filter((file) => /notifications\/read|reverb-key|users\.\$\{/.test(readFileSync(buildPath(file), 'utf8')));
             expect(held, 'entry chunks that hold the notifications store or the realtime module').toEqual([]);
+        });
+
+        test('the versus store, the invite banner, the VS intro and the battle notice stay out of the entry closure', async () => {
+            // The store holds the versus API paths and the 'versus.invite' event name; the kit parts hold their test ids.
+            const held = entryClosure(manifest()).filter((file) =>
+                /versus\/heartbeat|versus\/current|versus\.invite|footy-vs-|invite-banner|versus-intro|versus-notice|opponent-bug/.test(readFileSync(buildPath(file), 'utf8')),
+            );
+            expect(held, 'entry chunks that hold the versus store or its kit parts').toEqual([]);
         });
     });
 

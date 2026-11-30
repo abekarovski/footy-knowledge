@@ -5,6 +5,7 @@ namespace App\Game\Rounds;
 use App\Enums\Game;
 use App\Game\RoundActionException;
 use App\Models\PlayRound;
+use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
 use Illuminate\Support\Str;
@@ -37,7 +38,7 @@ class ConnectionsRound extends Round
         return 1;
     }
 
-    public function prepare(?Scope $scope = null): array
+    public function prepare(?Scope $scope = null, ?RoundSet $previous = null): array
     {
         $count = $this->count();
         $tokens = [];
@@ -48,7 +49,7 @@ class ConnectionsRound extends Round
         return [
             'payload' => ['right_order' => (new Randomizer)->shuffleArray(range(0, $count - 1))],
             'secret' => ['tokens' => $tokens],
-            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Connections puzzle: run the database seeder.', $scope),
+            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Connections puzzle: run the database seeder.', $scope, $this->previousPuzzleIds($previous)),
             'state' => ['matches' => [], 'done' => false],
         ];
     }

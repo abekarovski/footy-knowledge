@@ -1,10 +1,14 @@
 <?php
 
 use App\Accounts\AccountDeleter;
+use App\Enums\DuelInviteStatus;
+use App\Enums\DuelStatus;
 use App\Enums\Game;
 use App\Enums\IdentityProvider;
 use App\Enums\NotificationType;
+use App\Enums\RoundSetKind;
 use App\Models\Duel;
+use App\Models\DuelInvite;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\Guess;
@@ -134,4 +138,39 @@ it('leaves a deleted non-e2e account alone', function () {
     expect($kept)->not->toBeNull()
         ->and($kept->trashed())->toBeTrue()
         ->and($kept->email)->toBe("deleted-{$sam->id}");
+});
+
+it('hard deletes the invites and the forfeits of an e2e account with the account', function () {
+    seedContent();
+    $e2e = User::factory()->create(['email' => 'e2e-v@e2e.test']);
+    $other = User::factory()->create(['email' => 'other@example.com']);
+    $third = User::factory()->create(['email' => 'third@example.com']);
+    test()->presence->online($other->id, $third->id);
+    $versus = app(App\Versus\VersusService::class);
+
+    // An accepted invite (with its battle, forfeited by the e2e account), a withdrawn and a pending one.
+    $duel = startDuel($e2e, $other);
+    $versus->forfeit($e2e);
+    $versus->cancel($versus->challenge($e2e, (string) $other->id), $e2e);
+    $versus->challenge($e2e, (string) $other->id);
+    // A battle of two other players that only names the e2e account as forfeiter (the foreign key must not block).
+    $set = RoundSet::query()->create(['kind' => RoundSetKind::Duel]);
+    $odd = Duel::query()->create([
+        'round_set_id' => $set->id, 'challenger_id' => $other->id, 'opponent_id' => $third->id,
+        'status' => DuelStatus::Finished, 'forfeited_by' => $e2e->id,
+    ]);
+    // A Rematch invite between the two others that points at the battle being deleted.
+    $keep = DuelInvite::query()->create([
+        'challenger_id' => $third->id, 'opponent_id' => $other->id, 'status' => DuelInviteStatus::Declined,
+        'expires_at' => now(), 'rematch_of_duel_id' => $duel->id,
+    ]);
+
+    $this->artisan('e2e:prune')->assertSuccessful();
+
+    expect(User::withTrashed()->find($e2e->id))->toBeNull()
+        ->and(DuelInvite::query()->where('challenger_id', $e2e->id)->orWhere('opponent_id', $e2e->id)->count())->toBe(0)
+        ->and(Duel::query()->find($duel->id))->toBeNull()
+        ->and(Duel::query()->find($odd->id))->toBeNull()
+        ->and($keep->fresh()->rematch_of_duel_id)->toBeNull()
+        ->and(User::withTrashed()->pluck('id')->sort()->values()->all())->toBe([$other->id, $third->id]);
 });

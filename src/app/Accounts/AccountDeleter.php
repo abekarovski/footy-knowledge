@@ -5,6 +5,7 @@ namespace App\Accounts;
 use App\Console\Commands\E2ePrune;
 use App\Models\ContentReport;
 use App\Models\Duel;
+use App\Models\DuelInvite;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\Guess;
@@ -17,6 +18,7 @@ use App\Models\RoundSet;
 use App\Models\User;
 use App\Models\UserIdentity;
 use App\Models\WordSuggestion;
+use App\Versus\VersusService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  * - delete(): DELETE /api/account. A soft delete: the users row stays, anonymised (User::DELETED_NAME, an email
  *   that is no address, no password, no remember token, no verification date) with deleted_at set. Every duel the
  *   player took part in stays for the other player: the duels row, its round set, both duel plays with their totals
- *   and both players' play_rounds.score. Only the deleted player's own answers on those plays go (guesses,
+ *   and both players' play_rounds.score. A running battle ends first as a forfeit by the player and the pending
+ *   invites close (VersusService::leave()). Only the deleted player's own answers on those plays go (guesses,
  *   play_rounds.state).
  * - purge(): e2e:prune. A hard delete of the browser-test accounts, their duels included.
  *
@@ -41,6 +44,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AccountDeleter
 {
+    public function __construct(private readonly VersusService $versus) {}
+
     public function delete(User $user): void
     {
         // Up to 3 runs: a deadlock or a lock wait timeout rolls the transaction back and runs it again.
@@ -50,6 +55,10 @@ class AccountDeleter
             if ($live === null) {
                 return;
             }
+
+            // Pending invites close and a running battle ends as a forfeit by the player. Before the anonymisation below,
+            // in this transaction, so what the other player is told after the commit reads Deleted player.
+            $this->versus->leave($live);
 
             /** @var list<int> $duelPlays */
             $duelPlays = Play::query()->where('user_id', $user->id)->whereHas('roundSet.duel')->pluck('id')->all();
@@ -86,10 +95,13 @@ class AccountDeleter
         DB::transaction(function () use ($userIds): void {
             User::withTrashed()->whereIn('id', $userIds)->orderBy('id')->lockForUpdate()->pluck('id');
 
+            // Invites first: they point at duels (duel_id, rematch_of_duel_id) and at the users.
+            DuelInvite::query()->whereIn('challenger_id', $userIds)->orWhereIn('opponent_id', $userIds)->delete();
             Duel::query()
                 ->whereIn('challenger_id', $userIds)
                 ->orWhereIn('opponent_id', $userIds)
                 ->orWhereIn('winner_id', $userIds)
+                ->orWhereIn('forfeited_by', $userIds)
                 ->delete();
             $this->removeOwned($userIds, keepPlays: []);
 

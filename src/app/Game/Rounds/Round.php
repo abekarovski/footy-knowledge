@@ -10,6 +10,7 @@ use App\Models\Guess;
 use App\Models\PlayRound;
 use App\Models\Puzzle;
 use App\Models\RoundPuzzle;
+use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Query\Builder;
@@ -30,11 +31,12 @@ abstract class Round
     abstract public function key(): string;
 
     /**
-     * With a scope, the round's puzzles come only from the puzzles that belong to it (puzzle_scopes).
+     * With a scope, the round's puzzles come only from the puzzles that belong to it (puzzle_scopes). With $previous (the
+     * round set of the battle a Rematch follows), the round avoids that set's puzzles when enough other ones exist.
      *
      * @return array{payload: array<string, mixed>|null, secret: array<string, mixed>|null, puzzle_ids: list<int>, state: array<string, mixed>}
      */
-    abstract public function prepare(?Scope $scope = null): array;
+    abstract public function prepare(?Scope $scope = null, ?RoundSet $previous = null): array;
 
     /** How many published puzzles one round of this game uses (0: the game has no puzzles). */
     abstract public function puzzlesNeeded(): int;
@@ -105,25 +107,51 @@ abstract class Round
 
     /**
      * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
-     * belong to it.
+     * belong to it. Puzzles in $avoid are left out; when that leaves fewer than $count, the pick is made again from
+     * all of them, a fresh random pick.
      *
+     * @param  list<int>  $avoid
      * @return list<int>
      */
-    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null): array
+    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = []): array
     {
-        $ids = Puzzle::query()
+        $pick = fn (array $without): array => Puzzle::query()
             ->where('game', $this->game())
             ->where('status', PuzzleStatus::Published)
             ->when($scope, fn ($query, Scope $scope) => $query->whereExists(fn (Builder $q) => $q
                 ->from('puzzle_scopes')
                 ->whereColumn('puzzle_scopes.puzzle_id', 'puzzles.id')
                 ->where('puzzle_scopes.scope_id', $scope->id)))
+            ->when($without !== [], fn ($query) => $query->whereNotIn('id', $without))
             ->inRandomOrder()
             ->limit($count)
             ->pluck('id')
             ->all();
 
+        $ids = $pick($avoid);
+        if (count($ids) !== $count && $avoid !== []) {
+            $ids = $pick([]);
+        }
+
         return count($ids) === $count ? $ids : throw new NoContentException($missing);
+    }
+
+    /**
+     * The puzzles this game used in $previous (empty without one).
+     *
+     * @return list<int>
+     */
+    protected function previousPuzzleIds(?RoundSet $previous): array
+    {
+        if ($previous === null) {
+            return [];
+        }
+
+        return RoundPuzzle::query()
+            ->whereHas('round', fn ($query) => $query->where('round_set_id', $previous->id)->where('game', $this->game()))
+            ->pluck('puzzle_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /**

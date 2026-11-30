@@ -1,33 +1,45 @@
 <script setup lang="ts">
 import { useLocalStorage, useMediaQuery } from '@vueuse/core';
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, onBeforeUnmount, ref, watch, type Component, type Ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { api } from '../api';
+import { useRoute, useRouter } from 'vue-router';
+import { api, status } from '../api';
 import FullTime from '../components/games/full-time/FullTime.vue';
 import { nextRound, registry, roundOrder } from '../components/games/registry';
+import VersusResult from '../components/games/versus-result/VersusResult.vue';
 import { withViewTransition } from '../fx/viewTransition';
 import RoundIntro from '../kit/RoundIntro.vue';
 import type { RailRound } from '../kit/RoundRail.vue';
+import VersusIntro from '../kit/VersusIntro.vue';
 import MatchShell from '../layouts/MatchShell.vue';
 import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
 import { useGame, type TabKey } from '../stores/game';
 import { on } from '../stores/gameEvents';
-import type { GameScope, RoundKey, SingleGameStats } from '../types';
+import { useVersus } from '../stores/versus';
+import type { DuelState, GameScope, RoundKey, SingleGameStats } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import type { Tone } from '../ui/ProgressRing.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
 // The match page: loads the game, and puts the round the player picked on the stage of the match shell. It shows the
-// match on /play and the single play of one game on /games/:key/play (one round and Full Time); vue-router keeps this
-// instance when the player goes from one to the other, so the scope is watched, not read once. What this page decides: the loading skeleton and the retry screen, the confirm before Full Time and before a new game, the
-// round intro (the first time a round opens in a game), the board's chunk (and the prefetch of the next one) and what
-// Full Time needs to know (the previous best, and whether the game finished just now).
+// match on /play, the single play of one game on /games/:key/play (one round and Full Time) and the player's play of
+// a 1v1 battle on /versus/play; vue-router keeps this instance when the player goes from one to the other, so the
+// scope is watched, not read once. What this page decides: the loading skeleton and the retry screen, the confirm
+// before Full Time and before a new game, the round intro (the first time a round opens in a game), the board's chunk
+// (and the prefetch of the next one) and what Full Time needs to know (the previous best, and whether the game
+// finished just now).
+//
+// A battle (scope versus) adds: the VS intro once per battle before the first round intro; the opponent's score bug
+// and Forfeit in the HUD; the countdown notice (the opponent is disconnected, or the finish deadline runs) in the
+// banner's place; the result (components/games/versus-result) on the Full Time tab. It never starts a game: with no
+// battle in progress the page goes to /versus. The battle's state is the live one of stores/versus, else the game's.
 
 const store = useGame();
 const auth = useAuth();
 const route = useRoute();
+const router = useRouter();
 const confirm = useConfirm();
+const versus = useVersus();
 
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 /**
@@ -75,6 +87,7 @@ const boards = Object.fromEntries(
  */
 const routeScope = computed((): GameScope | undefined => {
     if (route.name === 'play') return { mode: 'match' };
+    if (route.name === 'versus-play') return { mode: 'versus' };
     const key = route.params.key;
     if (route.name !== 'game-play' || typeof key !== 'string' || !Object.hasOwn(registry, key)) return undefined;
     return { mode: 'single', key: key as RoundKey };
@@ -89,13 +102,110 @@ watch(
         // A single play finished earlier (Full Time, then the player left) is not shown again: its game starts anew.
         // The match keeps its finished game until Home clears it.
         const over = next.mode === 'single' && store.finished;
-        if ((!store.game || over) && !store.loading) void store.loadCurrent();
+        // A battle's game held from an earlier battle is not this one's: the live battle names its own play. Without a
+        // live battle in the store (not read yet) nothing says the game is another's.
+        const stale = next.mode === 'versus' && store.game !== null && versus.duel !== null && store.game.id !== versus.duel.game_id;
+        if ((!store.game || over || stale) && !store.loading) void loadVersusAware();
     },
     { immediate: true },
 );
 
-/** The side panel's top five: the match leaderboard, or this game's for a single play. */
-const leaderboard = computed(() => (store.scope.mode === 'single' ? `/single-games/${store.scope.key}/leaderboard` : '/leaderboard'));
+/** Loads the scope's play; a battle that is not there (over and gone, or never) sends the player to the Versus page. */
+async function loadVersusAware(): Promise<void> {
+    await store.loadCurrent();
+    if (route.name === 'versus-play' && store.scope.mode === 'versus' && !store.game && !store.error) await router.replace('/versus');
+}
+
+/** The side panel's top five: the match leaderboard, or this game's for a single play; none in a battle. */
+const leaderboard = computed(() => {
+    if (store.scope.mode === 'versus') return null;
+    return store.scope.mode === 'single' ? `/single-games/${store.scope.key}/leaderboard` : '/leaderboard';
+});
+
+// --- the battle ----------------------------------------------------------------------------------------------------
+
+const isVersus = computed(() => store.scope.mode === 'versus');
+
+/** The battle on screen: the live state when it is this game's battle, else the one the game came with. */
+const duel = computed<DuelState | null>(() => {
+    if (!isVersus.value) return null;
+    const own = store.game?.versus ?? null;
+    const live = versus.duel;
+    return own && live && live.id === own.id ? live : own;
+});
+
+/** The countdown line: the opponent is disconnected (the reconnect time), else the finish deadline once it runs. */
+const notice = computed(() => {
+    const d = duel.value;
+    if (!d || d.status !== 'active') return null;
+    if (d.opponent.away_until_ms !== null) return { kind: 'away' as const, role: 'playing' as const, name: d.opponent.name, untilMs: d.opponent.away_until_ms };
+    // On Full Time the result shows the finish countdown itself.
+    if (d.finish_deadline_at_ms !== null && store.tab !== 'end') {
+        return { kind: 'deadline' as const, role: d.me.finished ? ('waiting' as const) : ('playing' as const), name: d.opponent.name, untilMs: d.finish_deadline_at_ms };
+    }
+    return null;
+});
+
+/** The line under the HUD: a finished game, or a battle that is over. */
+const banner = computed(() => {
+    if (store.tab === 'end') return '';
+    if (isVersus.value) return duel.value?.status === 'finished' ? 'This battle is over.' : '';
+    return store.finished ? 'This game is finished. Use New game to play again.' : '';
+});
+
+// The VS intro: once per battle, over the stage before the first round intro. Remembered in footy-vs-<battle id>.
+const versusIntro = ref(false);
+const versusIntroId = computed(() => (isVersus.value && store.game && duel.value?.status === 'active' ? duel.value.id : null));
+
+watch(
+    versusIntroId,
+    (id) => {
+        if (id === null) return;
+        const key = `footy-vs-${id}`;
+        try {
+            if (localStorage.getItem(key) !== null) return;
+            localStorage.setItem(key, 'true');
+        } catch {
+            // storage blocked: the intro shows once for this visit (the ref below is not reset by the same id)
+        }
+        versusIntro.value = true;
+    },
+    { immediate: true },
+);
+
+// Another battle (a Rematch accepted while this page shows the last result) needs its own play.
+watch(
+    () => versus.duel?.game_id,
+    (gameId) => {
+        if (!isVersus.value || route.name !== 'versus-play' || gameId === undefined) return;
+        if (store.game?.id !== gameId && !store.loading) void loadVersusAware();
+    },
+);
+
+// The battle changed on the other side of the socket: a score of this player's own that the game here does not have
+// (another tab, a deadline that finished it) is read again, and a declared battle opens its result for both players.
+watch(
+    () => versus.duel,
+    async (now, before) => {
+        const g = store.game;
+        if (!isVersus.value || !now || !g || g.id !== now.game_id || store.loading) return;
+        if (!store.busy && (now.me.total !== g.total || now.me.finished !== (g.status === 'finished'))) {
+            try {
+                await store.reload();
+            } catch {
+                // the next event or move brings the state
+            }
+        }
+        if (now.status === 'finished' && before?.id === now.id && before.status === 'active' && store.tab !== 'end' && store.game?.status === 'finished') {
+            await withViewTransition(() => store.go('end'));
+        }
+    },
+);
+
+/** Forfeit: after the confirm, the battle ends at once as a loss; Cancel changes nothing. */
+async function forfeit(): Promise<void> {
+    if (await confirm.ask('Forfeit this battle? It counts as a loss.', 'Forfeit')) await versus.forfeit();
+}
 
 const order = computed(() => roundOrder(store.game));
 const unplayed = computed(() => (store.game ? Object.values(store.game.rounds).some((r) => r !== undefined && !r.completed) : false));
@@ -137,7 +247,7 @@ watch(
     () => store.game?.id,
     (id) => {
         animate.value = false;
-        if (id !== undefined) void loadBest(id);
+        if (id !== undefined && store.scope.mode !== 'versus') void loadBest(id);
     },
     { immediate: true },
 );
@@ -169,13 +279,14 @@ function shownIntros(gameId: number): Ref<string[]> {
 // The watched value is a string: a new game object with the same tab and id (every move) must not restart the intro.
 // The intro is set after the current render, so it never comes in with the shell itself (the shell is on screen first).
 watch(
-    () => `${store.tab}|${store.game?.id ?? ''}|${reduced.value}`,
+    () => `${store.tab}|${store.game?.id ?? ''}|${reduced.value}|${versusIntro.value}`,
     () => {
         introKey.value = null;
         void nextTick(() => {
             const tab = store.tab;
             const id = store.game?.id;
-            if (id === undefined || tab === 'end' || reduced.value) return;
+            // The VS intro comes first: the round intro of the first round waits for it.
+            if (id === undefined || tab === 'end' || reduced.value || versusIntro.value) return;
             const shown = shownIntros(id);
             if (shown.value.includes(tab)) return;
             shown.value = [...shown.value, tab];
@@ -203,12 +314,30 @@ watch(
 async function select(key: string): Promise<void> {
     const to = key as TabKey;
     if (to === 'end' && store.game && !store.finished) {
-        if (unplayed.value && !(await confirm.ask('Finish the game now? Anything you haven’t played scores nothing.', 'Finish game'))) {
+        // A battle the server already declared (its event not here yet) has nothing to confirm or finish: it is read again.
+        const over = isVersus.value && duel.value?.status !== 'active';
+        if (!over && unplayed.value && !(await confirm.ask('Finish the game now? Anything you haven’t played scores nothing.', 'Finish game'))) {
             return;
         }
-        await store.finish();
+        await (over ? readDeclared() : finishGame());
     }
     await withViewTransition(() => store.go(to));
+}
+
+/** Finishes the game. A battle that was declared meanwhile answers 409 "This battle is over.": the result is read instead. */
+async function finishGame(): Promise<void> {
+    try {
+        await store.finish();
+    } catch (e) {
+        if (!isVersus.value || status(e) !== 409) throw e;
+        await readDeclared();
+    }
+}
+
+/** Reads the game and the battle again, for a battle the server declared while this page did not hear of it. */
+async function readDeclared(): Promise<void> {
+    await store.reload();
+    await versus.refreshDuel();
 }
 
 async function startOver(): Promise<void> {
@@ -239,14 +368,28 @@ async function startOver(): Promise<void> {
         :rule="current?.description ?? ''"
         :rule-title="current?.title ?? ''"
         :kit="tone"
-        :banner="store.finished && store.tab !== 'end' ? 'This game is finished. Use New game to play again.' : ''"
+        :banner="banner"
         :hide-dock="store.tab === 'end'"
         :leaderboard="leaderboard"
+        :opponent="duel?.opponent ?? null"
+        :forfeit="duel?.status === 'active'"
+        :notice="notice"
+        :offset="versus.offset"
         @select="select"
         @new-game="startOver"
+        @forfeit="forfeit"
     >
-        <FullTime v-if="store.tab === 'end'" :key="store.game.id" :game="store.game" :previous-best="previousBest" :animate="animate" />
+        <VersusResult
+            v-if="store.tab === 'end' && duel"
+            :key="duel.id"
+            :duel="duel"
+            :offset="versus.offset"
+            :busy="versus.busy"
+            @rematch="versus.rematch()"
+        />
+        <FullTime v-else-if="store.tab === 'end'" :key="store.game.id" :game="store.game" :previous-best="previousBest" :animate="animate" />
         <template v-else>
+            <VersusIntro v-if="versusIntro && duel" :me="duel.me.name" :opponent="duel.opponent.name" @done="versusIntro = false" />
             <RoundIntro
                 v-if="introKey && current"
                 :key="introKey"

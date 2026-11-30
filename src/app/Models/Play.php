@@ -59,6 +59,14 @@ class Play extends Model
         return $this->finished_at !== null;
     }
 
+    /** Finishes the play with the score its rounds have now. */
+    public function markFinished(): void
+    {
+        $this->total_score = (int) $this->playRounds()->sum('score');
+        $this->finished_at = now()->toImmutable();
+        $this->save();
+    }
+
     /**
      * Plays of the five-game match (solo round sets).
      *

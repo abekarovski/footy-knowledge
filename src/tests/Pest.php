@@ -13,6 +13,7 @@ use App\Models\Round;
 use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
 use App\Models\User;
+use App\Versus\VersusService;
 use Database\Seeders\PrototypeContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -131,4 +132,59 @@ function accountDuel(User $challenger, User $opponent, ?User $winner): Duel
         'round_set_id' => $set->id, 'challenger_id' => $challenger->id, 'opponent_id' => $opponent->id,
         'status' => DuelStatus::Finished, 'winner_id' => $winner?->id,
     ]);
+}
+
+/**
+ * A running battle: the challenger challenges the opponent (online) and the opponent accepts. Seeds the content
+ * when there is none. Plays through the service, so the jobs and events are the real ones (the sync queue runs a
+ * delayed job at once, and it changes nothing before its deadline).
+ */
+function startDuel(User $challenger, User $opponent): Duel
+{
+    if (Puzzle::query()->doesntExist()) {
+        seedContent();
+    }
+    test()->presence->online($opponent->id);
+    $service = app(VersusService::class);
+    $invite = $service->challenge($challenger, (string) $opponent->id);
+
+    return $service->accept($invite, $opponent);
+}
+
+/** The play of one player on a duel's round set. */
+function duelPlayOf(Duel $duel, User $user): Play
+{
+    return Play::query()->where('round_set_id', $duel->round_set_id)->where('user_id', $user->id)->firstOrFail();
+}
+
+/** Runs a queued job the way the worker does (its handle() with the container's arguments); queue calls are faked. */
+function runJob(object $job): object
+{
+    $job->withFakeQueueInteractions();
+    app()->call([$job, 'handle']);
+
+    return $job;
+}
+
+/** The seconds a job released itself for, or null when it did not release. */
+function releasedFor(object $job): ?int
+{
+    return $job->job->isReleased() ? (int) $job->job->releaseDelay : null;
+}
+
+/** The user answers the first $right Quickfire questions of the duel right (10 points each). */
+function duelScore(Duel $duel, User $user, int $right): void
+{
+    $play = duelPlayOf($duel, $user);
+    test()->actingAs($user);
+    foreach (array_slice(puzzlesOf($play->id, Game::Quickfire), 0, $right) as $i => $puzzle) {
+        play($play->id, 'quickfire/answer', ['index' => $i, 'option' => $puzzle->solution['answer_index']])->assertOk();
+    }
+}
+
+/** The user opens Full Time: their play finishes with the score it has. */
+function duelFinish(Duel $duel, User $user): void
+{
+    test()->actingAs($user);
+    play(duelPlayOf($duel, $user)->id, 'finish')->assertOk();
 }

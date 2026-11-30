@@ -2,15 +2,18 @@
 
 namespace App\Game;
 
+use App\Enums\DuelEndReason;
 use App\Enums\Game;
 use App\Enums\RoundSetKind;
 use App\Game\Rounds\Round;
 use App\Game\Rounds\Rounds;
+use App\Models\Duel;
 use App\Models\Play;
 use App\Models\PlayRound;
 use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Models\User;
+use App\Versus\DuelReferee;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,14 +21,18 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Solo games: a game is a play on its own round set, a five-game match (kind solo) or a single play of one game
- * (kind single). The round set holds the content (rounds, round_puzzles), the play holds the player's progress
- * (play_rounds, guesses) and the total.
+ * Games: a game is a play on a round set, a five-game match (kind solo), a single play of one game (kind single) or
+ * one player's side of a versus battle (kind duel: two plays on one round set). The round set holds the content
+ * (rounds, round_puzzles), the play holds the player's progress (play_rounds, guesses) and the total.
+ *
+ * A play of a duel locks the duel row before the play row, and tells DuelReferee what the action changed.
  */
 class GameService
 {
     /** Relations every handler and GameResource read. */
     public const array WITH = ['roundSet', 'playRounds.round.roundPuzzles.puzzle'];
+
+    public function __construct(private readonly DuelReferee $referee) {}
 
     /**
      * Starts a new match with fresh content for every round. A match still in progress is finished first, with the
@@ -39,7 +46,7 @@ class GameService
             $this->lockUser($user);
 
             foreach ($this->inProgress($user)->matches()->lockForUpdate()->get() as $current) {
-                $this->markFinished($current);
+                $current->markFinished();
             }
 
             return $this->create($user, RoundSetKind::Solo, Rounds::all(), $scope);
@@ -56,7 +63,7 @@ class GameService
             $this->lockUser($user);
 
             foreach ($this->inProgress($user)->singles($game)->lockForUpdate()->get() as $current) {
-                $this->markFinished($current);
+                $current->markFinished();
             }
 
             return $this->create($user, RoundSetKind::Single, [Rounds::for($game)]);
@@ -84,15 +91,24 @@ class GameService
      */
     public function refresh(Play $play): Play
     {
-        if ($play->isFinished()) {
+        $isDuel = $this->isDuel($play);
+        // A finished play is read as it is; a duel play only when its battle is over too (nothing is left to apply).
+        if ($play->isFinished() && (! $isDuel || ! $this->battleActive($play))) {
             return $play->load(self::WITH);
         }
 
-        DB::transaction(function () use ($play) {
+        DB::transaction(function () use ($play, $isDuel) {
+            $duel = $isDuel ? $this->lockDuel($play) : null;
+            // A passed finish deadline is applied when the battle is read, so it holds when the queue is down.
+            if ($duel !== null && $duel->isActive()) {
+                $this->referee->settleDeadline($duel);
+            }
+
             $locked = Play::query()->lockForUpdate()->findOrFail($play->id);
             if ($locked->isFinished()) {
                 return;
             }
+            $before = $duel?->isActive() ? $this->referee->progress($locked) : null;
             $changed = false;
             foreach ($this->rounds($locked) as $round) {
                 if (Rounds::for($round->round->game)->tick($round)) {
@@ -102,6 +118,9 @@ class GameService
             }
             if ($changed) {
                 $this->syncPlay($locked);
+                if ($duel !== null && $before !== null) {
+                    $this->referee->afterPlay($duel, $locked, $before);
+                }
             }
         });
 
@@ -110,10 +129,27 @@ class GameService
 
     public function finish(Play $play): Play
     {
-        DB::transaction(function () use ($play) {
+        $isDuel = $this->isDuel($play);
+        if ($isDuel) {
+            $this->settleDuel($play);
+        }
+
+        DB::transaction(function () use ($play, $isDuel) {
+            $duel = $isDuel ? $this->lockDuel($play) : null;
+
             $locked = Play::query()->lockForUpdate()->findOrFail($play->id);
+            // A retried finish (double tap, lost response, second tab) of a play the player finished themselves is
+            // answered with the game, also when that finish declared the battle. A play the declaration finished
+            // (forfeit, deadline, abandon), or one still open, is refused once the battle is over.
+            if ($duel !== null && ! $duel->isActive() && ! ($locked->isFinished() && $this->finishedByPlayer($locked, $duel))) {
+                throw RoundActionException::conflict('This battle is over.');
+            }
             if (! $locked->isFinished()) {
-                $this->markFinished($locked);
+                $before = $duel !== null ? $this->referee->progress($locked) : null;
+                $locked->markFinished();
+                if ($duel !== null && $before !== null) {
+                    $this->referee->afterPlay($duel, $locked, $before);
+                }
             }
         });
 
@@ -130,11 +166,22 @@ class GameService
     {
         $refused = null;
 
-        DB::transaction(function () use ($play, $game, $action, &$refused) {
+        $isDuel = $this->isDuel($play);
+        if ($isDuel) {
+            $this->settleDuel($play);
+        }
+
+        DB::transaction(function () use ($play, $game, $action, $isDuel, &$refused) {
+            $duel = $isDuel ? $this->lockDuel($play) : null;
+            if ($duel !== null && ! $duel->isActive()) {
+                throw RoundActionException::conflict('This battle is over.');
+            }
+
             $locked = Play::query()->lockForUpdate()->findOrFail($play->id);
             if ($locked->isFinished()) {
                 throw RoundActionException::conflict('This game is finished. Start a new one.');
             }
+            $before = $duel !== null ? $this->referee->progress($locked) : null;
             // A game the play does not have is not found (404), the same as an unknown play.
             $round = $this->rounds($locked)->first(fn (PlayRound $r) => $r->round->game === $game)
                 ?? throw (new ModelNotFoundException)->setModel(PlayRound::class);
@@ -149,6 +196,9 @@ class GameService
 
             $this->syncRound($round);
             $this->syncPlay($locked);
+            if ($duel !== null && $before !== null) {
+                $this->referee->afterPlay($duel, $locked, $before);
+            }
         });
 
         if ($refused) {
@@ -156,6 +206,24 @@ class GameService
         }
 
         return $play->refresh()->load(self::WITH);
+    }
+
+    /**
+     * A battle's round set: one set of content (one round per game, in play order) and one play per player, both with the
+     * same rounds, puzzles, Longest Word letters and orders, and the same start state. Starts nothing else: a match in
+     * progress stays in progress. With $after (a Rematch), the puzzles of that battle are avoided where enough others
+     * exist. Call inside the transaction that creates the duel.
+     */
+    public function createDuel(User $first, User $second, ?Duel $after = null): RoundSet
+    {
+        $prepared = $this->prepareAll(Rounds::all(), null, $after?->roundSet);
+        $set = RoundSet::query()->create(['kind' => RoundSetKind::Duel]);
+        $rounds = $this->writeRounds($set, $prepared);
+        foreach ([$first, $second] as $user) {
+            $this->writePlay($user, $set, $rounds, $prepared);
+        }
+
+        return $set;
     }
 
     /**
@@ -167,14 +235,32 @@ class GameService
     private function create(User $user, RoundSetKind $kind, array $handlers, ?Scope $scope = null): Play
     {
         // Content first: NoContentException leaves nothing behind.
-        $prepared = array_map(fn (Round $handler) => [$handler, $handler->prepare($scope)], $handlers);
+        $prepared = $this->prepareAll($handlers, $scope, null);
 
         $set = RoundSet::query()->create(['kind' => $kind, 'scope_id' => $scope?->id]);
-        $play = Play::query()->create([
-            'user_id' => $user->id,
-            'round_set_id' => $set->id,
-            'started_at' => now(),
-        ]);
+        $rounds = $this->writeRounds($set, $prepared);
+
+        return $this->writePlay($user, $set, $rounds, $prepared)->load(self::WITH);
+    }
+
+    /**
+     * @param  list<Round>  $handlers
+     * @return list<array{0: Round, 1: array{payload: array<string, mixed>|null, secret: array<string, mixed>|null, puzzle_ids: list<int>, state: array<string, mixed>}}>
+     */
+    private function prepareAll(array $handlers, ?Scope $scope, ?RoundSet $previous): array
+    {
+        return array_map(fn (Round $handler) => [$handler, $handler->prepare($scope, $previous)], $handlers);
+    }
+
+    /**
+     * The rounds and round_puzzles of a set, in the order of $prepared.
+     *
+     * @param  list<array{0: Round, 1: array{payload: array<string, mixed>|null, secret: array<string, mixed>|null, puzzle_ids: list<int>, state: array<string, mixed>}}>  $prepared
+     * @return list<\App\Models\Round>
+     */
+    private function writeRounds(RoundSet $set, array $prepared): array
+    {
+        $rows = [];
         foreach ($prepared as $i => [$handler, $round]) {
             $row = $set->rounds()->create([
                 'game' => $handler->game(),
@@ -185,14 +271,74 @@ class GameService
             foreach ($round['puzzle_ids'] as $p => $puzzleId) {
                 $row->roundPuzzles()->create(['puzzle_id' => $puzzleId, 'position' => $p + 1]);
             }
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * A play of the user on the set, with one play round per round and its start state.
+     *
+     * @param  list<\App\Models\Round>  $rows
+     * @param  list<array{0: Round, 1: array{payload: array<string, mixed>|null, secret: array<string, mixed>|null, puzzle_ids: list<int>, state: array<string, mixed>}}>  $prepared
+     */
+    private function writePlay(User $user, RoundSet $set, array $rows, array $prepared): Play
+    {
+        $play = Play::query()->create([
+            'user_id' => $user->id,
+            'round_set_id' => $set->id,
+            'started_at' => now(),
+        ]);
+        foreach ($rows as $i => $row) {
             $play->playRounds()->create([
                 'round_id' => $row->id,
-                'state' => $round['state'],
+                'state' => $prepared[$i][1]['state'],
                 'started_at' => now(),
             ]);
         }
 
-        return $play->load(self::WITH);
+        return $play;
+    }
+
+    private function isDuel(Play $play): bool
+    {
+        return $play->loadMissing('roundSet')->roundSet->kind === RoundSetKind::Duel;
+    }
+
+    /**
+     * Applies the passed deadlines of a duel play's battle (the finish deadline, a reconnect window) before an action or
+     * a finish takes the lock, so a queue that is down or late never lets a player score after them. It runs outside
+     * the action's transaction: the presence pull is a network call and the declaration must stay when the action is
+     * then refused with "This battle is over.".
+     */
+    private function settleDuel(Play $play): void
+    {
+        $duel = Duel::query()->where('round_set_id', $play->round_set_id)->first();
+        if ($duel !== null && $duel->isActive()) {
+            $this->referee->settle($duel);
+        }
+    }
+
+    /** Whether the player finished this play themselves: the battle completed, or the play was finished before it ended. */
+    private function finishedByPlayer(Play $play, Duel $duel): bool
+    {
+        return $duel->end_reason === DuelEndReason::Completed
+            || ($play->finished_at !== null && $duel->finished_at !== null && $play->finished_at->lt($duel->finished_at));
+    }
+
+    /** Whether the battle of a duel play is still running, read without a lock. */
+    private function battleActive(Play $play): bool
+    {
+        $duel = Duel::query()->where('round_set_id', $play->round_set_id)->first();
+
+        return $duel !== null && $duel->isActive();
+    }
+
+    /** The duel of a duel play, locked: taken before the play row. */
+    private function lockDuel(Play $play): ?Duel
+    {
+        return Duel::query()->where('round_set_id', $play->round_set_id)->lockForUpdate()->first();
     }
 
     /**
@@ -247,13 +393,6 @@ class GameService
         )) {
             $play->finished_at = now()->toImmutable();
         }
-        $play->save();
-    }
-
-    private function markFinished(Play $play): void
-    {
-        $play->total_score = (int) $play->playRounds()->sum('score');
-        $play->finished_at = now()->toImmutable();
         $play->save();
     }
 }

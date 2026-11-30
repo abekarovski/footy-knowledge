@@ -9,6 +9,7 @@ import QuickfireGlyph from '../components/games/quickfire/Glyph.vue';
 import StepByStepGlyph from '../components/games/step-by-step/Glyph.vue';
 import { useConfirm } from '../stores/confirm';
 import { GAMES, useGame } from '../stores/game';
+import { useVersus } from '../stores/versus';
 import type { Game, RoundKey } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import Chip from '../ui/Chip.vue';
@@ -52,6 +53,7 @@ const KITS: Record<RoundKey, { colour: string; glyph: Component }> = {
 const router = useRouter();
 const store = useGame();
 const confirm = useConfirm();
+const versus = useVersus();
 
 const phase = ref<'loading' | 'ready' | 'error'>('loading');
 const game = ref<Game | null>(null);
@@ -172,6 +174,16 @@ onMounted(load);
                     </div>
                 </template>
             </div>
+
+            <RouterLink to="/versus" class="home-card home-versus" data-testid="home-versus">
+                <span class="home-versus-text">
+                    <span class="home-versus-title t-display">Versus</span>
+                    <span class="home-versus-lead">{{
+                        versus.duel?.status === 'active' ? 'Battle in progress. Tap to continue.' : 'Challenge a friend to a 1v1 over the five games.'
+                    }}</span>
+                </span>
+                <span class="home-versus-go t-display" aria-hidden="true">VS</span>
+            </RouterLink>
 
             <dl v-if="stats" class="home-card home-stats" data-testid="home-stats">
                 <div data-testid="stat-played">
@@ -395,6 +407,35 @@ onMounted(load);
         font-weight: 600;
     }
 
+    .home-versus {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 72px;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .home-versus-text {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .home-versus-title {
+        font-size: var(--fs-28);
+    }
+
+    .home-versus-lead {
+        color: var(--c-mute);
+    }
+
+    .home-versus-go {
+        color: var(--c-floodlight);
+        font-size: var(--fs-40);
+    }
+
     .home-stats {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -511,7 +552,8 @@ onMounted(load);
             grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
             grid-template-areas:
                 'hero recent'
-                'stats top';
+                'stats top'
+                'versus versus';
             align-items: start;
         }
 
@@ -521,6 +563,10 @@ onMounted(load);
 
         .home-stats {
             grid-area: stats;
+        }
+
+        .home-versus {
+            grid-area: versus;
         }
 
         .home-recent {

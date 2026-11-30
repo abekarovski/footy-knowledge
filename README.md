@@ -1,12 +1,12 @@
 # Footy Knowledge
 
 A football quiz in five games (Longest Word, Connections, Quickfire, Step by Step, Associations): solo with accounts
-and leaderboards, plus 1v1 duels. Laravel 13 API with a Vue 3 single-page app, MySQL 9.5, all in Docker behind the
+and leaderboards, plus 1v1 versus battles. Laravel 13 API with a Vue 3 single-page app, MySQL 9.5, all in Docker behind the
 shared Traefik at https://local-footy-knowledge.com.
 
 Status: accounts, the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards), solo play (all five
-games, leaderboard, my games), the content pack with its sync and "Report a problem" work. Duels, the daily set and
-the leaderboard_entries boards are not built yet.
+games, leaderboard, my games), friends, realtime and notifications, versus battles (Versus), the content pack with its
+sync and "Report a problem" work. The daily set and the leaderboard_entries boards are not built yet.
 
 `footy-knowledge.com` is the public domain. Locally the app runs on `local-footy-knowledge.com`, so the public site
 stays reachable from a development machine.
@@ -126,6 +126,19 @@ Screens:
 - A game's leaderboard (`/games/:key/leaderboard`): the top 20 single plays of that game, laid out like Leaderboard.
 - A single play (`/games/:key/play`): the match screen with that one round and Full Time (one bar); the side panel
   shows the game's top five. Single plays never count on Home, Leaderboard or My games.
+- Versus (`/versus`, from the Versus card on Home): the player's own ID with Copy, the "Email or player ID" form that
+  challenges a player, the player's battle stats (played, won, drawn, lost, points) and a link to the history. A
+  refusal shows under the field. An open invite shows as a banner at the top of every signed-in screen, also during a
+  match: Accept and Decline for the invited player, "Waiting for <name>…" and Cancel for the challenger, both with the
+  seconds left.
+- A battle (`/versus/play`): the match screen with the opponent's score bug under the player's (their total and a pip
+  for each round they finished), Forfeit in the HUD instead of New game, a countdown line when the opponent
+  disconnected or the finish deadline runs, and on the Full Time tab the result instead of the single score: the
+  winner or a draw, why when someone forfeited or disconnected, both totals, the score of each round for both players
+  and Rematch. A battle in progress takes the player there from any screen after a reload.
+- Battles (`/versus/history`, 10 a page) lists the finished battles (opponent, both totals, outcome, date; outcomes
+  "Win", "Loss", "Draw", "Forfeit", "Abandoned"); a row opens the battle (`/versus/:id`) with both players' score
+  per round.
 - Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
   per game, 10 per page), Log in and Register.
 - Account (`/account`): the Profile card with name, email and the Player id (the number a friend sends a request
@@ -134,7 +147,8 @@ Screens:
 - Friends (`/friends`): two sub tabs. Friends lists each friend's name and player id with Remove (confirmed first).
   Requests has the form "Email or player id" with "Send request", Incoming (Accept, Decline) and Outgoing (Cancel).
   Sending to a player who already asked you accepts their request. Another player's email is never shown.
-- Navigation: Home, Games, Leaderboard, My games, Account and Friends; a bottom bar on phones (hidden during the
+- Navigation: Home, Games, Leaderboard, My games, Account and Friends (Versus has no entry of its own: Home's Versus
+  card leads to it); a bottom bar on phones (hidden during the
   match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
   once when the app loads or a page is refreshed, set from the Incoming list when the Friends page opens, and then
   lowered by the player's own accept, decline or a send that accepts a request; the friends badge is not live, so a
@@ -394,7 +408,8 @@ Echo and pusher-js in the browser. The `queue` service runs the broadcasts.
 - An event extends `App\Events\Realtime\UserEvent`: it is queued (`ShouldBroadcast`), sent after the surrounding
   transaction commits, and its payload comes only from `broadcastWith()`, written out by hand, never a model, a
   resource, `Puzzle::$solution` or `Round::$secret`. The events so far are `NotificationCreated` and
-  `NotificationUpdated` (Notifications) and `SessionsEnded` (`session.ended`, no data): sent after "Log out other
+  `NotificationUpdated` (Notifications), `VersusInviteChanged` (`versus.invite`) and `VersusDuelChanged`
+  (`versus.duel`) (Versus) and `SessionsEnded` (`session.ended`, no data): sent after "Log out other
   devices" and a password change; each open tab of the player checks its session, and one whose session is gone is
   sent to the login page and leaves the channel, because Reverb checks `users.{id}` only when a tab subscribes.
 - The browser connects through the page's own host: `wss://local-footy-knowledge.com/app/...` locally, Traefik sends
@@ -471,7 +486,100 @@ A message to one player, stored in `notifications` and shown in the bell.
   3. call `Notifier::send` inside the transaction of the thing that happened, and `Notifier::update` for later
      changes;
   4. the bell shows `text` with no frontend change.
-  So far the only type is `Test`, sent by the Account page's "Test" button.
+  The types are `Test`, sent by the Account page's "Test" button, and `Invite` (Versus): `data` has `invite_id`,
+  `challenger_id` and `outcome` (null while the invite is open, then `accepted`, `declined`, `expired` or
+  `withdrawn`); the text reads "<name> challenged you." and then "Accepted.", "Declined.", "Expired." or "Withdrawn.".
+  The entry has no buttons: Accept and Decline are on the invite banner.
+
+## Versus
+
+A 1v1 battle over the classic match: both players get the same five games (Longest Word, Connections, Quickfire, Step
+by Step, Associations) with the same puzzles, letters and orders, play at their own pace in any order and see each
+other's total and finished rounds live. The higher total wins. It adds no rule to the games, and a battle never counts
+in Home, My games, the leaderboard or `GET /api/me/stats`; it has its own history and stats.
+
+How to challenge (players):
+
+- Open Versus from the Versus card on Home. The page shows your player ID (Copy); a friend can challenge you with it or
+  with your account email. To challenge, enter the other player's email or player ID and press Challenge.
+- The other player must be signed in with the app open (a live connection): an offline player is refused. A challenge
+  is also refused while either of you is in a battle or has an invite waiting. The refusals read "You cannot challenge
+  yourself.", "No player found.", "You are in a battle.", "You already have a challenge waiting.", "<name> is in a
+  battle.", "<name> is busy." and "<name> is offline.". At most 5 invites a minute; a Rematch counts too. No email is
+  sent.
+- The invited player gets a banner at the top of the screen they are on, also in the middle of a match, with Accept,
+  Decline and 15 seconds, and a notifications entry ("<name> challenged you." with the outcome added once known). The
+  challenger sees "Waiting for <name>…" with Cancel. Declined, withdrawn and unanswered invites close for both players
+  at once: "<name> declined.", "<name> withdrew the challenge.", "<name> did not answer." and "The challenge from
+  <name> expired.".
+- On Accept both players go to the battle together: a short "VS" intro (a tap skips it), then the five games. An
+  unfinished solo match stays as it was and can be continued after the battle.
+- Full Time is the player's own finish. The first player to reach it starts a 2 minute countdown for the other
+  ("Waiting for <name>: 1:58" and "<name> reached Full Time. 1:58 to finish."); the battle ends when both have
+  finished or the time runs out, and the score the unfinished player has then stands. The higher total wins, equal
+  totals are a draw.
+- Forfeit (asks first) ends the battle at once as a loss for the player who pressed it.
+- A player whose connection drops, or whose app stops sending its heartbeat for 10 seconds, is shown to the opponent as
+  "<name> disconnected" with a 30 second countdown, counted from the drop (the notice appears a few seconds later, so a
+  page reload shows nothing). Back in time, the player continues with the same rounds, score and Longest Word clock
+  (which keeps running meanwhile); not back, the player loses ("<name> disconnected."). Both players gone at once and
+  neither back: the battle is abandoned, no winner, and it counts in nobody's stats.
+- Reloading or reopening the app during a battle goes straight back to it.
+- The result shows the winner (or "Draw."), the reason when a player forfeited or disconnected, both totals and the
+  score of each round. Rematch sends a new invite to the same opponent with new puzzles (none of the last battle's
+  when enough others exist). "Battles" (`/versus/history`) lists the finished battles; a row shows both players' score
+  per round. Deleting an account ends a running battle as a forfeit by that player; the battles stay for the others
+  as "Deleted player".
+
+Timers, all on the server (`src/config/versus.php`; they fire with no browser open):
+
+| Key | Seconds | What |
+|---|---|---|
+| `invite_seconds` | 15 | An invite stays open this long, then the server expires it. |
+| `finish_seconds` | 120 | The finish deadline after the first Full Time. |
+| `reconnect_seconds` | 30 | How long a disconnected player has to come back. |
+| `heartbeat_seconds` | 3 | The app's heartbeat interval (`heartbeat_ms` of `GET /api/versus/current`). |
+| `heartbeat_timeout_seconds` | 10 | No heartbeat for this long makes the player disconnected. |
+| `drop_check_seconds` | 3 | The wait after a dropped socket before the server asks whether the player is back. |
+| `restart_check_seconds` | 10 | The wait after `reverb:start` before every running battle's players are checked again. |
+
+How it works (developers):
+
+- Versus needs the `reverb` and `queue` services (Realtime). The invite, the finish deadline and the reconnect windows
+  are delayed jobs (`src/app/Jobs/Versus/`), each of which checks its row again when it runs, so a late or repeated
+  job changes nothing; a passed deadline is also applied when a battle is read, so a stopped queue shows no stale
+  battle. The queue worker runs delayed jobs 1 to 2 s after they are due.
+- "Offline" and "disconnected" come from the Reverb server: the API asks it whether a socket is subscribed to the
+  player's private channel (`App\Versus\ReverbPresence`), and the Reverb process itself queues a check when a player's
+  socket is created or removed (`App\Versus\PresenceListener`, registered in `AppServiceProvider`). An answer it
+  cannot get is "unknown", never "offline": a missing heartbeat then decides.
+- Everything a browser receives about a battle is built in `App\Versus\DuelState` and `InviteState` (names, totals,
+  per-round scores, progress and deadlines; never an answer, a guess or the opponent's round state). The routes are
+  under `/api/versus/*` and `/api/me/versus*`; a battle's play is played through the ordinary `/api/games/{game}`
+  routes. The routes and the rules are in `CLAUDE.md`.
+- After a PHP change, `docker compose restart reverb queue`: both keep the code they started with, and the presence
+  listener lives in `reverb`.
+
+Trying it with two players locally:
+
+1. Open https://local-footy-knowledge.com in one browser and register or log in. Open it again in a private window
+   (or a second browser) and log in as the other player: one browser profile has one session. On the main stack the
+   live connection works only through that address (Realtime); on an issue stack use its `http://localhost:<port>`.
+   The Account page's "Live connection" row must read Connected on both, or the challenge is refused as offline.
+   `docker compose run --rm artisan db:seed --class=PlaytestUserSeeder --force` creates a local account
+   (`playtest@footy-knowledge.test`, password `playtest-local-only`) for the second player.
+2. On `/versus` of the first player, enter the second player's player ID (Account, or the Versus page) and press
+   Challenge; accept in the other window.
+3. To skip a wait, call the dev hook as the signed-in player of one of the two windows:
+   `POST /api/dev/versus/duels/{duel}/expire` with `{"timer": "finish"}` (the 2 minute deadline, once a player reached
+   Full Time) or `{"timer": "away"}` (the reconnect deadline of the player who is marked away; add `"user_id"` to pick
+   one). It sets that stored deadline to now and runs the job's code. It exists only with `APP_ENV=local` (404
+   anywhere else, so never on staging or production), needs the session cookie and the `X-XSRF-TOKEN` header from the
+   `XSRF-TOKEN` cookie, answers 409 when that timer is not set and 403 for a player who is not in the battle. The
+   battle's id is `duel.id` of `GET /api/versus/current`.
+4. Tests: `test-footy` runs the Pest files in `src/tests/Feature/Versus/` (with a fake presence, no Reverb);
+   the browser specs `versus`, `versus-timers`, `versus-history` and `devkit-kit-versus` run through `./e2e.sh` on the
+   real stack and use the dev hook for the long timers.
 
 ## Data layer
 
@@ -506,7 +614,19 @@ Five layers of tables (migrations in `src/database/migrations/`):
   `scope_entities` (the entities inside a scope) and `puzzle_scopes` (the puzzles that belong to it) are derived by
   `App\Scopes\ScopeResolver`, never written by hand.
 - **Play**: `round_sets` (solo, duel, daily; nullable `scope_id`, the scope its puzzles came from) with `rounds` and
-  `round_puzzles`; `plays`, `play_rounds`, `guesses`; `duels`; `leaderboard_entries`.
+  `round_puzzles`; `plays`, `play_rounds`, `guesses`; `duels` and `duel_invites` (Versus); `leaderboard_entries`.
+  - `duels`: a row exists once an invite is accepted (`status` `active` or `finished`). Besides the two players,
+    `round_set_id` (unique; the set's two plays are the players' sides) and `winner_id` (null on a draw and when
+    abandoned) it has `started_at`, `finish_deadline_at`, `finished_at`, `end_reason` (`completed`, `deadline`,
+    `forfeit`, `disconnect`, `abandoned`), `forfeited_by`, `challenger_away_until` and `opponent_away_until`, and
+    `challenger_seen_at` and `opponent_seen_at`. A battle's totals and per-round scores are `plays.total_score` and
+    `play_rounds.score` of its round set, not copied.
+  - `duel_invites`: `challenger_id`, `opponent_id`, `status` (`pending`, `accepted`, `declined`, `withdrawn`,
+    `expired`), `expires_at`, `answered_at`, `duel_id` (only an accepted invite has one), `rematch_of_duel_id` and
+    `notification_id` (the invited player's bell entry; no foreign key, the notifications prune may delete it).
+  - The outcome of a finished battle for a player: abandoned, else forfeit when `forfeited_by` is the player (a
+    Forfeit, a reconnect timeout and a deleted account), else win when `winner_id` is the player, draw when it is null,
+    else loss.
 - **Friends**: `friendships` (one row per pair of players, the lower user id in `user_one_id`; a unique index and a
   `CHECK (user_one_id < user_two_id)` make a second row for a pair impossible in either direction) and
   `friend_requests` (pending requests only, unique per sender and receiver, never to yourself; accept, decline and
@@ -536,7 +656,9 @@ Rules enforced in code:
 ### Account deletion
 
 `DELETE /api/account` (Account page, "Delete account") soft deletes the account in one transaction
-(`App\Accounts\AccountDeleter::delete()`), so the other player of a duel keeps the battle.
+(`App\Accounts\AccountDeleter::delete()`), so the other player of a duel keeps the battle. A battle that is running
+ends first as a forfeit by the deleted player (the result reads "Deleted player forfeited.") and the pending invites
+the player sent or received close.
 
 - Kept: the `users` row, anonymised: `deleted_at` set, name "Deleted player", email `deleted-<id>`
   (`deleted-<id>@e2e.test` for an `@e2e.test` account in any letter case; register and email change refuse that
@@ -551,7 +673,7 @@ Rules enforced in code:
   session or remember cookie is unauthenticated. The old email can register again as a new account. A lookup of a
   player never finds a deleted account, and no live account can take the name "Deleted player".
 - `artisan e2e:prune` hard deletes instead (`AccountDeleter::purge()`): every `@e2e.test` account, including the
-  ones a test deleted through the Account page, with its duels.
+  ones a test deleted through the Account page, with its duels and invites.
 
 ## Content
 

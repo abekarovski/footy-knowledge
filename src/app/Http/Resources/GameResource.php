@@ -4,15 +4,18 @@ namespace App\Http\Resources;
 
 use App\Enums\RoundSetKind;
 use App\Game\Rounds\Rounds;
+use App\Models\Duel;
 use App\Models\Play;
 use App\Models\PlayRound;
+use App\Versus\DuelState;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A solo game (a play) as the player may see it: a five-game match (mode match) or a single play of one game (mode
- * single), with the rounds it has in play order. Every action returns this, and the client replaces its state with
- * it. Reads the play with GameService::WITH loaded.
+ * A game (a play) as the player may see it: a five-game match (mode match), a single play of one game (mode single) or
+ * the player's side of a versus battle (mode versus, with the battle's state under `versus`), with the rounds it has in
+ * play order. Every action returns this, and the client replaces its state with it. Reads the play with
+ * GameService::WITH loaded.
  *
  * @mixin Play
  */
@@ -40,16 +43,31 @@ class GameResource extends JsonResource
             ];
         }
 
-        return [
+        $kind = $this->roundSet->kind;
+
+        $game = [
             'id' => $this->id,
             'status' => $this->isFinished() ? 'finished' : 'in_progress',
             'total' => $this->total_score,
             'max' => $max,
-            'mode' => $this->roundSet->kind === RoundSetKind::Single ? 'single' : 'match',
+            'mode' => match ($kind) {
+                RoundSetKind::Single => 'single',
+                RoundSetKind::Duel => 'versus',
+                default => 'match',
+            },
             'finished_at' => $this->finished_at?->toIso8601String(),
             // Server clock in epoch ms, so the client can run Longest Word's clock against play_ends_at.
             'now' => now()->getTimestampMs(),
             'rounds' => $rounds,
         ];
+
+        if ($kind === RoundSetKind::Duel) {
+            $duel = Duel::query()->with(['challenger', 'opponent'])->where('round_set_id', $this->round_set_id)->first();
+            if ($duel !== null) {
+                $game['versus'] = DuelState::for($duel, $this->user_id);
+            }
+        }
+
+        return $game;
     }
 }

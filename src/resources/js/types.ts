@@ -106,8 +106,8 @@ export interface Rounds {
 
 export type RoundKey = keyof Rounds;
 
-// 'match' is the five-game play, 'single' one game on its own (one round).
-export type GameMode = 'match' | 'single';
+// 'match' is the five-game play, 'single' one game on its own (one round), 'versus' the caller's play of a 1v1 battle.
+export type GameMode = 'match' | 'single' | 'versus';
 
 export interface Game {
     id: number;
@@ -118,10 +118,12 @@ export interface Game {
     finished_at: string | null;
     now: number;
     rounds: Partial<Rounds>;
+    /** Only on a versus play (mode 'versus'): the battle as the caller may see it. */
+    versus?: DuelState;
 }
 
-// Which play the match screen shows: the match, or the single play of one game.
-export type GameScope = { mode: 'match' } | { mode: 'single'; key: RoundKey };
+// Which play the match screen shows: the match, the single play of one game, or the caller's play of the battle in progress.
+export type GameScope = { mode: 'match' } | { mode: 'single'; key: RoundKey } | { mode: 'versus' };
 
 // One row of GET /api/leaderboard and GET /api/single-games/{key}/leaderboard.
 export interface LeaderRow {
@@ -167,4 +169,86 @@ export interface AppNotification {
 export interface NotificationPage {
     data: AppNotification[];
     unread: number;
+}
+
+// Versus mode (1v1 battles). Every payload below is built by the server (InviteState, DuelState) and carries names,
+// totals, per-round scores, progress and deadlines only, never an answer or the opponent's round state. Times are epoch
+// ms on the server's clock; HTTP answers add `now` (the client's clock offset comes from those only), events carry none.
+
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
+
+// The `versus.invite` event, and the answer of every invite call (plus `now`).
+export interface InviteState {
+    id: number;
+    status: InviteStatus;
+    /** The caller's side of the invite. */
+    role: 'challenger' | 'opponent';
+    challenger: Player;
+    opponent: Player;
+    expires_at_ms: number;
+    duel_id: number | null;
+    now?: number;
+}
+
+export interface DuelRound {
+    score: number;
+    max: number;
+    completed: boolean;
+}
+
+// One side of a battle: `me` and `opponent` have the same shape.
+export interface DuelSide {
+    id: number;
+    name: string;
+    total: number;
+    finished: boolean;
+    /** Set while the player is disconnected: when the reconnect time runs out. */
+    away_until_ms: number | null;
+    rounds: Partial<Record<RoundKey, DuelRound>>;
+}
+
+export type VersusOutcome = 'win' | 'loss' | 'draw' | 'forfeit' | 'abandoned';
+export type VersusReason = 'completed' | 'deadline' | 'forfeit' | 'disconnect' | 'abandoned';
+
+export interface DuelResult {
+    outcome: VersusOutcome;
+    reason: VersusReason;
+    winner_id: number | null;
+    forfeited_by: number | null;
+}
+
+// The `versus.duel` event, and the answer of the duel calls (plus `now`), seen from the recipient.
+export interface DuelState {
+    id: number;
+    /** The recipient's own play (GET /api/games/{game_id}). */
+    game_id: number;
+    status: 'active' | 'finished';
+    started_at_ms: number;
+    /** Set once the first player reached Full Time: the second player has until then. */
+    finish_deadline_at_ms: number | null;
+    finished_at_ms: number | null;
+    me: DuelSide;
+    opponent: DuelSide;
+    result: DuelResult | null;
+    now?: number;
+}
+
+// GET /api/me/versus/stats: abandoned battles count in none of these.
+export interface VersusStats {
+    played: number;
+    won: number;
+    drawn: number;
+    lost: number;
+    points: number;
+}
+
+// One row of GET /api/me/versus.
+export interface VersusRow {
+    id: number;
+    opponent: Player;
+    my_total: number;
+    opponent_total: number;
+    outcome: VersusOutcome;
+    reason: VersusReason | null;
+    finished_at: string | null;
 }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import NotificationsBell from '../components/NotificationsBell.vue';
 import { onUserEvent, startRealtime, stopRealtime } from '../realtime';
 import { useAuth } from '../stores/auth';
 import { useFriends } from '../stores/friends';
 import { useNotifications } from '../stores/notifications';
+import { useVersus } from '../stores/versus';
 import Icon, { type IconName } from '../ui/Icon.vue';
 
 // The frame of every signed-in screen: a top bar with the notifications bell, one <nav> (a bottom bar below 1024 px,
@@ -18,13 +19,41 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 // The shell is also where the realtime connection lives: it opens once the player is known and closes when the
 // player is gone (logout, deleted account) or the shell unmounts. This chunk is lazy, so the connection, the
 // notifications store and the bell stay out of the entry and the guest pages (e2e/budget.spec.ts).
+//
+// Versus mode lives here too: with the player known the shell reads the open invite and the battle in progress
+// (stores/versus), follows `versus.invite` and `versus.duel` on the player's channel and beats while a battle runs. A
+// battle in progress takes the player to /versus/play from any screen of the shell (a reload, a reopened tab). The
+// invite banner is on every route of the shell, the match included, and loads as its own chunk when an invite is open.
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuth();
 const notifications = useNotifications();
 const friends = useFriends();
+const versus = useVersus();
+
+const InviteBanner = defineAsyncComponent(() => import('../kit/InviteBanner.vue'));
 
 onMounted(() => void friends.loadCount());
+
+let stopVersus: (() => void) | null = null;
+
+function startVersus(id: number): void {
+    stopVersus?.();
+    // Listen first: an event between the read and the listener would be lost.
+    stopVersus = versus.listen();
+    void versus.load().then((duel) => {
+        if (auth.user?.id !== id || duel?.status !== 'active' || route.name === 'versus-play') return;
+        void router.replace('/versus/play');
+    });
+}
+
+function endVersus(): void {
+    stopVersus?.();
+    stopVersus = null;
+    versus.stopBeat();
+    versus.reset();
+}
 
 watch(
     () => auth.user?.id,
@@ -32,9 +61,11 @@ watch(
         if (id === undefined) {
             notifications.stop();
             stopRealtime();
+            endVersus();
         } else {
             startRealtime(id);
             notifications.start(id);
+            startVersus(id);
         }
     },
     { immediate: true },
@@ -50,6 +81,15 @@ onBeforeUnmount(() => {
     stopSessionEnded();
     notifications.stop();
     stopRealtime();
+    endVersus();
+});
+
+/** The open invite's banner: "outgoing" for the challenger (a waiting state with Cancel), "incoming" for the invited player. */
+const banner = computed(() => {
+    const invite = versus.invite;
+    if (invite?.status !== 'pending') return null;
+    const outgoing = invite.role === 'challenger';
+    return { variant: outgoing ? ('outgoing' as const) : ('incoming' as const), name: outgoing ? invite.opponent.name : invite.challenger.name, until: invite.expires_at_ms };
 });
 
 const match = computed(() => route.meta.match === true);
@@ -102,6 +142,18 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         <header v-if="!match" class="shell-top">
             <NotificationsBell />
         </header>
+
+        <InviteBanner
+            v-if="banner"
+            :variant="banner.variant"
+            :name="banner.name"
+            :expires-at-ms="banner.until"
+            :offset="versus.offset"
+            :busy="versus.busy"
+            @accept="versus.accept()"
+            @decline="versus.decline()"
+            @cancel="versus.cancel()"
+        />
 
         <component :is="match ? 'div' : 'main'" class="shell-page">
             <RouterView v-slot="{ Component }">
