@@ -90,8 +90,16 @@ Screens:
   shows the game's top five. Single plays never count on Home, Leaderboard or My games.
 - Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
   per game, 10 per page), Log in and Register.
-- Navigation: Home, Games, Leaderboard, My games and Account; a bottom bar on phones (hidden during the match and a
-  single play), a left rail from 1024 px; Account holds Log out and the Sound switch (off by default).
+- Account (`/account`): the Profile card with name, email and the Player id (the number a friend sends a request
+  to), name, email and password changes, Log out, the Sound switch, log out other devices, delete the account.
+- Friends (`/friends`): two sub tabs. Friends lists each friend's name and player id with Remove (confirmed first).
+  Requests has the form "Email or player id" with "Send request", Incoming (Accept, Decline) and Outgoing (Cancel).
+  Sending to a player who already asked you accepts their request. Another player's email is never shown.
+- Navigation: Home, Games, Leaderboard, My games, Account and Friends; a bottom bar on phones (hidden during the
+  match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
+  once when the app loads or a page is refreshed, set from the Incoming list when the Friends page opens, and then
+  lowered by the player's own accept, decline or a send that accepts a request; nothing is live, so a request that
+  arrives while the Friends page is open shows after a reload.
 - `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
@@ -308,7 +316,7 @@ Traefik: `on` fails unless `/` is 503 and `/up` 200, `off` fails unless both are
 
 ## Data layer
 
-Four layers of tables (migrations in `src/database/migrations/`):
+Five layers of tables (migrations in `src/database/migrations/`):
 
 - **Catalogue**: `entities` (person, club, nation, stadium, competition, edition, national_team) with one child table
   per kind (`people`, `clubs`, `nations`, `stadiums`, `competitions`, `editions`, `national_teams`). A child row can
@@ -340,6 +348,10 @@ Four layers of tables (migrations in `src/database/migrations/`):
   `App\Scopes\ScopeResolver`, never written by hand.
 - **Play**: `round_sets` (solo, duel, daily; nullable `scope_id`, the scope its puzzles came from) with `rounds` and
   `round_puzzles`; `plays`, `play_rounds`, `guesses`; `duels`; `leaderboard_entries`.
+- **Friends**: `friendships` (one row per pair of players, the lower user id in `user_one_id`; a unique index and a
+  `CHECK (user_one_id < user_two_id)` make a second row for a pair impossible in either direction) and
+  `friend_requests` (pending requests only, unique per sender and receiver, never to yourself; accept, decline and
+  cancel delete the row). Deleting an account deletes its friendships and requests.
 
 Rules enforced in code:
 

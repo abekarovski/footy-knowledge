@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
+import { useFriends } from '../stores/friends';
 import Icon, { type IconName } from '../ui/Icon.vue';
 
 // The frame of every signed-in screen: one <nav> (a bottom bar below 1024 px, a left rail from 1024 px) and the page.
 // The match (/play and /games/:key/play, route meta `match`) has no bottom bar and brings its own <main>; from 1024 px
 // it keeps the rail. Account is the fifth nav link: the Account page (/account) has the name, the Sound switch and
-// "Log out".
+// "Log out". Friends is the sixth: its badge shows the incoming friend requests, read once when the shell mounts (app
+// load, refresh, after login) and lowered only by the player's own answers on the Friends page.
 
 const route = useRoute();
+const friends = useFriends();
+
+onMounted(() => void friends.loadCount());
 
 const match = computed(() => route.meta.match === true);
 // Browsers without view transitions fade the page with a Vue <Transition> instead.
@@ -22,7 +27,14 @@ const links: { to: string; label: string; icon: IconName; section?: boolean }[] 
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
     { to: '/history', label: 'My games', icon: 'History' },
     { to: '/account', label: 'Account', icon: 'User' },
+    { to: '/friends', label: 'Friends', icon: 'Users' },
 ];
+
+/** The Friends link's accessible name with the badge's count in it ("Friends, 3 pending requests"); none without one. */
+const friendsName = computed(() => {
+    const n = friends.incoming;
+    return n ? `Friends, ${n} pending ${n === 1 ? 'request' : 'requests'}` : undefined;
+});
 
 function current(l: (typeof links)[number], exact: boolean): 'page' | undefined {
     const on = l.section ? route.path === l.to || route.path.startsWith(`${l.to}/`) : exact;
@@ -34,9 +46,18 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
     <div class="shell" :class="[match ? 'floodlit-dim shell--match' : 'floodlit']">
         <nav class="shell-nav" data-testid="app-nav" aria-label="Main">
             <RouterLink v-for="l in links" :key="l.to" v-slot="{ href, navigate, isExactActive }" :to="l.to" custom>
-                <a :href="href" class="shell-item" :aria-current="current(l, isExactActive)" @click="navigate">
+                <a
+                    :href="href"
+                    class="shell-item"
+                    :aria-current="current(l, isExactActive)"
+                    :aria-label="l.to === '/friends' ? friendsName : undefined"
+                    @click="navigate"
+                >
                     <Icon :name="l.icon" :size="24" />
                     <span class="shell-label">{{ l.label }}</span>
+                    <span v-if="l.to === '/friends' && friends.incoming" class="shell-badge t-number" data-testid="friends-badge" aria-hidden="true">{{
+                        friends.incoming
+                    }}</span>
                 </a>
             </RouterLink>
         </nav>
@@ -82,6 +103,7 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
     }
 
     .shell-item {
+        position: relative;
         flex: 1 1 0;
         display: flex;
         flex-direction: column;
@@ -90,7 +112,7 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         gap: 2px;
         min-height: var(--nav-h);
         margin: 0;
-        /* Five items share 360 px: 72 px each, 68 px for "Leaderboard". */
+        /* Six items share 360 px: 60 px each, 56 px for a label ("Leaderboard" takes the ellipsis). */
         padding: 6px 2px;
         border: 0;
         border-radius: 0;
@@ -110,6 +132,20 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* The incoming request count on the Friends icon's top right corner. */
+    .shell-badge {
+        position: absolute;
+        top: 4px;
+        left: calc(50% + 4px);
+        min-width: 20px;
+        padding: 2px 5px;
+        border-radius: var(--r-chip);
+        background: var(--c-floodlight);
+        color: var(--c-night);
+        font-size: var(--fs-12);
+        text-align: center;
     }
 
     /* Room for the bar. */

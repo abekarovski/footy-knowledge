@@ -45,6 +45,7 @@ const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page
     { name: 'Games', path: '/games', ready: (page) => singlePlayLink(page, 'associations') },
     { name: 'Quickfire game page', path: '/games/quickfire', ready: (page) => page.getByTestId('single-history-row').first() },
     { name: 'Account', path: '/account', ready: (page) => page.getByRole('heading', { name: 'Account', level: 1 }) },
+    { name: 'Friends', path: '/friends', ready: (page) => page.getByRole('tab', { name: 'Friends', exact: true }) },
     { name: 'Log in', path: '/login', guest: true, ready: (page) => page.getByRole('heading', { name: 'Log in' }) },
     { name: 'Register', path: '/register', guest: true, ready: (page) => page.getByRole('heading', { name: 'Create an account' }) },
 ];
@@ -75,9 +76,9 @@ async function openConfirm(page: Page): Promise<Locator> {
     return dialog;
 }
 
-/** Buttons, links, inputs and tabs on the page that are smaller than 44x44, described for the failure message. */
-async function smallTargets(page: Page): Promise<string[]> {
-    return page.evaluate(() => {
+/** Buttons, links, inputs and tabs on the page that are smaller than `min` x `min`, described for the failure message. */
+async function smallTargets(page: Page, min = 44): Promise<string[]> {
+    return page.evaluate((min) => {
         const found: string[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
             const style = getComputedStyle(el);
@@ -88,13 +89,13 @@ async function smallTargets(page: Page): Promise<string[]> {
             const target = input && (input.type === 'checkbox' || input.type === 'radio') ? (input.closest('label') ?? el) : el;
             const box = target.getBoundingClientRect();
             if (box.width === 0 || box.height === 0) continue;
-            if (box.width < 44 || box.height < 44) {
+            if (box.width < min || box.height < min) {
                 const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? '';
                 found.push(`${el.tagName.toLowerCase()} "${label}" ${Math.round(box.width)}x${Math.round(box.height)}`);
             }
         }
         return found;
-    });
+    }, min);
 }
 
 test.describe('stage 2', () => {
@@ -116,6 +117,47 @@ test.describe('stage 2', () => {
             }
         });
     }
+
+    test.describe('360x640', () => {
+        test.use(viewport({ width: 360, height: 640 }));
+
+        test('the bottom bar holds six links, each at least 48 px high and 44 px wide, with no page scroll', async ({ page }) => {
+            await openScreen(page, SCREENS[0]);
+            const links = page.getByTestId('app-nav').getByRole('link');
+            await expect(links).toHaveCount(6);
+            for (const link of await links.all()) {
+                const box = (await link.boundingBox())!;
+                const name = (await link.textContent())?.trim();
+                expect(box.height, `${name}: height`).toBeGreaterThanOrEqual(48);
+                expect(box.width, `${name}: width`).toBeGreaterThanOrEqual(44);
+                expect(box.x, `${name}: left edge`).toBeGreaterThanOrEqual(0);
+                expect(box.x + box.width, `${name}: right edge`).toBeLessThanOrEqual(360 + 0.5);
+            }
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
+        });
+
+        test('Friends, Requests tab: no horizontal overflow, every button and input at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            const requests = page.getByRole('tab', { name: 'Requests', exact: true });
+            await requests.click();
+            await expect(requests).toHaveAttribute('aria-selected', 'true');
+            await expect(page.getByLabel('Email or player id')).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll, 'scrollWidth of the Requests tab').toBeLessThanOrEqual(widths.inner);
+            // The nav's links are checked above (44 px wide is all six can get at 360 px); here the page's own controls.
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Requests tab').toEqual([]);
+        });
+
+        test('Friends, Friends tab: every button at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            await expect(page.getByRole('button', { name: 'Remove' }).first()).toBeVisible();
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
+        });
+    });
 
     test.describe('390x844', () => {
         test.use(viewport({ width: 390, height: 844 }));
@@ -198,6 +240,45 @@ async function openMatchWith(page: Page, game?: unknown): Promise<void> {
     await expectGameLoaded(page);
     await expect(page.getByTestId('stage')).toBeVisible();
 }
+
+// Friends (issue #36), a new player on the real API: the cards of both tabs fill the page column, as wide as the
+// tablist and on its left edge, as Account's cards do.
+test.describe('Friends cards', () => {
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every card on both tabs is as wide as the tablist and starts at its left edge', async ({ page }) => {
+                await register(page);
+                await page.goto('/friends');
+                await expect(page.getByText('No friends yet. Send a request from Requests.')).toBeVisible();
+                const list = await boxOf(page.getByRole('tablist', { name: 'Friends' }), 'tablist');
+                const problems: string[] = [];
+                const check = async (name: string, card: Locator): Promise<void> => {
+                    await expect(card).toBeVisible();
+                    const box = await boxOf(card, name);
+                    if (Math.abs(box.width - list.width) > 1 || Math.abs(box.x - list.x) > 1) {
+                        problems.push(`${name} ${describeBox(box)}, tablist ${describeBox(list)}`);
+                    }
+                };
+
+                await check('Friends panel', page.getByRole('tabpanel', { name: 'Friends', exact: true }));
+
+                await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+                await expect(page.getByText('No incoming requests.')).toBeVisible();
+                await expect(page.getByText('No outgoing requests.')).toBeVisible();
+                await check('Send form', page.locator('form').filter({ has: page.getByLabel('Email or player id') }));
+                await check('Incoming', page.getByRole('region', { name: 'Incoming' }));
+                await check('Outgoing', page.getByRole('region', { name: 'Outgoing' }));
+
+                expect(problems, 'cards not as wide as the tablist').toEqual([]);
+            });
+        });
+    }
+});
 
 test.describe('stage 3', () => {
     test.describe('390x844', () => {

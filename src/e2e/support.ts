@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -145,18 +145,31 @@ export interface AllowedProblem {
 }
 
 /**
- * What Home, Leaderboard, My games and the Games pages fetch; a request can end 401 when the player logs out while it
- * is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
+ * What Home, Leaderboard, My games, the Games pages and Friends fetch, and the shell's friend-request count; a request
+ * can end 401 when the player logs out while it is in flight. The single-game reads are per game:
+ * `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
  */
-const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard'];
+const PAGE_READS = [
+    '/api/games/current',
+    '/api/me/games',
+    '/api/me/stats',
+    '/api/leaderboard',
+    '/api/friends',
+    '/api/friends/requests',
+    '/api/friends/requests/count',
+];
 const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
+const FRIEND_REQUEST = /^\/api\/friends\/requests\/\d+$/;
+const FRIEND_REQUEST_ANSWER = /^\/api\/friends\/requests\/\d+\/(accept|decline)$/;
 
 /**
  * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one; a match or a
- * single play of one game), a wrong login or an account change with wrong input (422), the rules refusing a move (409)
- * or an input (422), the stats of a player's first visit and a page read cut off by logging out. Anything else 4xx or
- * 5xx fails the test.
+ * single play of one game), a wrong login or an account change with wrong input (422), a friend request the API
+ * refuses (422: no such player, yourself, already friends, already pending), the rules refusing a move (409) or an
+ * input (422), the stats of a player's first visit, a page read cut off by logging out and a friend request answered
+ * or cancelled that is no longer pending (404 "Request not found.": the other player or another tab got there first).
+ * Anything else 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
     const method = r.request().method();
@@ -168,7 +181,10 @@ async function expectedApiError(r: Response): Promise<boolean> {
     if (code === 404 && method === 'GET' && (path === '/api/games/current' || SINGLE_GAME_CURRENT.test(path))) {
         return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'No game in progress.';
     }
-    if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register'].includes(path)) return true;
+    if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register', '/api/friends/requests'].includes(path)) return true;
+    if (code === 404 && ((method === 'POST' && FRIEND_REQUEST_ANSWER.test(path)) || (method === 'DELETE' && FRIEND_REQUEST.test(path)))) {
+        return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'Request not found.';
+    }
     if (code === 422 && ['PUT', 'DELETE'].includes(method) && ['/api/account', '/api/account/name', '/api/account/email', '/api/account/password'].includes(path)) {
         return true;
     }
@@ -180,9 +196,26 @@ async function expectedApiError(r: Response): Promise<boolean> {
  * request, which the API check covers), unexpected API error, and on a "Something went wrong" box left on the page.
  * `allowProblems` (`test.use({ allowProblems: [{ path: '/api/leaderboard', status: 500 }] })`) lists API errors a
  * test stubs on purpose; a test that lists any also expects the "Something went wrong" retry screen.
+ *
+ * `otherPlayer()` registers another player in a browser context of their own (Home shown; not watched by the problems
+ * check); every context it opened is closed when the test ends, failed or not.
  */
-export const test = base.extend<{ problems: string[]; allowProblems: AllowedProblem[] }>({
+export const test = base.extend<{
+    problems: string[];
+    allowProblems: AllowedProblem[];
+    otherPlayer: () => Promise<{ page: Page; player: Player }>;
+}>({
     allowProblems: [[], { option: true }],
+    otherPlayer: async ({ browser }, use) => {
+        const contexts: BrowserContext[] = [];
+        await use(async () => {
+            const context = await browser.newContext();
+            contexts.push(context);
+            const page = await context.newPage();
+            return { page, player: await register(page) };
+        });
+        await Promise.all(contexts.map((c) => c.close()));
+    },
     problems: [
         async ({ page, allowProblems }, use) => {
             const problems: string[] = [];
@@ -387,8 +420,8 @@ export function gameWithRoundsDone(done: Partial<Record<'longest_word' | 'connec
 
 /**
  * The API of a signed-in player (Sam Keeper, fixtures) with a game in progress, as Home, Leaderboard and My games
- * read it, and the Quickfire pages of the Games tab (finished single plays, none in progress). `extra` adds or
- * replaces entries.
+ * read it, the Quickfire pages of the Games tab (finished single plays, none in progress), and Friends (two friends,
+ * one incoming and one outgoing request, a badge count of 0). `extra` adds or replaces entries.
  */
 export function signedInStubs(extra: Stubs = {}): Stubs {
     return {
@@ -399,6 +432,10 @@ export function signedInStubs(extra: Stubs = {}): Stubs {
         'GET /api/single-games/quickfire': { json: fixture('single-game-stats.json') },
         'GET /api/single-games/quickfire/leaderboard': { json: fixture('single-leaderboard.json') },
         'GET /api/single-games/quickfire/current': { status: 404, json: fixture('no-game.json') },
+        // The shell reads the incoming friend-request count on every signed-in page (the nav's Friends badge).
+        'GET /api/friends/requests/count': { json: { incoming: 0 } },
+        'GET /api/friends': { json: fixture('friends.json') },
+        'GET /api/friends/requests': { json: fixture('friend-requests.json') },
         ...extra,
     };
 }
@@ -633,4 +670,44 @@ export async function startSingle(page: Page, title: GameTitle): Promise<SingleG
     expect(Object.keys(game.rounds), 'the rounds of a single play').toEqual([key]);
     await expectSingleLoaded(page, title);
     return game;
+}
+
+/** The app nav's Friends link. Its accessible name starts with "Friends" ("Friends, 3 pending requests" with a badge). */
+export function friendsLink(page: Page) {
+    return page.getByTestId('app-nav').getByRole('link', { name: /^Friends\b/ });
+}
+
+/** The Friends link's badge with the incoming request count (none when there is no pending request). */
+export function friendsBadge(page: Page) {
+    return page.getByTestId('app-nav').getByTestId('friends-badge');
+}
+
+/** Opens a sub tab of the Friends page ("Friends" or "Requests") and waits until it is the selected one. */
+export async function openFriendsTab(page: Page, name: 'Friends' | 'Requests'): Promise<void> {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * Sends a friend request from the Requests tab of the Friends page (opened through the nav when the page is elsewhere)
+ * to `target` (an email or a player id) and returns the API's answer (201 a new request, 200 one accepted, 422 refused).
+ */
+export async function sendFriendRequest(page: Page, target: string | number): Promise<Response> {
+    if (!/\/friends$/.test(new URL(page.url()).pathname)) {
+        await friendsLink(page).click();
+        await expect(page).toHaveURL(/\/friends$/);
+    }
+    await openFriendsTab(page, 'Requests');
+    await page.getByLabel('Email or player id').fill(String(target));
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/friends/requests');
+    await page.getByRole('button', { name: 'Send request' }).click();
+    return answered;
+}
+
+/** The player id of the signed-in player on `page` (GET /api/auth/me with the page's session; Sanctum wants a Referer). */
+export async function playerId(page: Page): Promise<number> {
+    const answer = await page.request.get('/api/auth/me', { headers: { Accept: 'application/json', Referer: page.url() } });
+    expect(answer.status(), 'GET /api/auth/me').toBe(200);
+    return ((await answer.json()) as { user: { id: number } }).user.id;
 }

@@ -6,6 +6,22 @@ export interface User {
     email: string;
 }
 
+// Another player as the friends API shows them (PlayerResource): never an email.
+export interface Player {
+    id: number;
+    name: string;
+}
+
+// One item of GET /api/friends/requests and the `request` of the send, accept and decline answers
+// (FriendRequestResource). `user` is the other player; `direction` is seen from the caller.
+export interface FriendRequest {
+    id: number;
+    status: 'pending' | 'accepted' | 'declined';
+    direction: 'incoming' | 'outgoing';
+    created_at: string;
+    user: Player;
+}
+
 export interface RoundBase<V> {
     score: number;
     max: number;

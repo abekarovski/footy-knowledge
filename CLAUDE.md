@@ -71,7 +71,8 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`), `Squad`), scopes (`Scope`, kind
   `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`, `WordSuggestion`, `ContentReport`
   on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`), `Round`, `RoundPuzzle`, `Play`,
-  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`). `Play` scopes `matches()` (kind solo) and
+  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`), friends (`Friendship`: one row per pair, the lower user id
+  first, `pair()` orders two ids; `FriendRequest`: pending requests only). `Play` scopes `matches()` (kind solo) and
   `singles(Game)` (kind single, that game's round); every match query goes through `matches()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
@@ -102,12 +103,22 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
   so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
   cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
-  `puzzles.created_by`, deletes the sessions and the user). Used by `DELETE /api/account` and `e2e:prune`.
+  `puzzles.created_by`, deletes the friend requests sent or received, the friendships on either side, the sessions
+  and the user). Used by `DELETE /api/account` and `e2e:prune`.
+- `src/app/Friends/`: `FriendGraph` (`send()`, `accept()`, `decline()`, `cancel()`, `remove()`, `friends()`,
+  `requests()`, `incomingCount()`). `friend_requests` holds pending requests only: accept, decline and cancel delete
+  the row; accept, and a send to a player who has a request pending to the sender (it accepts that request), create
+  the `friendships` row and delete every request between the two in either direction. Changes that depend on what
+  the pair already has lock both `users` rows first, in id order. The database refuses a second friendship row for a
+  pair in either direction (unique `user_one_id, user_two_id` plus `CHECK (user_one_id < user_two_id)`), a request to
+  yourself (`CHECK`) and a second request from the same sender to the same receiver (unique).
 - `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
-  `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`),
-  `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
-  `RegisterRequest` shares), `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
-  `single`, `max` the sum of the rounds present), `Policies/PlayPolicy`. The account endpoints
+  `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`,
+  `FriendController`, `FriendRequestController`), `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the
+  name, email and password rules that `RegisterRequest` shares), `Requests/Friends/`, `Resources/GameResource` (the
+  whole game as the player may see it; `mode` `match` or `single`, `max` the sum of the rounds present),
+  `Resources/PlayerResource` (another player: `id` and `name` only; every other player in a friends answer goes
+  through it, never `UserResource`, which carries `email`), `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints
   (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
   and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
   three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
@@ -121,6 +132,17 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `GET /api/single-games/{key}/current` (404 "No game in progress."), `GET /api/single-games/{key}/leaderboard`
   (top 20, the row keys of `/api/leaderboard`). Playing, finishing and reporting go through `/api/games/{game}` as in
   a match.
+- Friends (auth; other players only as `{id, name}`): `GET /api/friends` (`{friends}`, by name),
+  `DELETE /api/friends/{user}` (204; 404 `{"message":"Not a friend."}` for a non-friend or an unknown id),
+  `GET /api/friends/requests` (`{incoming, outgoing}`, newest first), `GET /api/friends/requests/count`
+  (`{incoming: n}`), `POST /api/friends/requests` (exactly one of `email` (trimmed, case-insensitive) or `user_id`;
+  10 a minute per player; 201 `{request}` pending outgoing, or 200 `{request}` with status `accepted` and direction
+  `incoming` when it accepted the other player's pending request; 422 under `player`: "No player matches that email
+  or id.", "You cannot add yourself.", "You are already friends.", "A request is already pending."),
+  `POST /api/friends/requests/{id}/accept` and `/decline` (receiver only, 200 `{request}` with status `accepted` or
+  `declined`), `DELETE /api/friends/requests/{id}` (sender only, 204). A request item is `{id, status, direction,
+  created_at, user}`. A request that is not the caller's, unknown or already handled answers 404
+  `{"message":"Request not found."}`, the same body each time.
 - `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
@@ -157,21 +179,25 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
   `env.d.ts`.
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
-  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`
-  inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
+  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`,
+  `/friends` inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
 - `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
-  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`,
-  `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
-- `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games and Account: bottom
-  bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account is a nav
-  link to `/account`, not a sheet), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
+  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
+  (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
+  Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
+  are sent as `user_id`, anything else as `email`), `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
+- `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games, Account and Friends:
+  bottom bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account is
+  a nav link to `/account`, not a sheet; the Friends link carries the incoming request badge, `friends-badge`, with
+  the accessible name "Friends, N pending requests", read by `friends.loadCount()` when AppShell mounts and set by
+  `pages/Friends` from the Incoming list it loads), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from
   1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
   `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
-  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games), `NumberRoll`, `ProgressRing`, `Chip`.
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`; `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
@@ -189,7 +215,9 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `stores/`: `game` (the game, `scope` (`{ mode: 'match' }` or `{ mode: 'single', key }`), `open(scope)` (switches
   the play shown), `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`, `GAMES`),
   `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game have the
-  same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`. `composables/`: `toasts`, `ticker`.
+  same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`, `friends` (`incoming`: the badge count,
+  null until read or when the read failed; `loadCount()`, `set(n)`, `lower()`, and the friends API calls; imported only from
+  lazy chunks, never from the entry, `api.ts` or `stores/auth.ts`). `composables/`: `toasts`, `ticker`.
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
   result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
@@ -221,7 +249,8 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
-  match and single plays side by side, Home counting matches only), `games-pages` (`/games`, `/games/:key`,
+  match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
+  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, nothing live), `games-pages` (`/games`, `/games/:key`,
   `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `fx` (sound, haptics), `manifest`,
   `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets), `visual` (`@visual` screenshots,
   baselines in `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
@@ -261,6 +290,14 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   leaderboard, never in the match leaderboard, My games, `/api/me/stats` or Home.
 - Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
   then finishes when Full Time opens.
+- Friends (new): players send friend requests by email or player id and accept, decline, cancel and remove; the
+  original has no friends. An answered request is deleted, not kept with a status: `friend_requests` holds pending
+  requests only, and the answers still carry `status` (`accepted`, `declined`). Accept or decline on a request that
+  is no longer pending answers 404, the same as an unknown id or another player's request. The nav badge count is
+  read from `GET /api/friends/requests/count` once per app load (when AppShell mounts: app load, refresh, after
+  login); opening the Friends page (and its Try again) sets it from the Incoming list it loads; after that only the
+  player's own accept, decline (a 404 on either too) or accepting send lowers it by one, never below 0. Nothing is
+  live: a request that arrives while the player is on `/friends` shows after a reload.
 
 ## Frontend spikes (#13)
 

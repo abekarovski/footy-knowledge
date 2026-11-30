@@ -11,10 +11,11 @@ import { useSettings } from '../stores/settings';
 import BaseButton from '../ui/BaseButton.vue';
 import AccountField from './account/AccountField.vue';
 
-// The Account page (/account, inside the app shell): the player's name and email, forms to change the name, the email
-// and the password, "Log out other devices", the Sound switch, Log out and Delete account. Every form: field errors
-// (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
-// other failure as an error toast. The API is /api/account/* (stores/auth.ts).
+// The Account page (/account, inside the app shell): the player's name, email and player id (a friend request goes to
+// the email or the id), forms to change the name, the email and the password, "Log out other devices", the Sound
+// switch, Log out and Delete account. Every form: field errors (the first 422 message of each field) under the field,
+// a success toast, the submit button busy while saving, any other failure as an error toast. The API is
+// /api/account/* (stores/auth.ts).
 
 const auth = useAuth();
 const game = useGame();
@@ -147,6 +148,10 @@ async function deleteAccount(): Promise<void> {
             <h2 :id="ids.profile" class="acc-h t-display">Profile</h2>
             <p class="acc-name t-display" data-testid="account-name">{{ auth.user?.name }}</p>
             <p class="acc-text" data-testid="account-email">{{ auth.user?.email }}</p>
+            <dl class="acc-text acc-id">
+                <dt>Player id</dt>
+                <dd data-testid="account-id">{{ auth.user?.id }}</dd>
+            </dl>
         </section>
 
         <section class="acc-card" :aria-labelledby="ids.name">
@@ -276,6 +281,17 @@ async function deleteAccount(): Promise<void> {
         margin: 0;
         color: var(--c-mute);
         overflow-wrap: anywhere;
+    }
+
+    .acc-id {
+        display: flex;
+        gap: 8px;
+    }
+
+    .acc-id dd {
+        margin: 0;
+        color: var(--c-chalk);
+        font-weight: 600;
     }
 }
 </style>
