@@ -20,6 +20,11 @@ const STATES = [
     'kit-intro-play',
     'kit-points-plus',
     'kit-points-minus',
+    'kit-bell-none',
+    'kit-bell-3',
+    'kit-bell-many',
+    'kit-notifications-empty',
+    'kit-notifications-list',
 ];
 
 /** The rail's tabs in play order, their kit colour token and the demo's done state and score. */
@@ -83,6 +88,47 @@ test('the HUD section shows every part in every state', async ({ page }) => {
     const section = await openHud(page);
     await expect(section.getByRole('heading', { level: 2 })).toBeVisible();
     for (const id of STATES) await expect(section.getByTestId(id), id).toBeVisible();
+});
+
+test('the bell shows no badge at 0, the count up to 9 and 9+ above, always named Notifications', async ({ page }) => {
+    const section = await openHud(page);
+    for (const [id, text] of [
+        ['kit-bell-none', null],
+        ['kit-bell-3', '3'],
+        ['kit-bell-many', '9+'],
+    ] as const) {
+        const demo = section.getByTestId(id);
+        const bell = demo.getByRole('button', { name: 'Notifications' });
+        await expect(bell, id).toBeVisible();
+        const box = (await bell.boundingBox())!;
+        expect(box.width, `${id} width`).toBeGreaterThanOrEqual(48);
+        expect(box.height, `${id} height`).toBeGreaterThanOrEqual(48);
+        if (text === null) {
+            await expect(demo.getByTestId('bell-badge'), id).toHaveCount(0);
+        } else {
+            await expect(demo.getByTestId('bell-badge'), id).toHaveText(text);
+            await expect(demo.getByTestId('bell-badge'), id).toHaveAttribute('aria-hidden', 'true');
+        }
+    }
+    await expect(section.getByTestId('kit-bell-3').getByRole('button', { name: 'Notifications' })).toHaveAccessibleDescription('3 unread');
+    await expect(section.getByTestId('kit-bell-many').getByRole('button', { name: 'Notifications' })).toHaveAccessibleDescription('12 unread');
+});
+
+test('the notification list shows the empty text, and read and unread entries newest first with their times', async ({ page }) => {
+    const section = await openHud(page);
+    await expect(section.getByTestId('kit-notifications-empty')).toContainText('No notifications yet.');
+    await expect(section.getByTestId('kit-notifications-empty').getByTestId('notification')).toHaveCount(0);
+
+    const rows = section.getByTestId('kit-notifications-list').getByTestId('notification');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toHaveAttribute('data-unread', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('data-unread', 'false');
+    await expect(rows.nth(2)).toHaveAttribute('data-unread', 'false');
+    await expect(rows.nth(0)).toContainText('Unread');
+    await expect(rows.nth(1)).not.toContainText('Unread');
+    const stamps = await rows.locator('time').evaluateAll((els) => els.map((el) => el.getAttribute('datetime')));
+    expect(stamps, 'fixed times, newest first').toEqual(['2026-01-15T19:58:00+00:00', '2026-01-15T19:30:00+00:00', '2026-01-14T08:15:00+00:00']);
+    for (const row of await rows.all()) await expect(row.locator('time')).not.toHaveText('');
 });
 
 test('the score bug shows the name and the total out of the maximum, and rolls to a new total', async ({ page }) => {

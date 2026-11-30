@@ -67,6 +67,70 @@ services:
       retries: 3
       start_period: 10s
 
+  # Laravel Reverb, the websocket server. Traefik routes only /app/ to it (docker/labels/traefik.reverb.labels);
+  # Reverb's own HTTP API (/apps/*) and /up stay inside the network. Runs PHP code like php-fpm does: after a code
+  # change, docker compose restart reverb queue.
+  reverb:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+      args:
+        INSTALL_XDEBUG: "true"
+    command: [ "php", "artisan", "reverb:start" ]
+    restart: unless-stopped
+    init: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ./docker/env/php.env
+    volumes:
+      - *html-volume
+      - *php-log-volume
+    label_file:
+      - ./docker/labels/traefik.reverb.labels
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://127.0.0.1:8080/up" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # The queue worker: broadcasts, delayed jobs. --max-time makes it exit every hour; the restart policy brings it back.
+  # --force: queue:work idles while the app is down (artisan down --secret, deploy/maintenance.sh), and a player with the
+  # bypass would get no live notification.
+  queue:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+      args:
+        INSTALL_XDEBUG: "true"
+    command: [ "php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--max-time=3600", "--force" ]
+    restart: unless-stopped
+    init: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ./docker/env/php.env
+    volumes:
+      - *html-volume
+      - *php-log-volume
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "pgrep", "-f", "queue:work" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   mysql:
     build:
       context: .

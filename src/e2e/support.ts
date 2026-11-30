@@ -1,5 +1,7 @@
-import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { expect, test as base, type Locator, type Page, type Request, type Response, type WebSocketRoute } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** A pack file item as written in database/content (format in its README.md); sources are not needed here. */
@@ -148,7 +150,7 @@ export interface AllowedProblem {
  * What Home, Leaderboard, My games and the Games pages fetch; a request can end 401 when the player logs out while it
  * is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
  */
-const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard'];
+const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard', '/api/notifications'];
 const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
 
@@ -242,26 +244,43 @@ export async function kickOff(page: Page): Promise<void> {
 /** POST /api/auth/login allows 5 an IP a minute (throttle:5,1). */
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 60_000;
-const loginTimes: number[] = [];
+/** The attempts live in a file, not in the worker: Playwright starts a new worker per project (and after a failure). */
+const LOGIN_TIMES_FILE = join(tmpdir(), 'footy-e2e-login-times.json');
 
-/** Waits until this worker has made fewer than LOGIN_LIMIT login attempts in the last minute, then counts one. */
+function readLoginTimes(): number[] {
+    try {
+        const times: unknown = JSON.parse(readFileSync(LOGIN_TIMES_FILE, 'utf8'));
+        return Array.isArray(times) ? times.filter((t): t is number => typeof t === 'number') : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Waits until fewer than LOGIN_LIMIT login attempts were made in the last minute (by any worker of this run), then counts one. */
 async function takeLoginSlot(): Promise<void> {
     for (;;) {
         const now = Date.now();
-        while (loginTimes.length > 0 && now - loginTimes[0] > LOGIN_WINDOW_MS) loginTimes.shift();
-        if (loginTimes.length < LOGIN_LIMIT) break;
-        await new Promise((done) => setTimeout(done, loginTimes[0] + LOGIN_WINDOW_MS - now + 1_000));
+        const times = readLoginTimes().filter((t) => now - t <= LOGIN_WINDOW_MS);
+        if (times.length < LOGIN_LIMIT) {
+            writeFileSync(LOGIN_TIMES_FILE, JSON.stringify([...times, now]));
+            return;
+        }
+        await new Promise((done) => setTimeout(done, times[0] + LOGIN_WINDOW_MS - now + 1_000));
     }
-    loginTimes.push(Date.now());
 }
 
-/** Fills the login form (and waits for a free slot of the login throttle first). */
-export async function login(page: Page, player: Player): Promise<void> {
+/** Fills the login form that is on screen (and waits for a free slot of the login throttle first). */
+export async function submitLogin(page: Page, player: Player): Promise<void> {
     await takeLoginSlot();
-    await page.goto('/login');
     await page.getByLabel('Email').fill(player.email);
     await page.getByLabel('Password', { exact: true }).fill(player.password);
     await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+/** Opens /login and fills the form. */
+export async function login(page: Page, player: Player): Promise<void> {
+    await page.goto('/login');
+    await submitLogin(page, player);
 }
 
 /** The Account page (/account) has the Log out button. */
@@ -343,19 +362,144 @@ export type Stubs = Record<string, Stub | ((request: Request) => Stub | Promise<
 
 export const GUEST: Stub = { status: 401, json: { message: 'Unauthenticated.' } };
 
+/** The stand-in for the Reverb server of a stubbed page (see `fakeRealtime`). */
+export interface FakeRealtime {
+    /** Waits until the page has subscribed to its private channel, then sends the event over the fake socket. */
+    push(event: string, data: object): Promise<void>;
+    /** Closes the open fake socket from the server side (Pusher code 4200: reconnect at once); the client reconnects. */
+    drop(): void;
+    /** How many fake sockets the page has opened so far (the first connection and each reconnect). */
+    opened(): number;
+    /** From now on the fake server leaves a subscription unanswered (no `subscription_succeeded`) until `release()`. Call before the page loads. */
+    hold(): void;
+    /** Answers the subscriptions held back, and every later one at once. */
+    release(): void;
+    /** Sends `subscription_succeeded` again for the subscribed channel (what a re-subscription after a drop does). */
+    resubscribe(): void;
+}
+
+const fakes = new WeakMap<Page, Promise<FakeRealtime>>();
+
+/**
+ * Replaces the websocket of a page with a fake Pusher server, so a stubbed page reaches no Reverb: the page gets a
+ * `reverb-key` meta (when the server wrote none), `/broadcasting/auth` signs anything, and the socket to `/app/`
+ * answers the Pusher protocol (connection established, subscriptions, pings). Once per page; later calls return the
+ * same handle.
+ */
+export function fakeRealtime(page: Page): Promise<FakeRealtime> {
+    const known = fakes.get(page);
+    if (known) return known;
+    const made = (async (): Promise<FakeRealtime> => {
+        const sockets: WebSocketRoute[] = [];
+        const subscribed = new Map<WebSocketRoute, string>();
+        const held: { ws: WebSocketRoute; channel: string }[] = [];
+        let holding = false;
+        let opened = 0;
+        const succeed = (ws: WebSocketRoute, channel: string): void => {
+            subscribed.set(ws, channel);
+            ws.send(JSON.stringify({ event: 'pusher_internal:subscription_succeeded', channel, data: '{}' }));
+        };
+        await page.addInitScript(() => {
+            const add = (): boolean => {
+                if (!document.head) return false;
+                if (!document.querySelector('meta[name="reverb-key"]')) {
+                    const meta = document.createElement('meta');
+                    meta.name = 'reverb-key';
+                    meta.content = 'stub-key';
+                    document.head.append(meta);
+                }
+                return true;
+            };
+            if (add()) return;
+            const watcher = new MutationObserver(() => add() && watcher.disconnect());
+            watcher.observe(document, { childList: true, subtree: true });
+        });
+        await page.route('**/broadcasting/auth', (route) => route.fulfill({ json: { auth: 'stub:stub' } }));
+        await page.routeWebSocket(/\/app\//, (ws) => {
+            opened++;
+            sockets.push(ws);
+            ws.onClose(() => {
+                sockets.splice(sockets.indexOf(ws), 1);
+                subscribed.delete(ws);
+                for (let i = held.length - 1; i >= 0; i--) if (held[i].ws === ws) held.splice(i, 1);
+            });
+            ws.send(
+                JSON.stringify({
+                    event: 'pusher:connection_established',
+                    data: JSON.stringify({ socket_id: `1234.${opened}`, activity_timeout: 120 }),
+                }),
+            );
+            ws.onMessage((raw) => {
+                const message = JSON.parse(String(raw)) as { event: string; data?: { channel?: string } };
+                if (message.event === 'pusher:subscribe' && message.data?.channel) {
+                    const channel = message.data.channel;
+                    if (holding) held.push({ ws, channel });
+                    else succeed(ws, channel);
+                } else if (message.event === 'pusher:ping') {
+                    ws.send(JSON.stringify({ event: 'pusher:pong', data: '{}' }));
+                }
+            });
+        });
+        return {
+            push: async (event, data) => {
+                await expect.poll(() => subscribed.size, { message: 'the page subscribed to its private channel' }).toBeGreaterThan(0);
+                for (const [ws, channel] of subscribed) ws.send(JSON.stringify({ event, channel, data: JSON.stringify(data) }));
+            },
+            drop: () => {
+                for (const ws of [...sockets]) void ws.close({ code: 4200, reason: 'reconnect' });
+            },
+            opened: () => opened,
+            hold: () => {
+                holding = true;
+            },
+            release: () => {
+                holding = false;
+                for (const { ws, channel } of held.splice(0)) succeed(ws, channel);
+            },
+            resubscribe: () => {
+                for (const [ws, channel] of subscribed) succeed(ws, channel);
+            },
+        };
+    })();
+    fakes.set(page, made);
+    return made;
+}
+
+/**
+ * POST /api/realtime/ping as the page's player: the call the Account page's "Test" button makes, sent from the page
+ * (its cookies, its Origin, the XSRF header from its cookie). Resolves with the status.
+ */
+export function ping(page: Page): Promise<number> {
+    return page.evaluate(async () => {
+        const token = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+        const response = await fetch('/api/realtime/ping', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': token },
+        });
+        return response.status;
+    });
+}
+
 /**
  * Stubs every /api/** call with `stubs`, read at request time (a test may change an entry later). `/api/auth/me`
- * answers the signed-in fixture unless `stubs` has it. Any other call answers 500 and is listed in the returned
- * array, so a page that fetches without the test knowing fails.
+ * answers the signed-in fixture unless `stubs` has it, and the two notification calls answer the empty list
+ * (fixtures/notifications-empty.json), so a stubbed page shows no badge. The page's websocket is the fake one of
+ * `fakeRealtime`. Any other call answers 500 and is listed in the returned array, so a page that fetches without the
+ * test knowing fails.
  */
 export async function stubApi(page: Page, stubs: Stubs = {}): Promise<string[]> {
     const unexpected: string[] = [];
+    await fakeRealtime(page);
     await page.route('**/api/**', async (route) => {
         const request = route.request();
         const path = new URL(request.url()).pathname;
         const key = `${request.method()} ${path}`;
         let stub = stubs[key];
         if (stub === undefined && key === 'GET /api/auth/me') stub = { json: fixture('me.json') };
+        if (stub === undefined && ['GET /api/notifications', 'POST /api/notifications/read'].includes(key)) {
+            stub = { json: fixture('notifications-empty.json') };
+        }
         if (stub === undefined) {
             unexpected.push(key);
             await route.fulfill({ status: 500, json: { message: 'Not stubbed in this test.' } });
