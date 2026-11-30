@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage, status } from '../api';
+import LegalLinks from '../components/LegalLinks.vue';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
 import {
@@ -24,7 +25,8 @@ import AccountField from './account/AccountField.vue';
 // The Account page (/account, inside the app shell): the player's name, email and player id (a friend request goes to
 // the email or the id), forms to change the name, the email and the password, "Log out other devices", the Sound
 // switch, the Live connection row (the websocket's state and a "Test" button that sends the player a test
-// notification, which arrives in the bell over the websocket), Log out and Delete account. Every form: field errors
+// notification, which arrives in the bell over the websocket), Log out, Delete account and, last, the links to the
+// privacy policy and the terms (components/LegalLinks.vue). Every form: field errors
 // (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
 // other failure as an error toast. The API is /api/account/* (stores/auth.ts).
 // An account without a password (made with Google) has no "Current password" field: the email, password and delete
@@ -60,6 +62,7 @@ const ids = {
     sound: useId(),
     live: useId(),
     delete: useId(),
+    legal: useId(),
 };
 /** The ids of the errors under the "Confirm with Google" links and "Link Google" (accounts without a password). */
 const googleErrorIds = { email: useId(), password: useId(), google: useId(), delete: useId() };
@@ -422,6 +425,11 @@ async function deleteAccount(): Promise<void> {
                 />
                 <BaseButton type="submit" variant="danger" :busy="busy.delete">Delete account</BaseButton>
             </form>
+        </section>
+
+        <section class="acc-card" :aria-labelledby="ids.legal">
+            <h2 :id="ids.legal" class="acc-h t-display">Privacy and terms</h2>
+            <LegalLinks />
         </section>
     </div>
 </template>

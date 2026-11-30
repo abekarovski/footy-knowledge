@@ -53,6 +53,8 @@ const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page
     { name: 'Friends', path: '/friends', ready: (page) => page.getByRole('tab', { name: 'Friends', exact: true }) },
     { name: 'Log in', path: '/login', guest: true, ready: (page) => page.getByRole('heading', { name: 'Log in' }) },
     { name: 'Register', path: '/register', guest: true, ready: (page) => page.getByRole('heading', { name: 'Create an account' }) },
+    { name: 'Privacy policy', path: '/privacy', guest: true, ready: (page) => page.getByRole('heading', { name: 'Privacy policy', level: 1 }) },
+    { name: 'Terms of service', path: '/terms', guest: true, ready: (page) => page.getByRole('heading', { name: 'Terms of service', level: 1 }) },
 ];
 
 /** Opens a screen with a stubbed API (a signed-in player with a game in progress, or a guest) and waits until it shows. */

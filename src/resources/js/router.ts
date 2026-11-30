@@ -12,8 +12,9 @@ const router = createRouter({
     history: createWebHistory(),
     routes: [
         // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Account and Friends, and the match
-        // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no bottom bar, the match
-        // page brings its own <main>). Log in, Register and /dev/kit stay outside it.
+        // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
+        // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
+        // it: the shell starts the realtime connection and loads the friends count, which a guest cannot.
         {
             path: '/',
             name: 'shell',
@@ -64,6 +65,9 @@ const router = createRouter({
         },
         { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guest: true } },
         { path: '/register', name: 'register', component: () => import('./pages/Register.vue'), meta: { guest: true } },
+        // Open to guests and players (Google's OAuth review reads them without a login): no redirect either way.
+        { path: '/privacy', name: 'privacy', component: () => import('./pages/Privacy.vue'), meta: { open: true } },
+        { path: '/terms', name: 'terms', component: () => import('./pages/Terms.vue'), meta: { open: true } },
         ...devKit,
         { path: '/:pathMatch(.*)*', redirect: '/' },
     ],

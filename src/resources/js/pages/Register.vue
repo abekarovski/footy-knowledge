@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { errorMessage } from '../api';
+import LegalLinks from '../components/LegalLinks.vue';
 import { fieldErrors } from '../composables/fieldErrors';
 import { GOOGLE_REDIRECT, googleEnabled } from '../google';
 import BaseButton from '../ui/BaseButton.vue';
@@ -121,6 +122,7 @@ async function submit(): Promise<void> {
             </template>
             <p class="ap-switch">Already playing? <RouterLink to="/login">Log in</RouterLink></p>
         </form>
+        <LegalLinks />
     </main>
 </template>
 

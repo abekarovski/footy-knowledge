@@ -457,9 +457,12 @@ docker compose restart reverb queue                                         # af
   `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta `match` like `/play`),
   `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
   Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
-  `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+  `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: guests and players both see them,
+  no redirect; outside the shell because it starts realtime and loads the friends count, which a guest cannot);
+  `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
 - `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
-  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
+  `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
+  is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
   are sent as `user_id`, anything else as `email`), `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
@@ -499,6 +502,10 @@ docker compose restart reverb queue                                         # af
   "This battle is over." on a round tab; the Full Time tab shows `components/games/versus-result/VersusResult` instead of
   `FullTime`, and a declared battle opens it for both players without a reload; an own score the page does not have
   (another tab) is read again.
+- `components/`: `LegalPage` (brand link, h1, "Last updated" line, sections in the slot, `LegalLinks` at the foot) and
+  `LegalLinks` (`<nav aria-label="Legal">`, Privacy policy and Terms of service, 48 px links; below the form on Log in
+  and Register, last card "Privacy and terms" on Account). `/privacy` must match what the code stores and what
+  `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications), `NumberRoll`, `ProgressRing`, `Chip`.
@@ -581,7 +588,11 @@ docker compose restart reverb queue                                         # af
   pages 12 599 B; owner decision 2026-11-29: 13 kB. #37 (realtime and the bell): CSS measured 12 920 B, so the
   limit stays 13 kB; entry measured 68 490 B only with `features.optionsAPI: false` on the vue plugin in
   `src/vite.config.ts` (it was 70 168 B without; about 1.7 kB gzip saved; every component is `<script setup>`, so
-  no Options API: a new component must not use one). #39 (versus): CSS measured 14 865 B gzip -9 (`style-PPrM7YYU.css`); owner decision 2026-11-30: 20 000 B (`CSS_BUDGET` in
+  no Options API: a new component must not use one). #47 (/privacy and /terms): CSS on main 6ab77b1 measured 13 242 B
+  (`style-Cu94MDPD.css`, already over the 13 kB limit), on the branch 13 398 B (`style-PETW3FPf.css`); owner
+  decision 2026-11-30: the limit is 20 kB, so the next CSS additions do not need a new raise. The entry closure
+  measured 68 642 B (limit 70 000 B, unchanged: the legal pages are lazy chunks).
+  #39 (versus): CSS measured 14 865 B gzip -9 (`style-PPrM7YYU.css`); owner decision 2026-11-30: 20 000 B (`CSS_BUDGET` in
   `e2e/budget.spec.ts`); entry closure measured 68 986 B (limit 70 kB).
 
 ### Browser tests (`src/e2e`)
@@ -611,7 +622,8 @@ docker compose restart reverb queue                                         # af
   `battleStubs(extra)` (`GET /api/versus/current` from `fixtures/versus-current.json`, `/api/versus/current/game` from
   `fixtures/versus-game.json`, the battle's own read and the heartbeat, `now` the browser's) and
   `inviteStub(role, secondsLeft)` (one pending invite, no battle).
-- Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+- Specs: `auth`, `account`, `legal` (`/privacy` and `/terms` for guests and players, the links on Log in, Register and
+  Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
