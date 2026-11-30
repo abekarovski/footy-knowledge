@@ -12,6 +12,7 @@ import {
     register,
     signedInStubs,
     singlePlayLink,
+    startSingle,
     status,
     stubApi,
     tab,
@@ -45,6 +46,7 @@ const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page
     { name: 'Games', path: '/games', ready: (page) => singlePlayLink(page, 'associations') },
     { name: 'Quickfire game page', path: '/games/quickfire', ready: (page) => page.getByTestId('single-history-row').first() },
     { name: 'Account', path: '/account', ready: (page) => page.getByRole('heading', { name: 'Account', level: 1 }) },
+    { name: 'Friends', path: '/friends', ready: (page) => page.getByRole('tab', { name: 'Friends', exact: true }) },
     { name: 'Log in', path: '/login', guest: true, ready: (page) => page.getByRole('heading', { name: 'Log in' }) },
     { name: 'Register', path: '/register', guest: true, ready: (page) => page.getByRole('heading', { name: 'Create an account' }) },
 ];
@@ -75,9 +77,9 @@ async function openConfirm(page: Page): Promise<Locator> {
     return dialog;
 }
 
-/** Buttons, links, inputs and tabs on the page that are smaller than 44x44, described for the failure message. */
-async function smallTargets(page: Page): Promise<string[]> {
-    return page.evaluate(() => {
+/** Buttons, links, inputs and tabs on the page that are smaller than `min` x `min`, described for the failure message. */
+async function smallTargets(page: Page, min = 44): Promise<string[]> {
+    return page.evaluate((min) => {
         const found: string[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
             const style = getComputedStyle(el);
@@ -88,13 +90,13 @@ async function smallTargets(page: Page): Promise<string[]> {
             const target = input && (input.type === 'checkbox' || input.type === 'radio') ? (input.closest('label') ?? el) : el;
             const box = target.getBoundingClientRect();
             if (box.width === 0 || box.height === 0) continue;
-            if (box.width < 44 || box.height < 44) {
+            if (box.width < min || box.height < min) {
                 const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? '';
                 found.push(`${el.tagName.toLowerCase()} "${label}" ${Math.round(box.width)}x${Math.round(box.height)}`);
             }
         }
         return found;
-    });
+    }, min);
 }
 
 test.describe('stage 2', () => {
@@ -116,6 +118,47 @@ test.describe('stage 2', () => {
             }
         });
     }
+
+    test.describe('360x640', () => {
+        test.use(viewport({ width: 360, height: 640 }));
+
+        test('the bottom bar holds six links, each at least 48 px high and 44 px wide, with no page scroll', async ({ page }) => {
+            await openScreen(page, SCREENS[0]);
+            const links = page.getByTestId('app-nav').getByRole('link');
+            await expect(links).toHaveCount(6);
+            for (const link of await links.all()) {
+                const box = (await link.boundingBox())!;
+                const name = (await link.textContent())?.trim();
+                expect(box.height, `${name}: height`).toBeGreaterThanOrEqual(48);
+                expect(box.width, `${name}: width`).toBeGreaterThanOrEqual(44);
+                expect(box.x, `${name}: left edge`).toBeGreaterThanOrEqual(0);
+                expect(box.x + box.width, `${name}: right edge`).toBeLessThanOrEqual(360 + 0.5);
+            }
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
+        });
+
+        test('Friends, Requests tab: no horizontal overflow, every button and input at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            const requests = page.getByRole('tab', { name: 'Requests', exact: true });
+            await requests.click();
+            await expect(requests).toHaveAttribute('aria-selected', 'true');
+            await expect(page.getByLabel('Email or player id')).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll, 'scrollWidth of the Requests tab').toBeLessThanOrEqual(widths.inner);
+            // The nav's links are checked above (44 px wide is all six can get at 360 px); here the page's own controls.
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Requests tab').toEqual([]);
+        });
+
+        test('Friends, Friends tab: every button at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            await expect(page.getByRole('button', { name: 'Remove' }).first()).toBeVisible();
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
+        });
+    });
 
     test.describe('390x844', () => {
         test.use(viewport({ width: 390, height: 844 }));
@@ -198,6 +241,45 @@ async function openMatchWith(page: Page, game?: unknown): Promise<void> {
     await expectGameLoaded(page);
     await expect(page.getByTestId('stage')).toBeVisible();
 }
+
+// Friends (issue #36), a new player on the real API: the cards of both tabs fill the page column, as wide as the
+// tablist and on its left edge, as Account's cards do.
+test.describe('Friends cards', () => {
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every card on both tabs is as wide as the tablist and starts at its left edge', async ({ page }) => {
+                await register(page);
+                await page.goto('/friends');
+                await expect(page.getByText('No friends yet. Send a request from Requests.')).toBeVisible();
+                const list = await boxOf(page.getByRole('tablist', { name: 'Friends' }), 'tablist');
+                const problems: string[] = [];
+                const check = async (name: string, card: Locator): Promise<void> => {
+                    await expect(card).toBeVisible();
+                    const box = await boxOf(card, name);
+                    if (Math.abs(box.width - list.width) > 1 || Math.abs(box.x - list.x) > 1) {
+                        problems.push(`${name} ${describeBox(box)}, tablist ${describeBox(list)}`);
+                    }
+                };
+
+                await check('Friends panel', page.getByRole('tabpanel', { name: 'Friends', exact: true }));
+
+                await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+                await expect(page.getByText('No incoming requests.')).toBeVisible();
+                await expect(page.getByText('No outgoing requests.')).toBeVisible();
+                await check('Send form', page.locator('form').filter({ has: page.getByLabel('Email or player id') }));
+                await check('Incoming', page.getByRole('region', { name: 'Incoming' }));
+                await check('Outgoing', page.getByRole('region', { name: 'Outgoing' }));
+
+                expect(problems, 'cards not as wide as the tablist').toEqual([]);
+            });
+        });
+    }
+});
 
 test.describe('stage 3', () => {
     test.describe('390x844', () => {
@@ -868,3 +950,101 @@ async function scriptedRound(page: Page, step: (where: string) => Promise<void>)
         }
     }
 }
+
+// The notifications bell (issue #37): at the top right of every signed-in screen and in the match HUD, at least 48x48,
+// over no other control. The shell screens run on the stubbed API, the matches on the real one.
+
+/** Every visible button, link, input and tab that the box of `bell` lies over, described for the failure message. */
+async function controlsUnder(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const bell = document.querySelector<HTMLElement>('button[aria-label="Notifications"]')!;
+        const mine = bell.getBoundingClientRect();
+        const found: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
+            if (el === bell || bell.contains(el)) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            const overlaps = box.left < mine.right - 0.5 && mine.left < box.right - 0.5 && box.top < mine.bottom - 0.5 && mine.top < box.bottom - 0.5;
+            if (overlaps) found.push(`${el.tagName.toLowerCase()} "${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? ''}"`);
+        }
+        return found;
+    });
+}
+
+/** The bell is shown, 48x48 or more, within 32 px of the top and right edges, and over no other control. */
+async function expectBellPlaced(page: Page, v: { width: number; height: number }, where: string): Promise<void> {
+    const bell = page.getByRole('button', { name: 'Notifications' });
+    await expect(bell, `${where}: the bell`).toBeVisible();
+    await expect(bell, `${where}: one bell`).toHaveCount(1);
+    const box = await boxOf(bell, `${where}: bell`);
+    expect(box.width, `${where}: bell width`).toBeGreaterThanOrEqual(48);
+    expect(box.height, `${where}: bell height`).toBeGreaterThanOrEqual(48);
+    expect(box.y, `${where}: bell top ${describeBox(box)}`).toBeLessThanOrEqual(32);
+    expect(v.width - (box.x + box.width), `${where}: bell right gap ${describeBox(box)}`).toBeLessThanOrEqual(32);
+    expect(v.width - (box.x + box.width), `${where}: bell is inside the viewport`).toBeGreaterThanOrEqual(0);
+    expect(await controlsUnder(page), `${where}: controls under the bell`).toEqual([]);
+}
+
+test.describe('notifications bell', () => {
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const screen of SCREENS.filter((s) => !s.guest)) {
+                test(`${screen.name}: the bell is at the top right`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    await expectBellPlaced(page, v, screen.name);
+                });
+            }
+
+            for (const screen of SCREENS.filter((s) => s.guest)) {
+                test(`${screen.name}: no bell`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    await expect(page.getByRole('button', { name: 'Notifications' })).toHaveCount(0);
+                });
+            }
+
+            test('the match HUD has the bell', async ({ page }) => {
+                await register(page);
+                await kickOff(page);
+                await expectBellPlaced(page, v, '/play');
+                await expect(page.getByTestId('player-name')).toBeVisible();
+            });
+
+            test('the HUD of a single play has the bell', async ({ page }) => {
+                await register(page);
+                await startSingle(page, 'Quickfire');
+                await expectBellPlaced(page, v, '/games/quickfire/play');
+            });
+        });
+    }
+
+    // The HUD folds to fewer rows on a short screen and gets one more button: the bell fits in each layout.
+    for (const v of [
+        { width: 360, height: 640 },
+        { width: 360, height: 560 },
+        { width: 844, height: 390 },
+        { width: 768, height: 1024 },
+    ]) {
+        test.describe(`${size(v)} HUD`, () => {
+            test.use(viewport(v));
+
+            test('the bell fits in the match HUD', async ({ page }) => {
+                await openMatch(page);
+                const bell = page.getByRole('button', { name: 'Notifications' });
+                await expect(bell).toBeVisible();
+                const box = await boxOf(bell, 'bell');
+                expect(box.height, 'bell height').toBeGreaterThanOrEqual(44);
+                expect(outside(box, v.width, v.height), `bell ${describeBox(box)} outside the viewport`).toEqual([]);
+                expect(await controlsUnder(page), 'controls under the bell').toEqual([]);
+                const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                expect(widths.scroll, 'scrollWidth of the match').toBeLessThanOrEqual(widths.inner);
+            });
+        });
+    }
+});

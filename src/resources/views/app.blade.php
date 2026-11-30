@@ -8,6 +8,12 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if (filled(config('broadcasting.connections.reverb.key')))
+    <meta name="reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+    @endif
+    @if (filled(config('broadcasting.connections.reverb.client_port')))
+    <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.client_port') }}">
+    @endif
     @if (app()->isLocal())
     <meta name="dev-kit" content="1">
     @endif

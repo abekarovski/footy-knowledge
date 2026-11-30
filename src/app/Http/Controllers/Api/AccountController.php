@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Accounts\AccountDeleter;
+use App\Events\Realtime\SessionsEnded;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\DeleteAccountRequest;
 use App\Http\Requests\Account\UpdateEmailRequest;
@@ -128,6 +129,11 @@ class AccountController extends Controller
             ->where('user_id', $user->id)
             ->where('id', '!=', $request->session()->getId())
             ->delete();
+
+        // The other devices' open tabs stay subscribed to users.{id} (Reverb checks it only when they subscribe):
+        // tell them to check their session. After the response, so this device holds its new session cookie before
+        // its own tab gets the event and checks.
+        defer(fn () => event(new SessionsEnded($user->id)));
     }
 
     private function user(Request $request): User

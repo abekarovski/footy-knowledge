@@ -1,7 +1,7 @@
 # Issue status mapping
 
-Three of the six footy issue skills (`footy-create-issue`, `footy-work-issue`, `footy-resume-issue`)
-move the GitHub issue on the project board when they finish a stage. `footy-review-issue` and
+Four of the seven footy skills (`footy-create-issue`, `footy-work-issue`, `footy-resume-issue`,
+`footy-deploy`) move the GitHub issue on the project board when they finish a stage. `footy-review-issue` and
 `footy-qa-issue` are standalone, on-demand tools: they report but never move the status;
 `footy-work-issue` and `footy-resume-issue` run the same review and QA inline and act on the
 outcome. `footy-refine-issue` never moves the status either. The board's identity (owner, project
@@ -16,7 +16,7 @@ enough). `.claude/skills/install.sh --check` reports a token without it; fix it 
 Board: https://github.com/users/abekarovski/projects/4 (Status field).
 
 ```
-To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(manual merge)--> Done
+To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(merge, footy-deploy)--> Done
                               |   ^
                               |   +--(footy-resume-issue starts)--+
                               |                                   |
@@ -24,7 +24,9 @@ To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(
 ```
 
 Manual transitions:
-- `Ready for merge -> Done`: the user merges the PR; no skill does this.
+- `Ready for merge -> Done`: a merge by hand. The PR body's `Closes #<id>` closes the issue, but the
+  board's built-in workflows ("Item closed", "Pull request merged", "Auto-close issue") are disabled:
+  nothing moves a closed issue to `Done`, so set `Done` by hand (steps below).
 - A held ticket can always be picked up by hand instead of through `footy-resume-issue`.
 
 ## Mapping
@@ -38,6 +40,7 @@ Manual transitions:
 | `footy-resume-issue` | existing branch picked back up | `In progress` |
 | `footy-resume-issue` | fix pushed, inline review + QA both pass | `Ready for merge` |
 | `footy-resume-issue` | fix pushed, inline review or QA fails again | `On hold` |
+| `footy-deploy` | PR merged and the staging deploy verified | `Done` (closes the issue when the PR did not; sets `Done`) |
 
 ## How a skill moves the status
 

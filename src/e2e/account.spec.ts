@@ -6,6 +6,7 @@ import {
     login,
     logout,
     newPlayer,
+    playerId,
     playPerfectGame,
     register,
     signedInStubs,
@@ -42,9 +43,24 @@ async function secondDevice(browser: Browser, player: Player): Promise<Page> {
     return page2;
 }
 
-/** The next action on a device whose session ended: opening Leaderboard sends the player to the login page. */
+/**
+ * A device whose session ended ends on the login page: either its next action (opening Leaderboard) gets the 401, or
+ * the session.ended event of the other device's change already made the open tab check its session and sent it there.
+ */
 async function expectSessionEnded(page2: Page): Promise<void> {
-    await page2.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' }).click();
+    const onLogin = () => /\/login/.test(page2.url());
+    const leaderboard = page2.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' });
+    if (!onLogin()) {
+        await Promise.race([page2.waitForURL(/\/login/), leaderboard.waitFor({ state: 'visible' })]);
+    }
+    if (!onLogin()) {
+        try {
+            await leaderboard.click();
+        } catch (error) {
+            // The event can send the tab away between the check and the click; any other failure is real.
+            if (!onLogin()) throw error;
+        }
+    }
     await expect(page2).toHaveURL(/\/login/);
 }
 
@@ -74,6 +90,17 @@ test('the nav opens the Account page with the player, the Sound switch and Log o
 
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
+});
+
+test('the Profile card shows the player id from /api/auth/me, with the name and the email', async ({ page }) => {
+    const player = await register(page);
+    await openAccount(page);
+
+    const profile = section(page, 'Profile');
+    await expect(profile.getByText('Player id', { exact: true })).toBeVisible();
+    await expect(profile.getByTestId('account-id')).toHaveText(String(await playerId(page)));
+    await expect(profile.getByTestId('account-name')).toHaveText(player.name);
+    await expect(profile.getByTestId('account-email')).toHaveText(player.email);
 });
 
 test('the name changes: busy button, toast, the new name on the page and in the score bar', async ({ page }) => {

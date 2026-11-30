@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+    Bell,
     Check,
     ChevronLeft,
     ChevronRight,
@@ -17,6 +18,7 @@ import {
     RotateCcw,
     Trophy,
     User,
+    Users,
     Volume2,
     VolumeX,
     X,
@@ -29,6 +31,7 @@ export const ICONS = {
     Trophy,
     History,
     User,
+    Users,
     Info,
     X,
     Check,
@@ -44,6 +47,7 @@ export const ICONS = {
     CircleCheck,
     CircleAlert,
     LoaderCircle,
+    Bell,
 } as const;
 
 export type IconName = keyof typeof ICONS;

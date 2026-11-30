@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The HUD parts of kit/ for /dev/kit (e2e/devkit-kit-hud.spec.ts and the visual baselines): ScoreBug, RoundRail in
-// both layouts, StatusLine, RoundResult, RoundIntro and PointsFly, each state in an element with
+// both layouts, StatusLine, RoundResult, RoundIntro, PointsFly and the notifications bell with its list, each state in an element with
 // data-testid="kit-<part>-<state>". Titles and the rule text come from GAMES, as the match shell's will.
 import { computed, ref, useTemplateRef, type Component } from 'vue';
 import AssociationsGlyph from '../../components/games/associations/Glyph.vue';
@@ -8,6 +8,8 @@ import ConnectionsGlyph from '../../components/games/connections/Glyph.vue';
 import LongestWordGlyph from '../../components/games/longest-word/Glyph.vue';
 import QuickfireGlyph from '../../components/games/quickfire/Glyph.vue';
 import StepByStepGlyph from '../../components/games/step-by-step/Glyph.vue';
+import BellButton from '../../kit/BellButton.vue';
+import NotificationList from '../../kit/NotificationList.vue';
 import PointsFly from '../../kit/PointsFly.vue';
 import RoundIntro from '../../kit/RoundIntro.vue';
 import RoundRail, { type RailRound } from '../../kit/RoundRail.vue';
@@ -15,6 +17,7 @@ import RoundResult from '../../kit/RoundResult.vue';
 import ScoreBug from '../../kit/ScoreBug.vue';
 import StatusLine from '../../kit/StatusLine.vue';
 import { GAMES } from '../../stores/game';
+import type { AppNotification } from '../../types';
 import BaseButton from '../../ui/BaseButton.vue';
 
 const KIT: Record<string, { kit?: string; glyph?: Component; max: number; score: number | null }> = {
@@ -46,6 +49,13 @@ function award(delta: number, event: MouseEvent): void {
     total.value += delta;
     if (to) points.value?.fly({ from, to, delta });
 }
+
+// Notifications: fixed times, newest first, the first one unread and the other two read.
+const notes: AppNotification[] = [
+    { id: 'demo-3', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-15T19:58:00+00:00', read_at: null },
+    { id: 'demo-2', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-15T19:30:00+00:00', read_at: '2026-01-15T19:40:00+00:00' },
+    { id: 'demo-1', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-14T08:15:00+00:00', read_at: '2026-01-14T09:00:00+00:00' },
+];
 
 // RoundIntro: plays over a demo stage with a board button under it.
 const quickfire = computed(() => GAMES.find((g) => g.key === 'quickfire')!);
@@ -140,6 +150,21 @@ function introDone(reason: string): void {
             </template>
         </RoundResult>
 
+        <h3 class="hud-demos-sub t-display">Notifications</h3>
+        <div class="hud-demos-row">
+            <div data-testid="kit-bell-none"><BellButton :unread="0" /></div>
+            <div data-testid="kit-bell-3"><BellButton :unread="3" /></div>
+            <div data-testid="kit-bell-many"><BellButton :unread="12" /></div>
+        </div>
+        <div class="hud-demos-grid">
+            <div class="hud-demos-sheet" data-testid="kit-notifications-empty">
+                <NotificationList :items="[]" :highlight="[]" />
+            </div>
+            <div class="hud-demos-sheet" data-testid="kit-notifications-list">
+                <NotificationList :items="notes" :highlight="[]" />
+            </div>
+        </div>
+
         <h3 class="hud-demos-sub t-display">RoundIntro</h3>
         <div class="hud-demos-row">
             <BaseButton data-testid="kit-intro-play" variant="secondary" size="sm" @click="playIntro">Play intro</BaseButton>
@@ -212,6 +237,13 @@ function introDone(reason: string): void {
         display: grid;
         gap: 8px;
         max-width: 280px;
+    }
+
+    .hud-demos-sheet {
+        padding: 12px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-card);
+        background: var(--c-night-2);
     }
 
     .hud-demos-text {
