@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AssociationsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConnectionsController;
+use App\Http\Controllers\Api\FriendController;
+use App\Http\Controllers\Api\FriendRequestController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LeaderboardController;
 use App\Http\Controllers\Api\LongestWordController;
@@ -36,6 +38,21 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('throttle:5,1,account-sessions');
     });
     Route::delete('account', [AccountController::class, 'destroy'])->middleware('throttle:5,1,account-password');
+
+    // Friends and pending friend requests. Other players appear with id and name only.
+    Route::prefix('friends')->group(function () {
+        Route::get('/', [FriendController::class, 'index']);
+        Route::delete('{user}', [FriendController::class, 'destroy'])->whereNumber('user');
+        Route::get('requests', [FriendRequestController::class, 'index']);
+        Route::get('requests/count', [FriendRequestController::class, 'count']);
+        // Per player (the throttle signs with the user id when signed in); every answer counts, 422 included.
+        Route::post('requests', [FriendRequestController::class, 'store'])->middleware('throttle:10,1,friend-requests');
+        Route::prefix('requests/{id}')->whereNumber('id')->group(function () {
+            Route::post('accept', [FriendRequestController::class, 'accept']);
+            Route::post('decline', [FriendRequestController::class, 'decline']);
+            Route::delete('/', [FriendRequestController::class, 'destroy']);
+        });
+    });
 
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);

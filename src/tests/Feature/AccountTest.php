@@ -7,6 +7,8 @@ use App\Enums\NotificationType;
 use App\Events\Realtime\SessionsEnded;
 use App\Models\ContentReport;
 use App\Models\Duel;
+use App\Models\FriendRequest;
+use App\Models\Friendship;
 use App\Models\LeaderboardEntry;
 use App\Models\Notification;
 use App\Models\Play;
@@ -375,6 +377,43 @@ it('deletes the account with everything it owns, without a foreign key error', f
     $this->actingAs($other);
     $names = array_column($this->getJson('/api/leaderboard')->assertOk()->json('data'), 'name');
     expect($names)->not->toContain('Sam Keeper');
+});
+
+it('deletes every friendship and friend request of the account, and only those', function () {
+    $ana = User::factory()->create(['name' => 'Ana Winger']);
+    $bo = User::factory()->create(['name' => 'Bo Striker']);
+    $cy = User::factory()->create(['name' => 'Cy Sweeper']);
+    $di = User::factory()->create(['name' => 'Di Libero']);
+    $pair = fn (User $a, User $b) => array_combine(['user_one_id', 'user_two_id'], Friendship::pair($a->id, $b->id));
+
+    // Friendships with the account on either side of the ordered pair, requests in both directions.
+    Friendship::query()->create($pair($this->user, $ana));
+    Friendship::query()->create($pair($bo, $this->user));
+    FriendRequest::query()->create(['sender_id' => $this->user->id, 'receiver_id' => $cy->id]);
+    FriendRequest::query()->create(['sender_id' => $di->id, 'receiver_id' => $this->user->id]);
+    // Rows among the other players.
+    $kept = Friendship::query()->create($pair($ana, $bo));
+    $keptRequest = FriendRequest::query()->create(['sender_id' => $cy->id, 'receiver_id' => $ana->id]);
+
+    $this->deleteJson('/api/account', ['current_password' => 'secret123'])->assertNoContent();
+
+    $id = $this->user->id;
+    expect(Friendship::query()->where('user_one_id', $id)->orWhere('user_two_id', $id)->count())->toBe(0)
+        ->and(FriendRequest::query()->where('sender_id', $id)->orWhere('receiver_id', $id)->count())->toBe(0)
+        ->and(Friendship::query()->pluck('id')->all())->toBe([$kept->id])
+        ->and(FriendRequest::query()->pluck('id')->all())->toBe([$keptRequest->id]);
+
+    foreach ([$ana, $bo, $cy, $di] as $other) {
+        $this->actingAs($other);
+        $friends = $this->getJson('/api/friends')->assertOk()->json('friends');
+        $requests = $this->getJson('/api/friends/requests')->assertOk()->json();
+        $ids = [
+            ...array_column($friends, 'id'),
+            ...array_column(array_column($requests['incoming'], 'user'), 'id'),
+            ...array_column(array_column($requests['outgoing'], 'user'), 'id'),
+        ];
+        expect($ids)->not->toContain($id);
+    }
 });
 
 it('refuses to delete with a wrong current password', function () {

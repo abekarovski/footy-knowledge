@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fixture, signedInStubs, stubApi, tab, test } from './support';
+import { expect, fixture, friendsBadge, friendsLink, signedInStubs, stubApi, tab, test } from './support';
 
 // The app shell of issue #13 stage 2 (layouts/AppShell.vue, App.vue, ConfirmDialog.vue, the toast of a refused move).
 // The API is stubbed with the fixtures in src/e2e/fixtures; the nav's own layout per viewport is also in layout.spec.ts.
@@ -17,17 +17,19 @@ async function openConfirmOnMatch(page: Page) {
 }
 
 test.describe('the nav', () => {
-    test('has Home, Leaderboard, My games and Account, and marks the page you are on', async ({ page }) => {
+    test('has Home, Games, Leaderboard, My games, Account and Friends, and marks the page you are on', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await page.goto('/leaderboard');
 
         const nav = page.getByTestId('app-nav');
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1);
         await expect(nav).toBeVisible();
+        await expect(nav.getByRole('link')).toHaveText(['Home', 'Games', 'Leaderboard', 'My games', 'Account', 'Friends']);
         await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/leaderboard');
         await expect(nav.getByRole('link', { name: 'My games' })).toHaveAttribute('href', '/history');
         await expect(nav.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
+        await expect(nav.getByRole('link', { name: 'Friends', exact: true })).toHaveAttribute('href', '/friends');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('aria-current', 'page');
         await expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
 
@@ -48,6 +50,18 @@ test.describe('the nav', () => {
         await expect(page.getByTestId('account-name')).toHaveText('Sam Keeper');
         await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+
+    test('Friends opens the Friends page and is marked current', async ({ page }) => {
+        const unexpected = await stubApi(page, signedInStubs());
+        await page.goto('/leaderboard');
+
+        await friendsLink(page).click();
+        await expect(page).toHaveURL(/\/friends$/);
+        await expect(friendsLink(page)).toHaveAttribute('aria-current', 'page');
+        await expect(page.getByRole('heading', { name: 'Friends', level: 1 })).toBeVisible();
+        await expect(page.getByRole('tab', { name: 'Friends', exact: true })).toHaveAttribute('aria-selected', 'true');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
     });
 
     test('Log out ends the session and goes to the login page', async ({ page }) => {
@@ -103,6 +117,93 @@ test.describe('the nav', () => {
                 expect(box.x, `${path}: left edge`).toBeLessThanOrEqual(1);
                 expect(box.height, `${path}: a rail is taller than wide`).toBeGreaterThan(box.width);
             }
+        });
+    });
+});
+
+test.describe('the Friends badge', () => {
+    for (const v of [
+        { width: 390, height: 844, where: 'the bottom bar' },
+        { width: 1280, height: 800, where: 'the rail' },
+    ]) {
+        test.describe(`${v.width}x${v.height}`, () => {
+            test.use({ viewport: { width: v.width, height: v.height }, hasTouch: v.width < 768 });
+
+            test(`3 incoming requests: "3" on the Friends link in ${v.where}, in its accessible name too`, async ({ page }) => {
+                const unexpected = await stubApi(page, signedInStubs({ 'GET /api/friends/requests/count': { json: { incoming: 3 } } }));
+                await page.goto('/leaderboard');
+
+                await expect(friendsBadge(page)).toHaveText('3');
+                await expect(friendsBadge(page)).toBeVisible();
+                await expect(friendsLink(page)).toHaveAccessibleName('Friends, 3 pending requests');
+                // The badge sits inside the link.
+                const link = (await friendsLink(page).boundingBox())!;
+                const badge = (await friendsBadge(page).boundingBox())!;
+                expect(badge.x).toBeGreaterThanOrEqual(link.x);
+                expect(badge.x + badge.width).toBeLessThanOrEqual(link.x + link.width);
+                expect(badge.y).toBeGreaterThanOrEqual(link.y);
+                expect(unexpected, 'API calls the test did not stub').toEqual([]);
+            });
+        });
+    }
+
+    test('1 incoming request: the singular in the accessible name', async ({ page }) => {
+        await stubApi(page, signedInStubs({ 'GET /api/friends/requests/count': { json: { incoming: 1 } } }));
+        await page.goto('/');
+        await expect(friendsBadge(page)).toHaveText('1');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+    });
+
+    test('no incoming request: no badge, the link is named "Friends"', async ({ page }) => {
+        let counted = false;
+        await stubApi(
+            page,
+            signedInStubs({
+                'GET /api/friends/requests/count': () => {
+                    counted = true;
+                    return { json: { incoming: 0 } };
+                },
+            }),
+        );
+        await page.goto('/leaderboard');
+        await expect(page.getByTestId('leaderboard-row').first()).toBeVisible();
+        await expect.poll(() => counted, 'the shell read the count').toBe(true);
+        await expect(friendsBadge(page)).toHaveCount(0);
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends');
+    });
+
+    test('the count is read once per load, not on every page change', async ({ page }) => {
+        let reads = 0;
+        await stubApi(
+            page,
+            signedInStubs({
+                'GET /api/friends/requests/count': () => {
+                    reads++;
+                    return { json: { incoming: 2 } };
+                },
+            }),
+        );
+        await page.goto('/');
+        await expect(friendsBadge(page)).toHaveText('2');
+        await page.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' }).click();
+        await expect(page.getByTestId('leaderboard-row').first()).toBeVisible();
+        await friendsLink(page).click();
+        await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toBeVisible();
+        // Opening /friends sets the badge from the Incoming list it loads (fixtures/friend-requests.json: one request).
+        await expect(friendsBadge(page)).toHaveText('1');
+        expect(reads).toBe(1);
+    });
+
+    test.describe('a failed count read', () => {
+        test.use({ allowProblems: [{ method: 'GET', path: '/api/friends/requests/count', status: 500 }] });
+
+        test('shows no badge and no error on the page', async ({ page }) => {
+            await stubApi(page, signedInStubs({ 'GET /api/friends/requests/count': { status: 500, json: { message: 'Server Error' } } }));
+            await page.goto('/leaderboard');
+            await expect(page.getByTestId('leaderboard-row').first()).toBeVisible();
+            await expect(friendsBadge(page)).toHaveCount(0);
+            await expect(page.getByText('Something went wrong')).toHaveCount(0);
+            await expect(page.getByRole('status').getByRole('img', { name: 'Error' })).toHaveCount(0);
         });
     });
 });

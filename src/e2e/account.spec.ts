@@ -5,6 +5,7 @@ import {
     kickOff,
     login,
     logout,
+    playerId,
     playPerfectGame,
     register,
     signedInStubs,
@@ -88,6 +89,17 @@ test('the nav opens the Account page with the player, the Sound switch and Log o
 
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
+});
+
+test('the Profile card shows the player id from /api/auth/me, with the name and the email', async ({ page }) => {
+    const player = await register(page);
+    await openAccount(page);
+
+    const profile = section(page, 'Profile');
+    await expect(profile.getByText('Player id', { exact: true })).toBeVisible();
+    await expect(profile.getByTestId('account-id')).toHaveText(String(await playerId(page)));
+    await expect(profile.getByTestId('account-name')).toHaveText(player.name);
+    await expect(profile.getByTestId('account-email')).toHaveText(player.email);
 });
 
 test('the name changes: busy button, toast, the new name on the page and in the score bar', async ({ page }) => {
