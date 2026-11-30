@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+    Bell,
     Check,
     ChevronLeft,
     ChevronRight,
@@ -44,6 +45,7 @@ export const ICONS = {
     CircleCheck,
     CircleAlert,
     LoaderCircle,
+    Bell,
 } as const;
 
 export type IconName = keyof typeof ICONS;

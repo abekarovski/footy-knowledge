@@ -5,11 +5,14 @@
 # Run it as your normal user, never with sudo: it calls sudo itself, only to add local-footy-knowledge.com to /etc/hosts
 # and only when the line is missing.
 #
-# local:   env files, log directories, /etc/hosts, shell aliases, shared Traefik, network (Traefik attached), ports,
-#          build, composer install, npm ci + build, app keys (only when empty), migrations, seeding (idempotent), up,
-#          health checks.
+# local:   env files, the realtime keys in src/.env, log directories, /etc/hosts, shell aliases, shared Traefik,
+#          network (Traefik attached), ports, build, composer install, npm ci + build, app keys (only when empty),
+#          migrations, seeding (idempotent), up (with the reverb and queue services), health checks.
 # testing: env files + images for running the test suite on its own network.
-# Safe to run any number of times: existing env files, keys, data and volumes are never touched.
+# Safe to run any number of times: existing env files, keys, data and volumes are never touched. The one change to
+# an existing src/.env is deploy/env-keys.sh's: it adds the missing BROADCAST_CONNECTION and REVERB_* keys, generates
+# the Reverb app id, key and secret when empty, and rewrites BROADCAST_CONNECTION=log (what src/.env.example had before
+# Reverb) to reverb; it says so and prints no secret.
 
 set -euo pipefail
 
@@ -83,6 +86,7 @@ ensure_env_files() {
         "docker/env/mysql.env.example:docker/env/mysql.env" \
         "docker/env/mysql.testing.env.example:docker/env/mysql.testing.env" \
         "docker/labels/traefik.labels.example:docker/labels/traefik.labels" \
+        "docker/labels/traefik.reverb.labels.example:docker/labels/traefik.reverb.labels" \
         "src/.env.example:src/.env" \
         "src/.env.testing.example:src/.env.testing"; do
         copy_example "${pair%%:*}" "${pair##*:}"
@@ -281,6 +285,7 @@ check_tools
 
 log "Environment files"
 ensure_env_files
+bash deploy/env-keys.sh src/.env
 
 log "Compose file ($env)"
 select_compose_file
@@ -341,5 +346,6 @@ Ready ($env):
   Site     https://$DOMAIN/   (via Traefik: $via_traefik; accept the certificate warning)
            http://localhost:$WEB_PORT/
   Logs     docker compose logs -f php
+           docker compose logs -f reverb queue
   Aliases  open a new terminal (or: source ~/.bash_aliases), then d-footy | start-footy | artisan-footy ...
 MSG

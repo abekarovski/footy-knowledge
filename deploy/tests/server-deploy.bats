@@ -65,6 +65,8 @@ stub_docker() {
     fi
     stub_when docker 'ps --format *' 0 $'other-container\ntraefik-reverse-proxy-1'
     stub_when docker 'inspect traefik-reverse-proxy-1 *' 0 'bridge footy-knowledge '
+    # The websocket handshake through Traefik (101 Switching Protocols); every other call is /up.
+    stub_when curl '*Upgrade: websocket*' 0 101
     stub_output curl 200
 }
 
@@ -110,6 +112,7 @@ call_line() {
 @test "--dry-run changes nothing and prints the settings and the state" {
     clone_at "$SHA_A"
     stub_when docker 'volume inspect *--format*' 0 '2026-01-02T03:04:05Z'
+    stub_when docker 'compose ps -a --format*' 0 $'php Up 2 hours (healthy)\nreverb Up 2 hours (healthy)\nqueue Restarting (1) 5 seconds ago'
     stub_when docker 'compose ps *' 0 'php'
     stub_when docker 'compose exec -T php php artisan migrate:status --pending*' 0 'INFO  No pending migrations.'
     stub_docker volume
@@ -132,6 +135,8 @@ call_line() {
     assert_output_contains "APP_KEY: set (sha256 $(printf '%s' 'base64:SENTINEL-APP-KEY' | sha256sum | cut -c1-12))"
     assert_output_contains "manifest.json mtime:"
     assert_output_contains "No pending migrations"
+    assert_output_contains "reverb: Up 2 hours (healthy)"
+    assert_output_contains "queue: Restarting (1) 5 seconds ago"
     assert_output_contains "traefik: traefik-reverse-proxy-1"
     assert_output_contains "/up: 200"
     refute_output_contains "SENTINEL"
@@ -166,6 +171,16 @@ STUB
     assert_success
     assert_output_contains "No pending migrations"
     refute_output_contains "php is not running"
+}
+
+@test "--dry-run says not created for reverb and queue that have no container" {
+    clone_at "$SHA_A"
+    stub_docker
+    cp "$CO/docker/compose/docker-compose.server.yml" "$CO/docker-compose.yml"
+    deploy --env staging --dir co --repo "$ORIGIN" --ref main --dry-run
+    assert_success
+    assert_output_contains "reverb: not created"
+    assert_output_contains "queue: not created"
 }
 
 @test "--dry-run without a checkout clones nothing" {
@@ -314,6 +329,15 @@ STUB
     [ -f "$CO/src/storage/framework/down" ]
     refute_log_contains docker "artisan up"
     refute_log_contains docker "artisan down"
+}
+
+@test "the queue worker of both compose files runs jobs in maintenance mode (--force)" {
+    # Staging and production run behind `artisan down --secret`; without --force queue:work idles and no broadcast leaves.
+    for f in server local; do
+        run grep -E '^[[:space:]]+command:.*"queue:work"' "$REPO_ROOT/docker/compose/docker-compose.$f.yml"
+        assert_success
+        assert_output_contains '"--force"'
+    done
 }
 
 @test "the rest of the deploy runs the deployed commit's own script" {
@@ -493,6 +517,74 @@ STUB
     [ "$(grep -c '^APP_ENV=' "$CO/src/.env")" = 1 ]
     refute_output_contains "$db_pw"
     assert_log_contains docker "compose run --rm -T artisan key:generate --force"
+    grep -qx 'BROADCAST_CONNECTION=reverb' "$CO/src/.env"
+    grep -qx 'REVERB_HOST=reverb' "$CO/src/.env"
+    grep -qx 'REVERB_PORT=8080' "$CO/src/.env"
+    grep -qx 'REVERB_SCHEME=http' "$CO/src/.env"
+    grep -qE '^REVERB_APP_ID=[0-9]{6}$' "$CO/src/.env"
+    grep -qE '^REVERB_APP_KEY=[a-z0-9]{20}$' "$CO/src/.env"
+    grep -qE '^REVERB_APP_SECRET=[a-z0-9]{20}$' "$CO/src/.env"
+    for k in BROADCAST_CONNECTION REVERB_HOST REVERB_PORT REVERB_SCHEME REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
+        [ "$(grep -c "^$k=" "$CO/src/.env")" = 1 ]
+    done
+    # Server to Reverb is internal, and the client port is the page's own: no REVERB_CLIENT_PORT is set.
+    ! grep -qE '^REVERB_CLIENT_PORT=.' "$CO/src/.env"
+    assert_output_contains "src/.env: REVERB_APP_ID generated"
+    assert_output_contains "src/.env: REVERB_APP_KEY generated"
+    assert_output_contains "src/.env: REVERB_APP_SECRET generated"
+}
+
+@test "the deploy sets the realtime keys over a hand edit, except the generated ones" {
+    clone_at "$SHA_A"
+    grep -vE '^(BROADCAST_CONNECTION|REVERB_HOST|REVERB_PORT|REVERB_SCHEME|REVERB_APP_ID)=' "$CO/src/.env.example" \
+        > "$CO/src/.env"
+    printf 'BROADCAST_CONNECTION=log\nREVERB_HOST=other\nREVERB_PORT=9\nREVERB_SCHEME=https\nREVERB_APP_ID=424242\n' \
+        >> "$CO/src/.env"
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN" --ref "$SHA_A"
+    assert_success
+    grep -qx 'BROADCAST_CONNECTION=reverb' "$CO/src/.env"
+    grep -qx 'REVERB_HOST=reverb' "$CO/src/.env"
+    grep -qx 'REVERB_PORT=8080' "$CO/src/.env"
+    grep -qx 'REVERB_SCHEME=http' "$CO/src/.env"
+    grep -qx 'REVERB_APP_ID=424242' "$CO/src/.env"
+    for k in BROADCAST_CONNECTION REVERB_HOST REVERB_PORT REVERB_SCHEME REVERB_APP_ID; do
+        [ "$(grep -c "^$k=" "$CO/src/.env")" = 1 ]
+    done
+    refute_output_contains "REVERB_APP_ID generated"
+    assert_output_contains "src/.env: REVERB_APP_KEY generated"
+}
+
+@test "a second run keeps the generated app id, key and secret and says nothing about them" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    ids="$(grep -E '^REVERB_APP_(ID|KEY|SECRET)=' "$CO/src/.env")"
+    [ "$(printf '%s\n' "$ids" | wc -l)" = 3 ]
+    : > "$STUB_LOG/docker.log"
+
+    stub_reset docker
+    stub_docker volume
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    [ "$(grep -E '^REVERB_APP_(ID|KEY|SECRET)=' "$CO/src/.env")" = "$ids" ]
+    refute_output_contains "generated"
+}
+
+@test "an empty app key is filled in, the other two stay" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    id="$(grep '^REVERB_APP_ID=' "$CO/src/.env")"
+    secret="$(grep '^REVERB_APP_SECRET=' "$CO/src/.env")"
+    sed -i 's/^REVERB_APP_KEY=.*/REVERB_APP_KEY=/' "$CO/src/.env"
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    grep -qE '^REVERB_APP_KEY=[a-z0-9]{20}$' "$CO/src/.env"
+    [ "$(grep '^REVERB_APP_ID=' "$CO/src/.env")" = "$id" ]
+    [ "$(grep '^REVERB_APP_SECRET=' "$CO/src/.env")" = "$secret" ]
+    assert_output_contains "src/.env: REVERB_APP_KEY generated"
+    refute_output_contains "REVERB_APP_ID generated"
 }
 
 @test "staging labels route plain HTTP on web" {
@@ -502,6 +594,35 @@ STUB
     grep -qx "traefik.http.routers.footy-knowledge.rule=Host(\`$DOMAIN_STAGING\`)" "$CO/docker/labels/traefik.labels"
     grep -qx 'traefik.http.routers.footy-knowledge.entrypoints=web' "$CO/docker/labels/traefik.labels"
     grep -qx 'traefik.http.routers.footy-knowledge.tls=false' "$CO/docker/labels/traefik.labels"
+}
+
+@test "staging reverb labels route only /app/ on web" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    l="$CO/docker/labels/traefik.reverb.labels"
+    [ "$(wc -l < "$l")" = 8 ]
+    grep -qx 'traefik.enable=true' "$l"
+    grep -qx "traefik.http.routers.footy-knowledge-reverb.rule=Host(\`$DOMAIN_STAGING\`) && PathPrefix(\`/app/\`)" "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.priority=100' "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.entrypoints=web' "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.tls=false' "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.service=footy-knowledge-reverb' "$l"
+    grep -qx 'traefik.docker.network=footy-knowledge' "$l"
+    grep -qx 'traefik.http.services.footy-knowledge-reverb.loadbalancer.server.port=8080' "$l"
+    # The app's own router is untouched.
+    [ "$(wc -l < "$CO/docker/labels/traefik.labels")" = 6 ]
+}
+
+@test "production reverb labels route TLS on websecure" {
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
+    assert_success
+    l="$CO/docker/labels/traefik.reverb.labels"
+    grep -qx "traefik.http.routers.footy-knowledge-reverb.rule=Host(\`$DOMAIN_PRODUCTION\`) && PathPrefix(\`/app/\`)" "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.entrypoints=websecure' "$l"
+    grep -qx 'traefik.http.routers.footy-knowledge-reverb.tls=true' "$l"
+    grep -qx 'traefik.http.services.footy-knowledge-reverb.loadbalancer.server.port=8080' "$l"
 }
 
 @test "production labels route TLS on websecure" {
@@ -523,6 +644,7 @@ STUB
     [ "$(stat -c %a "$CO/docker/env/php.env")" = 640 ]
     [ "$(stat -c %a "$CO/docker/env/artisan.env")" = 640 ]
     [ "$(stat -c %a "$CO/docker/labels/traefik.labels")" = 640 ]
+    [ "$(stat -c %a "$CO/docker/labels/traefik.reverb.labels")" = 640 ]
 }
 
 @test "the deploy sets LOG_LEVEL=info in src/.env, over a hand edit" {
@@ -594,7 +716,8 @@ STUB
         'compose run --rm -T artisan db:seed --force' \
         'compose run --rm -T artisan optimize' \
         'compose up -d --remove-orphans' \
-        'compose restart php nginx'; do
+        'compose restart php nginx reverb queue' \
+        'compose up -d --wait reverb queue'; do
         n="$(call_line "$c")"
         [ "$n" -gt "$prev" ] || { echo "out of order or missing: $c (line $n, after $prev)"; stub_calls docker; false; }
         prev="$n"
@@ -624,6 +747,67 @@ STUB
     assert_output_contains "/up through Traefik for $DOMAIN_STAGING answered 503"
     assert_log_contains docker "compose logs --tail 40 php nginx"
     refute_output_contains "deployed "
+}
+
+@test "reverb or queue that does not get healthy fails the deploy and shows their logs" {
+    stub_when docker 'compose up -d --wait reverb queue*' 1 'container footy-knowledge-reverb-1 is unhealthy'
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_failure
+    assert_output_contains "reverb or queue is not healthy"
+    assert_log_contains docker "compose logs --tail 40 reverb queue"
+    refute_output_contains "deployed "
+    refute_log_contains curl "Upgrade: websocket"
+}
+
+@test "staging checks the websocket handshake through Traefik for /app/<key> and expects 101" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    key="$(grep '^REVERB_APP_KEY=' "$CO/src/.env" | cut -d= -f2-)"
+    assert_log_contains curl "-H Host: $DOMAIN_STAGING"
+    assert_log_contains curl "-H Connection: Upgrade -H Upgrade: websocket -H Sec-WebSocket-Version: 13 -H Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+    assert_log_contains curl "--max-time 3"
+    assert_log_contains curl "--http1.1"
+    assert_log_contains curl "http://127.0.0.1/app/$key?protocol=7&client=js&version=8.6.0"
+    assert_output_contains "websocket handshake through Traefik: 101 for $DOMAIN_STAGING"
+    refute_output_contains "$key"
+}
+
+@test "production checks the websocket handshake over https resolved to this server" {
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
+    assert_success
+    key="$(grep '^REVERB_APP_KEY=' "$CO/src/.env" | cut -d= -f2-)"
+    assert_log_contains curl "--resolve $DOMAIN_PRODUCTION:443:127.0.0.1"
+    assert_log_contains curl "https://$DOMAIN_PRODUCTION/app/$key?protocol=7&client=js&version=8.6.0"
+    # HTTP/2 has no Connection/Upgrade headers: without --http1.1 Traefik's websecure never answers 101.
+    assert_log_contains curl "--http1.1"
+    assert_log_contains curl "Upgrade: websocket"
+    refute_output_contains "$key"
+}
+
+@test "a handshake that does not answer 101 fails the deploy and shows the reverb logs" {
+    stub_docker
+    stub_reset curl
+    stub_when curl '*Upgrade: websocket*' 0 404
+    stub_output curl 200
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_failure
+    assert_output_contains "websocket handshake through Traefik for $DOMAIN_STAGING answered 404, not 101."
+    assert_log_contains docker "compose logs --tail 40 reverb"
+    refute_output_contains "deployed "
+    refute_output_contains "$(grep '^REVERB_APP_KEY=' "$CO/src/.env" | cut -d= -f2-)"
+}
+
+@test "the handshake is only checked after /up is 200" {
+    stub_docker
+    stub_reset curl
+    stub_output curl 503
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_failure
+    assert_output_contains "/up through Traefik for $DOMAIN_STAGING answered 503"
+    refute_log_contains curl "Upgrade: websocket"
 }
 
 @test "staging checks /up over http with the Host header" {
@@ -699,4 +883,32 @@ STUB
     deploy --env staging --dir co --repo "$ORIGIN"
     assert_failure
     refute_output_contains "SENTINEL"
+}
+
+@test "the realtime app key and secret never reach the output, in any run" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    id="$(grep '^REVERB_APP_ID=' "$CO/src/.env" | cut -d= -f2-)"
+    key="$(grep '^REVERB_APP_KEY=' "$CO/src/.env" | cut -d= -f2-)"
+    secret="$(grep '^REVERB_APP_SECRET=' "$CO/src/.env" | cut -d= -f2-)"
+    refute_output_contains "$key"
+    refute_output_contains "$secret"
+    refute_output_contains "REVERB_APP_ID=$id"
+
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    refute_output_contains "$key"
+    refute_output_contains "$secret"
+
+    deploy --env staging --dir co --repo "$ORIGIN" --dry-run
+    assert_success
+    refute_output_contains "$key"
+    refute_output_contains "$secret"
+
+    stub_when docker 'compose up -d --wait reverb queue*' 1 'unhealthy'
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_failure
+    refute_output_contains "$key"
+    refute_output_contains "$secret"
 }

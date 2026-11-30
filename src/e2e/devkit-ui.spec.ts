@@ -192,7 +192,9 @@ test.describe('1280x800', () => {
         }
         await expect(page.getByTestId('ui-chip-tried')).toHaveCSS('text-decoration-line', 'line-through');
         await expect(page.getByTestId('ui-icon-labelled').getByRole('img', { name: 'Sound on' })).toBeVisible();
-        expect(await page.getByTestId('ui-icon-all').locator('svg[aria-hidden="true"]').count()).toBeGreaterThanOrEqual(16);
+        // One decorative icon per ICONS entry: the 20 before the notifications bell and Bell.
+        expect(await page.getByTestId('ui-icon-all').locator('svg[aria-hidden="true"]').count()).toBe(21);
+        await expect(page.getByTestId('ui-icon-all').locator('svg.lucide-bell')).toHaveCount(1);
     });
 });
 

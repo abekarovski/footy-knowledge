@@ -10,6 +10,7 @@ import {
     signedInNoGameStubs,
     signedInStubs,
     stubApi,
+    submitLogin,
     test,
 } from './support';
 
@@ -136,9 +137,7 @@ test.describe('the game Home shows is the game /play opens', () => {
         await expect(page).toHaveURL(/\/login/);
 
         // Log in again on that page (no reload: the app keeps what it had in memory).
-        await page.getByLabel('Email').fill(player.email);
-        await page.getByLabel('Password', { exact: true }).fill(player.password);
-        await page.getByRole('button', { name: 'Log in' }).click();
+        await submitLogin(page, player);
         await expect(page).toHaveURL(/\/$/);
         await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
         await expect(page.getByTestId('loading')).toHaveCount(0);

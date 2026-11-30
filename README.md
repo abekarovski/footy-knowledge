@@ -23,18 +23,26 @@ bash init.sh testing  # only env files and images for a separate test network
 
 Run it as your normal user, in a terminal (it asks for sudo once to add `127.0.0.1 local-footy-knowledge.com` to
 `/etc/hosts`; an older line it wrote, such as `127.0.0.1 footy-knowledge.com`, is replaced in place). It is safe to
-run again: env files, keys and data are never overwritten. A local run:
+run again: env files, keys and data are never overwritten. In an existing checkout, run it again after pulling a
+change that adds a service or an env key: `docker compose up` fails with the `reverb` service's missing
+`docker/labels/traefik.reverb.labels` (git-ignored, copied from the example by `init.sh`) until it has run once, and
+`init.sh` also adds the new `src/.env` keys. A local run:
 
-1. copies the `*.example` env and label files that are missing,
-2. generates `docker-compose.yml` from `docker/compose/docker-compose.<env>.yml`,
-3. creates `../logs/footy-knowledge/{php,nginx,mysql}`,
-4. adds the hosts entry and the shell aliases,
-5. starts Traefik (`~/Projects/traefik/init.sh`) when it is not running, creates the `footy-knowledge` network and
+1. copies the `*.example` env and label files that are missing (`traefik.labels` for the app, `traefik.reverb.labels`
+   for the websocket),
+2. runs `bash deploy/env-keys.sh src/.env`: it adds the missing `BROADCAST_CONNECTION` and `REVERB_*` keys (see
+   Realtime), generates the Reverb app id, key and secret when empty and rewrites `BROADCAST_CONNECTION=log` to
+   `reverb`; it prints one line per change and never a value, and a second run changes nothing,
+3. generates `docker-compose.yml` from `docker/compose/docker-compose.<env>.yml`,
+4. creates `../logs/footy-knowledge/{php,nginx,mysql}`,
+5. adds the hosts entry and the shell aliases,
+6. starts Traefik (`~/Projects/traefik/init.sh`) when it is not running, creates the `footy-knowledge` network and
    connects Traefik to it,
-6. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
-7. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
+7. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
+8. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
    seeds (`db:seed` syncs the content pack and loads the catalogue snapshot, idempotent),
-8. starts the stack and checks `http://localhost:$NGINX_HTTP_PORT/up` and `https://local-footy-knowledge.com/up`.
+9. starts the stack (with `reverb` and `queue`) and checks `http://localhost:$NGINX_HTTP_PORT/up` and
+   `https://local-footy-knowledge.com/up`.
 
 Traefik serves its default certificate, so the browser shows a certificate warning for local-footy-knowledge.com: accept it
 once. Log in only works on https://local-footy-knowledge.com (the session cookie is secure and bound to that domain);
@@ -48,6 +56,8 @@ once. Log in only works on https://local-footy-knowledge.com (the session cookie
 | `php` | PHP 8.5 FPM (bcmath, intl, mbstring, opcache, pcntl, pdo_mysql, zip; Xdebug installed, off by default). |
 | `mysql` | MySQL 9.5, data in the `footy-knowledge-db` volume. Host port `MYSQL_PORT`. |
 | `mysql-testing` | MySQL for the test suite, data in tmpfs. |
+| `reverb` | Laravel Reverb, the websocket server (`artisan reverb:start`), port 8080 inside the network. Its own Traefik router sends only `/app/` to it (`docker/labels/traefik.reverb.labels`); no host port. On issue stacks `127.0.0.1:<port>+30000`. Healthcheck `/up`. |
+| `queue` | The queue worker (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`, so it also runs in maintenance mode; restarted by Docker after the hour) on the database queue: it runs the broadcasts and delayed jobs. |
 | `composer`, `artisan`, `npm` | One-off tool containers (`docker compose run --rm <service> ...`). |
 | `e2e` | Playwright (Chromium) for the browser tests; profile `e2e`, started by `./e2e.sh`. |
 
@@ -71,8 +81,8 @@ Installed by `init.sh` (open a new terminal or `source ~/.bash_aliases`):
 Vue 3 + TypeScript + vue-router + pinia + axios in `src/resources/js`, built by Vite into `src/public/build` (not
 committed). After a change run `npm-footy run build`, or keep `npm-footy run build -- --watch` running.
 `npm-footy run typecheck` runs `vue-tsc`. Plain CSS on design tokens (`src/resources/css/tokens.css`, `base.css`),
-dark only, no UI framework; motion-v (animation), @vueuse/core, canvas-confetti and lucide-vue-next (icons). The file
-layout and the frontend rules are in `CLAUDE.md`.
+dark only, no UI framework; motion-v (animation), @vueuse/core, canvas-confetti, lucide-vue-next (icons) and
+laravel-echo with pusher-js (the websocket, see Realtime). The file layout and the frontend rules are in `CLAUDE.md`.
 
 Screens:
 
@@ -91,12 +101,16 @@ Screens:
 - Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
   per game, 10 per page), Log in and Register.
 - Navigation: Home, Games, Leaderboard, My games and Account; a bottom bar on phones (hidden during the match and a
-  single play), a left rail from 1024 px; Account holds Log out and the Sound switch (off by default).
+  single play), a left rail from 1024 px; Account holds the Live connection row, Log out and the Sound switch (off by
+  default).
+- The notifications bell (Notifications): at the top right of every signed-in screen and in the match HUD, with the
+  unread count as a badge (`9+` above nine); it opens the list in a sheet.
 - `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
 
-- `test-footy`: Pest against `mysql-testing` (API, data layer, matching).
+- `test-footy`: Pest against `mysql-testing` (API, data layer, matching). `phpunit.xml` pins
+  `BROADCAST_CONNECTION=null` and `QUEUE_CONNECTION=sync`, so Pest needs no websocket server or worker.
 - `./e2e.sh [playwright args]`: browser tests in `src/e2e` against the running app at
   https://local-footy-knowledge.com, in the Playwright projects `chromium` (desktop) and `mobile` (Pixel 7), both with
   reduced motion, and `motion` (Pixel 7, motion on). Each test registers its own `@e2e.test` account; the script
@@ -140,17 +154,23 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
    `deploy/server-deploy.sh` (the checkout stays where it is), checks that commit out as a detached HEAD, then hands
    over to that commit's own `deploy/server-deploy.sh` for the rest;
 2. copies `docker/compose/docker-compose.server.yml` to `docker-compose.yml`, writes `.env` (`LOG_ROOT`) and the
-   Traefik labels for the domain, creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and
-   `src/.env` only when they are missing, and sets the environment's values in `src/.env` on every deploy
-   (`APP_ENV`, `APP_DEBUG=false`, `APP_URL`, `ASSET_URL`, `LOG_LEVEL=info`, `DB_*`, `SESSION_DOMAIN`,
-   `SESSION_SECURE_COOKIE`, `SANCTUM_STATEFUL_DOMAINS`): a hand edit of these keys on the server is overwritten by
-   the next deploy;
+   Traefik labels for the domain (`traefik.labels` for the app, `traefik.reverb.labels` for `/app/`, the websocket),
+   creates `docker/env/mysql.env` (generated passwords), `php.env`, `artisan.env` and `src/.env` only when they are
+   missing, and sets the environment's values in `src/.env` on every deploy (`APP_ENV`, `APP_DEBUG=false`, `APP_URL`,
+   `ASSET_URL`, `LOG_LEVEL=info`, `DB_*`, `SESSION_DOMAIN`, `SESSION_SECURE_COOKIE`, `SANCTUM_STATEFUL_DOMAINS`,
+   `BROADCAST_CONNECTION=reverb`, `REVERB_HOST=reverb`, `REVERB_PORT=8080`, `REVERB_SCHEME=http`): a hand edit of
+   these keys on the server is overwritten by the next deploy. `REVERB_APP_ID`, `REVERB_APP_KEY` and
+   `REVERB_APP_SECRET` are generated once, when empty or missing, and kept after that; the output says
+   `src/.env: <KEY> generated` and never a value;
 3. creates the `footy-knowledge` network and connects the server's Traefik (`traefik-reverse-proxy-*`) to it;
 4. builds the images, runs `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`,
    `artisan key:generate` (only when `APP_KEY` is empty), `migrate --force`, `db:seed --force` (content pack and
    catalogue sync, see Content) and `optimize`;
-5. `docker compose up -d --remove-orphans`, restarts `php` and `nginx`, checks `/up` through the server's Traefik
-   (up to 60 tries, 2 s apart) and prints `deployed <sha> (<git describe>)`.
+5. `docker compose up -d --remove-orphans`, restarts `php`, `nginx`, `reverb` and `queue` (the last two hold the
+   code and the cached config they started with), waits until `reverb` and `queue` are healthy, checks `/up`
+   through the server's Traefik (up to 60 tries, 2 s apart), then a websocket handshake on `/app/<app key>` through
+   it (HTTP `101`, up to 30 tries, 2 s apart), and prints `deployed <sha> (<git describe>)`. Every deploy restarts
+   `reverb`, which drops every open socket; the browsers reconnect on their own.
 
 A deploy is not atomic. `src` is bind-mounted into `php` and `nginx`, and the deploy changes it in place while they
 serve it: the checkout switches the code, `composer install` replaces `vendor`, `npm run build` empties
@@ -159,14 +179,16 @@ of a deploy (a few minutes) the site can answer with errors or a page without it
 that mixed state until the next deploy that succeeds.
 
 A failed step or an `/up` other than 200 fails the workflow run. A deploy never replaces data: the
-`footy-knowledge-db` volume, `docker/env/mysql.env` and the `APP_KEY` in `src/.env` stay as they are (a volume
-without its `mysql.env` stops the deploy). It never runs `docker compose down`, `git clean` or `artisan up`/`down`,
-and it never prints a secret (MySQL passwords, `APP_KEY`): the workflow logs of this public repository are public.
+`footy-knowledge-db` volume, `docker/env/mysql.env`, the `APP_KEY` and the Reverb app id, key and secret in
+`src/.env` stay as they are (a volume without its `mysql.env` stops the deploy). It never runs `docker compose down`, `git clean` or `artisan up`/`down`,
+and it never prints a secret (MySQL passwords, `APP_KEY`, the Reverb app secret): the workflow logs of this public
+repository are public.
 
 `--dry-run` changes nothing and prints the settings and the state: HEAD and whether the checkout is clean, the commit
 `--ref` resolves to, the volume's creation time, the sha256 of `mysql.env`, whether `APP_KEY` is set (a short sha256
-fingerprint, never the value), the mtime of `src/public/build/manifest.json`, the pending migrations, the Traefik
-container and the `/up` code. Run it before and after a deploy to compare.
+fingerprint, never the value), the mtime of `src/public/build/manifest.json`, the pending migrations, the state of
+the `reverb` and `queue` containers (`reverb: <status>`, `queue: <status>`, or `not created`), the Traefik container
+and the `/up` code. Run it before and after a deploy to compare.
 
 ### Redeploy by hand
 
@@ -314,6 +336,96 @@ Traefik: `on` fails unless `/` is 503 and `/up` 200, `off` fails unless both are
   `docker compose up -d` and `docker compose restart` don't touch. Only `off` (`artisan up`) removes it.
 - Local maintenance must be off before `./e2e.sh`: with it on every page answers 503, and `maintenance.spec.ts`
   stops when `src/storage/framework/down` already exists.
+
+## Realtime
+
+The server pushes events to a signed-in browser over a websocket: Laravel Reverb (the `reverb` service) with Laravel
+Echo and pusher-js in the browser. The `queue` service runs the broadcasts.
+
+- One private channel per player, `users.{id}` (`src/routes/channels.php`; the client sees `private-users.{id}`).
+  The browser authorises it with `POST /broadcasting/auth` (Laravel's route, session cookie), so the SPA's catch-all
+  excludes `broadcasting/`. Only the player may join their own channel.
+- An event extends `App\Events\Realtime\UserEvent`: it is queued (`ShouldBroadcast`), sent after the surrounding
+  transaction commits, and its payload comes only from `broadcastWith()`, written out by hand, never a model, a
+  resource, `Puzzle::$solution` or `Round::$secret`. The events so far are `NotificationCreated` and
+  `NotificationUpdated` (Notifications) and `SessionsEnded` (`session.ended`, no data): sent after "Log out other
+  devices" and a password change; each open tab of the player checks its session, and one whose session is gone is
+  sent to the login page and leaves the channel, because Reverb checks `users.{id}` only when a tab subscribes.
+- The browser connects through the page's own host: `wss://local-footy-knowledge.com/app/...` locally, Traefik sends
+  `/app/` to `reverb` and everything else to `nginx`. `src/resources/views/app.blade.php` writes two metas, `reverb-key`
+  (the public app key; without it the client stays offline) and `reverb-port` (from `REVERB_CLIENT_PORT`, only when
+  set); host, TLS and port are read at runtime from the page, so one build serves every environment. The secret is
+  never rendered. `src/config/reverb.php` allows only the host of `APP_URL` as the origin of a connection.
+- On the main local stack the live connection works only through https://local-footy-knowledge.com. Through
+  `http://localhost:$NGINX_HTTP_PORT` the page never gets a connection: the socket goes to `nginx`, which has no
+  `/app/` route, and the origin `localhost` is not the host of `APP_URL`, the only one Reverb allows. An issue
+  stack's `http://localhost:<port>` works: its `reverb-port` meta points the browser at its own Reverb on
+  `<port>+30000`, and its `APP_URL` is that `http://localhost:<port>`.
+- The Account page has a Live connection row (Connected, Connecting or Offline) and a "Test" button: it calls
+  `POST /api/realtime/ping` (auth, 10 a minute, answers 202), which sends the caller a test notification over the
+  websocket.
+
+Keys in `src/.env` (`src/.env.example`; `init.sh` and `deploy/server-deploy.sh` fill them, the deploy sets the first
+four every run):
+
+| Key | Value |
+|---|---|
+| `BROADCAST_CONNECTION` | `reverb` (`deploy/env-keys.sh` rewrites a `log` to it). |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Where the PHP containers publish to: `reverb`, `8080`, `http`, inside the compose network. |
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Generated once when empty (6 digits, two times 20 characters of a-z and 0-9) and kept; never printed. |
+| `REVERB_CLIENT_PORT` | The port the browser connects to when it is not the page's own; empty except on issue stacks. |
+
+- `reverb` and `queue` run PHP like `php` does and keep the code and the cached config they started with: after a PHP
+  change, `docker compose restart reverb queue`. A deploy restarts them (Deploy).
+- The database queue stores `available_at` in whole seconds and the worker polls every second (`--sleep=1`), so a
+  delayed job runs 1 to 2 s after it is due. To check one locally use an Artisan command, not a tinker closure (tinker's
+  `eval` makes a closure unserialisable, and the job fails):
+
+  ```bash
+  docker compose exec -T php php artisan tinker --execute='Illuminate\Support\Facades\Artisan::queue("inspire")->delay(now()->addSeconds(10));'
+  docker compose logs --tail 20 queue
+  ```
+
+- Issue stacks (`.claude/skills/_shared/issue-stack.sh`, `.claude/skills/_shared/worktree-conventions.md`): the stack
+  has its own `reverb` and `queue`, with Reverb on `127.0.0.1:<port>+30000` (printed by `up` as
+  `websocket ws://localhost:<port+30000>`, a port above 35535 is refused) and its app id, key and secret in
+  `.stacks/footy-<port>/reverb.env`.
+
+## Notifications
+
+A message to one player, stored in `notifications` and shown in the bell.
+
+- Table `notifications` (migration `2026_12_01_100000_create_notifications_table.php`): the columns of Laravel's
+  database notifications (`id` uuid, `type`, `notifiable_type` and `notifiable_id`, `data` as JSON text, `read_at`,
+  timestamps), no foreign key; `App\Models\Notification` extends the framework's model and casts `type` to
+  `App\Enums\NotificationType`. `User::notifications()` returns those rows, newest first. A player keeps the newest
+  50: `App\Notifications\Notifier` prunes older rows on every `send`. Deleting an account (`AccountDeleter`, also
+  `e2e:prune`) deletes the player's rows.
+- `App\Notifications\Notifier` is the only writer: `send(User, NotificationType, array $data = [])` stores a row,
+  prunes, and broadcasts `NotificationCreated` after the commit; `update(Notification, array $data)` merges `data`
+  (`read_at` stays) and broadcasts `NotificationUpdated`. Never `$user->notify()`, a Laravel `Notification` class or
+  `Notification::create`.
+- The text is not stored: `Notification::payload()` renders it from `NotificationType` and `data` when it is read.
+  The payload is the only shape that leaves the server, in the endpoints and in the events:
+  `id`, `type`, `text`, `data`, `created_at`, `read_at`.
+- `GET /api/notifications` (auth) returns `{ data: [the newest 50, newest first], unread }`;
+  `POST /api/notifications/read` marks all the caller's notifications read and returns the same shape.
+- The bell: a button (`aria-label` "Notifications", 48 px) with the unread count as a badge (none at 0, `9+` above
+  nine), at the top right of every signed-in screen and in the match HUD, never on Log in or Register. It opens the
+  list in a sheet titled "Notifications" and calls `POST /api/notifications/read`; the notifications that were unread
+  stay marked as new until the sheet closes. The list loads each time the player's private channel is joined (the first time and after every re-join following a
+  drop; without a Reverb key once when the shell starts); a new notification arrives live, and while the sheet is open it is marked read again. The text shows as
+  plain text. Without a websocket the bell still works: the badge changes on the next load.
+- Add a type:
+  1. add a case to `NotificationType` and its `text($data, $names)` (a Unit test of the text goes in
+     `src/tests/Unit/NotificationTypeTest.php`);
+  2. `data` holds scalars only; when the text names a player, store the id in `data`, return it from
+     `userIds($data)` and read the name from `$names` in `text()`: names are loaded at payload time (one query for a
+     whole list), so a rename shows;
+  3. call `Notifier::send` inside the transaction of the thing that happened, and `Notifier::update` for later
+     changes;
+  4. the bell shows `text` with no frontend change.
+  So far the only type is `Test`, sent by the Account page's "Test" button.
 
 ## Data layer
 
