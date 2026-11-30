@@ -1,0 +1,8 @@
+traefik.enable=true
+traefik.http.routers.footy-knowledge-reverb.rule=Host(`local-footy-knowledge.com`) && PathPrefix(`/app/`)
+traefik.http.routers.footy-knowledge-reverb.priority=100
+traefik.http.routers.footy-knowledge-reverb.entrypoints=websecure
+traefik.http.routers.footy-knowledge-reverb.tls=true
+traefik.http.routers.footy-knowledge-reverb.service=footy-knowledge-reverb
+traefik.docker.network=footy-knowledge
+traefik.http.services.footy-knowledge-reverb.loadbalancer.server.port=8080

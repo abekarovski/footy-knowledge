@@ -3,18 +3,26 @@
 use App\Enums\Board;
 use App\Enums\DuelStatus;
 use App\Enums\Game;
+use App\Enums\NotificationType;
+use App\Events\Realtime\SessionsEnded;
 use App\Models\ContentReport;
 use App\Models\Duel;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\LeaderboardEntry;
+use App\Models\Notification;
 use App\Models\Play;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\User;
 use App\Models\WordSuggestion;
+use App\Notifications\Notifier;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -256,6 +264,52 @@ it('hands this device no remember cookie when it had none', function () {
     expect($response->getCookie($recaller))->toBeNull();
 });
 
+// Sessions ended on the other devices (a private event on users.{id}: the other devices' open tabs check their session)
+
+it('tells the player\'s channel once that the other sessions ended', function (string $method, string $path, array $body) {
+    Event::fake([SessionsEnded::class]);
+    $other = User::factory()->create();
+    accountSeedSession($this->user);
+
+    $this->json($method, $path, $body)->assertOk();
+
+    Event::assertDispatchedTimes(SessionsEnded::class, 1);
+    Event::assertDispatched(
+        SessionsEnded::class,
+        fn (SessionsEnded $event) => $event->userId === $this->user->id
+            && $event->broadcastAs() === 'session.ended'
+            && $event->broadcastOn() == [new PrivateChannel('users.'.$this->user->id)]
+            && $event->broadcastWith() === [],
+    );
+    Event::assertNotDispatched(SessionsEnded::class, fn (SessionsEnded $event) => $event->userId === $other->id);
+})->with([
+    'log out other devices' => ['POST', '/api/account/logout-other-devices', []],
+    'password change' => ['PUT', '/api/account/password', [
+        'current_password' => 'secret123', 'password' => 'newsecret456', 'password_confirmation' => 'newsecret456',
+    ]],
+]);
+
+it('tells nobody when the account change is refused or does not end sessions', function () {
+    Event::fake([SessionsEnded::class]);
+
+    $this->putJson('/api/account/password', [
+        'current_password' => 'wrong', 'password' => 'newsecret456', 'password_confirmation' => 'newsecret456',
+    ])->assertUnprocessable();
+    $this->putJson('/api/account/name', ['name' => 'New Name'])->assertOk();
+    $this->putJson('/api/account/email', ['email' => 'new@example.com', 'current_password' => 'secret123'])->assertOk();
+
+    Event::assertNotDispatched(SessionsEnded::class);
+});
+
+it('queues the session event after the commit and carries no data', function () {
+    $event = new SessionsEnded($this->user->id);
+
+    expect($event)->toBeInstanceOf(ShouldBroadcast::class)
+        ->and($event)->toBeInstanceOf(ShouldDispatchAfterCommit::class)
+        ->and($event->broadcastWith())->toBe([])
+        ->and(json_encode(get_object_vars($event)))->toBe('{"userId":'.$this->user->id.'}');
+});
+
 // Delete
 
 it('deletes the account with everything it owns, without a foreign key error', function () {
@@ -287,6 +341,10 @@ it('deletes the account with everything it owns, without a foreign key error', f
     $puzzle = Puzzle::query()->firstOrFail();
     Puzzle::query()->whereKey($puzzle->id)->update(['created_by' => $this->user->id]);
     $puzzles = Puzzle::query()->count();
+    $notifier = app(Notifier::class);
+    $notifier->send($this->user, NotificationType::Test);
+    $notifier->send($this->user, NotificationType::Test);
+    $theirNotification = $notifier->send($other, NotificationType::Test);
 
     $seeded = accountSeedSession($this->user);
     $this->actingAs($this->user);
@@ -310,7 +368,8 @@ it('deletes the account with everything it owns, without a foreign key error', f
         ->and(Puzzle::query()->findOrFail($puzzle->id)->created_by)->toBeNull()
         ->and(WordSuggestion::query()->sole()->id)->toBe($theirSuggestion->id)
         ->and($theirSuggestion->fresh()->reviewed_by)->toBeNull()
-        ->and(RoundSet::query()->whereKey($mySet)->exists())->toBeFalse();
+        ->and(RoundSet::query()->whereKey($mySet)->exists())->toBeFalse()
+        ->and(Notification::query()->pluck('id')->all())->toBe([$theirNotification->id]);
 
     $this->postJson('/api/auth/login', ['email' => 'sam@example.com', 'password' => 'secret123'])
         ->assertUnprocessable();

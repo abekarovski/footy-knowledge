@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\LeaderboardController;
 use App\Http\Controllers\Api\LongestWordController;
 use App\Http\Controllers\Api\MeStatsController;
 use App\Http\Controllers\Api\MyGamesController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\QuickfireController;
+use App\Http\Controllers\Api\RealtimePingController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SingleGameController;
 use App\Http\Controllers\Api\StepsController;
@@ -55,6 +57,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);
     Route::get('me/stats', MeStatsController::class);
+
+    Route::get('notifications', [NotificationController::class, 'index']);
+    Route::post('notifications/read', [NotificationController::class, 'read']);
+    // The proof event: a test notification to the caller. The only notification endpoint that writes on request.
+    Route::post('realtime/ping', RealtimePingController::class)->middleware('throttle:10,1,realtime-ping');
 
     // One game on its own; {key} is a round's API key, resolved (and 404 when unknown) by the controller.
     Route::post('single-games', [SingleGameController::class, 'store']);

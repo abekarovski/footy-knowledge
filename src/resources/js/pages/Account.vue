@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
-import { errorMessage } from '../api';
+import { api, errorMessage } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
+import { liveState, type LiveState } from '../realtime';
 import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
 import { useGame } from '../stores/game';
@@ -13,9 +14,10 @@ import AccountField from './account/AccountField.vue';
 
 // The Account page (/account, inside the app shell): the player's name, email and player id (a friend request goes to
 // the email or the id), forms to change the name, the email and the password, "Log out other devices", the Sound
-// switch, Log out and Delete account. Every form: field errors (the first 422 message of each field) under the field,
-// a success toast, the submit button busy while saving, any other failure as an error toast. The API is
-// /api/account/* (stores/auth.ts).
+// switch, the Live connection row (the websocket's state and a "Test" button that sends the player a test
+// notification, which arrives in the bell over the websocket), Log out and Delete account. Every form: field errors
+// (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
+// other failure as an error toast. The API is /api/account/* (stores/auth.ts).
 
 const auth = useAuth();
 const game = useGame();
@@ -23,7 +25,16 @@ const settings = useSettings();
 const confirm = useConfirm();
 const router = useRouter();
 
-const ids = { profile: useId(), name: useId(), email: useId(), password: useId(), devices: useId(), sound: useId(), delete: useId() };
+const ids = {
+    profile: useId(),
+    name: useId(),
+    email: useId(),
+    password: useId(),
+    devices: useId(),
+    sound: useId(),
+    live: useId(),
+    delete: useId(),
+};
 
 type Form = 'name' | 'email' | 'password' | 'devices' | 'delete';
 const busy = ref<Record<Form, boolean>>({ name: false, email: false, password: false, devices: false, delete: false });
@@ -37,6 +48,18 @@ const currentPassword = ref('');
 const newPassword = ref('');
 const newPasswordAgain = ref('');
 const deletePassword = ref('');
+
+const LIVE_LABELS: Record<LiveState, string> = { connected: 'Connected', connecting: 'Connecting', offline: 'Offline' };
+const liveLabel = computed(() => LIVE_LABELS[liveState.value]);
+
+/** The proof event: the server stores a test notification and broadcasts it. No toast: the bell is the answer. */
+async function sendTest(): Promise<void> {
+    try {
+        await api.post('/realtime/ping');
+    } catch (e) {
+        push(errorMessage(e, 'Could not send the test. Try again.'), 'error');
+    }
+}
 
 function clear(form: Form, field: string): void {
     delete errors.value[form][field];
@@ -228,6 +251,17 @@ async function deleteAccount(): Promise<void> {
             </BaseButton>
         </section>
 
+        <section class="acc-card" :aria-labelledby="ids.live">
+            <h2 :id="ids.live" class="acc-h t-display">Live connection</h2>
+            <div class="acc-live">
+                <p class="acc-text acc-state" :data-state="liveState">
+                    <span class="acc-dot" aria-hidden="true"></span>
+                    <span data-testid="live-state">{{ liveLabel }}</span>
+                </p>
+                <BaseButton variant="secondary" @click="sendTest">Test</BaseButton>
+            </div>
+        </section>
+
         <BaseButton variant="secondary" icon="LogOut" :busy="loggingOut" @click="logout">Log out</BaseButton>
 
         <section class="acc-card" :aria-labelledby="ids.delete">
@@ -292,6 +326,36 @@ async function deleteAccount(): Promise<void> {
         margin: 0;
         color: var(--c-chalk);
         font-weight: 600;
+    }
+
+    .acc-live {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .acc-state {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--c-chalk);
+    }
+
+    .acc-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--c-red);
+    }
+
+    .acc-state[data-state='connected'] .acc-dot {
+        background: var(--c-turf);
+    }
+
+    .acc-state[data-state='connecting'] .acc-dot {
+        background: var(--c-floodlight);
     }
 }
 </style>

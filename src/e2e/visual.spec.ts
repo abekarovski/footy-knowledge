@@ -115,9 +115,11 @@ for (const v of VIEWPORTS) {
             });
 
             test('Account', async ({ page }) => {
-                await shoot(page, 'account', signedInStubs(), '/account', () =>
-                    expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible(),
-                );
+                // The Live connection row shows Connected once the fake socket (stubApi) is up.
+                await shoot(page, 'account', signedInStubs(), '/account', async () => {
+                    await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+                    await expect(page.getByTestId('live-state')).toHaveText('Connected');
+                });
             });
 
             test('confirm sheet', async ({ page }) => {

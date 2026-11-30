@@ -149,3 +149,20 @@ export interface SingleGameStats {
     in_progress: boolean;
     history: SingleGameHistoryRow[];
 }
+
+// One notification as the server sends it (GET /api/notifications, POST /api/notifications/read and the
+// notification.created / notification.updated events): the text is rendered by the server, `data` is scalars only.
+export interface AppNotification {
+    id: string;
+    type: string;
+    text: string;
+    data: Record<string, string | number | boolean | null>;
+    created_at: string;
+    read_at: string | null;
+}
+
+// The answer of GET /api/notifications and POST /api/notifications/read: the caller's newest 50, newest first.
+export interface NotificationPage {
+    data: AppNotification[];
+    unread: number;
+}

@@ -320,3 +320,10 @@ The cleanup line:
 
 It stops the stack, removes the worktree and deletes the branch (with `-D` only when the PR is
 merged on GitHub); it refuses a worktree with uncommitted changes.
+
+When the issue is `Ready for merge`, name the next step: `/footy-deploy <issue-id>`. It merges the
+PR, deploys to staging, verifies the deploy and runs the cleanup line itself. The cleanup line is
+for a merge by hand. Put the `/footy-deploy <issue-id>` line on the clipboard too, after the cleanup
+line, so the next step is what the clipboard holds at the end:
+`python3 -I ~/.claude/skills/clipboard/scripts/copy.py "/footy-deploy <issue-id>"` (on
+`not copied: <reason>`, say so in one line).

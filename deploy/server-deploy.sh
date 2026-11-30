@@ -22,7 +22,8 @@
 #              (HEAD and whether the checkout is clean, the commit --ref resolves to with what is fetched, the
 #              footy-knowledge-db volume's creation time, the sha256 of docker/env/mysql.env, whether APP_KEY is
 #              set with a short sha256 fingerprint, the mtime of the frontend build's manifest.json, the pending
-#              migrations, the Traefik container, the /up code). Run it before and after a deploy to compare.
+#              migrations, the state of the reverb and queue containers, the Traefik container, the /up code).
+#              Run it before and after a deploy to compare.
 #
 # What it does, as the user that owns the checkout, no sudo:
 #   1. takes a lock on <dir>.deploy.lock next to the checkout (e.g. ~/footy-knowledge.deploy.lock; one deploy at a
@@ -33,14 +34,20 @@
 #      predates this deploy; the checkout stays where it is), checks that commit out (detached HEAD), then hands over
 #      to that commit's own copy of this script for the rest;
 #   2. writes docker-compose.yml from the checkout's docker/compose/docker-compose.server.yml, .env (LOG_ROOT), the
-#      Traefik labels for --domain, and creates the env files once (MySQL passwords generated here; existing files
-#      and the database volume are never replaced). src/.env gets the environment's values every run (APP_ENV,
+#      Traefik labels for --domain (traefik.labels for the app, traefik.reverb.labels for the websocket: only /app/
+#      goes to Reverb), and creates the env files once (MySQL passwords generated here; existing files and the
+#      database volume are never replaced). src/.env gets the environment's values every run (APP_ENV,
 #      APP_DEBUG=false, APP_URL, ASSET_URL, LOG_LEVEL=info, DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD,
-#      SESSION_DOMAIN, SESSION_SECURE_COOKIE=true, SANCTUM_STATEFUL_DOMAINS): a hand edit of these keys on the server
-#      is overwritten by the next deploy;
+#      SESSION_DOMAIN, SESSION_SECURE_COOKIE=true, SANCTUM_STATEFUL_DOMAINS, BROADCAST_CONNECTION=reverb,
+#      REVERB_HOST=reverb, REVERB_PORT=8080, REVERB_SCHEME=http): a hand edit of these keys on the server is
+#      overwritten by the next deploy. REVERB_APP_ID, REVERB_APP_KEY and REVERB_APP_SECRET are generated once, when
+#      empty or missing, and kept after that; the output says "generated" and never shows a value;
 #   3. creates the footy-knowledge network and connects the server's Traefik (traefik-reverse-proxy-*) to it;
 #   4. builds the images, composer install --no-dev, npm ci, npm run build, APP_KEY once, migrate, db:seed, optimize;
-#   5. docker compose up -d, then checks /up through the server's Traefik for --domain; prints the deployed commit.
+#   5. docker compose up -d, restarts php, nginx, reverb and queue (they read the code and the caches at start),
+#      waits until reverb and queue are healthy, then checks /up through the server's Traefik for --domain and a
+#      websocket handshake on /app/<REVERB_APP_KEY> through it (HTTP 101); prints the deployed commit. Every deploy
+#      restarts reverb and drops every open socket; the browsers reconnect on their own.
 # Never runs artisan up/down, git clean, docker compose down or removes a volume: maintenance mode, untracked files
 # and the database stay as they are. Prints no secret (MySQL passwords, APP_KEY): the workflow logs are public. Safe to
 # run again: every re-run is the update.
@@ -148,6 +155,16 @@ if [ "$dry_run" = true ]; then
         # Captured first: grep -q stops at the first match, which under pipefail could fail on the writer's SIGPIPE.
         services="$(docker compose ps --status running --services 2>/dev/null || true)"
     fi
+    all_services=""
+    if [ -d "$dir/.git" ] && [ -f docker-compose.yml ]; then
+        all_services="$(docker compose ps -a --format '{{.Service}} {{.Status}}' 2>/dev/null || true)"
+    fi
+    for svc in reverb queue; do
+        # Every line is read (no early exit), so the writer never meets a closed pipe.
+        state="$(awk -v s="$svc" '$1 == s { sub(/^[^ ]+ /, ""); print }' <<<"$all_services")"
+        state="${state%%$'\n'*}"
+        echo "$svc: ${state:-not created}"
+    done
     if grep -qx php <<<"$services"; then
         echo "pending migrations:"
         docker compose exec -T php php artisan migrate:status --pending --no-ansi 2>&1 || true
@@ -221,6 +238,18 @@ traefik.docker.network=footy-knowledge
 traefik.http.services.footy-knowledge.loadbalancer.server.port=8080
 LABELS
 
+# Only /app/ goes to Reverb; its /apps/* HTTP API stays inside the network. Higher priority than the app's router.
+cat > docker/labels/traefik.reverb.labels <<LABELS
+traefik.enable=true
+traefik.http.routers.footy-knowledge-reverb.rule=Host(\`$domain\`) && PathPrefix(\`/app/\`)
+traefik.http.routers.footy-knowledge-reverb.priority=100
+traefik.http.routers.footy-knowledge-reverb.entrypoints=$entrypoint
+traefik.http.routers.footy-knowledge-reverb.tls=$tls
+traefik.http.routers.footy-knowledge-reverb.service=footy-knowledge-reverb
+traefik.docker.network=footy-knowledge
+traefik.http.services.footy-knowledge-reverb.loadbalancer.server.port=8080
+LABELS
+
 secret() { head -c 64 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | head -c 32; }
 if [ ! -f docker/env/mysql.env ]; then
     docker volume inspect footy-knowledge-db >/dev/null 2>&1 \
@@ -267,6 +296,24 @@ set_env SESSION_SECURE_COOKIE true
 set_env SANCTUM_STATEFUL_DOMAINS "$domain"
 unset db_password
 echo "src/.env: APP_ENV=$env, APP_URL=https://$domain"
+
+# The server publishes to Reverb inside the compose network, whatever the public host is. artisan optimize caches
+# these, and reverb and queue read the cached config.
+set_env BROADCAST_CONNECTION reverb
+set_env REVERB_HOST reverb
+set_env REVERB_PORT 8080
+set_env REVERB_SCHEME http
+# The app id, key and secret are generated once and kept; the key is public in the Pusher protocol, the secret is
+# not, and neither is printed (the workflow logs are public).
+env_value() { { grep "^$1=" src/.env || true; } | tail -n 1 | cut -d= -f2-; }
+generate_once() {
+    [ -z "$(env_value "$1")" ] || return 0
+    set_env "$1" "$2"
+    echo "src/.env: $1 generated"
+}
+generate_once REVERB_APP_ID "$(( $(od -An -N4 -tu4 /dev/urandom) % 900000 + 100000 ))"
+generate_once REVERB_APP_KEY "$(secret | tr '[:upper:]' '[:lower:]' | head -c 20)"
+generate_once REVERB_APP_SECRET "$(secret | tr '[:upper:]' '[:lower:]' | head -c 20)"
 
 step "Network and Traefik"
 docker network inspect footy-knowledge >/dev/null 2>&1 || { docker network create --driver bridge footy-knowledge >/dev/null; echo "created network footy-knowledge"; }
@@ -316,7 +363,10 @@ artisan optimize
 step "Start"
 docker compose up -d --remove-orphans
 # php-fpm reads the code at start; the caches above were built by the artisan container, so restart php for them.
-docker compose restart php nginx
+# reverb and queue are long-running PHP processes: they hold the code and the cached config they started with.
+docker compose restart php nginx reverb queue
+docker compose up -d --wait reverb queue \
+    || { docker compose logs --tail 40 reverb queue; die "reverb or queue is not healthy."; }
 
 step "Health"
 code=""
@@ -328,4 +378,26 @@ done
 docker compose ps
 [ "$code" = 200 ] || { docker compose logs --tail 40 php nginx; die "/up through Traefik for $domain answered $code, not 200."; }
 echo "Traefik ($entrypoint) -> nginx -> php: /up 200 for $domain"
+
+# The websocket handshake through this server's Traefik: 101 Switching Protocols, then the connection stays open until
+# curl's --max-time ends it (curl exits non-zero then; only the printed code counts). --http1.1: over https curl would
+# negotiate HTTP/2 with Traefik's websecure entrypoint, which has no Connection/Upgrade headers, so Reverb never
+# answers 101. The app key goes into the URL and is never printed.
+app_key="$(env_value REVERB_APP_KEY)"
+if [ "$tls" = true ]; then
+    handshake=(curl -sk --http1.1 --resolve "$domain:443:127.0.0.1" "https://$domain/app/$app_key?protocol=7&client=js&version=8.6.0")
+else
+    handshake=(curl -s --http1.1 -H "Host: $domain" "http://127.0.0.1/app/$app_key?protocol=7&client=js&version=8.6.0")
+fi
+handshake+=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13'
+    -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' --max-time 3 -o /dev/null -w '%{http_code}')
+unset app_key
+code=""
+for _ in $(seq 1 30); do
+    code="$("${handshake[@]}" || true)"
+    [ "$code" = 101 ] && break
+    sleep 2
+done
+[ "$code" = 101 ] || { docker compose logs --tail 40 reverb; die "websocket handshake through Traefik for $domain answered $code, not 101."; }
+echo "websocket handshake through Traefik: 101 for $domain"
 printf '\ndeployed %s (%s) to %s: https://%s\n' "$(git rev-parse HEAD)" "$(git describe --tags --always)" "$env" "$domain"

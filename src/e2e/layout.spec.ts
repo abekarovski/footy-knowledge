@@ -12,6 +12,7 @@ import {
     register,
     signedInStubs,
     singlePlayLink,
+    startSingle,
     status,
     stubApi,
     tab,
@@ -949,3 +950,101 @@ async function scriptedRound(page: Page, step: (where: string) => Promise<void>)
         }
     }
 }
+
+// The notifications bell (issue #37): at the top right of every signed-in screen and in the match HUD, at least 48x48,
+// over no other control. The shell screens run on the stubbed API, the matches on the real one.
+
+/** Every visible button, link, input and tab that the box of `bell` lies over, described for the failure message. */
+async function controlsUnder(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const bell = document.querySelector<HTMLElement>('button[aria-label="Notifications"]')!;
+        const mine = bell.getBoundingClientRect();
+        const found: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
+            if (el === bell || bell.contains(el)) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            const overlaps = box.left < mine.right - 0.5 && mine.left < box.right - 0.5 && box.top < mine.bottom - 0.5 && mine.top < box.bottom - 0.5;
+            if (overlaps) found.push(`${el.tagName.toLowerCase()} "${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? ''}"`);
+        }
+        return found;
+    });
+}
+
+/** The bell is shown, 48x48 or more, within 32 px of the top and right edges, and over no other control. */
+async function expectBellPlaced(page: Page, v: { width: number; height: number }, where: string): Promise<void> {
+    const bell = page.getByRole('button', { name: 'Notifications' });
+    await expect(bell, `${where}: the bell`).toBeVisible();
+    await expect(bell, `${where}: one bell`).toHaveCount(1);
+    const box = await boxOf(bell, `${where}: bell`);
+    expect(box.width, `${where}: bell width`).toBeGreaterThanOrEqual(48);
+    expect(box.height, `${where}: bell height`).toBeGreaterThanOrEqual(48);
+    expect(box.y, `${where}: bell top ${describeBox(box)}`).toBeLessThanOrEqual(32);
+    expect(v.width - (box.x + box.width), `${where}: bell right gap ${describeBox(box)}`).toBeLessThanOrEqual(32);
+    expect(v.width - (box.x + box.width), `${where}: bell is inside the viewport`).toBeGreaterThanOrEqual(0);
+    expect(await controlsUnder(page), `${where}: controls under the bell`).toEqual([]);
+}
+
+test.describe('notifications bell', () => {
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const screen of SCREENS.filter((s) => !s.guest)) {
+                test(`${screen.name}: the bell is at the top right`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    await expectBellPlaced(page, v, screen.name);
+                });
+            }
+
+            for (const screen of SCREENS.filter((s) => s.guest)) {
+                test(`${screen.name}: no bell`, async ({ page }) => {
+                    await openScreen(page, screen);
+                    await expect(page.getByRole('button', { name: 'Notifications' })).toHaveCount(0);
+                });
+            }
+
+            test('the match HUD has the bell', async ({ page }) => {
+                await register(page);
+                await kickOff(page);
+                await expectBellPlaced(page, v, '/play');
+                await expect(page.getByTestId('player-name')).toBeVisible();
+            });
+
+            test('the HUD of a single play has the bell', async ({ page }) => {
+                await register(page);
+                await startSingle(page, 'Quickfire');
+                await expectBellPlaced(page, v, '/games/quickfire/play');
+            });
+        });
+    }
+
+    // The HUD folds to fewer rows on a short screen and gets one more button: the bell fits in each layout.
+    for (const v of [
+        { width: 360, height: 640 },
+        { width: 360, height: 560 },
+        { width: 844, height: 390 },
+        { width: 768, height: 1024 },
+    ]) {
+        test.describe(`${size(v)} HUD`, () => {
+            test.use(viewport(v));
+
+            test('the bell fits in the match HUD', async ({ page }) => {
+                await openMatch(page);
+                const bell = page.getByRole('button', { name: 'Notifications' });
+                await expect(bell).toBeVisible();
+                const box = await boxOf(bell, 'bell');
+                expect(box.height, 'bell height').toBeGreaterThanOrEqual(44);
+                expect(outside(box, v.width, v.height), `bell ${describeBox(box)} outside the viewport`).toEqual([]);
+                expect(await controlsUnder(page), 'controls under the bell').toEqual([]);
+                const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                expect(widths.scroll, 'scrollWidth of the match').toBeLessThanOrEqual(widths.inner);
+            });
+        });
+    }
+});

@@ -10,6 +10,11 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   bug unless written down as a decision here.
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
+- Notifications are written only through `App\Notifications\Notifier` (never `$user->notify()`, a Laravel
+  `Notification` class or `Notification::create`). Exempt: `App\Accounts\AccountDeleter` deletes a deleted
+  player's rows. What leaves the server is `Notification::payload()`. Every broadcast event extends
+  `App\Events\Realtime\UserEvent` and builds its payload only in `broadcastWith()`, never from a model or public
+  properties.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand.
   Exempt: migrations that backfill or reshape existing rows; they use the query builder (e.g.
   `src/database/migrations/2026_11_29_100000_add_years_to_spells_table.php` backfills `spells` with `DB::table()`).
@@ -54,8 +59,10 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
-bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/ and the issue-stack script
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/, the issue-stack and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
+docker compose logs -f reverb queue                                         # the websocket server and the queue worker
+docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
 ```
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
@@ -72,7 +79,9 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`, `WordSuggestion`, `ContentReport`
   on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`), `Round`, `RoundPuzzle`, `Play`,
   `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`), friends (`Friendship`: one row per pair, the lower user id
-  first, `pair()` orders two ids; `FriendRequest`: pending requests only). `Play` scopes `matches()` (kind solo) and
+  first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications (`Notification` on
+  `notifications`, extends the framework's `DatabaseNotification`, `type` is `NotificationType`;
+  `User::notifications()` returns them newest first). `Play` scopes `matches()` (kind solo) and
   `singles(Game)` (kind single, that game's round); every match query goes through `matches()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
@@ -104,7 +113,8 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
   cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
   `puzzles.created_by`, deletes the friend requests sent or received, the friendships on either side, the sessions
-  and the user). Used by `DELETE /api/account` and `e2e:prune`.
+  and the user; also the player's `notifications` rows, which no foreign key covers). Used by `DELETE /api/account`
+  and `e2e:prune`.
 - `src/app/Friends/`: `FriendGraph` (`send()`, `accept()`, `decline()`, `cancel()`, `remove()`, `friends()`,
   `requests()`, `incomingCount()`). `friend_requests` holds pending requests only: accept, decline and cancel delete
   the row; accept, and a send to a player who has a request pending to the sender (it accepts that request), create
@@ -112,13 +122,33 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   the pair already has lock both `users` rows first, in id order. The database refuses a second friendship row for a
   pair in either direction (unique `user_one_id, user_two_id` plus `CHECK (user_one_id < user_two_id)`), a request to
   yourself (`CHECK`) and a second request from the same sender to the same receiver (unique).
+- `src/app/Notifications/Notifier.php`: `send(User, NotificationType, array $data = [])` (row, prune to the player's
+  newest 50, `NotificationCreated`, one transaction) and `update(Notification, array $data)` (merges `data`, keeps
+  `read_at`, `NotificationUpdated`), and `markAllRead(User)` (every unread row of the player, no broadcast; called by
+  `POST /api/notifications/read`). `NotificationType` (`src/app/Enums/`): `text($data, $names)` renders the text
+  when the payload is built (never stored), `userIds($data)` names the users whose names it needs (loaded in one
+  query, so a rename shows); `data` holds scalars only; the client shows `text` as plain text. A new type: a case, its
+  `text()` and `userIds()`, a Unit test of the text; the bell needs no change. `Notification::payload()` and
+  `payloads()` give `id`, `type`, `text`, `data`, `created_at`, `read_at`.
+- `src/app/Events/Realtime/`: `UserEvent` (abstract: `ShouldBroadcast`, `ShouldDispatchAfterCommit`, private channel
+  `users.{userId}`, abstract `broadcastWith()`), `NotificationCreated` (`notification.created`) and
+  `NotificationUpdated` (`notification.updated`), `SessionsEnded` (`session.ended`, empty payload; sent by
+  `AccountController` through `defer()` after "log out other devices" and a password change, so after the response; `AppShell` answers
+  it with `auth.checkSession()`, an authenticated `GET /api/me/stats` whose 401 the interceptor in `app.ts` turns
+  into the login page, so a device whose session ended leaves the channel at once while the one that made the
+  change stays). `src/routes/channels.php` authorises `users.{id}` for that user
+  only; `POST /broadcasting/auth` is Laravel's, so `routes/web.php`'s catch-all excludes `broadcasting/`.
+  `src/config/reverb.php` allows only the `APP_URL` host as origin (none when `APP_URL` has no host). `phpunit.xml` pins `BROADCAST_CONNECTION=null` and
+  `QUEUE_CONNECTION=sync`: Pest needs no websocket server. Delayed jobs run 1 to 2 s after they are due (whole-second
+  `available_at`, `--sleep=1`); check one with `Artisan::queue(...)->delay(...)`, not a tinker closure.
 - `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
   `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`,
-  `FriendController`, `FriendRequestController`), `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the
-  name, email and password rules that `RegisterRequest` shares), `Requests/Friends/`, `Resources/GameResource` (the
-  whole game as the player may see it; `mode` `match` or `single`, `max` the sum of the rounds present),
-  `Resources/PlayerResource` (another player: `id` and `name` only; every other player in a friends answer goes
-  through it, never `UserResource`, which carries `email`), `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints
+  `FriendController`, `FriendRequestController`, `NotificationController`, `RealtimePingController`),
+  `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
+  `RegisterRequest` shares), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it;
+  `mode` `match` or `single`, `max` the sum of the rounds present), `Resources/PlayerResource` (another player: `id`
+  and `name` only; every other player in a friends answer goes through it, never `UserResource`, which carries
+  `email`), `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints
   (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
   and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
   three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
@@ -126,6 +156,9 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of
   the caller's finished matches (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and
   `/api/me/stats` count matches only.
+- Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
+  `POST /api/notifications/read` marks all the caller's read and returns the same shape, `POST /api/realtime/ping`
+  sends the caller a `Test` notification (202, 10 a minute).
 - Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
   `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
@@ -159,14 +192,22 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
-  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`). How to deploy and set
-  up a runner: README "Deploy".
+  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`), `env-keys.sh` (adds the
+  missing `BROADCAST_CONNECTION` and `REVERB_*` keys to an env file, generates the Reverb app id, key and secret once,
+  rewrites `BROADCAST_CONNECTION=log` to `reverb`, prints no value; `init.sh` runs it on `src/.env`). The deploy
+  writes `docker/labels/traefik.reverb.labels` (only `/app/` goes to `reverb`), sets the `REVERB_*` connection keys,
+  restarts `php nginx reverb queue`, waits for `reverb` and `queue` to be healthy and checks a websocket handshake
+  (101) through Traefik. How to deploy and set up a runner: README "Deploy", "Realtime".
+- Compose services `reverb` (`reverb:start`, port 8080 in the network, `/app/` routed by its own Traefik router) and
+  `queue` (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`; `--force` keeps it running in maintenance mode). Issue stacks (`.claude/skills/_shared/issue-stack.sh`)
+  start both too, with Reverb on `127.0.0.1:<port>+30000`.
 - `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
   `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
   the runner labels.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
-  `src/public/manifest.webmanifest` with `src/public/icons/`) and the `dev-kit` meta, written only when
-  `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
+  `src/public/manifest.webmanifest` with `src/public/icons/`), the `reverb-key` meta (the public app key; none
+  without it) and `reverb-port` meta (from `REVERB_CLIENT_PORT`, when set; the secret is never rendered) and the
+  `dev-kit` meta, written only when `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
   and coming soon."), standalone HTML without `@vite`, a form or session helpers; it inlines `tokens.css` and loads
   the two fonts from `src/public/fonts/`. It renders every HTML 503; `/api/*` gets 503 JSON.
 - `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
@@ -187,19 +228,25 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
   are sent as `user_id`, anything else as `email`), `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
-- `layouts/`: `AppShell` (one `<nav aria-label="Main">` with Home, Games, Leaderboard, My games, Account and Friends:
-  bottom bar below 1024 px, hidden on `/play` and `/games/:key/play`; left rail from 1024 px, also there; Account is
-  a nav link to `/account`, not a sheet; the Friends link carries the incoming request badge, `friends-badge`, with
-  the accessible name "Friends, N pending requests", read by `friends.loadCount()` when AppShell mounts and set by
-  `pages/Friends` from the Incoming list it loads), `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
-  Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time); stage; dock; from
+- `layouts/`: `AppShell` (a top bar with the notifications bell (not on the match); one `<nav aria-label="Main">`
+  with Home, Games, Leaderboard, My games, Account and Friends: bottom bar below 1024 px, hidden on `/play` and
+  `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
+  Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
+  requests", read by `friends.loadCount()` when AppShell mounts and set by `pages/Friends` from the Incoming list it
+  loads; one watch on `auth.user?.id` starts and stops realtime and the notifications store, so it also stops them on
+  unmount),
+  `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
+  Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time), Notifications
+  (`NotificationsBell.hud-bell`, grid area `bell`; the button labels are hidden below 640 px, the ScoreBug is compact
+  below 480 px, the bell is 44 px in the narrow-short layout); stage; dock; from
   1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
   `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
-  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends), `NumberRoll`, `ProgressRing`, `Chip`.
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
-  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`; `report.ts` (`useReportSubject()`: the
+  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
+  above nine), `NotificationList`; `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
 - `components/games/registry.ts`: keyed by the API's round key (`title`, `description` from `GAMES` in
   `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
@@ -217,7 +264,18 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game have the
   same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`, `friends` (`incoming`: the badge count,
   null until read or when the read failed; `loadCount()`, `set(n)`, `lower()`, and the friends API calls; imported only from
-  lazy chunks, never from the entry, `api.ts` or `stores/auth.ts`). `composables/`: `toasts`, `ticker`.
+  lazy chunks, never from the entry, `api.ts` or `stores/auth.ts`), `notifications` (`items`, `open`,
+  `highlight`, `unread`, `start`, `stop`, `openList`, `closeList`: loads each time the player's private channel is joined (first join and every re-join; without a
+  `reverb-key` once at start; a join that takes over 5 s loads anyway), follows `notification.created` and `notification.updated`; opening the list marks all read).
+  `composables/`: `toasts`, `ticker`.
+- `realtime/`: `index.ts` (`liveState` (`connected`, `connecting`, `offline`), `startRealtime(userId)`,
+  `stopRealtime()`, `onUserEvent(event, cb)` and `onUserSubscribed(cb)` (called at every join of the channel; both queue subscriptions made
+  before the client has loaded), `realtimeConfigured()`, `userChannel`,
+  `socketId`; host, TLS and port come at runtime from the page and the `reverb-key` and `reverb-port` metas, no
+  `VITE_` key; without a key it stays offline) and `client.ts`. laravel-echo and pusher-js only through
+  `realtime/client.ts`, which only `realtime/index.ts` imports, dynamically. `components/NotificationsBell.vue` is the
+  bell with its list in a `ui/Sheet`. `pages/Account.vue` has a "Live connection" row (`data-testid="live-state"`)
+  and a "Test" button that calls `POST /api/realtime/ping`.
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
   result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
@@ -233,25 +291,35 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   shake, confetti and the round intro are off.
 - Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 13 kB gzip,
   fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
-  in `base.css`). motion-v, canvas-confetti and `@vueuse/core` are chunk groups in `src/vite.config.ts` and load only
-  from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`, `AppShell`, `ui/`,
-  auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time. The CSS budget was 12 kB until #25
+  in `base.css`). motion-v, canvas-confetti, `@vueuse/core` and laravel-echo with pusher-js (the `echo` group, not
+  `realtime`: rolldown already names the chunk of `realtime/index.ts` that) are chunk groups in `src/vite.config.ts`
+  and load only from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`,
+  `AppShell`, `ui/`, auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time; the entry closure
+  holds no notifications store, bell or realtime code, and `/login` loads no echo chunk and opens no websocket. The CSS budget was 12 kB until #25
   (single-game mode): main measured 11 990 B gzip -9 (`style-D_RNfXwg.css`), the branch with the Games and game
-  pages 12 599 B; owner decision 2026-11-29: 13 kB.
+  pages 12 599 B; owner decision 2026-11-29: 13 kB. #37 (realtime and the bell): CSS measured 12 920 B, so the
+  limit stays 13 kB; entry measured 68 490 B only with `features.optionsAPI: false` on the vue plugin in
+  `src/vite.config.ts` (it was 70 168 B without; about 1.7 kB gzip saved; every component is `<script setup>`, so
+  no Options API: a new component must not use one).
 
 ### Browser tests (`src/e2e`)
 
 - `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`,
   `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
-  for stubbed pages.
+  for stubbed pages. `fakeRealtime(page)` replaces the page's websocket with a fake Pusher server (`push`, `drop`,
+  `opened`); `stubApi` calls it and answers the two notification calls with an empty list
+  (`fixtures/notifications-empty.json`), so a stubbed page shows Connected and no badge and reaches no Reverb.
+  `ping(page)` is the Test call.
 - Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
   match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
   accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, nothing live), `games-pages` (`/games`, `/games/:key`,
-  `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `fx` (sound, haptics), `manifest`,
+  `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `notifications` (the bell: stubbed and on
+  the real stack), `realtime` (the real websocket: connect, live Test, reconnect, logout, guests, origins), `fx`
+  (sound, haptics), `manifest`,
   `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets), `visual` (`@visual` screenshots,
   baselines in `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
   removes `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons
@@ -298,6 +366,7 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
   login); opening the Friends page (and its Try again) sets it from the Incoming list it loads; after that only the
   player's own accept, decline (a 404 on either too) or accepting send lowers it by one, never below 0. Nothing is
   live: a request that arrives while the player is on `/friends` shows after a reload.
+- The notifications bell, the Live connection row on Account and the realtime connection are new and add no rule.
 
 ## Frontend spikes (#13)
 

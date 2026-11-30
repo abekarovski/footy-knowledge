@@ -1,19 +1,56 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import NotificationsBell from '../components/NotificationsBell.vue';
+import { onUserEvent, startRealtime, stopRealtime } from '../realtime';
+import { useAuth } from '../stores/auth';
 import { useFriends } from '../stores/friends';
+import { useNotifications } from '../stores/notifications';
 import Icon, { type IconName } from '../ui/Icon.vue';
 
-// The frame of every signed-in screen: one <nav> (a bottom bar below 1024 px, a left rail from 1024 px) and the page.
-// The match (/play and /games/:key/play, route meta `match`) has no bottom bar and brings its own <main>; from 1024 px
-// it keeps the rail. Account is the fifth nav link: the Account page (/account) has the name, the Sound switch and
-// "Log out". Friends is the sixth: its badge shows the incoming friend requests, read once when the shell mounts (app
-// load, refresh, after login) and lowered only by the player's own answers on the Friends page.
+// The frame of every signed-in screen: a top bar with the notifications bell, one <nav> (a bottom bar below 1024 px,
+// a left rail from 1024 px) and the page. The match (/play and /games/:key/play, route meta `match`) has no top bar
+// (its HUD has the bell) and no bottom bar and brings its own <main>; from 1024 px it keeps the rail. Account is the
+// fifth nav link: the Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
+// Friends is the sixth: its badge shows the incoming friend requests, read once when the shell mounts (app load,
+// refresh, after login) and lowered only by the player's own answers on the Friends page.
+//
+// The shell is also where the realtime connection lives: it opens once the player is known and closes when the
+// player is gone (logout, deleted account) or the shell unmounts. This chunk is lazy, so the connection, the
+// notifications store and the bell stay out of the entry and the guest pages (e2e/budget.spec.ts).
 
 const route = useRoute();
+const auth = useAuth();
+const notifications = useNotifications();
 const friends = useFriends();
 
 onMounted(() => void friends.loadCount());
+
+watch(
+    () => auth.user?.id,
+    (id) => {
+        if (id === undefined) {
+            notifications.stop();
+            stopRealtime();
+        } else {
+            startRealtime(id);
+            notifications.start(id);
+        }
+    },
+    { immediate: true },
+);
+
+// `session.ended`: the player's other sessions were ended (Log out other devices, a password change), and this tab may
+// be one of them. It asks the server with its own session: a 401 logs this device out through the interceptor in
+// app.ts (the auth state is forgotten, this watch stops realtime, the player lands on the login page); the device
+// that made the change still has its session and stays.
+const stopSessionEnded = onUserEvent('session.ended', () => void auth.checkSession());
+
+onBeforeUnmount(() => {
+    stopSessionEnded();
+    notifications.stop();
+    stopRealtime();
+});
 
 const match = computed(() => route.meta.match === true);
 // Browsers without view transitions fade the page with a Vue <Transition> instead.
@@ -61,6 +98,10 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
                 </a>
             </RouterLink>
         </nav>
+
+        <header v-if="!match" class="shell-top">
+            <NotificationsBell />
+        </header>
 
         <component :is="match ? 'div' : 'main'" class="shell-page">
             <RouterView v-slot="{ Component }">
@@ -148,11 +189,20 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         text-align: center;
     }
 
+    /* The top bar: the notifications bell at the right, in the flow above the page. Its own transition group, like the
+       nav: the bar stays put while the page changes. */
+    .shell-top {
+        display: flex;
+        justify-content: flex-end;
+        padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+        view-transition-name: app-top;
+    }
+
     /* Room for the bar. */
     .shell-page {
         max-width: 960px;
         margin: 0 auto;
-        padding: 16px max(16px, env(safe-area-inset-right)) calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px)
+        padding: 8px max(16px, env(safe-area-inset-right)) calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px)
             max(16px, env(safe-area-inset-left));
     }
 
@@ -204,9 +254,13 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
             background: var(--c-line);
         }
 
+        .shell-top {
+            padding: 16px 24px 0;
+        }
+
         .shell-page {
             padding-bottom: 32px;
-            padding-top: 24px;
+            padding-top: 8px;
         }
 
         .shell--match .shell-page {

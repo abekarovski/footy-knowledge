@@ -33,6 +33,11 @@ export default defineConfig({
                 },
             },
             features: {
+                // No Options API (data, methods, computed, watch and lifecycle options): every component is a
+                // <script setup> one. Vue then leaves its support out of the bundle, about 1.7 kB gzip in the entry,
+                // which the realtime chunks' share of the runtime and the preload map would otherwise push over
+                // ENTRY_BUDGET in e2e/budget.spec.ts.
+                optionsAPI: false,
                 componentIdGenerator: (file, _source, _production, hash) => COMPONENT_IDS.get(file) ?? hash(file),
             },
         }),
@@ -67,9 +72,11 @@ export default defineConfig({
             },
         },
     ],
-    // motion-v and canvas-confetti get their own chunks, loaded only by the lazy chunks that import them, never by the
-    // entry (e2e/budget.spec.ts checks it). includeDependenciesRecursively: false keeps each group to its packages:
-    // with the default (true) the motion group also takes Vue and the entry imports it. Rolldown recommends
+    // motion-v, canvas-confetti and laravel-echo with pusher-js (the echo group) get their own chunks, loaded only by
+    // the lazy chunks that import them, never by the entry (e2e/budget.spec.ts checks it; realtime/client.ts is the
+    // only importer of echo and pusher, and only through a dynamic import). The group is not called realtime: rolldown
+    // already names the shared chunk of realtime/index.ts that. includeDependenciesRecursively: false keeps each group to
+    // its packages: with the default (true) the motion group also takes Vue and the entry imports it. Rolldown recommends
     // preserveEntrySignatures false (Vite already sets it for the client build) and output.strictExecutionOrder with
     // it. strictExecutionOrder stays off: a motion-v component loaded from the lazy chunk ran on the entry's Vue
     // without it, and it adds about 2.4 kB gzip to the entry and 3.2 kB to the motion chunk.
@@ -80,7 +87,7 @@ export default defineConfig({
     // chunks share them in other combinations, and each chunk gzips on its own: about 2.5 kB more for the same code
     // (e2e/budget.spec.ts, entry at most 70 kB gzip).
     // cssCodeSplit false: all CSS ships as one file. Split per chunk it was 27 files that gzip on their own (about
-    // 23 kB gzip in all against 13 kB as one file; e2e/budget.spec.ts, CSS at most 12 kB gzip).
+    // 23 kB gzip in all against 13 kB as one file; the limit is CSS_BUDGET in e2e/budget.spec.ts).
     build: {
         cssCodeSplit: false,
         rolldownOptions: {
@@ -93,6 +100,7 @@ export default defineConfig({
                             test: /node_modules[\\/](motion-v|framer-motion|motion-dom|motion-utils|hey-listen)[\\/]/,
                         },
                         { name: 'confetti', test: /node_modules[\\/]canvas-confetti[\\/]/ },
+                        { name: 'echo', test: /node_modules[\\/](laravel-echo|pusher-js)[\\/]/ },
                         { name: 'vueuse', test: /node_modules[\\/]@vueuse[\\/]/ },
                         { name: 'vendor', test: /node_modules[\\/](@vue|vue|vue-router|pinia|axios)[\\/]/ },
                     ],

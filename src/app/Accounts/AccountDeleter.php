@@ -7,6 +7,7 @@ use App\Models\Duel;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\LeaderboardEntry;
+use App\Models\Notification;
 use App\Models\Play;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
@@ -48,6 +49,11 @@ class AccountDeleter
             WordSuggestion::query()->whereIn('reviewed_by', $userIds)->update(['reviewed_by' => null]);
             ContentReport::query()->whereIn('user_id', $userIds)->delete();
             LeaderboardEntry::query()->whereIn('user_id', $userIds)->delete();
+            // Polymorphic, so no foreign key cascades.
+            Notification::query()
+                ->where('notifiable_type', (new User)->getMorphClass())
+                ->whereIn('notifiable_id', $userIds)
+                ->delete();
             Duel::query()
                 ->whereIn('challenger_id', $userIds)
                 ->orWhereIn('opponent_id', $userIds)

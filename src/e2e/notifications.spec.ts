@@ -1,0 +1,478 @@
+import type { Browser, Page } from '@playwright/test';
+import {
+    expect,
+    expectHomeWithoutGame,
+    fakeRealtime,
+    fixture,
+    kickOff,
+    login,
+    ping,
+    register,
+    routerPush,
+    signedInNoGameStubs,
+    signedInStubs,
+    startSingle,
+    submitLogin,
+    stubApi,
+    test,
+    type Player,
+    type Stubs,
+} from './support';
+
+// The notifications bell (issue #37): the badge, the list in a sheet, opening marks read, new ones arrive live.
+// The first block runs on a stubbed API and a fake websocket (support.ts: stubApi, fakeRealtime); the second plays the
+// real API and the real Reverb with new accounts.
+
+interface Item {
+    id: string;
+    type: string;
+    text: string;
+    data: Record<string, unknown>;
+    created_at: string;
+    read_at: string | null;
+}
+
+const NOW = '2026-01-15T20:00:00+00:00';
+
+function item(n: number, text: string, readAt: string | null = null): Item {
+    return {
+        id: `0194f8a0-0000-7000-8000-${String(1000 + n).padStart(12, '0')}`,
+        type: 'test',
+        text,
+        data: {},
+        created_at: `2026-01-15T19:${String(n).padStart(2, '0')}:00+00:00`,
+        read_at: readAt,
+    };
+}
+
+/**
+ * The API of the notifications, as the server keeps it: GET answers the list and counts the loads, POST read marks
+ * every item read and counts the calls. `deliver` is what the server does when a notification is created: it stores
+ * it, then the websocket pushes it.
+ */
+function notificationsApi(initial: Item[]) {
+    const state = { items: structuredClone(initial), loads: 0, reads: 0 };
+    const body = () => ({ data: state.items, unread: state.items.filter((i) => i.read_at === null).length });
+    const stubs: Stubs = {
+        'GET /api/notifications': () => {
+            state.loads++;
+            return { json: body() };
+        },
+        'POST /api/notifications/read': () => {
+            state.reads++;
+            state.items = state.items.map((i) => ({ ...i, read_at: i.read_at ?? NOW }));
+            return { json: body() };
+        },
+    };
+    return { state, stubs };
+}
+
+function bell(page: Page) {
+    return page.getByRole('button', { name: 'Notifications' });
+}
+
+function badge(page: Page) {
+    return page.getByTestId('bell-badge');
+}
+
+function list(page: Page) {
+    return page.getByRole('dialog', { name: 'Notifications' });
+}
+
+/** Home of a signed-in stubbed player, the fake socket connected and the bell loaded. */
+async function openHome(page: Page, initial: Item[] = []) {
+    const api = notificationsApi(initial);
+    const unexpected = await stubApi(page, signedInNoGameStubs(api.stubs));
+    const fake = await fakeRealtime(page);
+    await page.goto('/');
+    await expectHomeWithoutGame(page);
+    await expect(bell(page)).toBeVisible();
+    await expect.poll(() => api.state.loads).toBeGreaterThanOrEqual(1);
+    return { api, fake, unexpected };
+}
+
+async function deliver(api: ReturnType<typeof notificationsApi>, fake: Awaited<ReturnType<typeof fakeRealtime>>, created: Item): Promise<void> {
+    api.state.items.unshift(created);
+    await fake.push('notification.created', created);
+}
+
+test.describe('the bell on a stubbed API', () => {
+    test('one page load asks for the list once, also after the socket has connected', async ({ page }) => {
+        const { api, fake } = await openHome(page, [item(1, 'One')]);
+        await expect.poll(() => fake.opened(), 'the socket connected').toBe(1);
+        // Give a second load (on the first connection) time to show.
+        await page.waitForTimeout(1000);
+        expect(api.state.loads, 'GET /api/notifications on one page load').toBe(1);
+        await expect(badge(page)).toHaveText('1');
+    });
+
+    test('with nothing unread there is no badge', async ({ page }) => {
+        const { unexpected } = await openHome(page);
+        await expect(badge(page)).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('the badge shows 9+ above nine unread', async ({ page }) => {
+        await openHome(page, fixture<{ data: Item[] }>('notifications.json').data);
+        await expect(badge(page)).toHaveText('9+');
+        await expect(badge(page)).toHaveAttribute('aria-hidden', 'true');
+        await expect(bell(page)).toHaveAccessibleDescription('10 unread');
+    });
+
+    test('the badge shows the count up to nine', async ({ page }) => {
+        await openHome(page, [item(3, 'Three'), item(2, 'Two'), item(1, 'One', NOW)]);
+        await expect(badge(page)).toHaveText('2');
+    });
+
+    test('an empty list says so, in a sheet titled Notifications', async ({ page }) => {
+        await openHome(page);
+        await bell(page).click();
+        await expect(list(page)).toBeVisible();
+        await expect(list(page).getByRole('heading', { name: 'Notifications' })).toBeVisible();
+        await expect(list(page)).toContainText('No notifications yet.');
+        await expect(list(page).getByTestId('notification')).toHaveCount(0);
+    });
+
+    test('the list is newest first, each with its text and time, unread ones marked', async ({ page }) => {
+        const { api } = await openHome(page, fixture<{ data: Item[] }>('notifications.json').data);
+        await bell(page).click();
+        const rows = list(page).getByTestId('notification');
+        await expect(rows).toHaveCount(12);
+        await expect(rows.first()).toContainText('Notification 12');
+        await expect(rows.last()).toContainText('Notification 1');
+        const stamps = await rows.locator('time').evaluateAll((els) => els.map((el) => Date.parse(el.getAttribute('datetime') ?? '')));
+        expect(stamps.every((t) => !Number.isNaN(t)), 'every time has a datetime').toBe(true);
+        expect(stamps, 'newest first').toEqual([...stamps].sort((a, b) => b - a));
+        await expect(rows.locator('time').first()).not.toHaveText('');
+        // The ten that were unread still show as new while the list is open; the two read ones do not.
+        await expect(rows.nth(0)).toHaveAttribute('data-unread', 'true');
+        await expect(rows.nth(9)).toHaveAttribute('data-unread', 'true');
+        await expect(rows.nth(10)).toHaveAttribute('data-unread', 'false');
+        await expect(rows.nth(11)).toHaveAttribute('data-unread', 'false');
+        expect(api.state.reads, 'POST /api/notifications/read calls').toBe(1);
+    });
+
+    test('opening the list marks them read: one call, the badge goes, the marks go when it is opened again', async ({ page }) => {
+        const { api } = await openHome(page, fixture<{ data: Item[] }>('notifications.json').data);
+        await expect(badge(page)).toHaveText('9+');
+        await bell(page).click();
+        await expect(badge(page)).toHaveCount(0);
+        await expect.poll(() => api.state.reads).toBe(1);
+        await expect(list(page).getByTestId('notification').first()).toHaveAttribute('data-unread', 'true');
+
+        await list(page).getByRole('button', { name: 'Close' }).click();
+        await expect(list(page)).toHaveCount(0);
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification').first()).toHaveAttribute('data-unread', 'false');
+        // Nothing was unread the second time, so nothing is sent.
+        expect(api.state.reads).toBe(1);
+    });
+
+    test('a notification created while the list is closed raises the badge and is first when opened', async ({ page }) => {
+        const { api, fake } = await openHome(page, [item(1, 'Old one', NOW)]);
+        await expect(badge(page)).toHaveCount(0);
+        await deliver(api, fake, item(2, 'Fresh one'));
+        await expect(badge(page)).toHaveText('1');
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification').first()).toContainText('Fresh one');
+        await expect(list(page).getByTestId('notification')).toHaveCount(2);
+        await expect(badge(page)).toHaveCount(0);
+    });
+
+    test('a notification created while the list is open appears on top and is marked read again', async ({ page }) => {
+        const { api, fake } = await openHome(page, [item(1, 'Old one', NOW)]);
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toHaveCount(1);
+        const reads = api.state.reads;
+        await deliver(api, fake, item(2, 'Arrived while open'));
+        const rows = list(page).getByTestId('notification');
+        await expect(rows).toHaveCount(2);
+        await expect(rows.first()).toContainText('Arrived while open');
+        await expect(rows.first()).toHaveAttribute('data-unread', 'true');
+        await expect.poll(() => api.state.reads, 'a second POST /api/notifications/read').toBeGreaterThan(reads);
+        await expect(badge(page)).toHaveCount(0);
+    });
+
+    test('a notification pushed twice with the same id is shown once', async ({ page }) => {
+        const { api, fake } = await openHome(page);
+        const created = item(2, 'Once');
+        await deliver(api, fake, created);
+        await fake.push('notification.created', created);
+        await expect(badge(page)).toHaveText('1');
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toHaveCount(1);
+    });
+
+    test('an update replaces the notification in place', async ({ page }) => {
+        const { fake } = await openHome(page, fixture<{ data: Item[] }>('notifications.json').data);
+        // The list is loaded (the badge) and its read call has answered (no badge) before the update comes.
+        await expect(badge(page)).toHaveText('9+');
+        await bell(page).click();
+        const rows = list(page).getByTestId('notification');
+        await expect(rows).toHaveCount(12);
+        await expect(badge(page)).toHaveCount(0);
+        const newest = fixture<{ data: Item[] }>('notifications.json').data[0];
+        await fake.push('notification.updated', { ...newest, text: 'Changed.' });
+        await expect(rows.first()).toContainText('Changed.');
+        await expect(rows).toHaveCount(12);
+        await expect(list(page)).not.toContainText('Notification 12');
+        // An update for a notification this page does not hold changes nothing.
+        await fake.push('notification.updated', item(40, 'Stranger'));
+        await expect(rows).toHaveCount(12);
+        await expect(list(page)).not.toContainText('Stranger');
+    });
+
+    test('the list is loaded again when the socket reconnects', async ({ page }) => {
+        const { api, fake } = await openHome(page);
+        expect(fake.opened(), 'sockets opened').toBe(1);
+        const before = api.state.loads;
+        fake.drop();
+        await expect.poll(() => fake.opened(), 'the client reconnected').toBe(2);
+        await expect.poll(() => api.state.loads, 'GET /api/notifications after the reconnect').toBeGreaterThan(before);
+    });
+});
+
+test.describe('the list loads when the channel is joined', () => {
+    test('a notification created before the channel was joined shows once the subscription succeeds, with no socket event', async ({ page }) => {
+        const api = notificationsApi([]);
+        const unexpected = await stubApi(page, signedInNoGameStubs(api.stubs));
+        const fake = await fakeRealtime(page);
+        fake.hold();
+        await page.goto('/');
+        await expectHomeWithoutGame(page);
+        await expect(bell(page)).toBeVisible();
+        await expect.poll(() => fake.opened(), 'the socket connected').toBe(1);
+        // The page has started and the channel is not joined: the server gets a notification no socket event announces.
+        api.state.items.unshift(item(1, 'Created before the join'));
+        await expect(badge(page)).toHaveCount(0);
+        expect(api.state.loads, 'no GET before the subscription').toBe(0);
+        fake.release();
+        await expect(badge(page)).toHaveText('1');
+        expect(api.state.loads, 'GET /api/notifications on one page load').toBe(1);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a re-subscription loads the list again', async ({ page }) => {
+        const { api, fake } = await openHome(page);
+        const before = api.state.loads;
+        api.state.items.unshift(item(1, 'Created while unsubscribed'));
+        fake.resubscribe();
+        await expect(badge(page)).toHaveText('1');
+        expect(api.state.loads).toBe(before + 1);
+    });
+
+    test('after a drop the list is loaded when the channel is joined again, not before', async ({ page }) => {
+        const { api, fake } = await openHome(page);
+        const before = api.state.loads;
+        fake.hold();
+        fake.drop();
+        await expect.poll(() => fake.opened(), 'the client reconnected').toBe(2);
+        // Connected again, channel not joined yet: no load.
+        await page.waitForTimeout(500);
+        expect(api.state.loads, 'GET /api/notifications before the channel is joined').toBe(before);
+        api.state.items.unshift(item(1, 'Created during the drop'));
+        fake.release();
+        await expect(badge(page)).toHaveText('1');
+        expect(api.state.loads, 'GET /api/notifications after the re-subscription').toBe(before + 1);
+    });
+
+    test('a channel that is never joined still loads the list after a few seconds', async ({ page }) => {
+        const api = notificationsApi([item(1, 'One')]);
+        await stubApi(page, signedInNoGameStubs(api.stubs));
+        const fake = await fakeRealtime(page);
+        fake.hold();
+        await page.goto('/');
+        await expectHomeWithoutGame(page);
+        await expect(badge(page)).toHaveText('1', { timeout: 10_000 });
+        expect(api.state.loads).toBe(1);
+    });
+});
+
+test.describe('the list on a route change', () => {
+    test('stays closed when the route changes within the app shell, also on Back', async ({ page }) => {
+        const { api } = await openHome(page, [item(1, 'Unread one')]);
+        await routerPush(page, '/games');
+        await expect(page).toHaveURL(/\/games$/);
+        await bell(page).click();
+        await expect(list(page)).toBeVisible();
+
+        await page.goBack();
+        await expect(page).toHaveURL(/\/$/);
+        await expectHomeWithoutGame(page);
+        await expect(list(page)).toHaveCount(0);
+        expect(api.state.reads, 'POST /api/notifications/read calls').toBe(1);
+
+        // It opens again as before.
+        await bell(page).click();
+        await expect(list(page)).toBeVisible();
+        await routerPush(page, '/games');
+        await expect(list(page)).toHaveCount(0);
+    });
+
+    test('the match opens without the list when it was open on the page before', async ({ page }) => {
+        const api = notificationsApi([item(1, 'Unread one')]);
+        const unexpected = await stubApi(page, signedInStubs(api.stubs));
+        await fakeRealtime(page);
+        await page.goto('/games');
+        await expect(bell(page)).toBeVisible();
+        await bell(page).click();
+        await expect(list(page)).toBeVisible();
+
+        await routerPush(page, '/play');
+        await expect(page).toHaveURL(/\/play$/);
+        await expect(bell(page)).toBeVisible();
+        await expect(list(page)).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+});
+
+test.describe('a notification that arrives while the list is loading', () => {
+    test('an empty answer asked for before the insert does not drop the one the socket delivered', async ({ page }) => {
+        // The server answers [] (asked for before the insert) late; the socket event is handled before that answer lands.
+        const loads = { count: 0 };
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                'GET /api/notifications': () => {
+                    loads.count++;
+                    return { json: { data: [], unread: 0 }, delay: 2500 };
+                },
+            }),
+        );
+        const fake = await fakeRealtime(page);
+        await page.goto('/');
+        await expectHomeWithoutGame(page);
+        await expect.poll(() => loads.count, 'the list was asked for').toBe(1);
+
+        await fake.push('notification.created', item(1, 'Arrived during the load'));
+        await expect(badge(page)).toHaveText('1');
+
+        // The empty answer lands about now; wait past it.
+        await page.waitForTimeout(3000);
+        await expect(badge(page)).toHaveText('1');
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toHaveCount(1);
+        await expect(list(page)).toContainText('Arrived during the load');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+});
+
+test.describe('a player change on a stubbed API', () => {
+    const other = { id: 8, name: 'Alex Winger', email: 'alex.winger@e2e.test' };
+
+    test('an answer for the first player is dropped after the log-out, the second player sees no notifications', async ({ page }) => {
+        let player: 'first' | 'second' = 'first';
+        const loads = { first: 0, second: 0 };
+        const first = item(1, 'For the first player');
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                // The first player's list answers late, after the log-out and the log-in; the second player's answers at once.
+                'GET /api/notifications': () => {
+                    loads[player]++;
+                    return player === 'first' ? { json: { data: [first], unread: 1 }, delay: 3000 } : { json: { data: [], unread: 0 } };
+                },
+                'POST /api/auth/logout': { status: 204 },
+                'POST /api/auth/login': () => {
+                    player = 'second';
+                    return { json: { user: other } };
+                },
+            }),
+        );
+        await page.goto('/account');
+        await expect(page.getByTestId('live-state')).toHaveText('Connected');
+        await expect.poll(() => loads.first, 'the first list was asked for').toBeGreaterThanOrEqual(1);
+
+        await page.getByRole('button', { name: 'Log out', exact: true }).click();
+        await expect(page).toHaveURL(/\/login/);
+        await submitLogin(page, { name: other.name, email: other.email, password: 'pw-other-secret' });
+        await expectHomeWithoutGame(page);
+        await expect.poll(() => loads.second, 'the second list was asked for').toBeGreaterThanOrEqual(1);
+
+        // The first answer arrives about now; wait past it.
+        await page.waitForTimeout(3500);
+        await expect(badge(page)).toHaveCount(0);
+        await bell(page).click();
+        await expect(list(page)).toContainText('No notifications yet.');
+        await expect(list(page).getByTestId('notification')).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+});
+
+// Real API and real Reverb. The Account page's "Test" sends the player a test notification; it arrives over the
+// websocket.
+
+const TEST_TEXT = 'Test notification: the live connection works.';
+
+async function openAccount(page: Page): Promise<void> {
+    await page.goto('/account');
+    await expect(page.getByTestId('live-state')).toHaveText('Connected');
+}
+
+async function secondDevice(browser: Browser, player: Player): Promise<Page> {
+    const context = await browser.newContext();
+    const page2 = await context.newPage();
+    await login(page2, player);
+    await expectHomeWithoutGame(page2);
+    return page2;
+}
+
+test.describe('the bell on the real stack', () => {
+    test('opening marks the notifications read and the list survives a reload', async ({ page }) => {
+        await register(page);
+        await openAccount(page);
+        await page.getByRole('button', { name: 'Test', exact: true }).click();
+        await expect(badge(page)).toHaveText('1');
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toContainText(TEST_TEXT);
+        await expect(badge(page)).toHaveCount(0);
+        await list(page).getByRole('button', { name: 'Close' }).click();
+
+        const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.request().method() === 'GET');
+        await page.reload();
+        await loaded;
+        await expect(bell(page)).toBeVisible();
+        await expect(badge(page)).toHaveCount(0);
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toHaveCount(1);
+    });
+
+    test('a second device of the same player shows the list and gets new ones live', async ({ page, browser }) => {
+        const player = await register(page);
+        await openAccount(page);
+        await page.getByRole('button', { name: 'Test', exact: true }).click();
+        await expect(badge(page)).toHaveText('1');
+
+        const page2 = await secondDevice(browser, player);
+        await expect(badge(page2)).toHaveText('1');
+        await bell(page2).click();
+        await expect(list(page2).getByTestId('notification')).toHaveCount(1);
+        await list(page2).getByRole('button', { name: 'Close' }).click();
+        await openAccount(page2);
+        await expect(badge(page2)).toHaveCount(0);
+
+        // Both devices are on /account and connected: "Test" on the first raises the badge of the second, live.
+        await page.getByRole('button', { name: 'Test', exact: true }).click();
+        await expect(badge(page2)).toHaveText('1');
+        await page2.context().close();
+    });
+
+    test('the bell is in the match HUD and a new notification raises its badge there', async ({ page }) => {
+        await register(page);
+        await kickOff(page);
+        await expect(bell(page)).toBeVisible();
+        await expect(badge(page)).toHaveCount(0);
+        expect(await ping(page)).toBe(202);
+        await expect(badge(page)).toHaveText('1');
+        await bell(page).click();
+        await expect(list(page).getByTestId('notification')).toContainText(TEST_TEXT);
+    });
+
+    test('the bell is in the HUD of a single play too', async ({ page }) => {
+        await register(page);
+        await startSingle(page, 'Quickfire');
+        await expect(bell(page)).toBeVisible();
+        expect(await ping(page)).toBe(202);
+        await expect(badge(page)).toHaveText('1');
+    });
+});

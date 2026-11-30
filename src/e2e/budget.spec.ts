@@ -111,7 +111,7 @@ test.describe('stage 5', () => {
             expect(total, `entry closure gzip: ${JSON.stringify(sizes)}`).toBeLessThanOrEqual(ENTRY_BUDGET);
         });
 
-        test('all CSS is at most 13 kB gzip (level 9)', async () => {
+        test(`all CSS is at most ${CSS_BUDGET} bytes gzip (level 9)`, async () => {
             const files = cssFiles(manifest());
             expect(files.length, 'CSS files in the build').toBeGreaterThan(0);
             // Each file is served and compressed on its own, so the budget is the sum of the files' gzip sizes.
@@ -150,6 +150,34 @@ test.describe('stage 5', () => {
             expect(dynamicImporters.length, 'chunks importing a confetti chunk dynamically').toBeGreaterThan(0);
             expect(entryClosure(m).filter((file) => file.startsWith('assets/confetti-'))).toEqual([]);
         });
+
+        test('echo- (laravel-echo and pusher-js) is reachable only through the dynamic import of realtime/client.ts', async () => {
+            const m = manifest();
+            const client = 'resources/js/realtime/client.ts';
+            const echo = Object.entries(m).filter(([, chunk]) => chunk.file.startsWith('assets/echo-'));
+            expect(echo.length, 'echo chunks in the build').toBeGreaterThan(0);
+            const keys = new Set(echo.map(([key]) => key));
+            const staticImporters = Object.entries(m)
+                .filter(([, chunk]) => (chunk.imports ?? []).some((key) => keys.has(key)))
+                .map(([key]) => key);
+            expect(staticImporters, 'chunks importing an echo chunk statically').toEqual([client]);
+            const dynamicImporters = Object.values(m).filter((chunk) => (chunk.dynamicImports ?? []).includes(client));
+            expect(dynamicImporters.length, 'chunks importing the client dynamically').toBeGreaterThan(0);
+            expect(Object.values(m).filter((chunk) => (chunk.imports ?? []).includes(client)), 'chunks importing the client statically').toEqual([]);
+            const closure = entryClosure(m);
+            expect(closure.filter((file) => file.startsWith('assets/echo-') || file === m[client].file)).toEqual([]);
+            // The two libraries are in the echo group and nowhere else: no other chunk holds their protocol strings.
+            const strays = Object.values(m)
+                .filter((chunk) => chunk.file.endsWith('.js') && !chunk.file.startsWith('assets/echo-'))
+                .filter((chunk) => /pusher_internal:|X-Socket-Id/.test(readFileSync(buildPath(chunk.file), 'utf8')));
+            expect(strays.map((chunk) => chunk.file), 'chunks outside the echo group that hold echo or pusher code').toEqual([]);
+        });
+
+        test('the bell, its store and the realtime module stay out of the entry closure', async () => {
+            // The code of the store, the bell and the realtime module holds these strings; the entry's code does not.
+            const held = entryClosure(manifest()).filter((file) => /notifications\/read|reverb-key|users\.\$\{/.test(readFileSync(buildPath(file), 'utf8')));
+            expect(held, 'entry chunks that hold the notifications store or the realtime module').toEqual([]);
+        });
     });
 
     test.describe('browser', () => {
@@ -163,6 +191,18 @@ test.describe('stage 5', () => {
             await page.waitForLoadState('networkidle');
             expect(scripts.length, 'scripts requested').toBeGreaterThan(0);
             expect(scripts.filter((path) => path.includes('/assets/motion-'))).toEqual([]);
+        });
+
+        test('/login requests no echo-*.js or client-*.js and opens no websocket', async ({ page }) => {
+            const scripts = watchScripts(page);
+            const sockets: string[] = [];
+            page.on('websocket', (ws) => sockets.push(ws.url()));
+            await page.goto('/login');
+            await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+            await page.waitForLoadState('networkidle');
+            expect(scripts.length, 'scripts requested').toBeGreaterThan(0);
+            expect(scripts.filter((path) => path.includes('/assets/echo-') || path.includes('/assets/client-'))).toEqual([]);
+            expect(sockets).toEqual([]);
         });
 
         test('/ requests no motion-*.js', async ({ page }) => {
