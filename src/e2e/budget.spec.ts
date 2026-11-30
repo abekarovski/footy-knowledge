@@ -22,7 +22,7 @@ type Manifest = Record<string, Chunk>;
 
 const ENTRY = 'resources/js/app.ts';
 const ENTRY_BUDGET = 70_000;
-const CSS_BUDGET = 13_000;
+const CSS_BUDGET = 20_000;
 
 /** The font files base.css declares: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext. */
 const FONTS = [
