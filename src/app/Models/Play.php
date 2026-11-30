@@ -29,11 +29,13 @@ class Play extends Model
     protected $attributes = ['total_score' => 0];
 
     /**
+     * The player, also when the account is deleted: a duel play stays with the anonymised account.
+     *
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**

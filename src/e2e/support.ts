@@ -1,5 +1,7 @@
 import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** A pack file item as written in database/content (format in its README.md); sources are not needed here. */
@@ -242,17 +244,32 @@ export async function kickOff(page: Page): Promise<void> {
 /** POST /api/auth/login allows 5 an IP a minute (throttle:5,1). */
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 60_000;
-const loginTimes: number[] = [];
+/**
+ * The login times of this run, shared by its worker processes: Playwright starts a new worker per project, and the
+ * server counts per IP across projects. `/tmp` of the e2e container is fresh on every run (`run --rm`, not a mount);
+ * with `workers: 1` only one worker reads and writes it at a time.
+ */
+const LOGIN_TIMES_FILE = join(tmpdir(), 'footy-e2e-login-times.json');
 
-/** Waits until this worker has made fewer than LOGIN_LIMIT login attempts in the last minute, then counts one. */
+function loginTimes(): number[] {
+    try {
+        return JSON.parse(readFileSync(LOGIN_TIMES_FILE, 'utf8')) as number[];
+    } catch {
+        return [];
+    }
+}
+
+/** Waits until this run has made fewer than LOGIN_LIMIT login attempts in the last minute, then counts one. */
 async function takeLoginSlot(): Promise<void> {
     for (;;) {
         const now = Date.now();
-        while (loginTimes.length > 0 && now - loginTimes[0] > LOGIN_WINDOW_MS) loginTimes.shift();
-        if (loginTimes.length < LOGIN_LIMIT) break;
-        await new Promise((done) => setTimeout(done, loginTimes[0] + LOGIN_WINDOW_MS - now + 1_000));
+        const times = loginTimes().filter((t) => now - t <= LOGIN_WINDOW_MS);
+        if (times.length < LOGIN_LIMIT) {
+            writeFileSync(LOGIN_TIMES_FILE, JSON.stringify([...times, now]));
+            return;
+        }
+        await new Promise((done) => setTimeout(done, times[0] + LOGIN_WINDOW_MS - now + 1_000));
     }
-    loginTimes.push(Date.now());
 }
 
 /** Fills the login form (and waits for a free slot of the login throttle first). */
