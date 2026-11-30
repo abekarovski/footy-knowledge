@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { errorMessage } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
+import { GOOGLE_REDIRECT, googleEnabled } from '../google';
 import BaseButton from '../ui/BaseButton.vue';
 import Icon from '../ui/Icon.vue';
 import { useAuth } from '../stores/auth';
@@ -114,6 +115,10 @@ async function submit(): Promise<void> {
 
             <p v-if="error" class="ap-error" role="alert">{{ error }}</p>
             <BaseButton class="ap-submit" type="submit" size="lg" block :busy="busy">Create account</BaseButton>
+            <template v-if="googleEnabled">
+                <p class="ap-or">or</p>
+                <a class="ap-google" :href="GOOGLE_REDIRECT">Continue with Google</a>
+            </template>
             <p class="ap-switch">Already playing? <RouterLink to="/login">Log in</RouterLink></p>
         </form>
     </main>
@@ -242,10 +247,32 @@ async function submit(): Promise<void> {
         margin-top: 18px;
     }
 
-    .ap-switch {
+    .ap-switch,
+    .ap-or {
         margin: 16px 0 0;
         color: var(--c-mute);
         text-align: center;
+    }
+
+    /* "Continue with Google": a link to the server route, drawn like the secondary button without its lip. */
+    .ap-google {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        margin-top: 12px;
+        padding: 10px 14px;
+        border: 2px solid var(--c-line);
+        border-radius: var(--r-tile);
+        color: var(--c-chalk);
+        font-family: var(--font-display);
+        font-size: var(--fs-20);
+        font-weight: 800;
+        font-style: italic;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        touch-action: manipulation;
     }
 
     .ap-switch a {

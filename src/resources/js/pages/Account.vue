@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
-import { useRouter } from 'vue-router';
-import { api, errorMessage } from '../api';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { api, errorMessage, status } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
+import {
+    GOOGLE_REDIRECT,
+    googleConfirmToast,
+    googleEnabled,
+    googleLinked,
+    saveEmailDraft,
+    startGoogleLink,
+    takeEmailDraft,
+} from '../google';
 import { liveState, type LiveState } from '../realtime';
 import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
@@ -18,27 +27,46 @@ import AccountField from './account/AccountField.vue';
 // notification, which arrives in the bell over the websocket), Log out and Delete account. Every form: field errors
 // (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
 // other failure as an error toast. The API is /api/account/* (stores/auth.ts).
+// An account without a password (made with Google) has no "Current password" field: the email, password and delete
+// forms link to "Confirm with Google" instead, the server's round trip that comes back as /account?google=<code>
+// (a toast, then the query is cleared), and the password form sets a first password. The Email form's link keeps
+// the typed email in sessionStorage (google.ts saveEmailDraft; never a password) and the page puts it back after
+// ?google=confirmed; every mount takes the draft away. With Google sign-in off, those three forms give way to a
+// note; the name form and "Log out other devices" stay.
+// The Google section (Google sign-in on only) shows once GET /api/account/google answers: "Linked to Google.", or for
+// a password account the current password and "Link Google" (POST /api/account/google-link, then the server's Google
+// round trip, back as /account?google=linked|taken|link_cancelled|link_failed|link_expired|already_linked). Google-only accounts
+// are always linked. Link Google empties the password field before it leaves for Google. A page the browser restores
+// from the back-forward cache (Back on Google's page; pageshow with persisted) gets Link Google ready again and drops
+// the email draft of a round trip that never came back.
 
 const auth = useAuth();
 const game = useGame();
 const settings = useSettings();
 const confirm = useConfirm();
 const router = useRouter();
+const route = useRoute();
+
+/** False only for an account without a password (has_password false). */
+const hasPassword = computed(() => auth.user?.has_password !== false);
 
 const ids = {
     profile: useId(),
     name: useId(),
     email: useId(),
     password: useId(),
+    google: useId(),
     devices: useId(),
     sound: useId(),
     live: useId(),
     delete: useId(),
 };
+/** The ids of the errors under the "Confirm with Google" links and "Link Google" (accounts without a password). */
+const googleErrorIds = { email: useId(), password: useId(), google: useId(), delete: useId() };
 
-type Form = 'name' | 'email' | 'password' | 'devices' | 'delete';
-const busy = ref<Record<Form, boolean>>({ name: false, email: false, password: false, devices: false, delete: false });
-const errors = ref<Record<Form, Record<string, string>>>({ name: {}, email: {}, password: {}, devices: {}, delete: {} });
+type Form = 'name' | 'email' | 'password' | 'google' | 'devices' | 'delete';
+const busy = ref<Record<Form, boolean>>({ name: false, email: false, password: false, google: false, devices: false, delete: false });
+const errors = ref<Record<Form, Record<string, string>>>({ name: {}, email: {}, password: {}, google: {}, devices: {}, delete: {} });
 const loggingOut = ref(false);
 
 const name = ref(auth.user?.name ?? '');
@@ -48,6 +76,41 @@ const currentPassword = ref('');
 const newPassword = ref('');
 const newPasswordAgain = ref('');
 const deletePassword = ref('');
+const linkPassword = ref('');
+/** The Link Google 422 (no current password, or already linked); under the button when there is no password field. */
+const linkError = computed(() => errors.value.google.current_password || errors.value.google.google || '');
+/** Whether the account has a Google login; null until GET /api/account/google answers (or with Google sign-in off). */
+const linked = ref<boolean | null>(null);
+
+/** Back on Google's page can restore this page as it was left (the back-forward cache): Link Google still busy. */
+function onPageShow(event: PageTransitionEvent): void {
+    if (!event.persisted) return;
+    busy.value.google = false;
+    takeEmailDraft();
+}
+
+onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
+
+onMounted(() => {
+    window.addEventListener('pageshow', onPageShow);
+    if (googleEnabled) void loadLinked();
+    // Taken on every mount, so a round trip that never came back leaves nothing for a later one.
+    const draft = takeEmailDraft();
+    if (route.query.google === undefined) return;
+    if (route.query.google === 'confirmed' && draft !== '') email.value = draft;
+    const toast = googleConfirmToast(route.query.google);
+    if (toast) push(toast.message, toast.kind);
+    void router.replace({ query: {} });
+});
+
+async function loadLinked(): Promise<void> {
+    try {
+        linked.value = await googleLinked();
+    } catch (e) {
+        // A 401 is a logout while the read was in flight; anything else leaves the section out with a toast.
+        if (status(e) !== 401) push('Could not load the Google link. Try again.', 'error');
+    }
+}
 
 const LIVE_LABELS: Record<LiveState, string> = { connected: 'Connected', connecting: 'Connecting', offline: 'Offline' };
 const liveLabel = computed(() => LIVE_LABELS[liveState.value]);
@@ -99,10 +162,12 @@ function saveName(): Promise<boolean> {
 function saveEmail(): Promise<boolean> {
     return save(
         'email',
-        () => auth.updateEmail(email.value, emailPassword.value),
+        () => auth.updateEmail(email.value, hasPassword.value ? emailPassword.value : null),
         () => {
             email.value = auth.user?.email ?? email.value;
             emailPassword.value = '';
+            // A draft left by a round trip the browser came back from without a reload (back button).
+            takeEmailDraft();
             push('Email saved.', 'success');
         },
         'Could not save. Try again.',
@@ -112,7 +177,7 @@ function saveEmail(): Promise<boolean> {
 function savePassword(): Promise<boolean> {
     return save(
         'password',
-        () => auth.updatePassword(currentPassword.value, newPassword.value, newPasswordAgain.value),
+        () => auth.updatePassword(hasPassword.value ? currentPassword.value : null, newPassword.value, newPasswordAgain.value),
         () => {
             currentPassword.value = '';
             newPassword.value = '';
@@ -120,6 +185,20 @@ function savePassword(): Promise<boolean> {
             push('Password changed. Your other devices are logged out.', 'success');
         },
         'Could not save. Try again.',
+    );
+}
+
+function linkGoogle(): Promise<boolean> {
+    return save(
+        'google',
+        () => startGoogleLink(hasPassword.value ? linkPassword.value : null),
+        () => {
+            // Busy until the browser has left for Google; the password is not kept for a page restored by Back.
+            linkPassword.value = '';
+            busy.value.google = true;
+            window.location.assign(GOOGLE_REDIRECT);
+        },
+        'Could not link Google. Try again.',
     );
 }
 
@@ -152,7 +231,7 @@ async function deleteAccount(): Promise<void> {
     if (!ok) return;
     const deleted = await save(
         'delete',
-        () => auth.deleteAccount(deletePassword.value),
+        () => auth.deleteAccount(hasPassword.value ? deletePassword.value : null),
         () => undefined,
         'Could not delete the account. Try again.',
     );
@@ -185,11 +264,29 @@ async function deleteAccount(): Promise<void> {
             </form>
         </section>
 
-        <section class="acc-card" :aria-labelledby="ids.email">
+        <p v-if="!hasPassword && !googleEnabled" class="acc-card acc-text" data-testid="google-off">
+            Changing the email or password and deleting the account need a Google confirmation, and Google sign-in is off right now.
+        </p>
+
+        <section v-if="hasPassword || googleEnabled" class="acc-card" :aria-labelledby="ids.email">
             <h2 :id="ids.email" class="acc-h t-display">Email</h2>
             <form class="acc-form" novalidate @submit.prevent="saveEmail">
                 <AccountField v-model="email" label="Email" type="email" autocomplete="email" :error="errors.email.email" @input="clear('email', 'email')" />
+                <div v-if="!hasPassword">
+                    <a
+                        class="acc-google"
+                        :href="GOOGLE_REDIRECT"
+                        :aria-describedby="errors.email.current_password ? googleErrorIds.email : undefined"
+                        @click="saveEmailDraft(email)"
+                    >
+                        Confirm with Google
+                    </a>
+                    <p v-if="errors.email.current_password" :id="googleErrorIds.email" class="acc-error" data-testid="field-error">
+                        {{ errors.email.current_password }}
+                    </p>
+                </div>
                 <AccountField
+                    v-else
                     v-model="emailPassword"
                     label="Current password"
                     type="password"
@@ -201,10 +298,19 @@ async function deleteAccount(): Promise<void> {
             </form>
         </section>
 
-        <section class="acc-card" :aria-labelledby="ids.password">
-            <h2 :id="ids.password" class="acc-h t-display">Password</h2>
+        <section v-if="hasPassword || googleEnabled" class="acc-card" :aria-labelledby="ids.password">
+            <h2 :id="ids.password" class="acc-h t-display">{{ hasPassword ? 'Password' : 'Set a password' }}</h2>
             <form class="acc-form" novalidate @submit.prevent="savePassword">
+                <div v-if="!hasPassword">
+                    <a class="acc-google" :href="GOOGLE_REDIRECT" :aria-describedby="errors.password.current_password ? googleErrorIds.password : undefined">
+                        Confirm with Google
+                    </a>
+                    <p v-if="errors.password.current_password" :id="googleErrorIds.password" class="acc-error" data-testid="field-error">
+                        {{ errors.password.current_password }}
+                    </p>
+                </div>
                 <AccountField
+                    v-else
                     v-model="currentPassword"
                     label="Current password"
                     type="password"
@@ -229,6 +335,32 @@ async function deleteAccount(): Promise<void> {
                     @input="clear('password', 'password_confirmation')"
                 />
                 <BaseButton type="submit" :busy="busy.password">Change password</BaseButton>
+            </form>
+        </section>
+
+        <section v-if="googleEnabled && linked !== null" class="acc-card" :aria-labelledby="ids.google">
+            <h2 :id="ids.google" class="acc-h t-display">Google</h2>
+            <p v-if="linked" class="acc-text">Linked to Google.</p>
+            <form v-else class="acc-form" novalidate @submit.prevent="linkGoogle">
+                <AccountField
+                    v-if="hasPassword"
+                    v-model="linkPassword"
+                    label="Current password"
+                    type="password"
+                    autocomplete="current-password"
+                    :error="linkError"
+                    @input="errors.google = {}"
+                />
+                <BaseButton
+                    type="submit"
+                    :busy="busy.google"
+                    :aria-describedby="!hasPassword && linkError ? googleErrorIds.google : undefined"
+                >
+                    Link Google
+                </BaseButton>
+                <p v-if="!hasPassword && linkError" :id="googleErrorIds.google" class="acc-error" data-testid="field-error">
+                    {{ linkError }}
+                </p>
             </form>
         </section>
 
@@ -264,11 +396,20 @@ async function deleteAccount(): Promise<void> {
 
         <BaseButton variant="secondary" icon="LogOut" :busy="loggingOut" @click="logout">Log out</BaseButton>
 
-        <section class="acc-card" :aria-labelledby="ids.delete">
+        <section v-if="hasPassword || googleEnabled" class="acc-card" :aria-labelledby="ids.delete">
             <h2 :id="ids.delete" class="acc-h t-display">Delete account</h2>
             <p class="acc-text">Your games and scores are deleted with the account. This cannot be undone.</p>
             <form class="acc-form" novalidate @submit.prevent="deleteAccount">
+                <div v-if="!hasPassword">
+                    <a class="acc-google" :href="GOOGLE_REDIRECT" :aria-describedby="errors.delete.current_password ? googleErrorIds.delete : undefined">
+                        Confirm with Google
+                    </a>
+                    <p v-if="errors.delete.current_password" :id="googleErrorIds.delete" class="acc-error" data-testid="field-error">
+                        {{ errors.delete.current_password }}
+                    </p>
+                </div>
                 <AccountField
+                    v-else
                     v-model="deletePassword"
                     label="Current password"
                     type="password"
@@ -315,6 +456,34 @@ async function deleteAccount(): Promise<void> {
         margin: 0;
         color: var(--c-mute);
         overflow-wrap: anywhere;
+    }
+
+    /* "Confirm with Google" and its error repeat the rules of pages/Login.vue (.ap-google) and AccountField
+       (.af-error) on purpose: identical CSS text gzips to almost nothing (budget.spec.ts). */
+    .acc-google {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 10px 14px;
+        border: 2px solid var(--c-line);
+        border-radius: var(--r-tile);
+        color: var(--c-chalk);
+        font-family: var(--font-display);
+        font-size: var(--fs-20);
+        font-weight: 800;
+        font-style: italic;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        touch-action: manipulation;
+    }
+
+    .acc-error {
+        margin: 6px 0 0;
+        color: var(--c-red);
+        font-size: var(--fs-14);
+        font-weight: 600;
     }
 
     .acc-id {

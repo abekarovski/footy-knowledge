@@ -15,6 +15,7 @@ use App\Models\PlayRound;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\User;
+use App\Models\UserIdentity;
 use App\Models\WordSuggestion;
 use Illuminate\Support\Facades\DB;
 
@@ -29,10 +30,10 @@ use Illuminate\Support\Facades\DB;
  * - purge(): e2e:prune. A hard delete of the browser-test accounts, their duels included.
  *
  * Both remove the rest the player owns: solo and single plays (play_rounds and guesses cascade), the round sets
- * left without plays and without a duel, word suggestions, reports, leaderboard entries, notifications and
- * sessions. Rows of other players that only point at the account are kept and the pointer is nulled
- * (word_suggestions.reviewed_by, puzzles.created_by). Every friendship of the account and every friend request it
- * sent or received go too, so the other players' friend and request lists lose it.
+ * left without plays and without a duel, word suggestions, reports, leaderboard entries, notifications, sessions
+ * and linked Google identities (user_identities). Rows of other players that only point at the account are kept and
+ * the pointer is nulled (word_suggestions.reviewed_by, puzzles.created_by). Every friendship of the account and
+ * every friend request it sent or received go too, so the other players' friend and request lists lose it.
  *
  * Both transactions first lock the deleted users rows in id order, the lock every friends write takes first
  * (App\Friends\FriendGraph): a send or accept that touches the account waits until it is gone (trashed rows are out
@@ -125,6 +126,8 @@ class AccountDeleter
         Friendship::query()->whereIn('user_one_id', $userIds)->orWhereIn('user_two_id', $userIds)->delete();
 
         DB::table('sessions')->whereIn('user_id', $userIds)->delete();
+        // A deleted account can no longer be reached through Google: the next sign-in with it starts a new account.
+        UserIdentity::query()->whereIn('user_id', $userIds)->delete();
     }
 
     /**

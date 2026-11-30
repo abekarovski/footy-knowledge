@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { errorMessage } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
+import { GOOGLE_REDIRECT, googleEnabled, googleSignInError } from '../google';
 import BaseButton from '../ui/BaseButton.vue';
 import Icon from '../ui/Icon.vue';
 import { useAuth } from '../stores/auth';
@@ -13,10 +14,16 @@ const route = useRoute();
 const email = ref('');
 const password = ref('');
 const remember = ref(true);
-const error = ref('');
+// A failed Google sign-in comes back as /login?error=<code> (google.ts). The code leaves the URL once read, so a
+// reload shows no stale error; the rest of the query (`next`) stays.
+const error = ref(googleSignInError(route.query.error));
 const fields = ref<Record<string, string>>({});
 const shown = ref(false);
 const busy = ref(false);
+
+onMounted(() => {
+    if (route.query.error !== undefined) void router.replace({ query: { ...route.query, error: undefined } });
+});
 
 function clear(field: string): void {
     delete fields.value[field];
@@ -83,6 +90,10 @@ async function submit(): Promise<void> {
             <label class="ap-check"><input v-model="remember" type="checkbox" /> Keep me logged in</label>
             <p v-if="error" class="ap-error" role="alert">{{ error }}</p>
             <BaseButton class="ap-submit" type="submit" size="lg" block :busy="busy">Log in</BaseButton>
+            <template v-if="googleEnabled">
+                <p class="ap-or">or</p>
+                <a class="ap-google" :href="GOOGLE_REDIRECT">Continue with Google</a>
+            </template>
             <p class="ap-switch">New here? <RouterLink to="/register">Create an account</RouterLink></p>
         </form>
     </main>
@@ -228,10 +239,32 @@ async function submit(): Promise<void> {
         margin-top: 18px;
     }
 
-    .ap-switch {
+    .ap-switch,
+    .ap-or {
         margin: 16px 0 0;
         color: var(--c-mute);
         text-align: center;
+    }
+
+    /* "Continue with Google": a link to the server route, drawn like the secondary button without its lip. */
+    .ap-google {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        margin-top: 12px;
+        padding: 10px 14px;
+        border: 2px solid var(--c-line);
+        border-radius: var(--r-tile);
+        color: var(--c-chalk);
+        font-family: var(--font-display);
+        font-size: var(--fs-20);
+        font-weight: 800;
+        font-style: italic;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        touch-action: manipulation;
     }
 
     .ap-switch a {

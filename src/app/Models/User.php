@@ -17,6 +17,8 @@ use Illuminate\Notifications\Notifiable;
  * A player account. Deleting it through the Account page soft deletes it (App\Accounts\AccountDeleter::delete()):
  * the row stays anonymised for the duels it took part in, and the global scope hides it from every lookup, login
  * included. Relations that show a duel's players (Play::user, Duel::challenger, opponent, winner) include it.
+ *
+ * @property string|null $password null for an account made with Google that never set one
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -34,6 +36,25 @@ class User extends Authenticatable
     public function plays(): HasMany
     {
         return $this->hasMany(Play::class);
+    }
+
+    /**
+     * @return HasMany<UserIdentity, $this>
+     */
+    public function identities(): HasMany
+    {
+        return $this->hasMany(UserIdentity::class);
+    }
+
+    /**
+     * An account without a password gives '' instead of null: the session guard refuses a remember cookie for a
+     * user whose password is not a string, so a Google-only player would be signed out once the session ends. The
+     * cookie then carries the HMAC of '' and its 60-character remember_token does the protecting. Password login
+     * stays impossible: the hasher never accepts an empty hash. The column stays NULL.
+     */
+    public function getAuthPassword(): string
+    {
+        return $this->password ?? '';
     }
 
     /**

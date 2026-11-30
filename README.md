@@ -48,6 +48,34 @@ Traefik serves its default certificate, so the browser shows a certificate warni
 once. Log in only works on https://local-footy-knowledge.com (the session cookie is secure and bound to that domain);
 `http://localhost:8090` is for health checks.
 
+Google sign-in ("Continue with Google") is off until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in
+`src/.env` (git-ignored; `src/.env.example` has the three keys empty). Put the local OAuth client's values there and
+leave `GOOGLE_REDIRECT_URI` empty: the callback then follows `APP_URL`
+(`https://local-footy-knowledge.com/auth/google/callback`, the redirect URI registered for local in the Google Cloud
+console). Without both keys the button is hidden and `/auth/google/*` answers 404. The Playwright specs need both
+keys set (any non-empty values): they stub Google and never call it.
+
+Google never links to an existing account by email. "Continue with Google" with the email of an existing account
+(password or another Google login) is refused: `/login` shows "An account with this email already exists. Log in
+with your password, then link Google on the Account page." A password player links Google on `/account` (section
+"Google", shown only with both keys set): the current password and "Link Google" (`POST /api/account/google-link`,
+valid for 300 s), then the Google round trip, back on `/account` with "Google is linked. You can now log in with
+Google.", "That Google account is already linked to another account.", "This account is already linked to Google.",
+"Linking Google was cancelled." or "Linking Google failed. Try again.". An account has at most one Google login;
+`GET /api/account/google` answers `{"linked": true|false}`.
+
+An account made with Google has no password: changing its email, setting a password and deleting it need "Confirm
+with Google" (valid for 300 s), back on `/account` with "Confirmed with Google.", "Google confirmation was
+cancelled.", "Google confirmation failed. Try again." or "That Google account is not linked to this account.". The
+email typed before "Confirm with Google" is kept in the tab's sessionStorage (`footy-email-draft`) and put back after
+the confirmation; passwords are never stored. Confirm with Google and Link Google send
+`prompt=select_account consent`; Google offers no re-authentication
+(https://developers.google.com/identity/siwg/security-bundle: "Google does not support Google Account reauth
+requests"), and a Google-only account's credential is the Google session itself. Guest sign-in sends no `prompt`.
+
+The Playwright specs sign in with stubbed Google profiles: the local-only `App\Auth\E2eGoogleProvider` reads them
+only for `@e2e.test` emails with a `sub` that starts with `e2e-`, and sends every other code to Google.
+
 ## Services
 
 | Service | What it is |
@@ -170,7 +198,10 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
    `BROADCAST_CONNECTION=reverb`, `REVERB_HOST=reverb`, `REVERB_PORT=8080`, `REVERB_SCHEME=http`): a hand edit of
    these keys on the server is overwritten by the next deploy. `REVERB_APP_ID`, `REVERB_APP_KEY` and
    `REVERB_APP_SECRET` are generated once, when empty or missing, and kept after that; the output says
-   `src/.env: <KEY> generated` and never a value;
+   `src/.env: <KEY> generated` and never a value. The Google keys are not among them: on production
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set by hand in the server's `src/.env` (Servers, below), and a
+   deploy neither overwrites nor prints them; staging has none (a new `src/.env` gets them empty from
+   `src/.env.example`, an older one lacks them), so Google sign-in is off there;
 3. creates the `footy-knowledge` network and connects the server's Traefik (`traefik-reverse-proxy-*`) to it;
 4. builds the images, runs `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`,
    `artisan key:generate` (only when `APP_KEY` is empty), `migrate --force`, `db:seed --force` (content pack and
@@ -304,6 +335,12 @@ Before the first registration, and as a standing rule:
   droplet and never left it); the script checks both exist and belong together before it starts Traefik.
 - `deploy/staging-tailscale.sh` (staging, sudo once): puts the server's Traefik behind the Tailscale Service
   `svc:footy-knowledge`, which ends TLS and passes plain HTTP to Traefik.
+- Google sign-in (production only): the OAuth client in the Google Cloud console gets exactly two authorized
+  redirect URIs, `https://local-footy-knowledge.com/auth/google/callback` (local) and
+  `https://footy-knowledge.com/auth/google/callback` (production); staging has none. Before the first release with
+  Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` by hand in `~deploy/footy-knowledge/src/.env`
+  and leave `GOOGLE_REDIRECT_URI` empty (the callback follows `APP_URL`, which the deploy sets). The next deploy's
+  `optimize` caches them.
 
 `deploy/server-setup.sh` and `deploy/traefik-setup.sh` run from the developer machine over SSH. Their output also goes
 to `~/.local/state/claude-runs/server-setup-<time>.log` and `traefik-setup-<time>.log` on the developer machine; the

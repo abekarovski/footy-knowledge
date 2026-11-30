@@ -10,6 +10,7 @@
         "laravel/framework": "^13.17",
         "laravel/reverb": "^1.14",
         "laravel/sanctum": "^4.5",
+        "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {

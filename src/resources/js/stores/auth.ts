@@ -3,6 +3,11 @@ import { ref } from 'vue';
 import { api, csrf, status } from '../api';
 import type { User } from '../types';
 
+/** The `current_password` field when there is a password to send. */
+function withPassword(currentPassword: string | null): { current_password?: string } {
+    return typeof currentPassword === 'string' ? { current_password: currentPassword } : {};
+}
+
 export const useAuth = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const loaded = ref(false);
@@ -46,14 +51,17 @@ export const useAuth = defineStore('auth', () => {
         user.value = (await api.put<{ user: User }>('/account/name', { name })).data.user;
     }
 
-    async function updateEmail(email: string, currentPassword: string): Promise<void> {
-        user.value = (await api.put<{ user: User }>('/account/email', { email, current_password: currentPassword })).data.user;
+    // The three password-gated actions take the current password, or null for an account without one: the server
+    // then wants a fresh Google confirmation (/auth/google/redirect while signed in) instead, so none is sent.
+
+    async function updateEmail(email: string, currentPassword: string | null): Promise<void> {
+        user.value = (await api.put<{ user: User }>('/account/email', { email, ...withPassword(currentPassword) })).data.user;
     }
 
-    async function updatePassword(currentPassword: string, password: string, passwordConfirmation: string): Promise<void> {
+    async function updatePassword(currentPassword: string | null, password: string, passwordConfirmation: string): Promise<void> {
         user.value = (
             await api.put<{ user: User }>('/account/password', {
-                current_password: currentPassword,
+                ...withPassword(currentPassword),
                 password,
                 password_confirmation: passwordConfirmation,
             })
@@ -64,8 +72,8 @@ export const useAuth = defineStore('auth', () => {
         user.value = (await api.post<{ user: User }>('/account/logout-other-devices')).data.user;
     }
 
-    async function deleteAccount(currentPassword: string): Promise<void> {
-        await api.delete('/account', { data: { current_password: currentPassword } });
+    async function deleteAccount(currentPassword: string | null): Promise<void> {
+        await api.delete('/account', { data: withPassword(currentPassword) });
         user.value = null;
     }
 
