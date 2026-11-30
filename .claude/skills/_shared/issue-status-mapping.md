@@ -24,8 +24,9 @@ To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(
 ```
 
 Manual transitions:
-- `Ready for merge -> Done`: a merge by hand. The PR body's `Closes #<id>` closes the issue and the
-  board's own workflow moves a closed issue to `Done`.
+- `Ready for merge -> Done`: a merge by hand. The PR body's `Closes #<id>` closes the issue, but the
+  board's built-in workflows ("Item closed", "Pull request merged", "Auto-close issue") are disabled:
+  nothing moves a closed issue to `Done`, so set `Done` by hand (steps below).
 - A held ticket can always be picked up by hand instead of through `footy-resume-issue`.
 
 ## Mapping
@@ -39,7 +40,7 @@ Manual transitions:
 | `footy-resume-issue` | existing branch picked back up | `In progress` |
 | `footy-resume-issue` | fix pushed, inline review + QA both pass | `Ready for merge` |
 | `footy-resume-issue` | fix pushed, inline review or QA fails again | `On hold` |
-| `footy-deploy` | PR merged and the staging deploy verified | `Done` (closes the issue when the PR did not; sets `Done` when the board's workflow did not within 30 s) |
+| `footy-deploy` | PR merged and the staging deploy verified | `Done` (closes the issue when the PR did not; sets `Done`) |
 
 ## How a skill moves the status
 

@@ -189,6 +189,15 @@ exits with the server script's exit code. A manual deploy while a runner deploy 
 
 ### Releases and rollback
 
+The normal path is the `/footy-deploy --production` skill, or the same script by hand:
+
+```bash
+bash .claude/skills/footy-deploy/scripts/deploy.sh production [--tag vX.Y.Z]    # releases main's head, verifies the deploy
+```
+
+It releases only a main head that deployed to staging successfully, tags the latest release's patch + 1 (or `--tag`),
+follows the "Deploy to production" run and checks `https://footy-knowledge.com/up`. The fallback without it:
+
 ```bash
 gh release create <tag> --generate-notes    # tags the latest main and deploys it to production
 ```
