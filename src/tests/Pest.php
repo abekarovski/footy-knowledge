@@ -1,10 +1,17 @@
 <?php
 
+use App\Enums\DuelStatus;
 use App\Enums\Game;
+use App\Enums\RoundSetKind;
+use App\Models\Duel;
 use App\Models\Entity;
+use App\Models\Guess;
+use App\Models\Play;
 use App\Models\PlayRound;
 use App\Models\Puzzle;
+use App\Models\Round;
 use App\Models\RoundPuzzle;
+use App\Models\RoundSet;
 use App\Models\User;
 use Database\Seeders\PrototypeContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,4 +94,41 @@ function setState(int $playId, Game $game, array $state): void
 function play(int $playId, string $path, array $data = []): TestResponse
 {
     return test()->postJson("/api/games/{$playId}/{$path}", $data);
+}
+
+/**
+ * A finished duel on its own round set (Quickfire and Step by Step), created row by row: per player a finished play
+ * with a total, per round a play round with a state, a score and one guess. winner null is a draw.
+ */
+function accountDuel(User $challenger, User $opponent, ?User $winner): Duel
+{
+    $set = RoundSet::query()->create(['kind' => RoundSetKind::Duel]);
+    $rounds = [
+        Round::query()->create(['round_set_id' => $set->id, 'game' => Game::Quickfire, 'position' => 1]),
+        Round::query()->create(['round_set_id' => $set->id, 'game' => Game::StepByStep, 'position' => 2]),
+    ];
+
+    foreach ([$challenger, $opponent] as $p => $player) {
+        $scores = $p === 0 ? [30, 20] : [10, 15];
+        $play = Play::query()->create([
+            'user_id' => $player->id, 'round_set_id' => $set->id, 'started_at' => now()->subMinutes(10),
+            'finished_at' => now()->subMinute(), 'total_score' => array_sum($scores),
+        ]);
+        foreach ($rounds as $r => $round) {
+            $playRound = PlayRound::query()->create([
+                'play_id' => $play->id, 'round_id' => $round->id, 'state' => ['player' => $player->id, 'round' => $r],
+                'score' => $scores[$r], 'started_at' => now()->subMinutes(9), 'finished_at' => now()->subMinutes(2),
+            ]);
+            Guess::query()->create([
+                'play_round_id' => $playRound->id, 'target' => $round->game === Game::Quickfire ? 'q:1' : 'step:1',
+                'input' => "Answer {$player->id}", 'input_norm' => "answer {$player->id}", 'accepted' => true,
+                'points' => $scores[$r],
+            ]);
+        }
+    }
+
+    return Duel::query()->create([
+        'round_set_id' => $set->id, 'challenger_id' => $challenger->id, 'opponent_id' => $opponent->id,
+        'status' => DuelStatus::Finished, 'winner_id' => $winner?->id,
+    ]);
 }

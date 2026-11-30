@@ -160,11 +160,24 @@ it('locks both users rows first, then reads with locking reads, on a remove', fu
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
 });
 
-it('locks the deleted users rows, in id order, before anything else in the account delete', function () {
+it('locks the deleted users row before anything else in the account delete', function () {
+    FriendRequest::query()->create(['sender_id' => $this->ana->id, 'receiver_id' => $this->me->id]);
+
+    $transactions = friendsLockingTransactions(fn () => app(AccountDeleter::class)->delete($this->me));
+
+    expect($transactions)->toHaveCount(1);
+    [$sql, $bindings] = $transactions[0][0];
+    expect($sql)->toStartWith('select')
+        ->toContain('from `users` where')
+        ->toEndWith('for update')
+        ->and($bindings)->toBe([$this->me->id]);
+});
+
+it('locks the purged users rows, in id order, before anything else in e2e:prune', function () {
     $bo = User::factory()->create();
     FriendRequest::query()->create(['sender_id' => $this->ana->id, 'receiver_id' => $this->me->id]);
 
-    $transactions = friendsLockingTransactions(fn () => app(AccountDeleter::class)->delete([$bo->id, $this->me->id]));
+    $transactions = friendsLockingTransactions(fn () => app(AccountDeleter::class)->purge([$bo->id, $this->me->id]));
 
     expect($transactions)->toHaveCount(1);
     [$sql, $bindings] = $transactions[0][0];
@@ -198,7 +211,7 @@ it('answers a send to a player whose account goes while the send runs like an un
     User::retrieved(function (User $user) use (&$deleted): void {
         if (! $deleted && $user->id === $this->ana->id) {
             $deleted = true;
-            app(AccountDeleter::class)->delete([$user->id]);
+            app(AccountDeleter::class)->delete($user);
         }
     });
 
@@ -217,7 +230,7 @@ it('answers 404 to an accept when the sender\'s account goes while the accept ru
     FriendRequest::retrieved(function (FriendRequest $found) use (&$deleted): void {
         if (! $deleted) {
             $deleted = true;
-            app(AccountDeleter::class)->delete([$found->sender_id]);
+            app(AccountDeleter::class)->delete(User::query()->findOrFail($found->sender_id));
         }
     });
 

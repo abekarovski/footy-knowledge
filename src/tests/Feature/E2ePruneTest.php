@@ -1,7 +1,9 @@
 <?php
 
+use App\Accounts\AccountDeleter;
 use App\Enums\Game;
 use App\Enums\NotificationType;
+use App\Models\Duel;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\Guess;
@@ -32,7 +34,7 @@ it('deletes the e2e accounts with everything they played, and nothing else', fun
 
     $this->artisan('e2e:prune')->expectsOutputToContain('Deleted 1 e2e account')->assertSuccessful();
 
-    expect(User::query()->pluck('id')->all())->toBe([$keep->id])
+    expect(User::withTrashed()->pluck('id')->all())->toBe([$keep->id])
         ->and(Play::query()->pluck('id')->all())->toBe([$kept['id']])
         ->and(RoundSet::query()->count())->toBe(1)
         ->and(Round::query()->count())->toBe(5)
@@ -68,4 +70,54 @@ it('does nothing without e2e accounts', function () {
 
     $this->artisan('e2e:prune')->expectsOutputToContain('Deleted 0 e2e accounts')->assertSuccessful();
     expect(User::query()->count())->toBe(1);
+});
+
+it('hard deletes an e2e account a player deleted, with its duels', function () {
+    // Sanctum treats requests from local-footy-knowledge.com as the SPA (session + CSRF), as in AccountTest.
+    $this->withHeader('Referer', 'https://local-footy-knowledge.com');
+    config(['session.driver' => 'database']);
+    $e2e = User::factory()->create(['email' => 'e2e-x@e2e.test', 'password' => 'secret123']);
+    $other = User::factory()->create(['email' => 'other@example.com']);
+    $duel = accountDuel($e2e, $other, $e2e);
+    $otherPlay = Play::query()->where('round_set_id', $duel->round_set_id)->where('user_id', $other->id)->sole();
+
+    $this->actingAs($e2e);
+    $this->deleteJson('/api/account', ['current_password' => 'secret123'])->assertNoContent();
+    expect(User::withTrashed()->findOrFail($e2e->id)->email)->toBe("deleted-{$e2e->id}@e2e.test");
+
+    $this->artisan('e2e:prune')->expectsOutputToContain('Deleted 1 e2e account')->assertSuccessful();
+
+    expect(User::withTrashed()->find($e2e->id))->toBeNull()
+        ->and(Duel::query()->find($duel->id))->toBeNull()
+        ->and(Play::query()->where('user_id', $e2e->id)->count())->toBe(0)
+        ->and(User::onlyTrashed()->where('email', 'like', '%@e2e.test')->count())->toBe(0)
+        ->and(User::withTrashed()->where('email', 'like', '%@e2e.test')->count())->toBe(0)
+        ->and(User::withTrashed()->pluck('id')->all())->toBe([$other->id])
+        ->and(Play::query()->pluck('id')->all())->toBe([$otherPlay->id]);
+});
+
+it('hard deletes an e2e account in another letter case a player deleted', function () {
+    $this->withHeader('Referer', 'https://local-footy-knowledge.com');
+    config(['session.driver' => 'database']);
+    $e2e = User::factory()->create(['email' => 'Foo-7@E2E.Test', 'password' => 'secret123']);
+
+    $this->actingAs($e2e);
+    $this->deleteJson('/api/account', ['current_password' => 'secret123'])->assertNoContent();
+    expect(User::withTrashed()->findOrFail($e2e->id)->email)->toBe("deleted-{$e2e->id}@e2e.test");
+
+    $this->artisan('e2e:prune')->expectsOutputToContain('Deleted 1 e2e account')->assertSuccessful();
+
+    expect(User::withTrashed()->find($e2e->id))->toBeNull();
+});
+
+it('leaves a deleted non-e2e account alone', function () {
+    $sam = User::factory()->create(['email' => 'sam@example.com']);
+    app(AccountDeleter::class)->delete($sam);
+
+    $this->artisan('e2e:prune')->expectsOutputToContain('Deleted 0 e2e accounts')->assertSuccessful();
+
+    $kept = User::withTrashed()->find($sam->id);
+    expect($kept)->not->toBeNull()
+        ->and($kept->trashed())->toBeTrue()
+        ->and($kept->email)->toBe("deleted-{$sam->id}");
 });

@@ -73,16 +73,18 @@ docker compose restart reverb queue                                         # af
 
 - `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model). `RoundSetKind::Solo` is
   the five-game match (the API's mode `match`), `RoundSetKind::Single` a single play of one game (mode `single`).
-- `src/app/Models/`: catalogue (`Entity` + `Person`, `Club`, `Nation`, `Stadium`, `Competition`, `Edition`,
-  `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` + `team_kind`: a club or a national team),
-  `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`), `Squad`), scopes (`Scope`, kind
-  `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`, `WordSuggestion`, `ContentReport`
-  on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`), `Round`, `RoundPuzzle`, `Play`,
-  `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`), friends (`Friendship`: one row per pair, the lower user id
-  first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications (`Notification` on
-  `notifications`, extends the framework's `DatabaseNotification`, `type` is `NotificationType`;
-  `User::notifications()` returns them newest first). `Play` scopes `matches()` (kind solo) and
-  `singles(Game)` (kind single, that game's round); every match query goes through `matches()`.
+- `src/app/Models/`: accounts (`User`: soft deletes; a deleted account stays anonymised, name `User::DELETED_NAME`
+  "Deleted player"; player lookups use `User::query()`, so a deleted account is never found; `Play::user` and
+  `Duel::challenger|opponent|winner` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
+  `Stadium`, `Competition`, `Edition`, `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` +
+  `team_kind`: a club or a national team), `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`),
+  `Squad`), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`,
+  `WordSuggestion`, `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`),
+  `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`), friends (`Friendship`: one row
+  per pair, the lower user id first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications
+  (`Notification` on `notifications`, extends the framework's `DatabaseNotification`, `type` is `NotificationType`;
+  `User::notifications()` returns them newest first). `Play` scopes `matches()` (kind solo) and `singles(Game)` (kind
+  single, that game's round); every match query goes through `matches()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
   the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Season`
@@ -109,12 +111,19 @@ docker compose restart reverb queue                                         # af
   actions, `view`, `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`,
   `associations`; `forKey()`: the handler of a key, null when unknown). No player can choose a scope yet. Every answer
   is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
-- `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
-  so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
-  cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
-  `puzzles.created_by`, deletes the friend requests sent or received, the friendships on either side, the sessions
-  and the user; also the player's `notifications` rows, which no foreign key covers). Used by `DELETE /api/account`
-  and `e2e:prune`.
+- `src/app/Accounts/`: `AccountDeleter`, one transaction per call (up to 3 runs on a deadlock); no user foreign key
+  cascades. Each first locks the users rows in id order, the lock every `FriendGraph` write takes first.
+  - `delete(User)`: the soft delete of `DELETE /api/account`. Keeps the `users` row, anonymised (`deleted_at`, name
+    "Deleted player", email `deleted-<id>` (`deleted-<id>@e2e.test` for an `@e2e.test` account), empty password, null
+    `remember_token` and `email_verified_at`), every duel the user took part in with its round set, both duel plays
+    with `total_score` and both players' `play_rounds.score`. Removes the user's own `guesses` and
+    `play_rounds.state` on those duel plays (the other player's stay). The old email can register again.
+  - `purge(list<int> $userIds)`: the hard delete of `e2e:prune`, trashed users included: duels, then `removeOwned()`,
+    then `forceDelete()`.
+  - `removeOwned()` (both): word suggestions, reports, leaderboard entries, the plays but `keepPlays` (the duel plays
+    of `delete()`; play rounds and guesses cascade), round sets left without plays and without a duel, nulls
+    `word_suggestions.reviewed_by` and `puzzles.created_by`, deletes the player's `notifications` rows (no foreign
+    key covers them), the friend requests sent or received, the friendships on either side and the sessions.
 - `src/app/Friends/`: `FriendGraph` (`send()`, `accept()`, `decline()`, `cancel()`, `remove()`, `friends()`,
   `requests()`, `incomingCount()`). `friend_requests` holds pending requests only: accept, decline and cancel delete
   the row; accept, and a send to a player who has a request pending to the sender (it accepts that request), create
@@ -141,21 +150,21 @@ docker compose restart reverb queue                                         # af
   `src/config/reverb.php` allows only the `APP_URL` host as origin (none when `APP_URL` has no host). `phpunit.xml` pins `BROADCAST_CONNECTION=null` and
   `QUEUE_CONNECTION=sync`: Pest needs no websocket server. Delayed jobs run 1 to 2 s after they are due (whole-second
   `available_at`, `--sleep=1`); check one with `Artisan::queue(...)->delay(...)`, not a tinker closure.
-- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
-  `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`,
-  `FriendController`, `FriendRequestController`, `NotificationController`, `RealtimePingController`),
-  `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
-  `RegisterRequest` shares), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it;
-  `mode` `match` or `single`, `max` the sum of the rounds present), `Resources/PlayerResource` (another player: `id`
-  and `name` only; every other player in a friends answer goes through it, never `UserResource`, which carries
-  `email`), `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints
-  (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
-  and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
-  three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
-  "log out other devices" delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard`
-  rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of
-  the caller's finished matches (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and
-  `/api/me/stats` count matches only.
+- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game, `ReportController` for
+  "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
+  `FriendRequestController`, `NotificationController`, `RealtimePingController`), `Requests/Game/`, `Requests/Account/`
+  (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares; the name "Deleted player" is
+  refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in any letter case, 422 on
+  `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
+  `single`, `max` the sum of the rounds present), `Resources/PlayerResource` (another player: `id` and `name` only;
+  every other player in a friends answer goes through it, never `UserResource`, which carries `email`),
+  `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints (auth, answer `{user}` with `id`,
+  `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email` and `PUT /api/account/password`
+  (current password required), `DELETE /api/account` (current password, 204, soft delete; the three share 5 tries a
+  minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and "log out other devices" delete
+  the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard` rows carry `is_me` (true on the
+  caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished matches
+  (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and `/api/me/stats` count matches only.
 - Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
   `POST /api/notifications/read` marks all the caller's read and returns the same shape, `POST /api/realtime/ping`
   sends the caller a `Test` notification (202, 10 a minute).
@@ -327,8 +336,9 @@ docker compose restart reverb queue                                         # af
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
   `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
   (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
-- `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`)
-  and then `artisan e2e:prune` deletes the test accounts. Local maintenance mode must be off before it runs.
+- `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`) and
+  then `artisan e2e:prune` hard deletes the test accounts, including the ones soft deleted during the run. Local
+  maintenance mode must be off before it runs.
 
 ## Decisions that differ from the original
 

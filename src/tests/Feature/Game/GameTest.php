@@ -1,5 +1,6 @@
 <?php
 
+use App\Accounts\AccountDeleter;
 use App\Catalogue\EntityWriter;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
@@ -80,6 +81,26 @@ it('finishes the game in progress when a new one starts', function () {
     expect(Play::query()->find($first['id'])->finished_at)->not->toBeNull()
         ->and($user->plays()->whereNull('finished_at')->pluck('id')->all())->toBe([$second['id']]);
 });
+
+it('answers 401 and starts nothing when the account was deleted after the request signed in', function (string $uri, array $body) {
+    seedContent();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    startGame($user);
+    // The guard keeps the model loaded before the delete: a request that passed auth before the delete committed.
+    app(AccountDeleter::class)->delete($user);
+    $plays = Play::query()->count();
+    $sets = RoundSet::query()->count();
+
+    $this->postJson($uri, $body)->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.']);
+
+    expect(Play::query()->where('user_id', $user->id)->exists())->toBeFalse()
+        ->and(Play::query()->count())->toBe($plays)
+        ->and(RoundSet::query()->count())->toBe($sets);
+})->with([
+    'match' => ['/api/games', []],
+    'single play' => ['/api/single-games', ['game' => 'quickfire']],
+]);
 
 it('returns the current game, or 404 without one', function () {
     seedContent();

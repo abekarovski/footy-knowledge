@@ -122,7 +122,8 @@ Screens:
 - `./e2e.sh [playwright args]`: browser tests in `src/e2e` against the running app at
   https://local-footy-knowledge.com, in the Playwright projects `chromium` (desktop) and `mobile` (Pixel 7), both with
   reduced motion, and `motion` (Pixel 7, motion on). Each test registers its own `@e2e.test` account; the script
-  deletes them afterwards (`artisan e2e:prune`). Report: `src/storage/e2e/report/index.html`.
+  hard deletes them afterwards (`artisan e2e:prune`), also those a test deleted through the Account page. Report:
+  `src/storage/e2e/report/index.html`.
 - `./e2e.sh --update-snapshots --grep @visual`: regenerates the screenshot baselines
   (`src/e2e/visual.spec.ts-snapshots/`, chromium).
 
@@ -494,6 +495,26 @@ Rules enforced in code:
 - A puzzle (of any status) belongs to a scope when it links at least one person, club, national team, competition
   or edition (any role, `context` included) and every one of them is in the scope. Nation and stadium links never
   decide. A game with a `scope_id` picks only published puzzles of that scope; no player can choose a scope yet.
+
+### Account deletion
+
+`DELETE /api/account` (Account page, "Delete account") soft deletes the account in one transaction
+(`App\Accounts\AccountDeleter::delete()`), so the other player of a duel keeps the battle.
+
+- Kept: the `users` row, anonymised: `deleted_at` set, name "Deleted player", email `deleted-<id>`
+  (`deleted-<id>@e2e.test` for an `@e2e.test` account in any letter case; register and email change refuse that
+  address, 422), an empty password, no remember token, no verification date.
+  Every duel the player took part in with its round set, both duel plays with their `total_score`, and both players'
+  `play_rounds.score` on them.
+- Removed: the solo and single plays with their rounds and guesses, round sets left without plays and without a
+  duel, the player's word suggestions, reports, leaderboard entries and sessions, and the player's own `guesses` and
+  `play_rounds.state` on the duel plays (the other player's stay).
+- Nulled: `word_suggestions.reviewed_by` and `puzzles.created_by` where they point at the player.
+- Nobody can log in to a deleted account: its old email and password fail like unknown credentials, and an old
+  session or remember cookie is unauthenticated. The old email can register again as a new account. A lookup of a
+  player never finds a deleted account, and no live account can take the name "Deleted player".
+- `artisan e2e:prune` hard deletes instead (`AccountDeleter::purge()`): every `@e2e.test` account, including the
+  ones a test deleted through the Account page, with its duels.
 
 ## Content
 

@@ -5,6 +5,7 @@ import {
     kickOff,
     login,
     logout,
+    newPlayer,
     playerId,
     playPerfectGame,
     register,
@@ -288,9 +289,22 @@ test('Delete account with the right password logs out, and the old credentials f
     await expect(page).toHaveURL(/\/login/);
     await expect(toast(page, 'Your account is deleted.')).toBeVisible();
 
+    // The old credentials get the same errors as an email that was never registered (issue #40: soft delete).
     await login(page, player);
     await expect(page.getByTestId('field-error').first()).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
+    const deletedErrors = await page.getByTestId('field-error').allTextContents();
+
+    await login(page, newPlayer());
+    await expect(page.getByTestId('field-error').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId('field-error')).toHaveText(deletedErrors);
+
+    // The same name, email and password register a new account.
+    await register(page, player);
+    await openAccount(page);
+    await expect(page.getByTestId('account-name')).toHaveText(player.name);
+    await expect(page.getByTestId('account-email')).toHaveText(player.email);
 });
 
 test('a renamed player shows on the leaderboard under the new name, and is gone after deleting the account', async ({ page }, info) => {
