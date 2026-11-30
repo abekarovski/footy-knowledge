@@ -4,6 +4,8 @@ export interface User {
     id: number;
     name: string;
     email: string;
+    /** False for an account made with Google that has no password yet (Account then confirms with Google). */
+    has_password: boolean;
 }
 
 export interface RoundBase<V> {

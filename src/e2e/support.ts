@@ -1,5 +1,7 @@
 import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** A pack file item as written in database/content (format in its README.md); sources are not needed here. */
@@ -145,18 +147,19 @@ export interface AllowedProblem {
 }
 
 /**
- * What Home, Leaderboard, My games and the Games pages fetch; a request can end 401 when the player logs out while it
- * is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
+ * What Home, Leaderboard, My games, the Games pages and Account (its Google link) fetch; a request can end 401 when the
+ * player logs out while it is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current`
+ * and `…/leaderboard`.
  */
-const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard'];
+const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard', '/api/account/google'];
 const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
 
 /**
  * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one; a match or a
- * single play of one game), a wrong login or an account change with wrong input (422), the rules refusing a move (409)
- * or an input (422), the stats of a player's first visit and a page read cut off by logging out. Anything else 4xx or
- * 5xx fails the test.
+ * single play of one game), a wrong login or an account change with wrong input (422, Link Google's password too), the
+ * rules refusing a move (409) or an input (422), the stats of a player's first visit and a page read cut off by
+ * logging out. Anything else 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
     const method = r.request().method();
@@ -172,6 +175,7 @@ async function expectedApiError(r: Response): Promise<boolean> {
     if (code === 422 && ['PUT', 'DELETE'].includes(method) && ['/api/account', '/api/account/name', '/api/account/email', '/api/account/password'].includes(path)) {
         return true;
     }
+    if (code === 422 && method === 'POST' && path === '/api/account/google-link') return true;
     return (code === 409 || code === 422) && path.startsWith('/api/games/');
 }
 
@@ -239,20 +243,53 @@ export async function kickOff(page: Page): Promise<void> {
     await expectGameLoaded(page);
 }
 
-/** POST /api/auth/login allows 5 an IP a minute (throttle:5,1). */
-const LOGIN_LIMIT = 5;
-const LOGIN_WINDOW_MS = 60_000;
-const loginTimes: number[] = [];
+/** A server throttle per IP and minute: `limit` requests, counted in `file`. */
+interface Throttle {
+    limit: number;
+    file: string;
+}
 
-/** Waits until this worker has made fewer than LOGIN_LIMIT login attempts in the last minute, then counts one. */
-async function takeLoginSlot(): Promise<void> {
+const THROTTLE_WINDOW_MS = 60_000;
+
+/**
+ * The requests of this run, in a file per throttle: every project (chromium, mobile) gets its own worker process, and
+ * the server counts the requests of all of them. Workers run one at a time (workers: 1), so the file needs no lock.
+ * POST /api/auth/login allows 5 an IP a minute (throttle:5,1).
+ */
+const LOGIN_THROTTLE: Throttle = { limit: 5, file: join(tmpdir(), 'footy-e2e-login-times.json') };
+
+/**
+ * GET /auth/google/redirect allows 10 an IP a minute (throttle:10,1,google-redirect), and so does the callback
+ * (google-callback), which follows each redirect: counting the redirects keeps both under their limit.
+ */
+const GOOGLE_THROTTLE: Throttle = { limit: 10, file: join(tmpdir(), 'footy-e2e-google-times.json') };
+
+function readTimes(throttle: Throttle, now: number): number[] {
+    let times: unknown;
+    try {
+        times = JSON.parse(readFileSync(throttle.file, 'utf8'));
+    } catch {
+        return [];
+    }
+    return Array.isArray(times) ? times.filter((t): t is number => typeof t === 'number' && now - t <= THROTTLE_WINDOW_MS) : [];
+}
+
+/** Waits until this run has made fewer than the throttle's limit of requests in the last minute, then counts one. */
+async function takeSlot(throttle: Throttle): Promise<void> {
     for (;;) {
         const now = Date.now();
-        while (loginTimes.length > 0 && now - loginTimes[0] > LOGIN_WINDOW_MS) loginTimes.shift();
-        if (loginTimes.length < LOGIN_LIMIT) break;
-        await new Promise((done) => setTimeout(done, loginTimes[0] + LOGIN_WINDOW_MS - now + 1_000));
+        const times = readTimes(throttle, now);
+        if (times.length < throttle.limit) {
+            writeFileSync(throttle.file, JSON.stringify([...times, now]));
+            return;
+        }
+        await new Promise((done) => setTimeout(done, Math.min(...times) + THROTTLE_WINDOW_MS - now + 1_000));
     }
-    loginTimes.push(Date.now());
+}
+
+/** Waits for a free slot of the login throttle, then counts one attempt. */
+export function takeLoginSlot(): Promise<void> {
+    return takeSlot(LOGIN_THROTTLE);
 }
 
 /** Fills the login form (and waits for a free slot of the login throttle first). */
@@ -399,6 +436,7 @@ export function signedInStubs(extra: Stubs = {}): Stubs {
         'GET /api/single-games/quickfire': { json: fixture('single-game-stats.json') },
         'GET /api/single-games/quickfire/leaderboard': { json: fixture('single-leaderboard.json') },
         'GET /api/single-games/quickfire/current': { status: 404, json: fixture('no-game.json') },
+        'GET /api/account/google': { json: { linked: false } },
         ...extra,
     };
 }
@@ -633,4 +671,136 @@ export async function startSingle(page: Page, title: GameTitle): Promise<SingleG
     expect(Object.keys(game.rounds), 'the rounds of a single play').toEqual([key]);
     await expectSingleLoaded(page, title);
     return game;
+}
+
+/**
+ * A Google account as the stubbed consent page hands it to the app. The server's E2eGoogleProvider (local only) reads
+ * it from the callback's `code` (`e2e:<base64url JSON>`) instead of calling Google; it takes only emails on E2E_DOMAIN
+ * and a `sub` that starts with GOOGLE_SUB_PREFIX, and hands any other code to Google.
+ */
+export interface GoogleProfile {
+    /** Starts with GOOGLE_SUB_PREFIX ("e2e-"), else the server sends the code to Google and the sign-in fails. */
+    sub: string;
+    email: string;
+    email_verified: boolean;
+    name: string;
+}
+
+/** The prefix of every stubbed Google `sub` (E2eGoogleProvider::SUB_PREFIX). */
+export const GOOGLE_SUB_PREFIX = 'e2e-';
+
+/** A new Google account on E2E_DOMAIN with a verified email and a fresh `sub` (GOOGLE_SUB_PREFIX first). */
+export function newGoogleProfile(overrides: Partial<GoogleProfile> = {}): GoogleProfile {
+    const player = newPlayer();
+    return {
+        sub: `${GOOGLE_SUB_PREFIX}sub-${player.email.slice(4, -(E2E_DOMAIN.length + 1))}`,
+        email: player.email,
+        email_verified: true,
+        name: player.name,
+        ...overrides,
+    };
+}
+
+/** What the stubbed Google saw: every redirect the app sent to Google (the 302 Location of /auth/google/redirect). */
+export interface GoogleStub {
+    redirects: URL[];
+}
+
+/** How the stubbed consent page answers: `state` null drops it from the callback, a string replaces it. */
+export interface GoogleStubOptions {
+    state?: string | null;
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Stubs Google for this page, so no request reaches Google. Chromium calls a route only for the first URL of a
+ * redirect chain, so the app's redirect to Google is taken apart:
+ * 1. GET /auth/google/redirect goes to the app with `route.fetch({ maxRedirects: 0 })` (the session cookie with the
+ *    OAuth `state` lands in the context's cookies), its 302 Location is recorded, and the page gets a meta refresh to
+ *    that Location;
+ * 2. https://accounts.google.com/** answers a consent page with a "Continue" link to the Location's `redirect_uri`
+ *    with `code=e2e:<base64url JSON profile>` and the Location's `state`, and a "Cancel" link with
+ *    `error=access_denied`. `options.state` drops or replaces the state.
+ * 3. The app's callback runs for real: the state check, then E2eGoogleProvider decodes the profile.
+ * A redirect that is not a 302 (404 with the Google keys unset) reaches the page as it is. Each redirect waits for a
+ * free slot of the Google throttle first (GOOGLE_THROTTLE), so answerGoogle allows for that wait.
+ */
+export async function stubGoogle(page: Page, profile: GoogleProfile, options: GoogleStubOptions = {}): Promise<GoogleStub> {
+    const stub: GoogleStub = { redirects: [] };
+    await page.route(
+        (url) => url.pathname === '/auth/google/redirect',
+        async (route) => {
+            await takeSlot(GOOGLE_THROTTLE);
+            const response = await route.fetch({ maxRedirects: 0 });
+            const location = response.headers()['location'];
+            if (response.status() !== 302 || !location) {
+                await route.fulfill({ response });
+                return;
+            }
+            stub.redirects.push(new URL(location));
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/html',
+                body: `<!doctype html><meta http-equiv="refresh" content="0;url=${escapeHtml(location)}"><title>Redirecting to Google</title>`,
+            });
+        },
+    );
+    await page.route('https://accounts.google.com/**', async (route) => {
+        const asked = new URL(route.request().url());
+        const callback = asked.searchParams.get('redirect_uri') ?? '';
+        const state = options.state === undefined ? asked.searchParams.get('state') : options.state;
+        const withState = (params: Record<string, string>): string => {
+            const query = new URLSearchParams(params);
+            if (state !== null) query.set('state', state);
+            return `${callback}?${query.toString()}`;
+        };
+        const code = `e2e:${Buffer.from(JSON.stringify(profile)).toString('base64url')}`;
+        await route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: `<!doctype html><title>Sign in with Google</title><h1>Sign in with Google</h1><p>${escapeHtml(profile.email)}</p>
+<p><a href="${escapeHtml(withState({ code }))}">Continue</a></p>
+<p><a href="${escapeHtml(withState({ error: 'access_denied' }))}">Cancel</a></p>`,
+        });
+    });
+    return stub;
+}
+
+/** On the stubbed consent page (stubGoogle): "Continue" or "Cancel". */
+export async function answerGoogle(page: Page, answer: 'Continue' | 'Cancel' = 'Continue'): Promise<void> {
+    // Up to a minute and a bit: the redirect may wait for a slot of the Google throttle.
+    await expect(page).toHaveURL(/^https:\/\/accounts\.google\.com\//, { timeout: THROTTLE_WINDOW_MS + 15_000 });
+    await expect(page.getByRole('heading', { name: 'Sign in with Google' })).toBeVisible();
+    await page.getByRole('link', { name: answer, exact: true }).click();
+}
+
+/** Signs in with the stubbed Google from /login and waits for Home (a new account has no game). */
+export async function googleSignIn(page: Page, profile: GoogleProfile): Promise<void> {
+    await stubGoogle(page, profile);
+    await page.goto('/login');
+    await page.getByRole('link', { name: 'Continue with Google' }).click();
+    await answerGoogle(page);
+    await expectHomeWithoutGame(page);
+}
+
+/**
+ * The app's pages as with the Google keys unset, for the browser only: every page document is fetched from the app
+ * and its `google-enabled` meta set to 0. The server keeps its keys. /auth/google/* is left out (stubGoogle's).
+ */
+export async function withoutGoogle(page: Page): Promise<void> {
+    await page.route(
+        (url) => url.hostname !== 'accounts.google.com' && !url.pathname.startsWith('/auth/google/'),
+        async (route) => {
+            if (route.request().resourceType() !== 'document') {
+                await route.fallback();
+                return;
+            }
+            const response = await route.fetch();
+            const body = (await response.text()).replace('<meta name="google-enabled" content="1">', '<meta name="google-enabled" content="0">');
+            await route.fulfill({ response, body });
+        },
+    );
 }

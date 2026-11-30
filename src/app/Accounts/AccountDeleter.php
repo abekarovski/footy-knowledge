@@ -9,6 +9,7 @@ use App\Models\Play;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\User;
+use App\Models\UserIdentity;
 use App\Models\WordSuggestion;
 use Illuminate\Support\Facades\DB;
 
@@ -16,9 +17,9 @@ use Illuminate\Support\Facades\DB;
  * Deletes user accounts with everything that points at them (no user foreign key cascades). Used by the account
  * delete (DELETE /api/account) and by e2e:prune.
  *
- * The player's games, scores, reports and word suggestions go with the account: the leaderboard is built from
- * plays, so the name has to leave with them. Rows of other players that only point at the account are kept and
- * the pointer is nulled (word_suggestions.reviewed_by, puzzles.created_by).
+ * The player's games, scores, reports, word suggestions, sessions and linked Google identities go with the account:
+ * the leaderboard is built from plays, so the name has to leave with them. Rows of other players that only point at
+ * the account are kept and the pointer is nulled (word_suggestions.reviewed_by, puzzles.created_by).
  */
 class AccountDeleter
 {
@@ -51,6 +52,7 @@ class AccountDeleter
             Puzzle::query()->whereIn('created_by', $userIds)->update(['created_by' => null]);
 
             DB::table('sessions')->whereIn('user_id', $userIds)->delete();
+            UserIdentity::query()->whereIn('user_id', $userIds)->delete();
             User::query()->whereIn('id', $userIds)->delete();
         });
     }

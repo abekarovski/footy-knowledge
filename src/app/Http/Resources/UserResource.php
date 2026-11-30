@@ -20,6 +20,8 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            // false for a Google-only account: the account page then asks for a Google confirmation instead.
+            'has_password' => $this->password !== null,
         ];
     }
 }

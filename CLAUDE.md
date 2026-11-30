@@ -102,15 +102,70 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 - `src/app/Accounts/`: `AccountDeleter` (`delete(list<int> $userIds)`, one transaction; no user foreign key cascades,
   so it deletes in order: word suggestions, reports, leaderboard entries, duels, plays (play rounds and guesses
   cascade), round sets no other player or duel uses, then nulls `word_suggestions.reviewed_by` and
-  `puzzles.created_by`, deletes the sessions and the user). Used by `DELETE /api/account` and `e2e:prune`.
+  `puzzles.created_by`, deletes the sessions, the user identities and the user). Used by `DELETE /api/account` and
+  `e2e:prune`.
+- Google sign-in (Socialite, `laravel/socialite`): `GET /auth/google/redirect` (`throttle:10,1,google-redirect`) and
+  `GET /auth/google/callback` (`throttle:10,1,google-callback`; own counters, so Google round trips never use up the
+  password login's 5 a minute) in `src/routes/web.php` (web group, above the SPA catch-all),
+  `App\Http\Controllers\Auth\GoogleController`. Both answer 404 unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+  are set (`config/services.php` `google`; `App\Accounts\GoogleSignIn::enabled()`, the only switch). Accounts are
+  matched by Google `sub` in `user_identities` (`UserIdentity`, provider `IdentityProvider::Google`), never by email,
+  and an account has at most one Google identity (unique indexes on `(provider, provider_user_id)` and
+  `(user_id, provider)`; `GoogleSignIn::link` maps a clash on the second, `GoogleSignIn::ONE_PER_PROVIDER_INDEX`, to
+  `already_linked` and any other to `taken`). A guest's callback (`GoogleSignIn::resolve`): a known `sub` signs in
+  to its account; an unknown `sub` with an unverified email creates nothing (`google_unverified`); an unknown `sub`
+  whose email belongs to an account is refused (`google_email_taken`, also for a second Google account with that
+  email): Google is never linked by email, the app does not verify emails, so anyone could have registered that
+  address; otherwise it creates the account (`GoogleName`: the Google name cut to whole graphemes of at most 20 code
+  points, the `max:20` of `AccountRules::name()`, else (empty, or not a string in Google's answer) the email local
+  part; `password` NULL). Refusals (`App\Enums\GoogleSignInRefusal`) and cancels go to
+  `/login?error=google_cancelled|google_failed|google_unverified|google_email_taken`; success always lands on `/` (a
+  `next` is not carried) and sets the remember cookie. Only Google's `error=access_denied` is a cancel
+  (`google_cancelled`, `link_cancelled`, `cancelled`); any other `error` value ends in the failed code of the mode
+  (`google_failed`, `link_failed`, `failed`) and is `report()`ed as a `RuntimeException` naming the value
+  (`GoogleController::googleError`). The redirect of a signed-in player who goes to Google stores
+  `auth.google_started_by` (the user id; a guest's redirect forgets it); the callback pulls it in every outcome, and a
+  callback that finds it with nobody signed in (the sign-in ended while the session stayed) goes to
+  `/login?error=google_failed` without resolving: a confirm or link round trip never signs in or creates an account.
+  A signed-in player's callback never signs in or switches
+  accounts: with a fresh link request (`App\Accounts\GoogleLink`, session key `auth.google_link`, 300 s, used up by
+  the first callback that gets a Google profile, whatever its outcome; an `error` (cancel or failure), a failed state
+  check or Google unreachable leaves it until it expires, so a cross-site callback cannot turn the real return into a
+  confirmation) it links the `sub` (`GoogleSignIn::link`) and goes to
+  `/account?google=linked|taken|already_linked|link_failed|link_cancelled` (`taken`: the `sub` belongs to another
+  account; `already_linked`: the account already has a Google identity; `link_failed`: state check, Google unreachable,
+  an unreadable answer, no `sub` or an `error` other than `access_denied`); with a link request of this player older than 300 s (`GoogleLink::isExpired`)
+  it forgets the request, links and marks nothing and goes to `/account?google=link_expired` (a request of another
+  player is forgotten and ignored); otherwise it only confirms (`GoogleConfirmation`, 300 s in the session) and goes
+  to `/account?google=confirmed|cancelled|failed|mismatch`, or `not_needed` without asking Google or marking anything
+  for a player with a password (a confirmation never replaces it). The redirect sends a signed-in player with a
+  password and no fresh link request straight to `/account?google=not_needed`, without Google. Every failure getting the Google profile
+  (`GoogleController::googleUser`) ends in the failed code, never a 500: a failed state check silently, anything
+  else (Google unreachable, a malformed answer) `report()`ed. Confirm with Google and Link Google send
+  `prompt=select_account consent`; Google offers no re-authentication
+  (https://developers.google.com/identity/siwg/security-bundle: "Google does not support Google Account reauth
+  requests"), and a Google-only account's credential is the Google session itself. Guest sign-in sends no `prompt`.
+  Google tokens are never stored.
+  `User::getAuthPassword()` returns `''` for a NULL password: the session guard refuses a remember cookie for a user
+  whose password is not a string. `app.blade.php` writes `<meta name="google-enabled" content="1|0">`, never a key.
+  `App\Auth\E2eGoogleProvider` (registered only when `app()->isLocal()`) answers the Playwright stub's
+  `e2e:<base64url JSON>` codes only for `@e2e.test` emails with a `sub` starting `e2e-`
+  (`E2eGoogleProvider::SUB_PREFIX`, `GOOGLE_SUB_PREFIX` in `e2e/support.ts`) and passes everything else to Google.
 - `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game,
   `ReportController` for "Report a problem", leaderboard, my games, my stats, `SingleGameController`),
   `Requests/Game/`, `Requests/Account/` (`AccountRules` holds the name, email and password rules that
   `RegisterRequest` shares), `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
   `single`, `max` the sum of the rounds present), `Policies/PlayPolicy`. The account endpoints
-  (auth, answer `{user}` with `id`, `name`, `email`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email`
-  and `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204; the
-  three share 5 tries a minute), `POST /api/account/logout-other-devices` (5 a minute). A password change and
+  (auth, answer `{user}` with `id`, `name`, `email`, `has_password`): `PUT /api/account/name` (10 a minute),
+  `PUT /api/account/email` and `PUT /api/account/password` (current password required), `DELETE /api/account`
+  (current password, 204; the three share 5 tries a minute; an account without a password (Google only) sends no
+  current password and needs a Google confirmation of the last 300 s instead, else 422 on `current_password`
+  "Confirm with Google first."; a confirmation never replaces an existing password),
+  `POST /api/account/logout-other-devices` (5 a minute), `GET /api/account/google` (`{"linked": bool}`) and
+  `POST /api/account/google-link` (`LinkGoogleRequest`, 404 when Google sign-in is off; the current password, a wrong
+  or missing one 422 on `current_password`; 422 on `google` "This account is already linked to Google."; 204 marks
+  `GoogleLink`, then the SPA goes to `/auth/google/redirect`; shares the 5 tries a minute of the three
+  password-gated actions). A password change and
   "log out other devices" delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard`
   rows carry `is_me` (true on the caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of
   the caller's finished matches (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and
@@ -155,7 +210,25 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 ### Frontend (`src/resources/js`)
 
 - `app.ts`, `App.vue` (route view, the async ConfirmDialog and Toast host), `router.ts`, `api.ts`, `types.ts`,
-  `env.d.ts`.
+  `env.d.ts`, `google.ts` (`googleEnabled` from the `google-enabled` meta, `GOOGLE_REDIRECT`, the `/login?error=`
+  texts (Login drops the code from the URL once read; an unknown `google_` code shows "Google sign-in failed. Try
+  again.", any other code nothing),
+  the `/account?google=` toasts (confirm: "Confirmed with Google.", "Google confirmation was cancelled.", "Google
+  confirmation failed. Try again.", "That Google account is not linked to this account.", info "Your account uses its
+  password; no Google confirmation is needed."; link: "Google is linked.
+  You can now log in with Google.", "That Google account is already linked to another account.", "Linking Google was
+  cancelled.", "Linking Google failed. Try again.", "Linking Google took too long. Try again.", "This account is
+  already linked to Google."),
+  `saveEmailDraft`/`takeEmailDraft` (the email a Google-only player typed before "Confirm with Google" in the Email
+  form, in sessionStorage `footy-email-draft`; Account takes it on every mount, puts it back in the field only after
+  `?google=confirmed`, and drops it after a saved email and on a `pageshow` with `persisted` (Back from Google
+  restoring the page from the back-forward cache); passwords are never stored), and
+  `googleLinked`/`startGoogleLink` for the Account page's Google section (shown
+  only with Google sign-in on: "Linked to Google.", or the current password and "Link Google"; after the 204 the page
+  empties the password field, keeps the button busy and leaves for `GOOGLE_REDIRECT`; a `pageshow` with `persisted`
+  makes the button ready again); imported only by
+  Login, Register and Account, so it builds into its own
+  lazy chunk).
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`
   inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
@@ -214,7 +287,11 @@ bash deploy/maintenance.sh --env local|staging|production on|off|status     # ma
 ### Browser tests (`src/e2e`)
 
 - `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`,
-  `register`/`kickOff`/`login`/`logout`, a fixture that fails a test on console errors, unexpected API errors or
+  `register`/`kickOff`/`login`/`logout`, Google without Google (`stubGoogle`: the app's redirect fetched with
+  `route.fetch({ maxRedirects: 0 })`, a stub consent page on `accounts.google.com` whose "Continue" sends
+  `code=e2e:<base64url profile>` to the real callback; a hand-built `GoogleProfile` needs a `sub` that starts with
+  `e2e-` (`GOOGLE_SUB_PREFIX`; `newGoogleProfile` makes one), else the server sends the code to Google; `googleSignIn`,
+  `withoutGoogle`: page documents with `google-enabled` 0), a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
   for stubbed pages.
 - Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a

@@ -495,6 +495,33 @@ STUB
     assert_log_contains docker "compose run --rm -T artisan key:generate --force"
 }
 
+@test "a staging first run leaves the Google keys empty: no Google sign-in on staging" {
+    stub_docker
+    deploy --env staging --dir co --repo "$ORIGIN"
+    assert_success
+    grep -qx 'GOOGLE_CLIENT_ID=' "$CO/src/.env"
+    grep -qx 'GOOGLE_CLIENT_SECRET=' "$CO/src/.env"
+    grep -qx 'GOOGLE_REDIRECT_URI=' "$CO/src/.env"
+    run grep '^GOOGLE_[A-Z_]*=.' "$CO/src/.env"
+    [ "$status" -eq 1 ]
+}
+
+@test "a production deploy keeps the Google keys set by hand in src/.env and never prints them" {
+    clone_at "$SHA_A"
+    grep -v '^GOOGLE_' "$CO/src/.env.example" > "$CO/src/.env"
+    google=$'GOOGLE_CLIENT_ID=SENTINEL-GOOGLE-ID.apps.googleusercontent.com\nGOOGLE_CLIENT_SECRET=GOCSPX-SENTINEL-GOOGLE-SECRET'
+    printf '%s\n' "$google" >> "$CO/src/.env"
+    stub_docker
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0
+    assert_success
+    [ "$(grep '^GOOGLE_' "$CO/src/.env")" = "$google" ]
+    refute_output_contains "SENTINEL"
+    deploy --env production --dir co --repo "$ORIGIN" --ref v1.0.0 --dry-run
+    assert_success
+    [ "$(grep '^GOOGLE_' "$CO/src/.env")" = "$google" ]
+    refute_output_contains "SENTINEL"
+}
+
 @test "staging labels route plain HTTP on web" {
     stub_docker
     deploy --env staging --dir co --repo "$ORIGIN"

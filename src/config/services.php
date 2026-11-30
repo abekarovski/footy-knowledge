@@ -28,6 +28,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Google sign-in: off unless both the client id and the secret are set (App\Accounts\GoogleSignIn::enabled()).
+    // An empty GOOGLE_REDIRECT_URI gives APP_URL/auth/google/callback (Socialite resolves a path against app.url);
+    // env() answers '' for an empty key, hence ?: and not a default.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI') ?: '/auth/google/callback',
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

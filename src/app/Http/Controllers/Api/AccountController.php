@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Accounts\AccountDeleter;
+use App\Accounts\GoogleLink;
+use App\Enums\IdentityProvider;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\DeleteAccountRequest;
+use App\Http\Requests\Account\LinkGoogleRequest;
 use App\Http\Requests\Account\UpdateEmailRequest;
 use App\Http\Requests\Account\UpdateNameRequest;
 use App\Http\Requests\Account\UpdatePasswordRequest;
@@ -18,7 +21,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** The signed-in player's own account: name, email, password, other devices, deletion. Answers carry id, name, email. */
+/**
+ * The signed-in player's own account: name, email, password, other devices, Google, deletion. Answers carry id, name,
+ * email, has_password. A player without a password (Google only) confirms with Google instead of giving the current
+ * password (App\Accounts\GoogleConfirmation); setting the first password goes through updatePassword(). A player
+ * with a password adds Google with linkGoogle() and then the Google round trip (App\Accounts\GoogleLink).
+ */
 class AccountController extends Controller
 {
     public function updateName(UpdateNameRequest $request): JsonResponse
@@ -58,6 +66,22 @@ class AccountController extends Controller
         $this->keepOnlyThisDevice($request, $user);
 
         return $this->answer($user);
+    }
+
+    /** Whether the account has a Google sign-in; nothing about the Google account itself. */
+    public function google(Request $request): JsonResponse
+    {
+        $linked = $this->user($request)->identities()->where('provider', IdentityProvider::Google)->exists();
+
+        return response()->json(['linked' => $linked]);
+    }
+
+    /** Opens the link window; the SPA then goes to /auth/google/redirect, whose callback links the Google account. */
+    public function linkGoogle(LinkGoogleRequest $request): Response
+    {
+        GoogleLink::mark($request->session(), $this->user($request));
+
+        return response()->noContent();
     }
 
     public function destroy(DeleteAccountRequest $request, AccountDeleter $deleter): Response

@@ -329,7 +329,8 @@ test.describe('without view transitions (the <Transition mode="out-in"> fallback
         return seen;
     }
 
-    test('leaving a single play for the Leaderboard starts no match', async ({ page }) => {
+    test('leaving a single play for the Leaderboard starts no match', async ({ page }, info) => {
+        test.skip(info.project.name !== 'chromium', 'the nav is hidden on /games/:key/play below 1024 px');
         await register(page);
         expect(await page.evaluate(() => typeof document.startViewTransition), 'the fallback is on').toBe('undefined');
         await startSingle(page, 'Quickfire');

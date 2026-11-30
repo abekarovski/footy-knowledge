@@ -8,6 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="google-enabled" content="{{ \App\Accounts\GoogleSignIn::enabled() ? '1' : '0' }}">
     @if (app()->isLocal())
     <meta name="dev-kit" content="1">
     @endif

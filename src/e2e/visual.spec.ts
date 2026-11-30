@@ -115,9 +115,11 @@ for (const v of VIEWPORTS) {
             });
 
             test('Account', async ({ page }) => {
-                await shoot(page, 'account', signedInStubs(), '/account', () =>
-                    expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible(),
-                );
+                // The Google section shows once GET /api/account/google answers (stubbed: not linked).
+                await shoot(page, 'account', signedInStubs(), '/account', async () => {
+                    await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+                    await expect(page.getByRole('button', { name: 'Link Google' })).toBeVisible();
+                });
             });
 
             test('confirm sheet', async ({ page }) => {
