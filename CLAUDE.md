@@ -303,9 +303,12 @@ docker compose restart reverb queue                                         # af
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`,
   `/friends` inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
-  `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+  `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: guests and players both see them,
+  no redirect; outside the shell because it starts realtime and loads the friends count, which a guest cannot);
+  `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
 - `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
-  `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
+  `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
+  is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
   are sent as `user_id`, anything else as `email`), `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
@@ -322,6 +325,10 @@ docker compose restart reverb queue                                         # af
   below 480 px, the bell is 44 px in the narrow-short layout); stage; dock; from
   1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
   `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
+- `components/`: `LegalPage` (brand link, h1, "Last updated" line, sections in the slot, `LegalLinks` at the foot) and
+  `LegalLinks` (`<nav aria-label="Legal">`, Privacy policy and Terms of service, 48 px links; below the form on Log in
+  and Register, last card "Privacy and terms" on Account). `/privacy` must match what the code stores and what
+  `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications), `NumberRoll`, `ProgressRing`, `Chip`.
@@ -370,7 +377,7 @@ docker compose restart reverb queue                                         # af
   and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
-- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 13 kB gzip,
+- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 20 kB gzip,
   fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
   in `base.css`). motion-v, canvas-confetti, `@vueuse/core` and laravel-echo with pusher-js (the `echo` group, not
   `realtime`: rolldown already names the chunk of `realtime/index.ts` that) are chunk groups in `src/vite.config.ts`
@@ -381,7 +388,10 @@ docker compose restart reverb queue                                         # af
   pages 12 599 B; owner decision 2026-11-29: 13 kB. #37 (realtime and the bell): CSS measured 12 920 B, so the
   limit stays 13 kB; entry measured 68 490 B only with `features.optionsAPI: false` on the vue plugin in
   `src/vite.config.ts` (it was 70 168 B without; about 1.7 kB gzip saved; every component is `<script setup>`, so
-  no Options API: a new component must not use one).
+  no Options API: a new component must not use one). #47 (/privacy and /terms): CSS on main 6ab77b1 measured 13 242 B
+  (`style-Cu94MDPD.css`, already over the 13 kB limit), on the branch 13 398 B (`style-PETW3FPf.css`); owner
+  decision 2026-11-30: the limit is 20 kB, so the next CSS additions do not need a new raise. The entry closure
+  measured 68 642 B (limit 70 000 B, unchanged: the legal pages are lazy chunks).
 
 ### Browser tests (`src/e2e`)
 
@@ -396,7 +406,8 @@ docker compose restart reverb queue                                         # af
   `opened`); `stubApi` calls it and answers the two notification calls with an empty list
   (`fixtures/notifications-empty.json`), so a stubbed page shows Connected and no badge and reaches no Reverb.
   `ping(page)` is the Test call.
-- Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+- Specs: `auth`, `account`, `legal` (`/privacy` and `/terms` for guests and players, the links on Log in, Register and
+  Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,

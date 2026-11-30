@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import LegalPage from '../components/LegalPage.vue';
+
+// The privacy policy (/privacy, open to guests: Google's OAuth review reads it). Every statement matches the code:
+// the tables and fields in the list, the scopes Socialite's Google provider asks for (no override in app/), and what
+// App\Accounts\AccountDeleter::delete() removes. A change to any of them changes this text and its date.
+</script>
+
+<template>
+    <LegalPage title="Privacy policy" updated="30 November 2026">
+        <section aria-labelledby="privacy-stored">
+            <h2 id="privacy-stored">What we store</h2>
+            <ul>
+                <li><strong>Email address.</strong> To log you in and to find you when someone sends a friend request.</li>
+                <li><strong>Name.</strong> Shown to other players, on leaderboards and in duels.</li>
+                <li>
+                    <strong>Password.</strong> Stored only as a hash. An account that uses only Google sign-in has no
+                    password.
+                </li>
+                <li>
+                    <strong>Google account id.</strong> For an account that uses Google sign-in: the id Google gives
+                    your Google account, kept to recognise you on your next sign-in.
+                </li>
+                <li>
+                    <strong>Game results.</strong> Your matches and single games with each round's state and score, and
+                    every answer you give.
+                </li>
+                <li><strong>Leaderboard entries.</strong> The scores of your finished games, with your name.</li>
+                <li><strong>Duels.</strong> The duels you play, with both players' scores.</li>
+                <li>
+                    <strong>Content problem reports.</strong> What you send with "Report a problem".
+                </li>
+                <li><strong>Word suggestions.</strong> The words you suggest for the game.</li>
+                <li>
+                    <strong>Friends.</strong> Your friends, the friend requests you send and receive, and your
+                    notifications.
+                </li>
+                <li>
+                    <strong>Sign-in session data.</strong> A session id, your IP address, your browser's user agent
+                    and the time of your last activity, plus the "Keep me logged in" cookie if you turn that on.
+                </li>
+            </ul>
+            <p>
+                Your browser also keeps a few settings that never leave your device: the sound setting, the last tab
+                you had open in a game, which game intros you have seen, and, for the length of one Google round trip,
+                the email you typed on the Account page.
+            </p>
+        </section>
+
+        <section aria-labelledby="privacy-seen">
+            <h2 id="privacy-seen">Who sees what</h2>
+            <p>
+                Your name and your scores show on the leaderboards. A player you duel sees the duel and both scores.
+                Your friends see your name and player id. A friend request can be sent to your email address or your
+                player id; the player who sends it sees your name, never your email address.
+            </p>
+        </section>
+
+        <section aria-labelledby="privacy-google">
+            <h2 id="privacy-google">Google sign-in</h2>
+            <p>
+                Google sign-in requests only the openid, email and profile scopes. We use your Google account id, your
+                email address, whether Google has verified it, and your name to create your account or sign you in. We
+                do not store any token from Google and we do not read anything else from your Google account.
+            </p>
+        </section>
+
+        <section aria-labelledby="privacy-sharing">
+            <h2 id="privacy-sharing">Sharing</h2>
+            <p>
+                Your data is not sold and not shared with third parties for advertising. The site shows no ads and
+                loads no external scripts.
+            </p>
+        </section>
+
+        <section aria-labelledby="privacy-delete">
+            <h2 id="privacy-delete">Deleting your account</h2>
+            <p>
+                You delete your account yourself on the Account page (/account) with "Delete account". That removes
+                your games and their answers, your leaderboard entries, your content problem reports and word
+                suggestions, your friends, friend requests and notifications, your sign-in sessions and the link to
+                your Google account. The account itself stays as "Deleted player", without your email address, your
+                password or your "Keep me logged in" cookie. Duels stay for the other player with both scores, without
+                your answers.
+            </p>
+        </section>
+
+        <section aria-labelledby="privacy-contact">
+            <h2 id="privacy-contact">Contact</h2>
+            <p>Questions about your data go to:</p>
+            <a href="mailto:aleks.bekjarovski@gmail.com">aleks.bekjarovski@gmail.com</a>
+        </section>
+
+        <section aria-labelledby="privacy-changes">
+            <h2 id="privacy-changes">Changes</h2>
+            <p>The date at the top of this page shows when it last changed.</p>
+        </section>
+    </LegalPage>
+</template>
