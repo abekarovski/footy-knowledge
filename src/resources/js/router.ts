@@ -12,7 +12,7 @@ const router = createRouter({
     history: createWebHistory(),
     routes: [
         // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Account and Friends, and the match
-        // (/play) and a single game's play (/games/:key/play) with the rail only (meta.match: no bottom bar, the match
+        // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no bottom bar, the match
         // page brings its own <main>). Log in, Register and /dev/kit stay outside it.
         {
             path: '/',
@@ -41,6 +41,22 @@ const router = createRouter({
                     name: 'game-play',
                     component: () => import('./pages/Play.vue'),
                     meta: { match: true },
+                },
+                // Versus (1v1 battles): the challenge page, the battle on the match screen (meta.match like /play), the
+                // history and one finished battle. Not in the nav: Home's Versus card and the invite banner lead here.
+                { path: 'versus', name: 'versus', component: () => import('./pages/Versus.vue') },
+                {
+                    path: 'versus/play',
+                    name: 'versus-play',
+                    component: () => import('./pages/Play.vue'),
+                    meta: { match: true },
+                },
+                { path: 'versus/history', name: 'versus-history', component: () => import('./pages/VersusHistory.vue') },
+                {
+                    path: 'versus/:id(\\d+)',
+                    name: 'versus-battle',
+                    component: () => import('./pages/VersusBattle.vue'),
+                    props: (r) => ({ id: Number(r.params.id) }),
                 },
                 { path: 'account', name: 'account', component: () => import('./pages/Account.vue') },
                 { path: 'friends', name: 'friends', component: () => import('./pages/Friends.vue') },

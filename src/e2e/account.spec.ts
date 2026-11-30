@@ -55,19 +55,13 @@ async function secondDevice(browser: Browser, player: Player): Promise<Page> {
  * the session.ended event of the other device's change already made the open tab check its session and sent it there.
  */
 async function expectSessionEnded(page2: Page): Promise<void> {
-    const onLogin = () => /\/login/.test(page2.url());
     const leaderboard = page2.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' });
-    if (!onLogin()) {
-        await Promise.race([page2.waitForURL(/\/login/), leaderboard.waitFor({ state: 'visible' })]);
-    }
-    if (!onLogin()) {
-        try {
-            await leaderboard.click();
-        } catch (error) {
-            // The event can send the tab away between the check and the click; any other failure is real.
-            if (!onLogin()) throw error;
-        }
-    }
+    const ended = page2.waitForURL(/\/login/);
+    // The click has no end of its own once the event moves the tab to /login (the link never comes back), so it only
+    // races the navigation. The abandoned click rejects when the context closes; that rejection is swallowed here.
+    const click = leaderboard.click().catch(() => undefined);
+    await Promise.race([ended, click]);
+    await ended;
     await expect(page2).toHaveURL(/\/login/);
 }
 
@@ -257,7 +251,7 @@ test('Delete account: Cancel in the confirm sends nothing and keeps the account'
     await del.getByLabel('Current password').fill(player.password);
     await del.getByRole('button', { name: 'Delete account' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('Delete your account? Your games and scores are deleted with it. This cannot be undone.');
+    await expect(dialog).toContainText("Delete your account? Your games and scores are deleted with it. Battles stay in your opponents' history as Deleted player. This cannot be undone.");
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
 

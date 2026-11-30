@@ -1,11 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+    battleStubs,
     boardLetters,
+    BATTLE,
     expect,
     expectGameLoaded,
     fixture,
     gameWithRoundsDone,
     GUEST,
+    inviteStub,
     kickOff,
     quickfireOption,
     quickfireQuestion,
@@ -17,6 +20,7 @@ import {
     stubApi,
     tab,
     test,
+    type Stubs,
 } from './support';
 
 // Layout checks for issue #13, chromium project only (the config keeps this file out of mobile). Each viewport sets
@@ -1048,3 +1052,205 @@ test.describe('notifications bell', () => {
         });
     }
 });
+
+// Versus mode (issue #39) on the stubbed API (fixtures/versus-current.json, versus-game.json) and the fake socket: the
+// Versus page, a battle's HUD with the opponent's bug and Forfeit, the result, and the invite banner over Home, the
+// match and the battle. No horizontal overflow, no scroll while playing, the controls at least 48 px (44 on the phone
+// held short, where the HUD folds as the bell's does) and the banner clear of the bell.
+
+const VERSUS_VIEWPORTS = [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 },
+    { width: 390, height: 560 },
+    { width: 844, height: 390 },
+];
+
+/** The smallest touch target for a viewport: 48 px, 44 px on the short HUD folds (CLAUDE.md: the bell is 44 px there). */
+function minTarget(v: { width: number; height: number }): number {
+    return v.height < 640 && v.width < 1024 ? 44 : 48;
+}
+
+/** /versus/play on the finished battle, Full Time tab: the result with both players' rounds. */
+async function openBattleResult(page: Page, extra: Stubs = {}): Promise<void> {
+    const current = fixture<{ duel: Record<string, unknown> }>('versus-current.json');
+    const duel = structuredClone(current.duel) as {
+        status: string;
+        finished_at_ms: number | null;
+        me: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+        opponent: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+        result: object | null;
+    };
+    const mine: Record<string, number> = { longest_word: 14, connections: 20, quickfire: 40, steps: 20, associations: 30 };
+    for (const [key, score] of Object.entries(mine)) Object.assign(duel.me.rounds[key], { score, completed: true });
+    duel.me.total = Object.values(mine).reduce((sum, n) => sum + n, 0);
+    duel.me.finished = true;
+    duel.opponent.finished = true;
+    for (const key of Object.keys(duel.opponent.rounds)) duel.opponent.rounds[key].completed = true;
+    duel.status = 'finished';
+    duel.finished_at_ms = 1795875860000;
+    duel.result = { outcome: 'win', reason: 'completed', winner_id: BATTLE.me, forfeited_by: null };
+    const game = { ...fixture<object>('finished-game-played.json'), id: BATTLE.gameId, mode: 'versus', versus: duel };
+    await stubApi(page, signedInStubs({ 'GET /api/versus/current/game': { json: game }, ...extra }));
+    await page.addInitScript((id) => localStorage.setItem(`footy-vs-${id}`, 'true'), BATTLE.duelId);
+    await page.goto('/versus/play');
+    const fullTime = page.getByRole('tab', { name: 'Full Time', exact: true });
+    await expect(fullTime).toBeVisible();
+    // The banner of an open invite sits over the rail's first tabs at the top of a phone: the tab is pressed in code.
+    await fullTime.evaluate((el) => (el as HTMLElement).click());
+    await expect(page.getByTestId('versus-result')).toBeVisible();
+}
+
+/** /versus/play on the battle in progress, no VS intro. */
+async function openBattle(page: Page, extra: Stubs = {}): Promise<void> {
+    await stubApi(page, battleStubs(extra));
+    await page.addInitScript((id) => localStorage.setItem(`footy-vs-${id}`, 'true'), BATTLE.duelId);
+    await page.goto('/versus/play');
+    await expect(page).toHaveURL(/\/versus\/play$/);
+    await expect(page.getByTestId('versus-intro')).toHaveCount(0);
+    await expectGameLoaded(page);
+    await expect(page.getByTestId('opponent-bug')).toBeVisible();
+}
+
+async function noOverflow(page: Page, where: string): Promise<void> {
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+    expect(widths.scroll, `scrollWidth of ${where}`).toBeLessThanOrEqual(widths.inner);
+}
+
+for (const v of VERSUS_VIEWPORTS) {
+    test.describe(`versus ${size(v)}`, () => {
+        test.use(viewport(v));
+
+        test('the Versus page: no overflow, the ID, the form and the History link are touchable', async ({ page }) => {
+            await stubApi(page, signedInStubs({ 'GET /api/me/versus/stats': { json: { played: 3, won: 2, drawn: 0, lost: 1, points: 140 } } }));
+            await page.goto('/versus');
+            await expect(page.getByTestId('player-id')).toHaveText(String(BATTLE.me));
+            await expect(page.getByTestId('versus-stat-played').locator('dd')).toHaveText('3');
+            await noOverflow(page, '/versus');
+            const targets: [string, Locator][] = [
+                ['Copy', page.getByTestId('player-id-copy')],
+                ['the email or ID field', page.getByLabel('Email or player ID')],
+                ['Challenge', page.getByRole('button', { name: 'Challenge', exact: true })],
+                ['History', page.getByRole('link', { name: 'History' })],
+            ];
+            for (const [name, locator] of targets) {
+                const box = await boxOf(locator, name);
+                expect(box.height, `${name} height`).toBeGreaterThanOrEqual(minTarget(v));
+                expect(box.width, `${name} width`).toBeGreaterThanOrEqual(minTarget(v));
+            }
+            expect(await smallTargets(page), 'targets under 44x44').toEqual([]);
+        });
+
+        test('a battle: both score bugs, Forfeit and the bell fit; no overflow, the page does not scroll, the dock is in view', async ({ page }) => {
+            await openBattle(page);
+            await expect(page.getByTestId('player-name')).toHaveText('Sam Keeper');
+            await expect(page.getByTestId('opponent-name')).toHaveText('Jo Striker');
+            await expect(page.getByTestId('opponent-score')).toHaveText('34');
+            await expect(page.getByTestId('opponent-round-longest_word')).toHaveAttribute('data-done', 'true');
+            await expect(page.getByTestId('opponent-round-quickfire')).toHaveAttribute('data-done', 'false');
+            await noOverflow(page, 'a battle');
+            const metrics = await page.evaluate(() => ({ scrollHeight: document.documentElement.scrollHeight, inner: window.innerHeight }));
+            expect(metrics.scrollHeight, 'document scrollHeight').toBeLessThanOrEqual(metrics.inner);
+
+            // Both bugs and the opponent's pips are inside the viewport and do not overlap each other.
+            const mine = await boxOf(page.getByTestId('player-name'), 'own name');
+            const theirs = await boxOf(page.getByTestId('opponent-bug'), 'opponent bug');
+            expect(outside(mine, v.width, v.height), `own name ${describeBox(mine)} outside the viewport`).toEqual([]);
+            expect(outside(theirs, v.width, v.height), `opponent bug ${describeBox(theirs)} outside the viewport`).toEqual([]);
+            const apart = mine.x + mine.width <= theirs.x + 0.5 || theirs.x + theirs.width <= mine.x + 0.5 || mine.y + mine.height <= theirs.y + 0.5 || theirs.y + theirs.height <= mine.y + 0.5;
+            expect(apart, `own name ${describeBox(mine)} and opponent bug ${describeBox(theirs)} overlap`).toBe(true);
+            await expect(page.getByTestId('opponent-round-quickfire')).toBeVisible();
+
+            const forfeit = await boxOf(page.getByTestId('hud-forfeit'), 'Forfeit');
+            expect(forfeit.height, 'Forfeit height').toBeGreaterThanOrEqual(minTarget(v));
+            expect(forfeit.width, 'Forfeit width').toBeGreaterThanOrEqual(minTarget(v));
+            expect(outside(forfeit, v.width, v.height), `Forfeit ${describeBox(forfeit)} outside the viewport`).toEqual([]);
+            const bell = await boxOf(page.getByRole('button', { name: 'Notifications' }), 'bell');
+            expect(bell.height, 'bell height').toBeGreaterThanOrEqual(44);
+            expect(outside(bell, v.width, v.height), `bell ${describeBox(bell)} outside the viewport`).toEqual([]);
+            expect(await controlsUnder(page), 'controls under the bell').toEqual([]);
+
+            const dock = await boxOf(page.getByTestId('dock'), 'dock');
+            expect(dock.y + dock.height, 'dock bottom').toBeLessThanOrEqual(v.height);
+            // The rail's six tabs are 40 px wide on a 390x560 phone in the solo match as well (not new in a battle).
+            const small = (await smallTargets(page)).filter((t) => !/^button "(Longest Word|Connections|Quickfire|Step by Step|Associations|Full Time)"/.test(t));
+            expect(small, 'targets under 44x44').toEqual([]);
+        });
+
+        test('the line under the HUD (a disconnected opponent) fits and shifts nothing out of the viewport', async ({ page }) => {
+            const current = fixture<{ duel: Record<string, unknown> & { opponent: Record<string, unknown> } }>('versus-current.json').duel;
+            const away = () => ({ ...current, opponent: { ...current.opponent, away_until_ms: Date.now() + 25_000 } });
+            await openBattle(page, {
+                'GET /api/versus/current': () => ({ json: { invite: null, duel: away(), now: Date.now(), heartbeat_ms: 3000 } }),
+                'GET /api/versus/current/game': () => ({ json: { ...fixture<object>('versus-game.json'), now: Date.now(), versus: away() } }),
+            });
+            const notice = page.getByTestId('versus-notice');
+            await expect(notice).toContainText('Jo Striker disconnected');
+            await expect(page.getByTestId('opponent-bug')).toHaveAttribute('data-away', 'true');
+            const box = await boxOf(notice, 'the notice');
+            expect(outside(box, v.width, v.height), `notice ${describeBox(box)} outside the viewport`).toEqual([]);
+            await noOverflow(page, 'a battle with a notice');
+            const metrics = await page.evaluate(() => ({ scrollHeight: document.documentElement.scrollHeight, inner: window.innerHeight }));
+            expect(metrics.scrollHeight, 'document scrollHeight').toBeLessThanOrEqual(metrics.inner);
+        });
+
+        test('the result: no overflow, both totals and every round show, Rematch is touchable', async ({ page }) => {
+            await openBattleResult(page);
+            const result = page.getByTestId('versus-result');
+            await expect(result.getByTestId('versus-headline')).toHaveText('Sam Keeper wins.');
+            await expect(result.getByTestId('versus-total-me')).toBeVisible();
+            await expect(result.getByTestId('versus-total-opponent')).toBeVisible();
+            for (const round of ['longest_word', 'connections', 'quickfire', 'steps', 'associations']) {
+                await expect(result.getByTestId(`versus-round-${round}`)).toBeVisible();
+            }
+            await noOverflow(page, 'the result');
+            const rematch = page.getByTestId('versus-rematch');
+            await rematch.scrollIntoViewIfNeeded();
+            const box = await boxOf(rematch, 'Rematch');
+            expect(box.height, 'Rematch height').toBeGreaterThanOrEqual(minTarget(v));
+            expect(box.width, 'Rematch width').toBeGreaterThanOrEqual(minTarget(v));
+            expect(outside(box, v.width, v.height), `Rematch ${describeBox(box)} outside the viewport`).toEqual([]);
+            // The own bug and the opponent's bug are still there on the Full Time tab (the scoreboard shows on the result).
+            await expect(page.getByTestId('player-name')).toBeVisible();
+            await expect(page.getByTestId('opponent-bug')).toBeVisible();
+        });
+
+        for (const [name, role, buttons] of [
+            ['incoming', 'opponent', ['invite-accept', 'invite-decline']],
+            ['outgoing', 'challenger', ['invite-cancel']],
+        ] as const) {
+            for (const where of ['/', '/play', '/versus/play']) {
+                test(`the ${name} invite banner on ${where}: inside the viewport, clear of the bell, its buttons touchable`, async ({ page }) => {
+                    const extra: Stubs = { 'GET /api/versus/current': inviteStub(role) };
+                    if (where === '/versus/play') {
+                        // A Rematch invite arrives while the finished battle's result is on screen.
+                        await openBattleResult(page, extra);
+                    } else {
+                        await stubApi(page, signedInStubs(extra));
+                        await page.goto(where);
+                        if (where === '/play') await expectGameLoaded(page);
+                        else await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
+                    }
+                    const banner = page.getByTestId('invite-banner');
+                    await expect(banner).toBeVisible();
+                    await expect(banner).toHaveAttribute('data-variant', name);
+                    await expect(banner.getByTestId('invite-countdown')).toHaveText(/^(5\d|60)$/);
+                    const box = await boxOf(banner, 'banner');
+                    expect(outside(box, v.width, v.height), `banner ${describeBox(box)} outside the viewport`).toEqual([]);
+                    expect(box.y, 'the banner is at the top').toBeLessThanOrEqual(16);
+                    const bell = await boxOf(page.getByRole('button', { name: 'Notifications' }), 'bell');
+                    const meets = box.x < bell.x + bell.width && bell.x < box.x + box.width && box.y < bell.y + bell.height && bell.y < box.y + box.height;
+                    expect(meets, `banner ${describeBox(box)} meets the bell ${describeBox(bell)}`).toBe(false);
+                    for (const id of buttons) {
+                        const b = await boxOf(banner.getByTestId(id), id);
+                        expect(b.height, `${id} height`).toBeGreaterThanOrEqual(48);
+                        expect(b.width, `${id} width`).toBeGreaterThanOrEqual(48);
+                        expect(outside(b, v.width, v.height), `${id} ${describeBox(b)} outside the viewport`).toEqual([]);
+                    }
+                    await noOverflow(page, `the banner on ${where}`);
+                });
+            }
+        }
+    });
+}

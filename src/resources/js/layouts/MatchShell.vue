@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { Flag } from 'lucide-vue-next';
-import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { api } from '../api';
 import NotificationsBell from '../components/NotificationsBell.vue';
 import ReportProblem from '../components/ReportProblem.vue';
 import { useGameFx } from '../fx/useGameFx';
 import ActionDock from '../kit/ActionDock.vue';
 import GameStage from '../kit/GameStage.vue';
+import OpponentBug from '../kit/OpponentBug.vue';
 import PointsFly from '../kit/PointsFly.vue';
+import VersusNotice from '../kit/VersusNotice.vue';
 import { reportSubject, type ReportSubject } from '../kit/report';
 import RoundRail, { type RailRound } from '../kit/RoundRail.vue';
 import ScoreBug from '../kit/ScoreBug.vue';
+import { GAMES } from '../stores/game';
 import { on } from '../stores/gameEvents';
-import type { LeaderRow } from '../types';
+import type { DuelSide, LeaderRow, RoundKey } from '../types';
 import type { Tone } from '../ui/ProgressRing.vue';
 import Icon from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
@@ -25,6 +28,11 @@ import Sheet from '../ui/Sheet.vue';
 // board is taller than it. Both rails are in the DOM and CSS shows one: the phone rail below 1024 px, the list from
 // 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the dock: `hideDock` hides it there
 // (it stays mounted, so the boards' teleport targets are kept) and the stage takes its room.
+//
+// A battle (/versus/play) adds the opponent's score bug under the player's (`opponent`: the OpponentBug with their
+// total and the rounds they finished; the HUD gets the class `is-versus` and its own grid areas), and Forfeit instead
+// of New game (`forfeit`; emits `forfeit`). `notice` (with `offset`, the server clock minus the browser clock) takes
+// the banner's place for the countdown line of a battle (kit/VersusNotice).
 //
 // "Report a problem" is a HUD button on every round page (at the end of the rail's row below 1024 px, so the score
 // bug keeps its width; beside New game from 1024 px): the board on screen says what a report is about
@@ -51,13 +59,21 @@ const props = withDefaults(
         banner?: string;
         /** Hide the dock (Full Time, which has nothing in it). */
         hideDock?: boolean;
-        /** The API path of the side panel's leaderboard (`{ data: LeaderRow[] }`). */
-        leaderboard?: string;
+        /** The API path of the side panel's leaderboard (`{ data: LeaderRow[] }`); null for none (a battle). */
+        leaderboard?: string | null;
+        /** A battle: the opponent's side, shown in a score bug beside the player's. Null for a match or a single play. */
+        opponent?: DuelSide | null;
+        /** A battle in progress: Forfeit takes New game's place. */
+        forfeit?: boolean;
+        /** A battle's countdown line (the opponent is disconnected, or the finish deadline runs), in the banner's place. */
+        notice?: { kind: 'away' | 'deadline'; role: 'waiting' | 'playing'; name: string; untilMs: number } | null;
+        /** Server clock minus browser clock in ms, for the notice. */
+        offset?: number;
     }>(),
-    { leaderboard: '/leaderboard' },
+    { leaderboard: '/leaderboard', opponent: null, forfeit: false, notice: null, offset: 0 },
 );
 
-const emit = defineEmits<{ select: [key: string]; newGame: [] }>();
+const emit = defineEmits<{ select: [key: string]; newGame: []; forfeit: [] }>();
 
 const STAGE_ID = 'match-stage';
 /** A tap older than this does not start a points flight (a timer scored, not the tap). */
@@ -81,7 +97,19 @@ watch(
     { immediate: true },
 );
 const wide = useMediaQuery('(min-width: 1024px)');
+// The same breakpoints as the compact score bug below (CSS), for the opponent's bug.
+const compact = useMediaQuery('(max-width: 479.98px), (max-height: 639.98px) and (max-width: 639.98px)');
 const top = ref<LeaderRow[]>([]);
+
+const opponentRounds = computed(() =>
+    props.opponent
+        ? (Object.keys(props.opponent.rounds) as RoundKey[]).map((key) => ({
+              key,
+              label: GAMES.find((g) => g.key === key)?.title ?? key,
+              done: props.opponent?.rounds[key]?.completed === true,
+          }))
+        : [],
+);
 
 useGameFx();
 
@@ -116,6 +144,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()));
 // leaderboard) and after a game finishes. A failure leaves the list empty; the panel is not worth an error screen.
 async function loadTop(): Promise<void> {
     const path = props.leaderboard;
+    if (!path) return;
     try {
         const rows = (await api.get<{ data: LeaderRow[] }>(path)).data.data.slice(0, 5);
         if (path === props.leaderboard) top.value = rows;
@@ -128,10 +157,14 @@ let loadedTop: string | null = null;
 watch(
     [wide, () => props.leaderboard],
     ([isWide, path]) => {
-        if (isWide && loadedTop !== path) {
+        if (isWide && path && loadedTop !== path) {
             if (loadedTop !== null) top.value = [];
             loadedTop = path;
             void loadTop();
+        }
+        if (!path) {
+            loadedTop = null;
+            top.value = [];
         }
     },
     { immediate: true },
@@ -146,7 +179,7 @@ offs.push(
 
 <template>
     <div ref="root" class="match" data-testid="match">
-        <header class="hud">
+        <header class="hud" :class="{ 'is-versus': opponent }">
             <div class="hud-actions">
                 <RouterLink to="/" class="hud-btn hud-home" aria-label="Home">
                     <Icon name="Home" :size="24" />
@@ -167,15 +200,37 @@ offs.push(
                     <Flag :size="24" :stroke-width="2.25" aria-hidden="true" focusable="false" />
                     <span class="hud-text" aria-hidden="true">Report</span>
                 </button>
-                <button type="button" class="hud-btn hud-new" aria-label="New game" @click="emit('newGame')">
+                <button v-if="forfeit" type="button" class="hud-btn hud-forfeit" aria-label="Forfeit" data-testid="hud-forfeit" @click="emit('forfeit')">
+                    <Icon name="LogOut" :size="24" />
+                    <span class="hud-text" aria-hidden="true">Forfeit</span>
+                </button>
+                <button v-else-if="!opponent" type="button" class="hud-btn hud-new" aria-label="New game" @click="emit('newGame')">
                     <Icon name="RotateCcw" :size="24" />
                     <span class="hud-text" aria-hidden="true">New game</span>
                 </button>
                 <NotificationsBell class="hud-bell" />
             </div>
             <ScoreBug ref="bug" class="hud-bug" :name="name" :total="total" :max="max" />
+            <OpponentBug
+                v-if="opponent"
+                class="hud-opp"
+                :name="opponent.name"
+                :total="opponent.total"
+                :rounds="opponentRounds"
+                :compact="compact"
+                :away="opponent.away_until_ms !== null"
+            />
             <RoundRail class="hud-rail" layout="rail" :rounds="rounds" :current="current" :panel-id="STAGE_ID" @select="emit('select', $event)" />
             <p v-if="banner" class="hud-banner" data-testid="finished-banner">{{ banner }}</p>
+            <VersusNotice
+                v-else-if="notice"
+                class="hud-banner"
+                :kind="notice.kind"
+                :role="notice.role"
+                :name="notice.name"
+                :until-ms="notice.untilMs"
+                :offset="offset"
+            />
         </header>
 
         <div class="list" data-testid="round-list">
@@ -264,6 +319,10 @@ offs.push(
         grid-area: report;
     }
 
+    .hud-forfeit {
+        grid-area: forfeit;
+    }
+
     .hud-bell {
         grid-area: bell;
     }
@@ -271,6 +330,20 @@ offs.push(
     .hud-bug {
         grid-area: bug;
         justify-self: start;
+    }
+
+    .hud-opp {
+        grid-area: opp;
+        justify-self: start;
+    }
+
+    /* A battle: the opponent's bug under the player's, the buttons span both rows. Forfeit sits beside the bell. */
+    .hud.is-versus {
+        grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+        grid-template-areas:
+            'home bug rules forfeit bell'
+            'home opp rules forfeit bell'
+            'rail rail rail rail report';
     }
 
     /* 2 px gaps: from 360 px wide six 44 px tabs fit beside the report button. */
@@ -382,6 +455,14 @@ offs.push(
         .hud-text {
             display: none;
         }
+
+        /* A battle: the two bugs stack beside the rail, Forfeit and the bell close the row. */
+        .hud.is-versus {
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
+            grid-template-areas:
+                'home bug rail rules report forfeit bell'
+                'home opp rail rules report forfeit bell';
+        }
     }
 
     /* Narrow and short: the score bug and the rail share the row, the three buttons take a row of their own. */
@@ -390,6 +471,14 @@ offs.push(
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-areas:
                 'bug rail'
+                'actions actions';
+        }
+
+        .hud.is-versus {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                'bug rail'
+                'opp rail'
                 'actions actions';
         }
 
@@ -450,6 +539,11 @@ offs.push(
             grid-template-columns: auto minmax(0, 1fr) auto auto auto;
             grid-template-areas: 'bug banner report new bell';
             padding: 16px 24px 8px;
+        }
+
+        .hud.is-versus {
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+            grid-template-areas: 'bug opp banner report forfeit bell';
         }
 
         .hud-banner {

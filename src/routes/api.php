@@ -4,19 +4,24 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AssociationsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConnectionsController;
+use App\Http\Controllers\Api\DevVersusController;
 use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\FriendRequestController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LeaderboardController;
 use App\Http\Controllers\Api\LongestWordController;
 use App\Http\Controllers\Api\MeStatsController;
+use App\Http\Controllers\Api\MeVersusStatsController;
 use App\Http\Controllers\Api\MyGamesController;
+use App\Http\Controllers\Api\MyVersusController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\QuickfireController;
 use App\Http\Controllers\Api\RealtimePingController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SingleGameController;
 use App\Http\Controllers\Api\StepsController;
+use App\Http\Controllers\Api\VersusController;
+use App\Http\Controllers\Api\VersusInviteController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -59,6 +64,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);
     Route::get('me/stats', MeStatsController::class);
+    // Versus battles are their own list and stats: they never count in the match leaderboard, my games or my stats.
+    Route::get('me/versus', MyVersusController::class);
+    Route::get('me/versus/stats', MeVersusStatsController::class);
 
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::post('notifications/read', [NotificationController::class, 'read']);
@@ -73,6 +81,30 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('games', [GameController::class, 'store']);
     Route::get('games/current', [GameController::class, 'current']);
+
+    // Versus mode: 1v1 battles over the classic match. A battle is played through the game routes below (its play is a
+    // game). An invite and a Rematch share one counter, 5 a minute per player, refused attempts included.
+    Route::prefix('versus')->group(function () {
+        Route::post('invites', [VersusInviteController::class, 'store'])->middleware('throttle:5,1,versus-invite');
+        Route::prefix('invites/{invite}')->whereNumber('invite')->group(function () {
+            Route::post('accept', [VersusInviteController::class, 'accept']);
+            Route::post('decline', [VersusInviteController::class, 'decline']);
+            Route::post('cancel', [VersusInviteController::class, 'cancel']);
+        });
+
+        Route::get('current', [VersusController::class, 'current']);
+        Route::get('current/duel', [VersusController::class, 'duel']);
+        Route::get('current/game', [VersusController::class, 'game']);
+        Route::post('current/forfeit', [VersusController::class, 'forfeit']);
+        // No throttle (like the game actions); 204 also with no battle, so an ending battle causes no client error.
+        Route::post('heartbeat', [VersusController::class, 'heartbeat']);
+
+        Route::get('duels/{duel}', [VersusController::class, 'show'])->whereNumber('duel');
+        Route::post('duels/{duel}/rematch', [VersusInviteController::class, 'rematch'])
+            ->whereNumber('duel')->middleware('throttle:5,1,versus-invite');
+    });
+    // Local only (404 elsewhere): fires a battle's timer now, for the browser tests.
+    Route::post('dev/versus/duels/{duel}/expire', [DevVersusController::class, 'expire'])->whereNumber('duel');
 
     Route::prefix('games/{game}')->whereNumber('game')->group(function () {
         Route::get('/', [GameController::class, 'show']);

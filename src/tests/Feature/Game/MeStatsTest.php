@@ -82,3 +82,16 @@ it('rounds the average to one decimal', function () {
 
     $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 3, 'best' => 20, 'average' => 13.3]);
 });
+
+it('leaves out the finished play of a running battle', function () {
+    seedContent();
+    $a = User::factory()->create();
+    $b = User::factory()->create();
+    $duel = startDuel($a, $b);
+    duelScore($duel, $a, 3);
+    duelFinish($duel, $a);
+
+    $this->actingAs($a);
+    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    expect($this->getJson('/api/me/games')->assertOk()->json('data'))->toBe([]);
+});

@@ -227,7 +227,10 @@ async function logout(): Promise<void> {
 
 async function deleteAccount(): Promise<void> {
     if (busy.value.delete) return;
-    const ok = await confirm.ask('Delete your account? Your games and scores are deleted with it. This cannot be undone.', 'Delete account');
+    const ok = await confirm.ask(
+        "Delete your account? Your games and scores are deleted with it. Battles stay in your opponents' history as Deleted player. This cannot be undone.",
+        'Delete account',
+    );
     if (!ok) return;
     const deleted = await save(
         'delete',
@@ -398,7 +401,7 @@ async function deleteAccount(): Promise<void> {
 
         <section v-if="hasPassword || googleEnabled" class="acc-card" :aria-labelledby="ids.delete">
             <h2 :id="ids.delete" class="acc-h t-display">Delete account</h2>
-            <p class="acc-text">Your games and scores are deleted with the account. This cannot be undone.</p>
+            <p class="acc-text">Your games and scores are deleted with the account. Battles stay in your opponents' history as Deleted player. This cannot be undone.</p>
             <form class="acc-form" novalidate @submit.prevent="deleteAccount">
                 <div v-if="!hasPassword">
                     <a class="acc-google" :href="GOOGLE_REDIRECT" :aria-describedby="errors.delete.current_password ? googleErrorIds.delete : undefined">

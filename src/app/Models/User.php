@@ -39,6 +39,22 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<DuelInvite, $this>
+     */
+    public function challengesSent(): HasMany
+    {
+        return $this->hasMany(DuelInvite::class, 'challenger_id');
+    }
+
+    /**
+     * @return HasMany<DuelInvite, $this>
+     */
+    public function challengesReceived(): HasMany
+    {
+        return $this->hasMany(DuelInvite::class, 'opponent_id');
+    }
+
+    /**
      * @return HasMany<UserIdentity, $this>
      */
     public function identities(): HasMany

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './support';
 
@@ -192,8 +194,11 @@ test.describe('1280x800', () => {
         }
         await expect(page.getByTestId('ui-chip-tried')).toHaveCSS('text-decoration-line', 'line-through');
         await expect(page.getByTestId('ui-icon-labelled').getByRole('img', { name: 'Sound on' })).toBeVisible();
-        // One decorative icon per ICONS entry: the 20 before the notifications bell and Bell.
-        expect(await page.getByTestId('ui-icon-all').locator('svg[aria-hidden="true"]').count()).toBe(21);
+        // One decorative icon per ICONS entry, counted from the object in ui/Icon.vue so a new icon needs no edit here.
+        const source = readFileSync(fileURLToPath(new URL('../resources/js/ui/Icon.vue', import.meta.url)), 'utf8');
+        const entries = /export const ICONS = \{([^}]*)\} as const;/.exec(source)?.[1].match(/^\s+\w+(?::\s*\w+)?,$/gm) ?? [];
+        expect(entries.length).toBeGreaterThan(0);
+        expect(await page.getByTestId('ui-icon-all').locator('svg[aria-hidden="true"]').count()).toBe(entries.length);
         await expect(page.getByTestId('ui-icon-all').locator('svg.lucide-bell')).toHaveCount(1);
     });
 });

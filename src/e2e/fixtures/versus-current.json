@@ -1,0 +1,82 @@
+{
+    "invite": null,
+    "duel": {
+        "id": 31,
+        "game_id": 77,
+        "status": "active",
+        "started_at_ms": 1795875800000,
+        "finish_deadline_at_ms": null,
+        "finished_at_ms": null,
+        "me": {
+            "id": 7,
+            "name": "Sam Keeper",
+            "total": 0,
+            "finished": false,
+            "away_until_ms": null,
+            "rounds": {
+                "longest_word": {
+                    "score": 0,
+                    "max": 24,
+                    "completed": false
+                },
+                "connections": {
+                    "score": 0,
+                    "max": 20,
+                    "completed": false
+                },
+                "quickfire": {
+                    "score": 0,
+                    "max": 100,
+                    "completed": false
+                },
+                "steps": {
+                    "score": 0,
+                    "max": 20,
+                    "completed": false
+                },
+                "associations": {
+                    "score": 0,
+                    "max": 30,
+                    "completed": false
+                }
+            }
+        },
+        "opponent": {
+            "id": 8,
+            "name": "Jo Striker",
+            "total": 34,
+            "finished": false,
+            "away_until_ms": null,
+            "rounds": {
+                "longest_word": {
+                    "score": 14,
+                    "max": 24,
+                    "completed": true
+                },
+                "connections": {
+                    "score": 20,
+                    "max": 20,
+                    "completed": true
+                },
+                "quickfire": {
+                    "score": 0,
+                    "max": 100,
+                    "completed": false
+                },
+                "steps": {
+                    "score": 0,
+                    "max": 20,
+                    "completed": false
+                },
+                "associations": {
+                    "score": 0,
+                    "max": 30,
+                    "completed": false
+                }
+            }
+        },
+        "result": null
+    },
+    "now": 1795875860365,
+    "heartbeat_ms": 3000
+}

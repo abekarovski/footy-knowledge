@@ -1,4 +1,4 @@
-import { expect, test as base, type BrowserContext, type Locator, type Page, type Request, type Response, type WebSocketRoute } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Locator, type Page, type Request, type Response, type WebSocket, type WebSocketRoute } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -161,6 +161,7 @@ const PAGE_READS = [
     '/api/friends/requests',
     '/api/friends/requests/count',
     '/api/account/google',
+    '/api/versus/current',
 ];
 const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
@@ -193,7 +194,62 @@ async function expectedApiError(r: Response): Promise<boolean> {
         return true;
     }
     if (code === 422 && method === 'POST' && path === '/api/account/google-link') return true;
+    if (path.startsWith('/api/versus/')) return expectedVersusError(r, method, path, code);
     return (code === 409 || code === 422) && path.startsWith('/api/games/');
+}
+
+const VERSUS_INVITE_ANSWER = /^\/api\/versus\/invites\/\d+\/(accept|decline|cancel)$/;
+const VERSUS_REMATCH = /^\/api\/versus\/duels\/\d+\/rematch$/;
+
+/**
+ * The refusals of the versus API the specs provoke: a challenge the rules refuse (404 "No player found.", 422 "You
+ * cannot challenge yourself.", 409 for every other refusal), an answer to an invite that is no longer open or a Forfeit
+ * on a battle that is over (409), and the battle reads a player makes when there is no battle (404 "No battle in
+ * progress.": a reload on /versus/play after the result).
+ */
+async function expectedVersusError(r: Response, method: string, path: string, code: number): Promise<boolean> {
+    if (method === 'POST' && (path === '/api/versus/invites' || VERSUS_REMATCH.test(path))) return [404, 409, 422].includes(code);
+    if (method === 'POST' && (VERSUS_INVITE_ANSWER.test(path) || path === '/api/versus/current/forfeit')) return code === 409;
+    // A beat in flight when the player logs out or deletes the account.
+    if (code === 401 && method === 'POST' && path === '/api/versus/heartbeat') return true;
+    if (code === 404 && method === 'GET' && ['/api/versus/current/game', '/api/versus/current/duel'].includes(path)) {
+        return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'No battle in progress.';
+    }
+    return false;
+}
+
+interface ProblemWatch {
+    problems: string[];
+    /** Waits for the answers still being checked, then looks for a "Something went wrong" box (not with `allow`). */
+    finish: () => Promise<void>;
+}
+
+/** The checks of the `problems` fixture on one page: console errors, page errors and API errors nobody expects. */
+function watchProblems(page: Page, allow: AllowedProblem[]): ProblemWatch {
+    const problems: string[] = [];
+    const pending: Promise<void>[] = [];
+    page.on('console', (m) => {
+        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`console: ${m.text()}`);
+    });
+    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+    page.on('response', (r) => {
+        if (!new URL(r.url()).pathname.startsWith('/api/') || r.status() < 400) return;
+        const allowed = allow.some((a) => a.path === new URL(r.url()).pathname && a.status === r.status() && (!a.method || a.method === r.request().method()));
+        pending.push(
+            (allowed ? Promise.resolve(true) : expectedApiError(r)).then((ok) => {
+                if (!ok) problems.push(`HTTP ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+            }),
+        );
+    });
+    return {
+        problems,
+        finish: async () => {
+            await Promise.all(pending);
+            if (!page.isClosed() && allow.length === 0) {
+                if (await page.getByText('Something went wrong').count()) problems.push('Something went wrong on the page');
+            }
+        },
+    };
 }
 
 /**
@@ -204,11 +260,15 @@ async function expectedApiError(r: Response): Promise<boolean> {
  *
  * `otherPlayer()` registers another player in a browser context of their own (Home shown; not watched by the problems
  * check); every context it opened is closed when the test ends, failed or not.
+ *
+ * `newPlayerPage()` is the player of a battle: a browser context of its own with a registered player, watched like
+ * `page` (problems fail the test), connected to the realtime channel (`registerOnline`), closed when the test ends.
  */
 export const test = base.extend<{
     problems: string[];
     allowProblems: AllowedProblem[];
     otherPlayer: () => Promise<{ page: Page; player: Player }>;
+    newPlayerPage: () => Promise<Contender>;
 }>({
     allowProblems: [[], { option: true }],
     otherPlayer: async ({ browser }, use) => {
@@ -221,31 +281,30 @@ export const test = base.extend<{
         });
         await Promise.all(contexts.map((c) => c.close()));
     },
+    newPlayerPage: async ({ browser, allowProblems }, use) => {
+        const contexts: BrowserContext[] = [];
+        const watched: ProblemWatch[] = [];
+        await use(async () => {
+            const context = await browser.newContext();
+            contexts.push(context);
+            const page = await context.newPage();
+            watched.push(watchProblems(page, allowProblems));
+            const joined = await registerOnline(page);
+            return { page, ...joined };
+        });
+        for (const w of watched) await w.finish();
+        await Promise.all(contexts.map((c) => c.close()));
+        expect(
+            watched.flatMap((w) => w.problems),
+            'browser problems of the other players',
+        ).toEqual([]);
+    },
     problems: [
         async ({ page, allowProblems }, use) => {
-            const problems: string[] = [];
-            const pending: Promise<void>[] = [];
-            page.on('console', (m) => {
-                if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`console: ${m.text()}`);
-            });
-            page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-            page.on('response', (r) => {
-                if (!new URL(r.url()).pathname.startsWith('/api/') || r.status() < 400) return;
-                const allowed = allowProblems.some(
-                    (a) => a.path === new URL(r.url()).pathname && a.status === r.status() && (!a.method || a.method === r.request().method()),
-                );
-                pending.push(
-                    (allowed ? Promise.resolve(true) : expectedApiError(r)).then((ok) => {
-                        if (!ok) problems.push(`HTTP ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
-                    }),
-                );
-            });
-            await use(problems);
-            await Promise.all(pending);
-            if (!page.isClosed() && allowProblems.length === 0) {
-                if (await page.getByText('Something went wrong').count()) problems.push('Something went wrong on the page');
-            }
-            expect(problems, 'browser problems').toEqual([]);
+            const watch = watchProblems(page, allowProblems);
+            await use(watch.problems);
+            await watch.finish();
+            expect(watch.problems, 'browser problems').toEqual([]);
         },
         { auto: true },
     ],
@@ -541,7 +600,8 @@ export function ping(page: Page): Promise<number> {
 /**
  * Stubs every /api/** call with `stubs`, read at request time (a test may change an entry later). `/api/auth/me`
  * answers the signed-in fixture unless `stubs` has it, and the two notification calls answer the empty list
- * (fixtures/notifications-empty.json), so a stubbed page shows no badge. The page's websocket is the fake one of
+ * (fixtures/notifications-empty.json), so a stubbed page shows no badge, and `GET /api/versus/current` answers no
+ * invite and no battle (fixtures/versus-idle.json, `now` the browser's clock). The page's websocket is the fake one of
  * `fakeRealtime`. Any other call answers 500 and is listed in the returned array, so a page that fetches without the
  * test knowing fails.
  */
@@ -556,6 +616,10 @@ export async function stubApi(page: Page, stubs: Stubs = {}): Promise<string[]> 
         if (stub === undefined && key === 'GET /api/auth/me') stub = { json: fixture('me.json') };
         if (stub === undefined && ['GET /api/notifications', 'POST /api/notifications/read'].includes(key)) {
             stub = { json: fixture('notifications-empty.json') };
+        }
+        // The shell reads the open invite and the battle in progress on every signed-in page: none, by default.
+        if (stub === undefined && key === 'GET /api/versus/current') {
+            stub = { json: { ...fixture<object>('versus-idle.json'), now: Date.now() } };
         }
         if (stub === undefined) {
             unexpected.push(key);
@@ -1008,4 +1072,248 @@ export async function playerId(page: Page): Promise<number> {
     const answer = await page.request.get('/api/auth/me', { headers: { Accept: 'application/json', Referer: page.url() } });
     expect(answer.status(), 'GET /api/auth/me').toBe(200);
     return ((await answer.json()) as { user: { id: number } }).user.id;
+}
+
+// --- versus (issue #39) ----------------------------------------------------------------------------------------
+
+/** A player of a battle: the page, the account and the player id. */
+export interface Contender {
+    page: Page;
+    player: Player;
+    id: number;
+}
+
+/** The websockets of a page: when each was opened (ms, this machine's clock) and whether it has joined the player's private channel. */
+const liveSockets = new WeakMap<Page, Map<WebSocket, { at: number; joined: boolean }>>();
+
+/**
+ * Follows the websockets of the page: a socket counts as online once the server has confirmed the subscription to
+ * `private-users.<id>` (Reverb then lists the player's channel as occupied, which is what a challenge checks). Call it
+ * before the page loads; once per page.
+ */
+export function watchLive(page: Page): void {
+    if (liveSockets.has(page)) return;
+    const sockets = new Map<WebSocket, { at: number; joined: boolean }>();
+    liveSockets.set(page, sockets);
+    page.on('websocket', (ws) => {
+        const mine = { at: Date.now(), joined: false };
+        sockets.set(ws, mine);
+        ws.on('framereceived', (frame) => {
+            const text = typeof frame.payload === 'string' ? frame.payload : frame.payload.toString();
+            if (text.includes('subscription_succeeded') && text.includes('private-users.')) mine.joined = true;
+        });
+    });
+}
+
+/**
+ * True while a websocket of the page's current document is open and has joined the player's private channel. A page
+ * that loads another document drops its sockets without a close event, so a socket opened before the document's own
+ * start (`performance.timeOrigin`) does not count.
+ */
+async function joined(page: Page): Promise<boolean> {
+    const sockets = liveSockets.get(page);
+    if (!sockets) throw new Error('watchLive(page) was not called before the page loaded');
+    const origin = await page.evaluate(() => performance.timeOrigin).catch(() => Number.POSITIVE_INFINITY);
+    return [...sockets].some(([ws, s]) => s.joined && !ws.isClosed() && s.at >= origin);
+}
+
+/** Waits until the page's player is on the realtime channel (a challenge to them is then not "offline"). */
+export async function expectOnline(page: Page): Promise<void> {
+    await expect.poll(() => joined(page), { message: 'the page joined its private channel' }).toBe(true);
+}
+
+/** Waits until no websocket of the page's document is on the player's channel (a logout, a page that left). */
+export async function expectOffline(page: Page): Promise<void> {
+    await expect.poll(() => joined(page), { message: 'the page left its private channel' }).toBe(false);
+}
+
+/** Registers a new player on `page` and waits for the realtime channel; the page must be new (nothing loaded yet). */
+export async function registerOnline(page: Page): Promise<{ player: Player; id: number }> {
+    watchLive(page);
+    const player = await register(page);
+    await expectOnline(page);
+    return { player, id: await playerId(page) };
+}
+
+export interface ApiAnswer<T = Record<string, unknown>> {
+    status: number;
+    json: T;
+}
+
+const APP_URL = process.env.E2E_BASE_URL ?? 'https://local-footy-knowledge.com';
+
+/**
+ * A call to the API as the page's player (its cookies, the XSRF header from its cookie, a Referer for Sanctum), made
+ * from the test, so it works while the page shows `about:blank` and the problems check never sees its answer.
+ */
+export async function apiCall<T = Record<string, unknown>>(page: Page, method: 'GET' | 'POST', path: string, data?: object): Promise<ApiAnswer<T>> {
+    const token = decodeURIComponent((await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '');
+    const answer = await page.request.fetch(`/api${path}`, {
+        method,
+        data,
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': token, Referer: `${APP_URL}/`, Origin: APP_URL },
+    });
+    const text = await answer.text();
+    return { status: answer.status(), json: (text ? JSON.parse(text) : {}) as T };
+}
+
+/** One side of a battle as the API answers it. */
+export interface DuelSideState {
+    id: number;
+    name: string;
+    total: number;
+    finished: boolean;
+    away_until_ms: number | null;
+    rounds: Record<string, { score: number; max: number; completed: boolean }>;
+}
+
+/** A battle as GET /api/versus/duels/{id} answers it, seen from the page's player. */
+export interface DuelAnswer {
+    id: number;
+    game_id: number;
+    status: 'active' | 'finished';
+    finish_deadline_at_ms: number | null;
+    me: DuelSideState;
+    opponent: DuelSideState;
+    result: { outcome: string; reason: string; winner_id: number | null; forfeited_by: number | null } | null;
+    now: number;
+}
+
+/** The battle with this id as the page's player may read it. */
+export async function duelState(page: Page, duelId: number): Promise<DuelAnswer> {
+    const answer = await apiCall<DuelAnswer>(page, 'GET', `/versus/duels/${duelId}`);
+    expect(answer.status, `GET /api/versus/duels/${duelId}`).toBe(200);
+    return answer.json;
+}
+
+/**
+ * Fires a timer of a battle now (the local dev hook POST /api/dev/versus/duels/{id}/expire): `finish` the 2 minute
+ * deadline, `away` a disconnected player's 30 seconds (`userId` picks the player). The hook answers 409 until the timer
+ * is set (the server notices a drop a few seconds late), so it is asked again until it is not 409. Resolves with the
+ * battle as the hook answers it.
+ */
+export async function devExpire(page: Page, duelId: number, timer: 'finish' | 'away', userId?: number): Promise<DuelAnswer> {
+    let last: ApiAnswer<DuelAnswer> | null = null;
+    await expect
+        .poll(
+            async () => {
+                last = await apiCall<DuelAnswer>(page, 'POST', `/dev/versus/duels/${duelId}/expire`, userId === undefined ? { timer } : { timer, user_id: userId });
+                return last.status;
+            },
+            { message: `the ${timer} timer of battle ${duelId} is set`, timeout: 40_000, intervals: [500, 1000] },
+        )
+        .not.toBe(409);
+    expect((last as ApiAnswer<DuelAnswer> | null)?.status, `POST /api/dev/versus/duels/${duelId}/expire`).toBe(200);
+    return (last as unknown as ApiAnswer<DuelAnswer>).json;
+}
+
+/** The Versus page (/versus), opened through the app's router (no reload, so the realtime channel stays joined). */
+export async function openVersus(page: Page): Promise<void> {
+    await routerPush(page, '/versus');
+    await expect(page).toHaveURL(/\/versus$/);
+    await expect(page.getByRole('heading', { name: 'Versus', level: 1 })).toBeVisible();
+}
+
+/** Types `target` (an email or a player id) into the Versus page's form and sends the challenge. */
+export async function sendChallenge(page: Page, target: string | number): Promise<void> {
+    if (!/\/versus$/.test(new URL(page.url()).pathname)) await openVersus(page);
+    await page.getByLabel('Email or player ID').fill(String(target));
+    await page.getByRole('button', { name: 'Challenge', exact: true }).click();
+}
+
+/** The invite banner on screen. */
+export function inviteBanner(page: Page) {
+    return page.getByTestId('invite-banner');
+}
+
+/** The round tabs of a battle's rail, in play order. */
+export const BATTLE_ROUNDS = ['Longest Word', 'Connections', 'Quickfire', 'Step by Step', 'Associations'] as const;
+
+/** A battle's play page (/versus/play) shows its game: the five rounds and Full Time in the rail, no intro in the way. */
+export async function expectBattleLoaded(page: Page): Promise<void> {
+    await expect(page).toHaveURL(/\/versus\/play$/);
+    await expect(page.getByTestId('versus-intro')).toHaveCount(0);
+    // The result of the battle before (a Rematch on the same page) has made room for the new game.
+    await expect(page.getByTestId('versus-result')).toHaveCount(0);
+    await expectGameLoaded(page);
+    await expect(page.getByTestId('opponent-bug')).toBeVisible();
+}
+
+/**
+ * A challenges B by B's email from the Versus page, B accepts on the banner, and both players are in the battle at
+ * /versus/play. Returns the battle's id (from the Accept answer). B must be online (`registerOnline`).
+ */
+export async function startBattle(a: Contender, b: Contender): Promise<number> {
+    await sendChallenge(a.page, b.player.email);
+    await expect(inviteBanner(a.page)).toHaveAttribute('data-variant', 'outgoing');
+    await expect(inviteBanner(b.page)).toHaveAttribute('data-variant', 'incoming');
+    const accepted = b.page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/versus\/invites\/\d+\/accept$/.test(new URL(r.url()).pathname));
+    await b.page.getByTestId('invite-accept').click();
+    const answer = await accepted;
+    expect(answer.status(), 'POST /api/versus/invites/{id}/accept').toBe(201);
+    const duelId = ((await answer.json()) as { duel: { id: number } }).duel.id;
+    await expectBattleLoaded(a.page);
+    await expectBattleLoaded(b.page);
+    return duelId;
+}
+
+/** The battle's result screen: the Full Time tab shows the headline of the result. */
+export function versusResult(page: Page) {
+    return page.getByTestId('versus-result');
+}
+
+/**
+ * Opens Full Time on a battle's page and confirms finishing the rest of the game (what a player does to end their own
+ * play), unless every round is done already.
+ */
+export async function finishPlay(page: Page): Promise<void> {
+    await page.getByRole('tab', { name: 'Full Time' }).click();
+    const finish = page.getByRole('dialog').getByRole('button', { name: 'Finish game' });
+    await finish.click({ timeout: 3_000 }).catch(() => undefined);
+}
+
+// --- stubbed battles (layout, visual) ----------------------------------------------------------------------------
+
+/** The battle of fixtures/versus-current.json, as the stubbed API holds it (Sam Keeper, player 7, against Jo Striker). */
+export const BATTLE = { duelId: 31, gameId: 77, me: 7, opponent: 8 } as const;
+
+/**
+ * The API of a signed-in player (signedInStubs) with a battle in progress: GET /api/versus/current,
+ * /api/versus/current/game (fixtures/versus-game.json), the battle's own read and the heartbeat. `extra` adds or
+ * replaces entries; a battle whose `now` is the browser's, so every countdown is relative to the page's clock.
+ */
+export function battleStubs(extra: Stubs = {}): Stubs {
+    const current = () => fixture<{ duel: object }>('versus-current.json');
+    return signedInStubs({
+        'GET /api/versus/current': () => ({ json: { ...current(), now: Date.now() } }),
+        'GET /api/versus/current/game': () => ({ json: { ...fixture<object>('versus-game.json'), now: Date.now() } }),
+        [`GET /api/versus/duels/${BATTLE.duelId}`]: () => ({ json: { ...current().duel, now: Date.now() } }),
+        'POST /api/versus/heartbeat': { json: {} },
+        ...extra,
+    });
+}
+
+/** A stubbed `GET /api/versus/current` that holds one pending invite (`role` is the caller's side) and no battle. */
+export function inviteStub(role: 'challenger' | 'opponent', secondsLeft = 60): Stub | ((request: Request) => Stub) {
+    return () => {
+        const now = Date.now();
+        const jo = { id: BATTLE.opponent, name: 'Jo Striker' };
+        const me = { id: BATTLE.me, name: 'Sam Keeper' };
+        return {
+            json: {
+                invite: {
+                    id: 5,
+                    status: 'pending',
+                    role,
+                    challenger: role === 'challenger' ? me : jo,
+                    opponent: role === 'challenger' ? jo : me,
+                    expires_at_ms: now + secondsLeft * 1000,
+                    duel_id: null,
+                },
+                duel: null,
+                now,
+                heartbeat_ms: 3000,
+            },
+        };
+    };
 }

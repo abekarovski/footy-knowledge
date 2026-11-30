@@ -10,6 +10,11 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   bug unless written down as a decision here.
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). Keep it that way for every new field and endpoint.
+- Versus payloads (the `versus.invite` and `versus.duel` events, the `versus` key of `GameResource`, every
+  `/api/versus/*` answer) come only from `App\Versus\DuelState` and `App\Versus\InviteState`: hand-built from ids,
+  names, `plays.total_score`, `play_rounds.score`, finish times and deadlines, never a model, `play_rounds.state`, a
+  guess, `rounds.payload` or `rounds.secret` (`tests/Feature/Versus/SecrecyTest.php`). A notification's player names
+  are rendered at read time from `NotificationType::userIds()`, never stored.
 - Notifications are written only through `App\Notifications\Notifier` (never `$user->notify()`, a Laravel
   `Notification` class or `Notification::create`). Exempt: `App\Accounts\AccountDeleter` deletes a deleted
   player's rows. What leaves the server is `Notification::payload()`. Every broadcast event extends
@@ -72,19 +77,36 @@ docker compose restart reverb queue                                         # af
 ## Layout
 
 - `src/app/Enums/`: every category column (varchar in MySQL, backed enum cast on the model). `RoundSetKind::Solo` is
-  the five-game match (the API's mode `match`), `RoundSetKind::Single` a single play of one game (mode `single`).
+  the five-game match (the API's mode `match`), `RoundSetKind::Single` a single play of one game (mode `single`),
+  `RoundSetKind::Duel` a versus battle (mode `versus`: one round set, two plays). Versus: `DuelStatus` (`Active`,
+  `Finished`; a `duels` row exists only once an invite is accepted), `DuelInviteStatus` (`Pending`, `Accepted`,
+  `Declined`, `Withdrawn`, `Expired`), `DuelEndReason` (`Completed`, `Deadline`, `Forfeit`, `Disconnect`,
+  `Abandoned`).
 - `src/app/Models/`: accounts (`User`: soft deletes; a deleted account stays anonymised, name `User::DELETED_NAME`
   "Deleted player"; player lookups use `User::query()`, so a deleted account is never found; `Play::user` and
-  `Duel::challenger|opponent|winner` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
+  `Duel::challenger|opponent|winner|forfeitedBy` and `DuelInvite::challenger|opponent` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
   `Stadium`, `Competition`, `Edition`, `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` +
   `team_kind`: a club or a national team), `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`),
   `Squad`), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`,
   `WordSuggestion`, `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`),
-  `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `LeaderboardEntry`), friends (`Friendship`: one row
+  `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `DuelInvite`, `LeaderboardEntry`), friends (`Friendship`: one row
   per pair, the lower user id first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications
   (`Notification` on `notifications`, extends the framework's `DatabaseNotification`, `type` is `NotificationType`;
   `User::notifications()` returns them newest first). `Play` scopes `matches()` (kind solo) and `singles(Game)` (kind
-  single, that game's round); every match query goes through `matches()`.
+  single, that game's round); every match query goes through `matches()`. `Play::markFinished()` (public) finishes a
+  play with the sum of its `play_rounds.score`.
+  - `Duel` (table `duels`: `round_set_id` unique, `challenger_id`, `opponent_id`, `status`, `winner_id` (null on a
+    draw and when abandoned), `started_at`, `finish_deadline_at` (set at the first Full Time), `finished_at`,
+    `end_reason`, `forfeited_by` (set by a Forfeit, a reconnect timeout and an account deletion),
+    `challenger_away_until` and `opponent_away_until` (the end of a disconnected player's reconnect window, null
+    otherwise), `challenger_seen_at` and `opponent_seen_at` (the last heartbeat)): totals and per-round scores are
+    not copied, they are `plays.total_score` and `play_rounds.score` of the round set. `plays()` (both plays), `invite()`,
+    scopes `active()` and `involving($userId)`, helpers `isActive()`, `isPlayer()`, `otherPlayer()`, `side()`
+    (`challenger` or `opponent`), `awayUntil()`, `seenAt()`.
+  - `DuelInvite` (table `duel_invites`: `challenger_id`, `opponent_id`, `status`, `expires_at`, `answered_at`,
+    `duel_id` (unique, only an accepted invite has one), `rematch_of_duel_id`, `notification_id` (the invited
+    player's bell entry, no foreign key because the notifications prune may delete it)): scopes `pending()` and
+    `involving()`. `User::challengesSent()` and `challengesReceived()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
   sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
   the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Season`
@@ -106,20 +128,33 @@ docker compose restart reverb queue                                         # af
   same for a single play of one game (kind single, one round at position 1, no scope). A player has one match and one
   single play per game in progress at once; starting one finishes only the play in progress of the same scope. A play
   finishes on its own once every round is completed and settled (`Round::isSettled()`; Longest Word with a word
-  outside the list is not). `Rounds/` has one handler per game (`prepare(?Scope)`: with a scope, puzzles only from
-  `puzzle_scopes`; `puzzlesNeeded()`: Quickfire 10, Connections, Step by Step and Associations 1, Longest Word 0;
+  outside the list is not). `Rounds/` has one handler per game (`prepare(?Scope, ?RoundSet $previous)`: with a scope, puzzles only from
+  `puzzle_scopes`; with `$previous` (the round set of the battle a Rematch follows, `Round::previousPuzzleIds()`) the
+  puzzles of that set are left out when enough others exist, else the pick is made again from all of them; Longest
+  Word draws another seed word than that set's when the lexicon has one; `puzzlesNeeded()`: Quickfire 10, Connections, Step by Step and Associations 1, Longest Word 0;
   actions, `view`, `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`,
   `associations`; `forKey()`: the handler of a key, null when unknown). No player can choose a scope yet. Every answer
   is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
+  `createDuel(User, User, ?Duel $after)` (called inside `VersusService::accept()`'s transaction) writes one round set
+  of kind duel with one round per game and one play per player: the same puzzles, Longest Word letters, Quickfire order
+  and Connections `right_order`, and the same `play_rounds.state` at the start; it starts nothing else, so a solo match
+  in progress stays in progress and `GET /api/games/current` still returns it. A play of a duel goes through
+  `refresh()`, `finish()` and `act()` with the `duels` row locked before the `plays` row: a declared duel refuses an
+  action and a finish with 409 "This battle is over."; a passed finish deadline is applied on `refresh()`;
+  `DuelReferee::afterPlay()` runs after every change of the play's progress.
 - `src/app/Accounts/`: `AccountDeleter`, one transaction per call (up to 3 runs on a deadlock); no user foreign key
   cascades. Each first locks the users rows in id order, the lock every `FriendGraph` write takes first.
   - `delete(User)`: the soft delete of `DELETE /api/account`. Keeps the `users` row, anonymised (`deleted_at`, name
     "Deleted player", email `deleted-<id>` (`deleted-<id>@e2e.test` for an `@e2e.test` account), empty password, null
     `remember_token` and `email_verified_at`), every duel the user took part in with its round set, both duel plays
     with `total_score` and both players' `play_rounds.score`. Removes the user's own `guesses` and
-    `play_rounds.state` on those duel plays (the other player's stay). The old email can register again.
-  - `purge(list<int> $userIds)`: the hard delete of `e2e:prune`, trashed users included: duels, then `removeOwned()`,
-    then `forceDelete()`.
+    `play_rounds.state` on those duel plays (the other player's stay). First, in the same transaction and before the
+    anonymisation, `VersusService::leave()`: the player's pending invites close (a sent one is withdrawn, a received
+    one declined) and a running battle ends as a forfeit by the player (winner the opponent, reason "Deleted player
+    forfeited."). The old email can register again.
+  - `purge(list<int> $userIds)`: the hard delete of `e2e:prune`, trashed users included: `duel_invites` (they point at
+    duels and users), then the duels (challenger, opponent, winner or `forfeited_by`), then `removeOwned()`, then
+    `forceDelete()`.
   - `removeOwned()` (both): word suggestions, reports, leaderboard entries, the plays but `keepPlays` (the duel plays
     of `delete()`; play rounds and guesses cascade), round sets left without plays and without a duel, nulls
     `word_suggestions.reviewed_by` and `puzzles.created_by`, deletes the player's `notifications` rows (no foreign
@@ -179,17 +214,99 @@ docker compose restart reverb queue                                         # af
   the pair already has lock both `users` rows first, in id order. The database refuses a second friendship row for a
   pair in either direction (unique `user_one_id, user_two_id` plus `CHECK (user_one_id < user_two_id)`), a request to
   yourself (`CHECK`) and a second request from the same sender to the same receiver (unique).
+- `src/app/Versus/`: versus mode (1v1 battles over the classic match). Two lock orders, which cannot cycle because
+  they never share a first lock: paths that lock `users` rows (the invite actions of `VersusService`,
+  `AccountDeleter` through `VersusService::leave()`, `GameService::start()`) take the `users` rows in ascending id,
+  then the invite, then the duel, then the plays; battle paths (`VersusService::forfeitDuel()`, `DuelReferee`,
+  the jobs, `GameService` actions on a duel play) take the duel, then the plays, and never a `users` row.
+  - `VersusService`: `challenge(User, string $player, ?Duel $rematchOf)` (`$player`: digits only is a player id,
+    anything else an account email, trimmed; a Rematch passes the duel it follows), `accept()`, `decline()`,
+    `cancel()`, `expireInvite(int)` (the job's body), `forfeit(User)`, `forfeitDuel()`, `leave(User)` (called by
+    `AccountDeleter`), `heartbeat(User)`, `activeDuelOf()`, `pendingInviteOf()`, `current(User)` (the open invite and
+    the active duel, an overdue invite expired and a passed deadline applied first). A refusal is a `VersusException`
+    returned out of the transaction and thrown after the commit, so what the request settled on the way (an invite
+    found overdue, expired by `settleOverdueInvites()`) is kept. `challenge()` refuses, in this order and under the
+    users' row locks: unknown or deleted player (404), yourself (422), the challenger in a battle, the challenger with a
+    pending invite (sent or received), the invited player in a battle, with a pending invite, offline (presence not
+    `true`: false and unknown both refuse); no invite and no notification on a refusal. A new invite lives
+    `invite_seconds`, creates the invited player's `Invite` notification in the same transaction and queues
+    `ExpireInvite`. `accept()` creates the duel (`GameService::createDuel()`, `status` Active, `started_at`, both
+    `*_seen_at` now), one `CheckHeartbeat` per player and tells both players; accept, decline and cancel on an invite
+    that is not pending or is past `expires_at` (it expires on the spot) answer 409 "This challenge is no longer open.".
+  - `DuelReferee`: the rules of a running duel; every method that changes a duel locks its row and does nothing when
+    the duel is no longer active, so a late job or a second call is harmless. `afterPlay(Duel, Play, array $before)`
+    (called by `GameService` after every change of a duel play): nothing when the play's progress (total, finished,
+    each round's score and completion) is the same, so a Longest Word letter tap sends no event; the first Full Time
+    sets `finish_deadline_at` (`finish_seconds` from now) and queues `DeclareAtDeadline`; both plays finished declares
+    `Completed`; otherwise both players are told. `declare(Duel, DuelEndReason, User|int|null $forfeiter)`: once, under
+    the lock; every unfinished play finishes with the score it has; `Forfeit` and `Disconnect` give the win to the other
+    player and store `forfeited_by` whatever the totals; `Abandoned` has no winner; otherwise the higher total wins and
+    equal totals leave `winner_id` null. `settle(Duel)` applies passed deadlines (finish deadline, reconnect windows),
+    read by `GET /api/versus/current*` and `/duels/{duel}` and by `GameService::refresh()`, so a stopped queue never
+    shows a stale battle. Presence: `isAway()` (socket gone, or no heartbeat for `heartbeat_timeout_seconds`; unknown
+    presence leaves it to the heartbeat), `markAway()` (sets `*_away_until` = `reconnect_seconds` from the drop, or from
+    the end of the heartbeat timeout; a window already set never moves; queues `ForfeitIfAway`), `markBack()`,
+    `checkPresence()`, `checkHeartbeat()`, `clearIfBack()` (after a heartbeat of an away player), `sweep()`. At the end
+    of a reconnect window the player who is still away forfeits (`Disconnect`), unless the other one is away too: then
+    the duel is `Abandoned`. The player's Longest Word clock is the play's own and keeps running while they are away.
+  - `DuelState::for(Duel, int $viewerId)`: `id`, `game_id` (the viewer's own play), `status`, `started_at_ms`,
+    `finish_deadline_at_ms`, `finished_at_ms`, `me` and `opponent` (`id`, `name`, `total`, `finished`,
+    `away_until_ms`, `rounds` keyed by API round key with `score`, `max`, `completed`) and `result` (null while
+    active; `outcome`, `reason`, `winner_id`, `forfeited_by`). `InviteState::for(DuelInvite, int $viewerId)`: `id`,
+    `status`, `role` (`challenger`|`opponent`), `challenger` and `opponent` (`id`, `name`), `expires_at_ms`, `duel_id`.
+    HTTP answers add `now` (server epoch ms); events carry none. `Outcome::for(Duel, int $userId)` (`win`, `loss`,
+    `draw`, `forfeit`, `abandoned`): abandoned first, then `forfeited_by` is the player (a Forfeit, a reconnect timeout
+    and an account deletion all count as `forfeit`), then won, then draw (`winner_id` null), else loss.
+  - `Presence` (`isOnline(int $userId): ?bool`: true some socket is subscribed to `private-users.{id}`, false none, null
+    unknown) with `ReverbPresence` (pulls the Reverb server's channel API, `GET /channels/private-users.{id}`,
+    `occupied`; an unreadable answer or an unreachable server is null, never false), bound in `AppServiceProvider`.
+    Tests bind `Tests\Support\FakePresence` in `TestCase::setUp()` (`$this->presence`: everybody offline until
+    `online()`, `offline()` or `unknown()` says otherwise). `PresenceListener` (registered in
+    `AppServiceProvider::boot()` on `Laravel\Reverb\Events\ChannelCreated` and `ChannelRemoved`, so it runs inside the
+    `reverb:start` process): a `private-users.{id}` channel of a player in an active battle queues `CheckPresence`
+    `drop_check_seconds` later; it only writes a queued job and never throws into the websocket server. The
+    `CommandStarting` listener of `reverb:start` queues `SweepActiveDuels` `restart_check_seconds` later.
+  - `VersusException` (`{message, reason?}` JSON with its status, like `RoundActionException`; `reason` `battle`, `busy`
+    or `offline` on the three refusals about the invited player).
+- `src/app/Jobs/Versus/` (all queued; a delayed job may run before its stored deadline (whole seconds), so the ones
+  with a deadline re-read their row and, when it is not reached, `release()` themselves for the seconds left, the
+  release-before-deadline rule; `$tries = 5` because a release counts as an attempt and the property wins over the
+  worker's `--tries=3`): `ExpireInvite(inviteId)`
+  (delay `expires_at`; expires a pending invite), `DeclareAtDeadline(duelId)` (delay `finish_deadline_at`; declares
+  `Deadline`, the unfinished play keeps its score so far), `ForfeitIfAway(duelId, userId)` (delay `*_away_until`; the
+  player is back, forfeits or the duel is abandoned), `CheckPresence(userId, droppedAtMs)` (pulls presence, then
+  `markAway` from the drop or `markBack`), `CheckHeartbeat(duelId, userId)` (one per player per battle, first run
+  `heartbeat_timeout_seconds` after the start; marks the player away `heartbeat_timeout_seconds` after the last beat and
+  releases itself until the next check; `$tries = 0` (unlimited) with `$maxExceptions = 3`), `SweepActiveDuels`
+  (`CheckPresence` for both players of every active duel). A job whose invite or duel is settled does nothing.
+- `src/config/versus.php` (read only through `config('versus.*')`; every value a whole number of seconds, stored
+  deadlines are whole seconds): `invite_seconds` 15, `finish_seconds` 120 (after the first Full Time),
+  `reconnect_seconds` 30, `heartbeat_seconds` 3 (the client's interval, sent as `heartbeat_ms`),
+  `heartbeat_timeout_seconds` 10, `drop_check_seconds` 3 (the wait after a dropped socket before presence is pulled, so
+  a page reload is no disconnect; the 30 s are still counted from the drop, so the opponent's notice shows about 4 to
+  5 s after it), `restart_check_seconds` 10.
 - `src/app/Notifications/Notifier.php`: `send(User, NotificationType, array $data = [])` (row, prune to the player's
   newest 50, `NotificationCreated`, one transaction) and `update(Notification, array $data)` (merges `data`, keeps
   `read_at`, `NotificationUpdated`), and `markAllRead(User)` (every unread row of the player, no broadcast; called by
   `POST /api/notifications/read`). `NotificationType` (`src/app/Enums/`): `text($data, $names)` renders the text
   when the payload is built (never stored), `userIds($data)` names the users whose names it needs (loaded in one
   query, so a rename shows); `data` holds scalars only; the client shows `text` as plain text. A new type: a case, its
-  `text()` and `userIds()`, a Unit test of the text; the bell needs no change. `Notification::payload()` and
+  `text()` and `userIds()`, a Unit test of the text; the bell needs no change. Types: `Test`, `Invite` (`data`:
+  `invite_id`, `challenger_id`, `outcome`: null while the invite is open, then `accepted`, `declined`, `expired` or
+  `withdrawn`; the text is "<name> challenged you." plus " Accepted.", " Declined.", " Expired." or " Withdrawn.", the
+  name read at payload time and `User::DELETED_NAME` when the account is gone). `VersusService` sends one `Invite`
+  entry per delivered invite (a Rematch too, none for a refused challenge), stores its id in
+  `duel_invites.notification_id`, and calls `Notifier::update()` with the outcome when the invite is answered,
+  withdrawn, expires or its challenger deletes the account (nothing when the entry was pruned). `Notification::payload()` and
   `payloads()` give `id`, `type`, `text`, `data`, `created_at`, `read_at`.
 - `src/app/Events/Realtime/`: `UserEvent` (abstract: `ShouldBroadcast`, `ShouldDispatchAfterCommit`, private channel
   `users.{userId}`, abstract `broadcastWith()`), `NotificationCreated` (`notification.created`) and
-  `NotificationUpdated` (`notification.updated`), `SessionsEnded` (`session.ended`, empty payload; sent by
+  `NotificationUpdated` (`notification.updated`), `VersusInviteChanged` (`versus.invite`: the invite as the
+  recipient sees it, `InviteState`, sent to both players after every change: created, accepted, declined, withdrawn,
+  expired) and `VersusDuelChanged` (`versus.duel`: `DuelState` for the recipient, sent to both players when the battle
+  starts, a score or a round's completion changes, the finish deadline starts, a player goes away or comes back and
+  the result is declared; broadcast from `DuelReferee::broadcast()` and `VersusService`, after the commit and from
+  fresh rows, so a player anonymised in the same transaction reads as "Deleted player"), `SessionsEnded` (`session.ended`, empty payload; sent by
   `AccountController` through `defer()` after "log out other devices" and a password change, so after the response; `AppShell` answers
   it with `auth.checkSession()`, an authenticated `GET /api/me/stats` whose 401 the interceptor in `app.ts` turns
   into the login page, so a device whose session ended leaves the channel at once while the one that made the
@@ -200,11 +317,13 @@ docker compose restart reverb queue                                         # af
   `available_at`, `--sleep=1`); check one with `Artisan::queue(...)->delay(...)`, not a tinker closure.
 - `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game, `ReportController` for
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
-  `FriendRequestController`, `NotificationController`, `RealtimePingController`), `Requests/Game/`, `Requests/Account/`
+  `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
+  `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`), `Requests/Game/`,
+  `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255), `Requests/Account/`
   (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares; the name "Deleted player" is
   refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in any letter case, 422 on
-  `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match` or
-  `single`, `max` the sum of the rounds present), `Resources/PlayerResource` (another player: `id` and `name` only;
+  `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match`, `single` or `versus`, `max`
+  the sum of the rounds present; a play of a duel carries `versus`: the `DuelState` for its player), `Resources/PlayerResource` (another player: `id` and `name` only;
   every other player in a friends answer goes through it, never `UserResource`, which carries `email`),
   `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints (auth, answer `{user}` with `id`,
   `name`, `email`, `has_password`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email` and
@@ -222,6 +341,39 @@ docker compose restart reverb queue                                         # af
 - Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
   `POST /api/notifications/read` marks all the caller's read and returns the same shape, `POST /api/realtime/ping`
   sends the caller a `Test` notification (202, 10 a minute).
+- Versus (auth, `src/routes/api.php`; a battle is played through the game routes below, its play is a game; a refusal
+  answers `{message, reason?}`; a guest gets 401):
+  - `POST /api/versus/invites` (`{player}`: an account email or a player id; 201 `InviteState` and `now`; 404 "No
+    player found." (unknown or deleted), 422 "You cannot challenge yourself.", 409 "You are in a battle.", 409 "You
+    already have a challenge waiting.", 409 `reason` `battle` "<B> is in a battle.", `busy` "<B> is busy.", `offline`
+    "<B> is offline."; `throttle:5,1,versus-invite`: 5 a minute per player, refused attempts count, 429 before the
+    controller runs) and `POST /api/versus/duels/{duel}/rematch` (same refusals, 201; 403 for a third player, 404 "No
+    player found." for a deleted opponent; a battle still running is refused as "You are in a battle."; stores
+    `rematch_of_duel_id`; the same throttle prefix, so invites and Rematches share one counter).
+  - `POST /api/versus/invites/{invite}/accept` (invited player only; 201 `{invite, duel, now}`), `/decline`
+    (invited player only) and `/cancel` (challenger only) (200 `InviteState` and `now`); 403 "This action is
+    unauthorized." for anyone else, 409 "This challenge is no longer open.", 404 for an unknown id.
+  - `GET /api/versus/current` (`{invite, duel, now, heartbeat_ms}`: the pending invite sent or received, and the
+    active duel; both null when none), `GET /api/versus/current/duel` (`DuelState` and `now`), `GET
+    /api/versus/current/game` (`GameResource` of the caller's play), `POST /api/versus/current/forfeit` (`DuelState`
+    and `now`); with no battle in progress the three answer 404 "No battle in progress."; a forfeit that meets a
+    declared battle answers 409 "This battle is over.". `POST /api/versus/heartbeat`: 204 always, also with no battle,
+    no throttle; it stores the beat and clears an away mark of a player whose socket is open.
+  - `GET /api/versus/duels/{duel}` (the caller's own battle, running or finished: `DuelState` and `now` with `result`;
+    403 for a third player).
+  - `GET /api/me/versus` (the caller's finished battles, abandoned ones too, newest first, 10 a page: `id`,
+    `opponent {id, name}`, `my_total`, `opponent_total`, `outcome`, `reason`, `finished_at`) and
+    `GET /api/me/versus/stats` (`played`, `won`, `drawn`, `lost`, `points` over finished, non-abandoned battles; a
+    forfeit and a reconnect timeout are a loss for the player who left). Versus plays never appear in `/api/me/stats`,
+    `/api/me/games` or `/api/leaderboard`.
+  - A play of a duel works through `GET /api/games/{game}`, `POST /api/games/{game}/finish` and the per-game actions
+    for its owner only (`PlayPolicy`: the opponent gets 403); on a declared battle an action or a finish answers 409
+    "This battle is over.".
+  - Local only: `POST /api/dev/versus/duels/{duel}/expire` (`{timer: "finish"|"away", user_id?}`; 404 unless
+    `app()->isLocal()`, 403 for a third player, 422 for another timer or a `user_id` outside the battle, 409 "That timer is not set." when the battle has
+    no such deadline): sets the stored deadline to now and runs the job's code (`DeclareAtDeadline` or `ForfeitIfAway`;
+    for `away` without `user_id` the player who is marked away), so a browser test does not wait 2 minutes or 30
+    seconds; answers `DuelState` and `now`.
 - Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
   `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
@@ -302,45 +454,80 @@ docker compose restart reverb queue                                         # af
   lazy chunk).
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`,
-  `/friends` inside `layouts/AppShell.vue`; a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
+  `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta `match` like `/play`),
+  `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
+  Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register` outside it; `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
-- `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`), `Games`, `GameDetail`,
+- `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
   `Login`, `Register`, `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
-  are sent as `user_id`, anything else as `email`), `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
+  are sent as `user_id`, anything else as `email`), `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
+  the "Email or player ID" challenge form, the server's refusal text under the field,
+  `data-testid="challenge-error"`; the battle stats from `GET /api/me/versus/stats`; a link to History; an active
+  battle sends the player on to `/versus/play`), `VersusHistory` (10 a page, "No battles yet.", rows
+  `versus-row` with `versus-score` and `versus-outcome`: "Win", "Loss", "Draw", "Forfeit", "Abandoned"; a reconnect
+  timeout reads "Forfeit"), `VersusBattle` (`GET /api/versus/duels/{id}` in `VersusResult`, no Rematch),
+  `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (a top bar with the notifications bell (not on the match); one `<nav aria-label="Main">`
   with Home, Games, Leaderboard, My games, Account and Friends: bottom bar below 1024 px, hidden on `/play` and
   `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
   Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
   requests", read by `friends.loadCount()` when AppShell mounts and set by `pages/Friends` from the Incoming list it
-  loads; one watch on `auth.user?.id` starts and stops realtime and the notifications store, so it also stops them on
-  unmount),
+  loads; one watch on `auth.user?.id` starts and stops realtime, the notifications store and versus, so it also stops
+  them on unmount. Versus there: `versus.listen()` first, then `versus.load()`; an active battle on any other screen
+  of the shell is a `router.replace('/versus/play')` (a reload or a reopened tab lands in the battle, a redirect, not
+  a banner); `kit/InviteBanner` (an async chunk) hosts the open invite between the top bar and the page on every
+  route, the match included: `incoming` for the invited player, `outgoing` (waiting state with Cancel) for the
+  challenger),
   `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time), Notifications
   (`NotificationsBell.hud-bell`, grid area `bell`; the button labels are hidden below 640 px, the ScoreBug is compact
   below 480 px, the bell is 44 px in the narrow-short layout); stage; dock; from
   1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
-  `leaderboard` prop (default `/leaderboard`); sound and haptics through `useGameFx`).
+  `leaderboard` prop (default `/leaderboard`, null for none); sound and haptics through `useGameFx`). A battle adds
+  four props: `opponent` (the opponent's `DuelSide`: `OpponentBug` under the ScoreBug, the HUD gets `is-versus` and its
+  own grid areas `opp` and `forfeit`), `forfeit` (Forfeit, `data-testid="hud-forfeit"`, replaces New game; emits
+  `forfeit`), `notice` (`VersusNotice` in the banner's place, `kind` `away` or `deadline`) and `offset` (server clock
+  minus browser clock for the notice). `Play` decides what they are: the scope `{ mode: 'versus' }` loads
+  `GET /api/versus/current/game` and never starts a game (no battle in progress leaves for `/versus`); the VS intro
+  (`kit/VersusIntro`) shows once per battle before the first round intro (remembered in `localStorage`
+  `footy-vs-<battle id>`); Forfeit asks "Forfeit this battle? It counts as a loss." and sends
+  `POST /api/versus/current/forfeit`; the notice is the opponent's reconnect countdown ("<name> disconnected 0:27"), else
+  the finish deadline ("Waiting for <name>: 1:58" for the player who reached Full Time, "<name> reached Full Time. 1:58
+  to finish." for the other; not on the Full Time tab, where the result shows it); a declared battle shows the banner
+  "This battle is over." on a round tab; the Full Time tab shows `components/games/versus-result/VersusResult` instead of
+  `FullTime`, and a declared battle opens it for both players without a reload; an own score the page does not have
+  (another tab) is read again.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
-  above nine), `NotificationList`; `report.ts` (`useReportSubject()`: the
+  above nine), `NotificationList`, `OpponentBug` (name, total, one pip per round filled when the opponent finished it;
+  `compact`, `away`), `InviteBanner` (`variant` `incoming` or `outgoing`, `name`, `expiresAtMs`, `offset`, `busy`; a
+  countdown in whole seconds, rounded up, from the server clock; emits `accept`, `decline`, `cancel`; fixed at the top
+  left of the bell), `VersusIntro` (names slide in and "VS" pops in, about 1.8 s, a tap or key skips it; under reduced
+  motion one 120 ms fade; emits `done`), `VersusNotice` (the three countdown lines, `m:ss`); their dev kit section is
+  `pages/devkit/KitVersusDemos.vue` (`data-testid="devkit-kit-versus"`, every state as `kit-<part>-<state>`);
+  `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
 - `components/games/registry.ts`: keyed by the API's round key (`title`, `description` from `GAMES` in
   `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
   (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
   is its own async chunk; Play prefetches the next round's board when idle. `full-time/FullTime.vue` is the Full Time
-  tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`.
+  tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`. `versus-result/VersusResult.vue`: the headline
+  ("<name> wins.", "Draw." or "Abandoned"), the reason ("<name> forfeited.", "<name> disconnected." or "Both players
+  disconnected."), both totals, the score of each round for both players, and Rematch
+  (`data-testid="versus-rematch"`, a finished battle only); a battle still running whose player reached Full Time
+  shows the same totals with the finish countdown instead of the result.
 - `fx/`: `motion.ts` (the only importer of motion-v; reduced-motion preference, presets), `viewTransition.ts`
   (`withViewTransition`, `installRouterViewTransitions`; in the entry, reads `matchMedia` itself), `sound.ts` (Web
   Audio synthesis, AudioContext created on the first play after Sound is on), `haptics.ts` (`navigator.vibrate` where
   it exists), `confetti.ts` (`burst()`, imports canvas-confetti on first call), `useGameFx.ts` (sound and haptics on
   game events).
-- `stores/`: `game` (the game, `scope` (`{ mode: 'match' }` or `{ mode: 'single', key }`), `open(scope)` (switches
+- `stores/`: `game` (the game, `scope` (`{ mode: 'match' }`, `{ mode: 'single', key }` or `{ mode: 'versus' }`), `open(scope)` (switches
   the play shown), `tab` as round key or `'end'`, `go(key)`, `pending`, `act(path, data, pendingKey?)`, `GAMES`),
   `gameEvents` (`points`, `roundCompleted`, `gameFinished`, emitted by `set()` only when old and new game have the
   same id), `settings` (`footy-sound`, off by default), `auth`, `confirm`, `friends` (`incoming`: the badge count,
@@ -348,6 +535,17 @@ docker compose restart reverb queue                                         # af
   lazy chunks, never from the entry, `api.ts` or `stores/auth.ts`), `notifications` (`items`, `open`,
   `highlight`, `unread`, `start`, `stop`, `openList`, `closeList`: loads each time the player's private channel is joined (first join and every re-join; without a
   `reverb-key` once at start; a join that takes over 5 s loads anyway), follows `notification.created` and `notification.updated`; opening the list marks all read).
+  `versus` (`invite`, `duel`, `offset` (server clock minus browser clock, from HTTP `now` only), `heartbeatMs`,
+  `busy`, `load()`, `challenge()`, `accept()`, `decline()`, `cancel()`, `forfeit()`, `rematch()`, `listen()`,
+  `startBeat()`, `stopBeat()`, `reset()`; imported only from lazy chunks. `listen()` follows `versus.invite` and
+  `versus.duel` and, after every reconnect of the socket, reads the battle and the open invite again. An ended invite
+  toasts once ("<B> declined." for the challenger, "<B> did not answer." and "The challenge from <A> expired." for
+  expiry, "<A> withdrew the challenge." for the invited player; a player's own decline or cancel is quiet), and a late
+  `pending` for an ended invite is ignored. A new active battle is entered (`/versus/play`) once; the store counts
+  down only to the deadlines the server sent. While a battle is active it sends `POST /api/versus/heartbeat` every
+  `heartbeat_ms` (3000), at once when the tab becomes visible and on every reconnect; a tab whose timers the browser
+  stops (a hidden tab under intensive throttling, a suspended phone) stops beating and counts as disconnected after
+  10 s).
   `composables/`: `toasts`, `ticker`.
 - `realtime/`: `index.ts` (`liveState` (`connected`, `connecting`, `offline`), `startRealtime(userId)`,
   `stopRealtime()`, `onUserEvent(event, cb)` and `onUserSubscribed(cb)` (called at every join of the channel; both queue subscriptions made
@@ -370,18 +568,21 @@ docker compose restart reverb queue                                         # af
   and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
-- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 13 kB gzip,
+- Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 20 000 B gzip -9 (`CSS_BUDGET`, summed over the CSS files),
   fonts woff2 only (8 files: Barlow Condensed 800 and 900 italic, Barlow 400 and 600, latin and latin-ext, declared
   in `base.css`). motion-v, canvas-confetti, `@vueuse/core` and laravel-echo with pusher-js (the `echo` group, not
   `realtime`: rolldown already names the chunk of `realtime/index.ts` that) are chunk groups in `src/vite.config.ts`
   and load only from lazy chunks: never import `fx/motion.ts` from the entry (`app.ts`, `App.vue`, `router.ts`,
   `AppShell`, `ui/`, auth pages), canvas-confetti only through `fx/confetti.ts` from Full Time; the entry closure
-  holds no notifications store, bell or realtime code, and `/login` loads no echo chunk and opens no websocket. The CSS budget was 12 kB until #25
+  holds no notifications store, bell or realtime code, none of the versus store, `InviteBanner`, `VersusIntro`,
+  `VersusNotice` or `OpponentBug` (a budget test greps the entry closure for their API paths, event name and test ids),
+  and `/login` loads no echo chunk and opens no websocket. The CSS budget was 12 kB until #25
   (single-game mode): main measured 11 990 B gzip -9 (`style-D_RNfXwg.css`), the branch with the Games and game
   pages 12 599 B; owner decision 2026-11-29: 13 kB. #37 (realtime and the bell): CSS measured 12 920 B, so the
   limit stays 13 kB; entry measured 68 490 B only with `features.optionsAPI: false` on the vue plugin in
   `src/vite.config.ts` (it was 70 168 B without; about 1.7 kB gzip saved; every component is `<script setup>`, so
-  no Options API: a new component must not use one).
+  no Options API: a new component must not use one). #39 (versus): CSS measured 14 865 B gzip -9 (`style-PPrM7YYU.css`); owner decision 2026-11-30: 20 000 B (`CSS_BUDGET` in
+  `e2e/budget.spec.ts`); entry closure measured 68 986 B (limit 70 kB).
 
 ### Browser tests (`src/e2e`)
 
@@ -393,9 +594,23 @@ docker compose restart reverb queue                                         # af
   `withoutGoogle`: page documents with `google-enabled` 0), a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
   for stubbed pages. `fakeRealtime(page)` replaces the page's websocket with a fake Pusher server (`push`, `drop`,
-  `opened`); `stubApi` calls it and answers the two notification calls with an empty list
-  (`fixtures/notifications-empty.json`), so a stubbed page shows Connected and no badge and reaches no Reverb.
-  `ping(page)` is the Test call.
+  `opened`); `stubApi` calls it, answers the two notification calls with an empty list
+  (`fixtures/notifications-empty.json`) and `GET /api/versus/current` with no invite and no battle
+  (`fixtures/versus-idle.json`), so a stubbed page shows Connected, no badge and no banner and reaches no Reverb.
+  `ping(page)` is the Test call. Versus, on the real stack: the `newPlayerPage()` fixture (another registered player
+  in a browser context of their own, on the realtime channel, watched like `page` for console, page and API errors,
+  closed when the test ends; `expectedApiError` knows the refusals the specs provoke), `watchLive(page)` (follows the
+  page's websockets; call it before the page loads) with `expectOnline`/`expectOffline` (the page has joined or left
+  `private-users.<id>`, which is what "offline" means to a challenge), `registerOnline(page)`, `Contender`,
+  `openVersus`, `sendChallenge(page, target)`, `inviteBanner(page)`, `expectBattleLoaded`, `BATTLE_ROUNDS`,
+  `startBattle(a, b)` (A challenges B by email from `/versus`, B accepts on the banner, both stand on `/versus/play`;
+  returns the battle's id), `finishPlay(page)` (Full Time and "Finish game"), `versusResult(page)`,
+  `devExpire(page, duelId, timer, userId?)` (the local dev hook, asked again until the timer is set), `duelState(page,
+  duelId)` and `apiCall()` (a call as the page's player from the test, so it works while the page shows
+  `about:blank`). Versus, stubbed (layout, visual): `BATTLE` (duel 31, game 77, Sam Keeper 7 against Jo Striker 8),
+  `battleStubs(extra)` (`GET /api/versus/current` from `fixtures/versus-current.json`, `/api/versus/current/game` from
+  `fixtures/versus-game.json`, the battle's own read and the heartbeat, `now` the browser's) and
+  `inviteStub(role, secondsLeft)` (one pending invite, no battle).
 - Specs: `auth`, `account`, `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
   problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
@@ -403,10 +618,35 @@ docker compose restart reverb queue                                         # af
   match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
   accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, nothing live), `games-pages` (`/games`, `/games/:key`,
   `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `notifications` (the bell: stubbed and on
-  the real stack), `realtime` (the real websocket: connect, live Test, reconnect, logout, guests, origins), `fx`
+  the real stack), `realtime` (the real websocket: connect, live Test, reconnect, logout, guests, origins),
+  `versus` (real API, Reverb and queue, two players in browser contexts: the player ID on the Versus page and Account
+  with Copy; challenge by email with the waiting banner and Cancel for A, the incoming banner for B, Accept, the VS
+  intro and both players on `/versus/play`; by player ID; Decline ("<B> declined." and the bell entry reading Declined);
+  Cancel ("<A> withdrew the challenge.", the entry Withdrawn live, a stale Accept refused); the refusals with their
+  exact texts and no invite or bell entry (yourself, unknown email or ID, a challenge already waiting sent or received,
+  offline, busy, in a battle for the invited player and for the challenger); a sixth invite in a minute is 429; an invite
+  over a solo match and the match still there afterwards; the live scoreboard (total and finished round on every
+  round); Forfeit with Cancel changing nothing and the confirm ending it with "<A> forfeited."; the result on both
+  pages without a reload; a draw and Rematch with its own bell entry and a new battle), `versus-timers` (raised test
+  timeouts: an unanswered invite is declined by the server after 15 s for both players; the finish deadline from 2:00
+  counting down, then `devExpire('finish')` and the score so far standing; a closed tab shows "<B> disconnected" with a
+  countdown and B's return keeps battle, score and Longest Word clock; stopped heartbeats on an open socket make
+  the player disconnected after about 10 s and resuming clears it; not back in 30 s forfeits ("<B> disconnected.", a
+  Forfeit in B's history); both away is abandoned with no winner and no stats; a reload or reopened app goes straight
+  back to `/versus/play` and the other player sees no disconnect), `versus-history` (stats and history after a win by
+  forfeit and a draw, a battle's score per round; an opponent who deletes the account mid-battle forfeits as "Deleted
+  player forfeited." and the name stays in the history, stats and detail), `devkit-kit-versus` (the versus kit parts
+  in every state, 48 px targets, animations on `transform` and `opacity` only, reduced motion), `fx`
   (sound, haptics), `manifest`,
-  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets), `visual` (`@visual` screenshots,
-  baselines in `visual.spec.ts-snapshots/`), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
+  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets; the versus block at 360x640, 390x844, 768x1024,
+  1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the battle HUD (both bugs, the opponent's pips,
+  Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock in view), the line under the HUD
+  with a disconnected opponent, the result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a
+  finished battle's result, inside the viewport, at the top, clear of the bell, buttons at least 48 px), `visual`
+  (`@visual` screenshots, baselines in `visual.spec.ts-snapshots/`; "stage 5 (versus)": Versus, battle HUD, battle HUD
+  with the opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
+  `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
+  run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
   removes `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons
   (not a test).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
@@ -453,6 +693,35 @@ docker compose restart reverb queue                                         # af
   player's own accept, decline (a 404 on either too) or accepting send lowers it by one, never below 0. Nothing is
   live: a request that arrives while the player is on `/friends` shows after a reload.
 - The notifications bell, the Live connection row on Account and the realtime connection are new and add no rule.
+- Versus (new, #39): a player challenges another by account email or player ID to a 1v1 battle over the classic match
+  (all five games, Longest Word, Connections, Quickfire, Step by Step, Associations). It adds no rule, text or score to
+  the five games: both players get the same puzzles, letters and orders and play at their own pace in any order. The
+  original has no versus mode, so every versus text comes from the issue.
+  - A battle never counts in `/api/me/stats`, `/api/me/games`, the match leaderboard, Home or a game's single board; it
+    has its own history (`GET /api/me/versus`) and stats (`/api/me/versus/stats`: played, won, drawn, lost, points).
+    Abandoned battles count in none of the stats and are listed in the history as "Abandoned".
+  - Invites: 15 s, 5 a minute per player (Rematches share the counter), no email, one open invite per player (sent or
+    received), a refusal creates no invite and no bell entry. The invited player must have a socket open ("<B> is
+    offline." also when the realtime server cannot say). The invite starts nothing else: a solo match in progress stays
+    in progress and resumes after the battle.
+  - Full Time in a battle finishes the player's own play and starts the 2 minute finish deadline for the other player (when
+    that player finishes inside it the result is declared at once); the unfinished player's score so far stands at the
+    deadline. The
+    higher total wins, equal totals are a draw. A forfeit loses whatever the totals.
+  - Disconnect: a closed socket marks the player away 3 s after the drop (`drop_check_seconds`, so a reload shows
+    nothing), a missing heartbeat for 10 s too; the reconnect window is 30 s counted from the drop (or from the end of
+    the heartbeat timeout). A player back inside it continues the same rounds, score and clocks; the Longest Word clock
+    keeps running on server time while away. Not back in time: a loss by disconnect (shown as "Forfeit" in the history);
+    both players away and neither back: abandoned, no winner.
+  - Reloading or reopening the app during a battle redirects to `/versus/play` from any screen of the shell.
+  - A Rematch is a new invite to the same opponent with new puzzles: it repeats none of the previous battle's puzzles
+    (nor its Longest Word seed word) when enough others exist, else it is a fresh random pick.
+  - Deleting an account (soft delete): its pending invites close, a running battle ends as a forfeit by that player, and
+    every battle stays for the opponent with the name "Deleted player". The delete confirm reads "Delete your account?
+    Your games and scores are deleted with it. Battles stay in your opponents' history as Deleted player. This cannot
+    be undone."
+  - Versus needs the `reverb` and `queue` services: the invite, the deadlines and the disconnect timers are delayed
+    queue jobs and fire with no browser open; the battle's screens react to events on the player's private channel.
 
 ## Frontend spikes (#13)
 

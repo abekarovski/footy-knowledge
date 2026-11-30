@@ -8,6 +8,8 @@ use App\Game\NoContentException;
 use App\Game\RoundActionException;
 use App\Game\Support\Dictionary;
 use App\Models\PlayRound;
+use App\Models\Round as RoundRow;
+use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Models\WordSuggestion;
 use Random\Randomizer;
@@ -40,11 +42,14 @@ class LongestWordRound extends Round
         return 0;
     }
 
-    /** The letters come from the lexicon: a scope never changes them. */
-    public function prepare(?Scope $scope = null): array
+    /**
+     * The letters come from the lexicon: a scope never changes them. With $previous, the seed word is another one than
+     * that set's when the lexicon has another.
+     */
+    public function prepare(?Scope $scope = null, ?RoundSet $previous = null): array
     {
         return [
-            'payload' => ['letters' => ($draw = $this->draw())['letters']],
+            'payload' => ['letters' => ($draw = $this->draw($this->previousSeedWord($previous)))['letters']],
             'secret' => ['seed_word' => $draw['seed_word'], 'best_word' => $draw['best_word']],
             'puzzle_ids' => [],
             'state' => ['phase' => 'pick', 'stopped_at' => null, 'play_ends_at' => null, 'word' => null, 'accepted' => false],
@@ -54,7 +59,7 @@ class LongestWordRound extends Round
     /**
      * @return array{letters: list<string>, seed_word: string, best_word: string}
      */
-    public function draw(): array
+    public function draw(?string $avoid = null): array
     {
         $config = config('game.longest_word');
         $pool = array_values(array_filter(
@@ -64,6 +69,8 @@ class LongestWordRound extends Round
         if ($pool === []) {
             throw new NoContentException('No lexicon word of 7 to 10 letters: run the database seeder.');
         }
+        $others = $avoid === null ? $pool : array_values(array_filter($pool, fn (string $w) => $w !== $avoid));
+        $pool = $others === [] ? $pool : $others;
 
         $random = new Randomizer;
         $seed = $pool[$random->getInt(0, count($pool) - 1)];
@@ -208,6 +215,17 @@ class LongestWordRound extends Round
     public function isSettled(PlayRound $round): bool
     {
         return $this->isCompleted($round) && ! $this->countable($round);
+    }
+
+    /** The seed word the Longest Word round of $previous used. */
+    private function previousSeedWord(?RoundSet $previous): ?string
+    {
+        if ($previous === null) {
+            return null;
+        }
+        $seed = RoundRow::query()->where('round_set_id', $previous->id)->where('game', $this->game())->first()?->secret['seed_word'] ?? null;
+
+        return is_string($seed) ? $seed : null;
     }
 
     /** The locked-in word is on the board but not in the football list: the player may count it. */
