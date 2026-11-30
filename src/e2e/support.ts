@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Locator, type Page, type Request, type Response, type WebSocketRoute } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -147,19 +147,33 @@ export interface AllowedProblem {
 }
 
 /**
- * What Home, Leaderboard, My games, the Games pages and Account (its Google link) fetch; a request can end 401 when the
- * player logs out while it is in flight. The single-game reads are per game: `/api/single-games/<key>`, `…/current`
- * and `…/leaderboard`.
+ * What Home, Leaderboard, My games, the Games pages, Account (its Google link) and Friends fetch, and the shell's
+ * friend-request count; a request can end 401 when the player logs out while it is in flight. The single-game reads are
+ * per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
  */
-const PAGE_READS = ['/api/games/current', '/api/me/games', '/api/me/stats', '/api/leaderboard', '/api/account/google'];
+const PAGE_READS = [
+    '/api/games/current',
+    '/api/me/games',
+    '/api/me/stats',
+    '/api/leaderboard',
+    '/api/notifications',
+    '/api/friends',
+    '/api/friends/requests',
+    '/api/friends/requests/count',
+    '/api/account/google',
+];
 const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)?$/;
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
+const FRIEND_REQUEST = /^\/api\/friends\/requests\/\d+$/;
+const FRIEND_REQUEST_ANSWER = /^\/api\/friends\/requests\/\d+\/(accept|decline)$/;
 
 /**
  * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one; a match or a
- * single play of one game), a wrong login or an account change with wrong input (422, Link Google's password too), the
- * rules refusing a move (409) or an input (422), the stats of a player's first visit and a page read cut off by
- * logging out. Anything else 4xx or 5xx fails the test.
+ * single play of one game), a wrong login or an account change with wrong input (422, Link Google's password too), a
+ * friend request the API refuses (422: no such player, yourself, already friends, already pending), the rules refusing
+ * a move (409) or an input (422), the stats of a player's first visit, a page read cut off by logging out and a friend
+ * request answered or cancelled that is no longer pending (404 "Request not found.": the other player or another tab
+ * got there first). Anything else 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
     const method = r.request().method();
@@ -171,7 +185,10 @@ async function expectedApiError(r: Response): Promise<boolean> {
     if (code === 404 && method === 'GET' && (path === '/api/games/current' || SINGLE_GAME_CURRENT.test(path))) {
         return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'No game in progress.';
     }
-    if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register'].includes(path)) return true;
+    if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register', '/api/friends/requests'].includes(path)) return true;
+    if (code === 404 && ((method === 'POST' && FRIEND_REQUEST_ANSWER.test(path)) || (method === 'DELETE' && FRIEND_REQUEST.test(path)))) {
+        return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'Request not found.';
+    }
     if (code === 422 && ['PUT', 'DELETE'].includes(method) && ['/api/account', '/api/account/name', '/api/account/email', '/api/account/password'].includes(path)) {
         return true;
     }
@@ -184,9 +201,26 @@ async function expectedApiError(r: Response): Promise<boolean> {
  * request, which the API check covers), unexpected API error, and on a "Something went wrong" box left on the page.
  * `allowProblems` (`test.use({ allowProblems: [{ path: '/api/leaderboard', status: 500 }] })`) lists API errors a
  * test stubs on purpose; a test that lists any also expects the "Something went wrong" retry screen.
+ *
+ * `otherPlayer()` registers another player in a browser context of their own (Home shown; not watched by the problems
+ * check); every context it opened is closed when the test ends, failed or not.
  */
-export const test = base.extend<{ problems: string[]; allowProblems: AllowedProblem[] }>({
+export const test = base.extend<{
+    problems: string[];
+    allowProblems: AllowedProblem[];
+    otherPlayer: () => Promise<{ page: Page; player: Player }>;
+}>({
     allowProblems: [[], { option: true }],
+    otherPlayer: async ({ browser }, use) => {
+        const contexts: BrowserContext[] = [];
+        await use(async () => {
+            const context = await browser.newContext();
+            contexts.push(context);
+            const page = await context.newPage();
+            return { page, player: await register(page) };
+        });
+        await Promise.all(contexts.map((c) => c.close()));
+    },
     problems: [
         async ({ page, allowProblems }, use) => {
             const problems: string[] = [];
@@ -288,17 +322,22 @@ async function takeSlot(throttle: Throttle): Promise<void> {
 }
 
 /** Waits for a free slot of the login throttle, then counts one attempt. */
-export function takeLoginSlot(): Promise<void> {
+function takeLoginSlot(): Promise<void> {
     return takeSlot(LOGIN_THROTTLE);
 }
 
-/** Fills the login form (and waits for a free slot of the login throttle first). */
-export async function login(page: Page, player: Player): Promise<void> {
+/** Fills the login form that is on screen (and waits for a free slot of the login throttle first). */
+export async function submitLogin(page: Page, player: Player): Promise<void> {
     await takeLoginSlot();
-    await page.goto('/login');
     await page.getByLabel('Email').fill(player.email);
     await page.getByLabel('Password', { exact: true }).fill(player.password);
     await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+/** Opens /login and fills the form. */
+export async function login(page: Page, player: Player): Promise<void> {
+    await page.goto('/login');
+    await submitLogin(page, player);
 }
 
 /** The Account page (/account) has the Log out button. */
@@ -380,19 +419,144 @@ export type Stubs = Record<string, Stub | ((request: Request) => Stub | Promise<
 
 export const GUEST: Stub = { status: 401, json: { message: 'Unauthenticated.' } };
 
+/** The stand-in for the Reverb server of a stubbed page (see `fakeRealtime`). */
+export interface FakeRealtime {
+    /** Waits until the page has subscribed to its private channel, then sends the event over the fake socket. */
+    push(event: string, data: object): Promise<void>;
+    /** Closes the open fake socket from the server side (Pusher code 4200: reconnect at once); the client reconnects. */
+    drop(): void;
+    /** How many fake sockets the page has opened so far (the first connection and each reconnect). */
+    opened(): number;
+    /** From now on the fake server leaves a subscription unanswered (no `subscription_succeeded`) until `release()`. Call before the page loads. */
+    hold(): void;
+    /** Answers the subscriptions held back, and every later one at once. */
+    release(): void;
+    /** Sends `subscription_succeeded` again for the subscribed channel (what a re-subscription after a drop does). */
+    resubscribe(): void;
+}
+
+const fakes = new WeakMap<Page, Promise<FakeRealtime>>();
+
+/**
+ * Replaces the websocket of a page with a fake Pusher server, so a stubbed page reaches no Reverb: the page gets a
+ * `reverb-key` meta (when the server wrote none), `/broadcasting/auth` signs anything, and the socket to `/app/`
+ * answers the Pusher protocol (connection established, subscriptions, pings). Once per page; later calls return the
+ * same handle.
+ */
+export function fakeRealtime(page: Page): Promise<FakeRealtime> {
+    const known = fakes.get(page);
+    if (known) return known;
+    const made = (async (): Promise<FakeRealtime> => {
+        const sockets: WebSocketRoute[] = [];
+        const subscribed = new Map<WebSocketRoute, string>();
+        const held: { ws: WebSocketRoute; channel: string }[] = [];
+        let holding = false;
+        let opened = 0;
+        const succeed = (ws: WebSocketRoute, channel: string): void => {
+            subscribed.set(ws, channel);
+            ws.send(JSON.stringify({ event: 'pusher_internal:subscription_succeeded', channel, data: '{}' }));
+        };
+        await page.addInitScript(() => {
+            const add = (): boolean => {
+                if (!document.head) return false;
+                if (!document.querySelector('meta[name="reverb-key"]')) {
+                    const meta = document.createElement('meta');
+                    meta.name = 'reverb-key';
+                    meta.content = 'stub-key';
+                    document.head.append(meta);
+                }
+                return true;
+            };
+            if (add()) return;
+            const watcher = new MutationObserver(() => add() && watcher.disconnect());
+            watcher.observe(document, { childList: true, subtree: true });
+        });
+        await page.route('**/broadcasting/auth', (route) => route.fulfill({ json: { auth: 'stub:stub' } }));
+        await page.routeWebSocket(/\/app\//, (ws) => {
+            opened++;
+            sockets.push(ws);
+            ws.onClose(() => {
+                sockets.splice(sockets.indexOf(ws), 1);
+                subscribed.delete(ws);
+                for (let i = held.length - 1; i >= 0; i--) if (held[i].ws === ws) held.splice(i, 1);
+            });
+            ws.send(
+                JSON.stringify({
+                    event: 'pusher:connection_established',
+                    data: JSON.stringify({ socket_id: `1234.${opened}`, activity_timeout: 120 }),
+                }),
+            );
+            ws.onMessage((raw) => {
+                const message = JSON.parse(String(raw)) as { event: string; data?: { channel?: string } };
+                if (message.event === 'pusher:subscribe' && message.data?.channel) {
+                    const channel = message.data.channel;
+                    if (holding) held.push({ ws, channel });
+                    else succeed(ws, channel);
+                } else if (message.event === 'pusher:ping') {
+                    ws.send(JSON.stringify({ event: 'pusher:pong', data: '{}' }));
+                }
+            });
+        });
+        return {
+            push: async (event, data) => {
+                await expect.poll(() => subscribed.size, { message: 'the page subscribed to its private channel' }).toBeGreaterThan(0);
+                for (const [ws, channel] of subscribed) ws.send(JSON.stringify({ event, channel, data: JSON.stringify(data) }));
+            },
+            drop: () => {
+                for (const ws of [...sockets]) void ws.close({ code: 4200, reason: 'reconnect' });
+            },
+            opened: () => opened,
+            hold: () => {
+                holding = true;
+            },
+            release: () => {
+                holding = false;
+                for (const { ws, channel } of held.splice(0)) succeed(ws, channel);
+            },
+            resubscribe: () => {
+                for (const [ws, channel] of subscribed) succeed(ws, channel);
+            },
+        };
+    })();
+    fakes.set(page, made);
+    return made;
+}
+
+/**
+ * POST /api/realtime/ping as the page's player: the call the Account page's "Test" button makes, sent from the page
+ * (its cookies, its Origin, the XSRF header from its cookie). Resolves with the status.
+ */
+export function ping(page: Page): Promise<number> {
+    return page.evaluate(async () => {
+        const token = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+        const response = await fetch('/api/realtime/ping', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': token },
+        });
+        return response.status;
+    });
+}
+
 /**
  * Stubs every /api/** call with `stubs`, read at request time (a test may change an entry later). `/api/auth/me`
- * answers the signed-in fixture unless `stubs` has it. Any other call answers 500 and is listed in the returned
- * array, so a page that fetches without the test knowing fails.
+ * answers the signed-in fixture unless `stubs` has it, and the two notification calls answer the empty list
+ * (fixtures/notifications-empty.json), so a stubbed page shows no badge. The page's websocket is the fake one of
+ * `fakeRealtime`. Any other call answers 500 and is listed in the returned array, so a page that fetches without the
+ * test knowing fails.
  */
 export async function stubApi(page: Page, stubs: Stubs = {}): Promise<string[]> {
     const unexpected: string[] = [];
+    await fakeRealtime(page);
     await page.route('**/api/**', async (route) => {
         const request = route.request();
         const path = new URL(request.url()).pathname;
         const key = `${request.method()} ${path}`;
         let stub = stubs[key];
         if (stub === undefined && key === 'GET /api/auth/me') stub = { json: fixture('me.json') };
+        if (stub === undefined && ['GET /api/notifications', 'POST /api/notifications/read'].includes(key)) {
+            stub = { json: fixture('notifications-empty.json') };
+        }
         if (stub === undefined) {
             unexpected.push(key);
             await route.fulfill({ status: 500, json: { message: 'Not stubbed in this test.' } });
@@ -424,8 +588,8 @@ export function gameWithRoundsDone(done: Partial<Record<'longest_word' | 'connec
 
 /**
  * The API of a signed-in player (Sam Keeper, fixtures) with a game in progress, as Home, Leaderboard and My games
- * read it, and the Quickfire pages of the Games tab (finished single plays, none in progress). `extra` adds or
- * replaces entries.
+ * read it, the Quickfire pages of the Games tab (finished single plays, none in progress), and Friends (two friends,
+ * one incoming and one outgoing request, a badge count of 0). `extra` adds or replaces entries.
  */
 export function signedInStubs(extra: Stubs = {}): Stubs {
     return {
@@ -437,6 +601,10 @@ export function signedInStubs(extra: Stubs = {}): Stubs {
         'GET /api/single-games/quickfire/leaderboard': { json: fixture('single-leaderboard.json') },
         'GET /api/single-games/quickfire/current': { status: 404, json: fixture('no-game.json') },
         'GET /api/account/google': { json: { linked: false } },
+        // The shell reads the incoming friend-request count on every signed-in page (the nav's Friends badge).
+        'GET /api/friends/requests/count': { json: { incoming: 0 } },
+        'GET /api/friends': { json: fixture('friends.json') },
+        'GET /api/friends/requests': { json: fixture('friend-requests.json') },
         ...extra,
     };
 }
@@ -787,20 +955,57 @@ export async function googleSignIn(page: Page, profile: GoogleProfile): Promise<
 }
 
 /**
- * The app's pages as with the Google keys unset, for the browser only: every page document is fetched from the app
- * and its `google-enabled` meta set to 0. The server keeps its keys. /auth/google/* is left out (stubGoogle's).
+ * The app's pages as with the Google keys unset, for the browser only: on every page the `google-enabled` meta reads 0
+ * before the app's module runs (readyState "interactive" comes after the parse and before deferred and module
+ * scripts). The server keeps its keys; /auth/google/* still answers (stubGoogle's). The documents are not fulfilled
+ * through page.route: Chrome treats a fulfilled document as outside the local network and blocks its websocket to
+ * localhost (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS).
  */
 export async function withoutGoogle(page: Page): Promise<void> {
-    await page.route(
-        (url) => url.hostname !== 'accounts.google.com' && !url.pathname.startsWith('/auth/google/'),
-        async (route) => {
-            if (route.request().resourceType() !== 'document') {
-                await route.fallback();
-                return;
-            }
-            const response = await route.fetch();
-            const body = (await response.text()).replace('<meta name="google-enabled" content="1">', '<meta name="google-enabled" content="0">');
-            await route.fulfill({ response, body });
-        },
-    );
+    await page.addInitScript(() => {
+        document.addEventListener('readystatechange', () => {
+            if (document.readyState !== 'interactive') return;
+            document.querySelector('meta[name="google-enabled"]')?.setAttribute('content', '0');
+        });
+    });
+}
+
+/** The app nav's Friends link. Its accessible name starts with "Friends" ("Friends, 3 pending requests" with a badge). */
+export function friendsLink(page: Page) {
+    return page.getByTestId('app-nav').getByRole('link', { name: /^Friends\b/ });
+}
+
+/** The Friends link's badge with the incoming request count (none when there is no pending request). */
+export function friendsBadge(page: Page) {
+    return page.getByTestId('app-nav').getByTestId('friends-badge');
+}
+
+/** Opens a sub tab of the Friends page ("Friends" or "Requests") and waits until it is the selected one. */
+export async function openFriendsTab(page: Page, name: 'Friends' | 'Requests'): Promise<void> {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * Sends a friend request from the Requests tab of the Friends page (opened through the nav when the page is elsewhere)
+ * to `target` (an email or a player id) and returns the API's answer (201 a new request, 200 one accepted, 422 refused).
+ */
+export async function sendFriendRequest(page: Page, target: string | number): Promise<Response> {
+    if (!/\/friends$/.test(new URL(page.url()).pathname)) {
+        await friendsLink(page).click();
+        await expect(page).toHaveURL(/\/friends$/);
+    }
+    await openFriendsTab(page, 'Requests');
+    await page.getByLabel('Email or player id').fill(String(target));
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/friends/requests');
+    await page.getByRole('button', { name: 'Send request' }).click();
+    return answered;
+}
+
+/** The player id of the signed-in player on `page` (GET /api/auth/me with the page's session; Sanctum wants a Referer). */
+export async function playerId(page: Page): Promise<number> {
+    const answer = await page.request.get('/api/auth/me', { headers: { Accept: 'application/json', Referer: page.url() } });
+    expect(answer.status(), 'GET /api/auth/me').toBe(200);
+    return ((await answer.json()) as { user: { id: number } }).user.id;
 }

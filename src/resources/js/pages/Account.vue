@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { errorMessage, status } from '../api';
+import { api, errorMessage, status } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
 import {
@@ -13,6 +13,7 @@ import {
     startGoogleLink,
     takeEmailDraft,
 } from '../google';
+import { liveState, type LiveState } from '../realtime';
 import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
 import { useGame } from '../stores/game';
@@ -20,8 +21,10 @@ import { useSettings } from '../stores/settings';
 import BaseButton from '../ui/BaseButton.vue';
 import AccountField from './account/AccountField.vue';
 
-// The Account page (/account, inside the app shell): the player's name and email, forms to change the name, the email
-// and the password, "Log out other devices", the Sound switch, Log out and Delete account. Every form: field errors
+// The Account page (/account, inside the app shell): the player's name, email and player id (a friend request goes to
+// the email or the id), forms to change the name, the email and the password, "Log out other devices", the Sound
+// switch, the Live connection row (the websocket's state and a "Test" button that sends the player a test
+// notification, which arrives in the bell over the websocket), Log out and Delete account. Every form: field errors
 // (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
 // other failure as an error toast. The API is /api/account/* (stores/auth.ts).
 // An account without a password (made with Google) has no "Current password" field: the email, password and delete
@@ -55,6 +58,7 @@ const ids = {
     google: useId(),
     devices: useId(),
     sound: useId(),
+    live: useId(),
     delete: useId(),
 };
 /** The ids of the errors under the "Confirm with Google" links and "Link Google" (accounts without a password). */
@@ -105,6 +109,18 @@ async function loadLinked(): Promise<void> {
     } catch (e) {
         // A 401 is a logout while the read was in flight; anything else leaves the section out with a toast.
         if (status(e) !== 401) push('Could not load the Google link. Try again.', 'error');
+    }
+}
+
+const LIVE_LABELS: Record<LiveState, string> = { connected: 'Connected', connecting: 'Connecting', offline: 'Offline' };
+const liveLabel = computed(() => LIVE_LABELS[liveState.value]);
+
+/** The proof event: the server stores a test notification and broadcasts it. No toast: the bell is the answer. */
+async function sendTest(): Promise<void> {
+    try {
+        await api.post('/realtime/ping');
+    } catch (e) {
+        push(errorMessage(e, 'Could not send the test. Try again.'), 'error');
     }
 }
 
@@ -234,6 +250,10 @@ async function deleteAccount(): Promise<void> {
             <h2 :id="ids.profile" class="acc-h t-display">Profile</h2>
             <p class="acc-name t-display" data-testid="account-name">{{ auth.user?.name }}</p>
             <p class="acc-text" data-testid="account-email">{{ auth.user?.email }}</p>
+            <dl class="acc-text acc-id">
+                <dt>Player id</dt>
+                <dd data-testid="account-id">{{ auth.user?.id }}</dd>
+            </dl>
         </section>
 
         <section class="acc-card" :aria-labelledby="ids.name">
@@ -363,6 +383,17 @@ async function deleteAccount(): Promise<void> {
             </BaseButton>
         </section>
 
+        <section class="acc-card" :aria-labelledby="ids.live">
+            <h2 :id="ids.live" class="acc-h t-display">Live connection</h2>
+            <div class="acc-live">
+                <p class="acc-text acc-state" :data-state="liveState">
+                    <span class="acc-dot" aria-hidden="true"></span>
+                    <span data-testid="live-state">{{ liveLabel }}</span>
+                </p>
+                <BaseButton variant="secondary" @click="sendTest">Test</BaseButton>
+            </div>
+        </section>
+
         <BaseButton variant="secondary" icon="LogOut" :busy="loggingOut" @click="logout">Log out</BaseButton>
 
         <section v-if="hasPassword || googleEnabled" class="acc-card" :aria-labelledby="ids.delete">
@@ -453,6 +484,47 @@ async function deleteAccount(): Promise<void> {
         color: var(--c-red);
         font-size: var(--fs-14);
         font-weight: 600;
+    }
+
+    .acc-id {
+        display: flex;
+        gap: 8px;
+    }
+
+    .acc-id dd {
+        margin: 0;
+        color: var(--c-chalk);
+        font-weight: 600;
+    }
+
+    .acc-live {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .acc-state {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--c-chalk);
+    }
+
+    .acc-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--c-red);
+    }
+
+    .acc-state[data-state='connected'] .acc-dot {
+        background: var(--c-turf);
+    }
+
+    .acc-state[data-state='connecting'] .acc-dot {
+        background: var(--c-floodlight);
     }
 }
 </style>

@@ -77,9 +77,22 @@ export const useAuth = defineStore('auth', () => {
         user.value = null;
     }
 
+    /**
+     * Checks this device's own session with an authenticated call (the player's other sessions ended elsewhere). A
+     * 401 is handled by the interceptor in app.ts like any other: it calls forget() and goes to the login page. Any
+     * other answer, or none, leaves things as they are.
+     */
+    async function checkSession(): Promise<void> {
+        try {
+            await api.get('/me/stats');
+        } catch {
+            // Handled by the interceptor on a 401; offline or a server error says nothing about the session.
+        }
+    }
+
     function forget(): void {
         user.value = null;
     }
 
-    return { user, loaded, load, login, register, logout, updateName, updateEmail, updatePassword, logoutOtherDevices, deleteAccount, forget };
+    return { user, loaded, load, login, register, logout, updateName, updateEmail, updatePassword, logoutOtherDevices, deleteAccount, checkSession, forget };
 });

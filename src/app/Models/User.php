@@ -8,10 +8,16 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
+ * A player account. Deleting it through the Account page soft deletes it (App\Accounts\AccountDeleter::delete()):
+ * the row stays anonymised for the duels it took part in, and the global scope hides it from every lookup, login
+ * included. Relations that show a duel's players (Play::user, Duel::challenger, opponent, winner) include it.
+ *
  * @property string|null $password null for an account made with Google that never set one
  */
 #[Fillable(['name', 'email', 'password'])]
@@ -19,7 +25,10 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
+
+    /** The name a deleted account shows; no live account may take it (AccountRules::name()). */
+    public const string DELETED_NAME = 'Deleted player';
 
     /**
      * @return HasMany<Play, $this>
@@ -46,6 +55,17 @@ class User extends Authenticatable
     public function getAuthPassword(): string
     {
         return $this->password ?? '';
+    }
+
+    /**
+     * The player's notifications, newest first (replaces the Notifiable trait's relation, which uses the
+     * framework's model).
+     *
+     * @return MorphMany<Notification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(Notification::class, 'notifiable')->latest()->orderByDesc('id');
     }
 
     /**

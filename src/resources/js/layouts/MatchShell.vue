@@ -3,6 +3,7 @@ import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { Flag } from 'lucide-vue-next';
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { api } from '../api';
+import NotificationsBell from '../components/NotificationsBell.vue';
 import ReportProblem from '../components/ReportProblem.vue';
 import { useGameFx } from '../fx/useGameFx';
 import ActionDock from '../kit/ActionDock.vue';
@@ -17,7 +18,7 @@ import type { Tone } from '../ui/ProgressRing.vue';
 import Icon from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
 
-// The match screen: HUD (score bug, round rail, Home, Rules, New game), stage (the board, in the default slot), dock
+// The match screen: HUD (score bug, round rail, Home, Rules, New game, Notifications), stage (the board, in the default slot), dock
 // and, from 1024 px, three columns: the round list, the board and a side panel (the rule, the tried guesses and the
 // top five of the leaderboard: the match's, or the game's for a single play, `leaderboard`). The rail shows the rounds
 // it is given and Full Time: five for a match, one for a single play. It fills the viewport and never scrolls itself: the stage scrolls inside when the
@@ -170,6 +171,7 @@ offs.push(
                     <Icon name="RotateCcw" :size="24" />
                     <span class="hud-text" aria-hidden="true">New game</span>
                 </button>
+                <NotificationsBell class="hud-bell" />
             </div>
             <ScoreBug ref="bug" class="hud-bug" :name="name" :total="total" :max="max" />
             <RoundRail class="hud-rail" layout="rail" :rounds="rounds" :current="current" :panel-id="STAGE_ID" @select="emit('select', $event)" />
@@ -233,10 +235,10 @@ offs.push(
         position: relative;
         grid-area: hud;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-columns: auto minmax(0, 1fr) auto auto auto;
         grid-template-areas:
-            'home bug rules new'
-            'rail rail rail report';
+            'home bug rules new bell'
+            'rail rail rail rail report';
         align-items: center;
         gap: 6px 8px;
         padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
@@ -260,6 +262,10 @@ offs.push(
 
     .hud-report {
         grid-area: report;
+    }
+
+    .hud-bell {
+        grid-area: bell;
     }
 
     .hud-bug {
@@ -314,10 +320,29 @@ offs.push(
         }
     }
 
-    /* Icon only below 480 px; the buttons keep their names for assistive tech. */
-    @media (max-width: 479.98px) {
+    /* Icon only below 640 px: with the bell there are five 48 px buttons beside the score bug. The buttons keep their
+       names for assistive tech. */
+    @media (max-width: 639.98px) {
         .hud-text {
             display: none;
+        }
+    }
+
+    /* The score bug takes compact sizes below 480 px wide (at 360 px its column is 112 px beside four 48 px buttons)
+       and in the narrow and short layout, where it shares its row with the rail. */
+    @media (max-width: 479.98px), (max-height: 639.98px) and (max-width: 639.98px) {
+        .hud-bug :deep(.kit-bug-name) {
+            padding: 4px 6px;
+            font-size: var(--fs-14);
+        }
+
+        .hud-bug :deep(.kit-bug-score) {
+            padding: 4px 8px;
+            font-size: var(--fs-20);
+        }
+
+        .hud-bug :deep(.kit-bug-max) {
+            font-size: var(--fs-12);
         }
     }
 
@@ -349,8 +374,13 @@ offs.push(
 
     @media (max-height: 639.98px) and (min-width: 640px) and (max-width: 1023.98px) {
         .hud {
-            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-            grid-template-areas: 'home bug rail rules report new';
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
+            grid-template-areas: 'home bug rail rules report new bell';
+        }
+
+        /* One more 48 px button on the row: icons only. */
+        .hud-text {
+            display: none;
         }
     }
 
@@ -370,22 +400,13 @@ offs.push(
             gap: 8px;
         }
 
-        .hud-bug :deep(.kit-bug-name) {
-            padding: 4px 6px;
-            font-size: var(--fs-14);
-        }
-
-        .hud-bug :deep(.kit-bug-score) {
-            padding: 4px 8px;
-            font-size: var(--fs-20);
-        }
-
-        .hud-bug :deep(.kit-bug-max) {
-            font-size: var(--fs-12);
-        }
-
         .hud-btn {
             min-height: 44px;
+        }
+
+        .hud-bell :deep(.kit-bell) {
+            width: 44px;
+            height: 44px;
         }
 
         /* The buttons row gives way while a text input has the focus (the on-screen keyboard is up). */
@@ -426,8 +447,8 @@ offs.push(
         }
 
         .hud {
-            grid-template-columns: auto minmax(0, 1fr) auto auto;
-            grid-template-areas: 'bug banner report new';
+            grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+            grid-template-areas: 'bug banner report new bell';
             padding: 16px 24px 8px;
         }
 

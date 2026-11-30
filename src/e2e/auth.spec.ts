@@ -15,8 +15,8 @@ import {
     register,
     status,
     stubGoogle,
+    submitLogin,
     tab,
-    takeLoginSlot,
     test,
     withoutGoogle,
 } from './support';
@@ -84,10 +84,7 @@ test('login sends the player back to the page they asked for', async ({ page }) 
 
     await page.goto('/history');
     await expect(page).toHaveURL(/\/login\?next=\/history$/);
-    await takeLoginSlot();
-    await page.getByLabel('Email').fill(player.email);
-    await page.getByLabel('Password', { exact: true }).fill(player.password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await submitLogin(page, player);
 
     await expect(page).toHaveURL(/\/history$/);
     await expect(page.getByRole('heading', { name: 'My games' })).toBeVisible();

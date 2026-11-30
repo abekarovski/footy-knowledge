@@ -12,6 +12,7 @@ use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Models\User;
 use Closure;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -194,10 +195,15 @@ class GameService
         return $play->load(self::WITH);
     }
 
-    /** Serializes concurrent starts of the same player. */
+    /**
+     * Serializes concurrent starts of the same player, and a start with AccountDeleter::delete(), which locks the same
+     * row: a start that waited for the delete finds no live account (the soft delete scope) and creates nothing.
+     *
+     * @throws AuthenticationException
+     */
     private function lockUser(User $user): void
     {
-        User::query()->whereKey($user->id)->lockForUpdate()->first();
+        User::query()->whereKey($user->id)->lockForUpdate()->first() ?? throw new AuthenticationException;
     }
 
     /**

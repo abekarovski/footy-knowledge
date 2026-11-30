@@ -47,11 +47,19 @@ A worktree has no `vendor/`, `node_modules/`, `src/public/build/` or env files, 
 can't serve it. `_shared/issue-stack.sh` gives it its own compose project `footy-<port>`: own
 network, own MySQL (migrated and seeded) and test MySQL, nginx on `http://localhost:<port>` with
 the session cookie made plain-http, no Traefik. It copies the gitignored env files from the main
-checkout. Always run it from the main checkout's copy (the worktree may predate it):
+checkout. A worktree whose compose file has the `reverb` service also gets `reverb` (the websocket
+server) and `queue` (the worker): Reverb listens on a second port, `<port> + 30000`, bound to
+127.0.0.1 only (`ws://localhost:<port + 30000>`), and the page at `http://localhost:<port>` connects
+to it (the override sets `REVERB_CLIENT_PORT`, which the page shell turns into a `reverb-port`
+meta). `up` refuses a port above 35535 for such a worktree and a busy second port, like a busy
+`<port>`. The stack's Reverb app id, key and secret are generated once into
+`.stacks/footy-<port>/reverb.env` (mode 600) and kept until `down`. PHP code changes reach `reverb`
+and `queue` only after `compose <worktree> <port> restart reverb queue`. Always run it from the main
+checkout's copy (the worktree may predate it):
 
 ```bash
 S="$REPO_ROOT/.claude/skills/_shared/issue-stack.sh"
-bash "$S" up     <worktree> <port>   # ~1 min cold, ~15 s warm: images, composer, npm ci + build, migrate, seed
+bash "$S" up     <worktree> <port>   # ~1 min cold, ~15 s warm: images, composer, npm ci + build, migrate, seed, reverb + queue
 bash "$S" tree   <worktree> <port>   # the git tree hash of the worktree's content (uncommitted edits included); no stack needed
 bash "$S" checks <worktree> <port>   # Pest, Pint --test, Larastan, vue-tsc, Vite build; one pass/FAIL line each; writes the build stamp
 bash "$S" e2e    <worktree> <port>   # Playwright (src/e2e) against http://localhost:<port>, then e2e:prune; one at a time per stack
@@ -80,24 +88,30 @@ only `build=built` and `build=skipped` lines are Playwright runs).
 
 The port follows from the issue number, so concurrent runs never need to coordinate:
 
-| Skill | Worktree name | Port |
-|---|---|---|
-| `footy-work-issue <id>` | `<id>-<kebab-title>` (the branch name) | `10000 + <id>` |
-| `footy-resume-issue <id>` | the PR's branch name (the worktree `footy-work-issue` made) | `10000 + <id>` |
-| `footy-qa-issue <id>` | `qa-<id>`, detached at `origin/<branch>` | `20000 + <id>` |
+| Skill | Worktree name | Port | Websocket port (`<port> + 30000`) |
+|---|---|---|---|
+| `footy-work-issue <id>` | `<id>-<kebab-title>` (the branch name) | `10000 + <id>` | `40000 + <id>` |
+| `footy-resume-issue <id>` | the PR's branch name (the worktree `footy-work-issue` made) | `10000 + <id>` | `40000 + <id>` |
+| `footy-qa-issue <id>` | `qa-<id>`, detached at `origin/<branch>` | `20000 + <id>` | `50000 + <id>` |
 
 Issue numbers must stay below 10000 for this scheme; a skill stops on a larger number.
 `up` refuses a port another process holds; it then names the port, and the skill stops and
 reports it rather than picking another.
 
-Tell the user the exact URL (`http://localhost:<port>`) wherever a skill says the app is up.
+Tell the user the exact URL (`http://localhost:<port>`) wherever a skill says the app is up. The
+websocket port is not a page: `up` prints it as `websocket ws://localhost:<port + 30000>`.
 
 ## Cleanup
 
 A `footy-work-issue`/`footy-resume-issue` worktree and its stack stay after the run: the user
 clicks through the change there, and `footy-resume-issue` reuses both. Remove them only when the
 user is done with the branch (PR merged), or right away when a run aborts before pushing anything.
-`footy-qa-issue` removes its own `qa-<id>` worktree and stack when it finishes.
+`footy-qa-issue` removes its own `qa-<id>` worktree and stack when it finishes. `footy-deploy`
+runs `cleanup-issue.sh` after a verified staging deploy (never after a failed one or `--dry-run`), and
+skips it with a `WARN` when the PR it followed was merged before the issue was reopened (the
+worktree may hold the follow-up work), when the current directory is inside the issue's worktree, or
+when the branch of an `<id>-*` or `qa-<id>` worktree has commits not in its merged PR (or that check
+could not run).
 
 One command does it all for an issue (stops both stacks, removes both worktrees, deletes the
 merged local branch; it refuses a worktree with uncommitted changes):

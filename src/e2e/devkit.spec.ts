@@ -12,7 +12,11 @@ function heading(page: Page) {
 async function stripDevKitMeta(page: Page): Promise<void> {
     await page.route('**/dev/kit', async (route) => {
         const response = await route.fetch();
-        const body = (await response.text()).replace(/<meta name="dev-kit"[^>]*>/, '');
+        // A fulfilled document fails Chromium's local network access check for the websocket to localhost, so the
+        // reverb-key meta goes too: this test is about the dev-kit meta, not the realtime connection.
+        const body = (await response.text())
+            .replace(/<meta name="dev-kit"[^>]*>/, '')
+            .replace(/<meta name="reverb-key"[^>]*>/, '');
         await route.fulfill({ response, body });
     });
 }

@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A 1v1 duel: both players play the same round set.
+ * A 1v1 duel: both players play the same round set. It outlives a deleted account: the player relations include
+ * soft deleted users, who read as User::DELETED_NAME.
  *
  * @property int $id
  * @property int $round_set_id
@@ -33,7 +34,7 @@ class Duel extends Model
      */
     public function challenger(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'challenger_id');
+        return $this->belongsTo(User::class, 'challenger_id')->withTrashed();
     }
 
     /**
@@ -41,7 +42,7 @@ class Duel extends Model
      */
     public function opponent(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'opponent_id');
+        return $this->belongsTo(User::class, 'opponent_id')->withTrashed();
     }
 
     /**
@@ -49,7 +50,7 @@ class Duel extends Model
      */
     public function winner(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'winner_id');
+        return $this->belongsTo(User::class, 'winner_id')->withTrashed();
     }
 
     protected function casts(): array
