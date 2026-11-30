@@ -97,7 +97,12 @@ Tell the user the exact URL (`http://localhost:<port>`) wherever a skill says th
 A `footy-work-issue`/`footy-resume-issue` worktree and its stack stay after the run: the user
 clicks through the change there, and `footy-resume-issue` reuses both. Remove them only when the
 user is done with the branch (PR merged), or right away when a run aborts before pushing anything.
-`footy-qa-issue` removes its own `qa-<id>` worktree and stack when it finishes.
+`footy-qa-issue` removes its own `qa-<id>` worktree and stack when it finishes. `footy-deploy`
+runs `cleanup-issue.sh` after a verified staging deploy (never after a failed one or `--dry-run`), and
+skips it with a `WARN` when the PR it followed was merged before the issue was reopened (the
+worktree may hold the follow-up work), when the current directory is inside the issue's worktree, or
+when the branch of an `<id>-*` or `qa-<id>` worktree has commits not in its merged PR (or that check
+could not run).
 
 One command does it all for an issue (stops both stacks, removes both worktrees, deletes the
 merged local branch; it refuses a worktree with uncommitted changes):

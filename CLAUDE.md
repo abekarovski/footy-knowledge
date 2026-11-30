@@ -54,7 +54,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
-bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/ and the issue-stack script
+bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/, the issue-stack and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 ```
 
