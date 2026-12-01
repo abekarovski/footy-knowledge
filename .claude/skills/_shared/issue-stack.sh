@@ -38,15 +38,24 @@
 #            Playwright. Runs `npm run build` first unless the build stamp matches the current tree
 #            and manifest (checks just built this code); removes the stamp either way. One e2e at a
 #            time per stack (flock on state/e2e.lock): a second one says it waits, then runs.
+#   walk     <steps.json>: the browser walk fallback (browser-walk.md). Runs browser-walk.cjs (next to this script)
+#            with node in the e2e service against http://localhost:<port>, on a copy of the steps file in a new
+#            run directory state/walk/<date>-<time>-XXXX/, which gets one PNG per step; then artisan e2e:prune.
+#            Prints `walk    screenshots: <dir>` and exits with the driver's code (1: a step failed, 2: the walk
+#            could not run or the steps file is invalid; browser-walk.md, "Exit codes"). Exit 2 without a
+#            readable steps file or without browser-walk.cjs. Takes the same e2e lock as e2e; builds nothing
+#            and leaves the build stamp alone.
 #   status   the stack's containers
 #   compose  any docker compose command against the stack, e.g. `compose logs php`
 #   down     stop and remove containers, network, database volume and the project's images, then
 #            the state directory
 #
-# checks and e2e each append one line to state/runs.log (a full e2e has an empty args=):
+# checks, e2e and walk each append one line to state/runs.log (a full e2e has an empty args=):
 #   <date -Is> checks tree=<hash> exit=<n>
 #   <date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>
-# build=failed means e2e's own npm run build failed and Playwright did not run (exit=1).
+#   <date -Is> walk tree=<hash> exit=<n> dir=<run directory>
+# build=failed means e2e's own npm run build failed and Playwright did not run (exit=1). A walk line is not a full
+# run: it matches neither ` checks tree=` nor ` args= build=(built|skipped) `.
 #
 # Ports used by the skills (worktree-conventions.md): footy-work-issue / footy-resume-issue
 # 10000 + <issue-id>, footy-qa-issue 20000 + <issue-id>.
@@ -265,6 +274,20 @@ port_free() {
   ! ss -Hltn "sport = :${1:-$port}" 2>/dev/null | grep -q .
 }
 
+need_running() {
+  dc ps -q nginx 2>/dev/null | grep -q . || { echo "issue-stack: $project is not running (run: up)" >&2; exit 1; }
+}
+
+# One e2e or walk at a time per stack: every run ends with e2e:prune, which deletes all @e2e.test accounts.
+# The lock (fd 9) is held until this process exits.
+take_e2e_lock() {
+  exec 9>"$state/e2e.lock"
+  if ! flock -n 9; then
+    echo "==> waiting for the e2e lock of $project"
+    flock 9 || { echo "issue-stack: could not take the e2e lock $state/e2e.lock" >&2; exit 1; }
+  fi
+}
+
 case "$cmd" in
   up)
     if has_reverb && [ "$reverb_port" -gt 65535 ]; then
@@ -347,14 +370,8 @@ case "$cmd" in
       echo "e2e     skipped: $wt has no src/playwright.config.ts"
       exit 0
     fi
-    dc ps -q nginx 2>/dev/null | grep -q . || { echo "issue-stack: $project is not running (run: up)" >&2; exit 1; }
-    # One e2e at a time per stack: every run ends with e2e:prune, which deletes all @e2e.test accounts.
-    # The lock is held until this process exits.
-    exec 9>"$state/e2e.lock"
-    if ! flock -n 9; then
-      echo "==> waiting for the e2e lock of $project"
-      flock 9 || { echo "issue-stack: could not take the e2e lock $state/e2e.lock" >&2; exit 1; }
-    fi
+    need_running
+    take_e2e_lock
     tree="$(tree_hash)" || tree=""
     key=""
     if [ -n "$tree" ] && sum="$(manifest_sum)"; then
@@ -378,6 +395,33 @@ case "$cmd" in
     code=$?
     dc run --rm -T artisan e2e:prune || echo "issue-stack: e2e:prune failed" >&2
     log_run "e2e tree=$tree args=$* build=$build exit=$code"
+    exit "$code"
+    ;;
+
+  walk)
+    if [ $# -ne 1 ]; then
+      echo "issue-stack: walk takes one steps file: walk <worktree> <port> <steps.json>" >&2; exit 2
+    fi
+    steps="$1"
+    if [ ! -f "$steps" ] || [ ! -r "$steps" ]; then
+      echo "issue-stack: <steps.json> $steps is not a readable file" >&2; exit 2
+    fi
+    need_override
+    driver="$here/browser-walk.cjs"
+    [ -f "$driver" ] || { echo "issue-stack: the walk driver $driver is missing" >&2; exit 2; }
+    need_running
+    take_e2e_lock
+    tree="$(tree_hash)" || tree=""
+    mkdir -p "$state/walk" || exit 1
+    run_dir="$(mktemp -d "$state/walk/$(date +%Y%m%d-%H%M%S)-XXXX")" \
+      || { echo "issue-stack: could not create a run directory in $state/walk" >&2; exit 1; }
+    cp "$steps" "$run_dir/steps.json" || exit 1
+    dc run --rm -T -v "$driver:/walk/browser-walk.cjs:ro" -v "$run_dir:/walk/run" --entrypoint node \
+      e2e /walk/browser-walk.cjs /walk/run/steps.json /walk/run
+    code=$?
+    dc run --rm -T artisan e2e:prune || echo "issue-stack: e2e:prune failed" >&2
+    log_run "walk tree=$tree exit=$code dir=$run_dir"
+    echo "walk    screenshots: $run_dir"
     exit "$code"
     ;;
 
