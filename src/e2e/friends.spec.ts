@@ -251,28 +251,39 @@ test('cancelling an outgoing request removes it and changes no badge', async ({ 
     await expect(friendsBadge(other.page)).toHaveCount(0);
 });
 
-test('Remove asks first: Cancel keeps the friend, Remove drops them on both sides', async ({ page, otherPlayer }) => {
-    const me = await register(page);
-    const other = await otherPlayer();
+/** Makes the player on `page` and the other player friends (the other sends, the page accepts) and shows the Friends tab. */
+async function becomeFriends(page: Page, me: Player, other: { page: Page; player: Player }): Promise<void> {
     await request(other.page, me);
-
     await openFriends(page, true);
     await openFriendsTab(page, 'Requests');
     await respond(page, other.player.name, 'Accept');
     await openFriendsTab(page, 'Friends');
+}
 
+test('Remove asks first: Cancel keeps the friend and sends nothing, Remove drops them on both sides', async ({ page, otherPlayer }) => {
+    const me = await register(page);
+    const other = await otherPlayer();
+    await becomeFriends(page, me, other);
+
+    let deletes = 0;
+    page.on('request', (r) => {
+        if (r.method() === 'DELETE' && /\/api\/friends\/\d+$/.test(new URL(r.url()).pathname)) deletes++;
+    });
     const friend = row(friendsPanel(page), other.player.name);
-    await friend.getByRole('button', { name: 'Remove' }).click();
+    const remove = friend.getByRole('button', { name: `Remove ${other.player.name}`, exact: true });
+    await remove.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(`Remove ${other.player.name} from your friends?`);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(friend).toBeVisible();
+    expect(deletes, 'DELETE /api/friends/{user} after Cancel').toBe(0);
 
-    await friend.getByRole('button', { name: 'Remove' }).click();
+    await remove.click();
     const removed = page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/\d+$/.test(new URL(r.url()).pathname));
     await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
     expect((await removed).status()).toBe(204);
+    expect(deletes, 'DELETE /api/friends/{user} after confirming').toBe(1);
     await expect(toast(page, `${other.player.name} is no longer your friend.`)).toBeVisible();
     await expect(friend).toHaveCount(0);
     await expect(friendsPanel(page)).toContainText('No friends yet. Send a request from Requests.');
@@ -280,6 +291,42 @@ test('Remove asks first: Cancel keeps the friend, Remove drops them on both side
     await openFriends(other.page, true);
     await expect(row(friendsPanel(other.page), me.name)).toHaveCount(0);
     await expect(friendsPanel(other.page)).toContainText('No friends yet. Send a request from Requests.');
+});
+
+test('a friend row has three icon buttons, Battle, Battle history and Remove, and the Remove icon is red', async ({ page, otherPlayer }) => {
+    const me = await register(page);
+    const other = await otherPlayer();
+    await becomeFriends(page, me, other);
+
+    const name = other.player.name;
+    const friend = row(friendsPanel(page), name);
+    const buttons = friend.getByRole('button');
+    await expect(buttons).toHaveCount(3);
+    const names = await buttons.evaluateAll((els) => els.map((el) => [el.tagName, el.getAttribute('aria-label'), el.textContent?.trim() ?? '']));
+    expect(names).toEqual([
+        ['BUTTON', `Battle ${name}`, ''],
+        ['BUTTON', `Battle history with ${name}`, ''],
+        ['BUTTON', `Remove ${name}`, ''],
+    ]);
+    await expect(friendsPanel(page).getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+
+    // The trash icon draws with the button's colour (currentColor): the --c-red token, read from the page.
+    const colours = await friend.getByRole('button', { name: `Remove ${name}`, exact: true }).evaluate((button) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--c-red)';
+        document.body.append(probe);
+        const red = getComputedStyle(probe).color;
+        probe.remove();
+        const svg = button.querySelector('svg');
+        return { red, icon: svg ? getComputedStyle(svg).color : null, stroke: svg?.getAttribute('stroke') ?? null };
+    });
+    expect(colours.icon).toBe(colours.red);
+    expect(colours.stroke).toBe('currentColor');
+    const battleIcon = await friend.getByRole('button', { name: `Battle ${name}`, exact: true }).evaluate((b) => {
+        const svg = b.querySelector('svg');
+        return svg ? getComputedStyle(svg).color : null;
+    });
+    expect(battleIcon, 'only Remove is red').not.toBe(colours.red);
 });
 
 test('a request that arrives while the player is on /friends shows only after a reload', async ({ page, otherPlayer }) => {

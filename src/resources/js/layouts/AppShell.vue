@@ -11,10 +11,10 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 
 // The frame of every signed-in screen: a top bar with the notifications bell, one <nav> (a bottom bar below 1024 px,
 // a left rail from 1024 px) and the page. The match (/play and /games/:key/play, route meta `match`) has no top bar
-// (its HUD has the bell) and no bottom bar and brings its own <main>; from 1024 px it keeps the rail. Account is the
-// fifth nav link: the Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
-// Friends is the sixth: its badge shows the incoming friend requests, read once when the shell mounts (app load,
-// refresh, after login) and lowered only by the player's own answers on the Friends page.
+// (its HUD has the bell) and no bottom bar and brings its own <main>; from 1024 px it keeps the rail. Friends is the
+// fifth nav link: its badge shows the incoming friend requests, read once when the shell mounts (app load, refresh,
+// after login) and lowered only by the player's own answers on the Friends page. Account is the sixth and last: the
+// Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
 //
 // The shell is also where the realtime connection lives: it opens once the player is known and closes when the
 // player is gone (logout, deleted account) or the shell unmounts. This chunk is lazy, so the connection, the
@@ -103,8 +103,8 @@ const links: { to: string; label: string; icon: IconName; section?: boolean }[] 
     { to: '/games', label: 'Games', icon: 'LayoutGrid', section: true },
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
     { to: '/history', label: 'My games', icon: 'History' },
-    { to: '/account', label: 'Account', icon: 'User' },
     { to: '/friends', label: 'Friends', icon: 'Users' },
+    { to: '/account', label: 'Account', icon: 'User' },
 ];
 
 /** The Friends link's accessible name with the badge's count in it ("Friends, 3 pending requests"); none without one. */

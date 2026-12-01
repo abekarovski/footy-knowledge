@@ -1179,6 +1179,17 @@ export interface DuelAnswer {
     now: number;
 }
 
+/**
+ * Makes `a` and `b` friends through the API, sent from the test (no page navigates): `a` sends a request to `b`'s
+ * player id (201), `b` accepts it (200).
+ */
+export async function befriend(a: Contender, b: Contender): Promise<void> {
+    const sent = await apiCall<{ request: { id: number } }>(a.page, 'POST', '/friends/requests', { user_id: b.id });
+    expect(sent.status, `friend request from ${a.player.name} to ${b.player.name}`).toBe(201);
+    const accepted = await apiCall(b.page, 'POST', `/friends/requests/${sent.json.request.id}/accept`);
+    expect(accepted.status, `${b.player.name} accepts the request of ${a.player.name}`).toBe(200);
+}
+
 /** The battle with this id as the page's player may read it. */
 export async function duelState(page: Page, duelId: number): Promise<DuelAnswer> {
     const answer = await apiCall<DuelAnswer>(page, 'GET', `/versus/duels/${duelId}`);

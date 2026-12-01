@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue';
+import { useRouter } from 'vue-router';
 import { errorMessage, status } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
 import { useConfirm } from '../stores/confirm';
 import { useFriends } from '../stores/friends';
+import { useVersus } from '../stores/versus';
 import type { FriendRequest, Player } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import Skeleton from '../ui/Skeleton.vue';
 import AccountField from './account/AccountField.vue';
 
-// The Friends page (/friends, inside the app shell): two tabs. Friends lists the player's friends (name and player id)
-// with Remove (after a confirm); Requests has the form to send a request to an email or a player id, the incoming
+// The Friends page (/friends, inside the app shell): two tabs. Friends lists the player's friends (name and player id),
+// each with three icon buttons: Battle sends the versus challenge of /versus (stores/versus.ts, the friend's id) and
+// keeps the player here, where the shell's invite banner shows the outgoing invite and a refusal shows under that
+// friend's row; Battle history opens /versus/history filtered to the friend (`?opponent=<id>`); Remove drops the friend
+// after a confirm. Requests has the form to send a request to an email or a player id, the incoming
 // requests (Accept, Decline) and the outgoing ones (Cancel). Loading the lists (on open and on Try again) sets the nav
 // badge to the number of Incoming requests (stores/friends.ts); after that Accept, Decline and a send that accepted a
 // request listed under Incoming lower it by one. Nothing here reads the count endpoint, so a request that arrives while
@@ -20,6 +25,8 @@ import AccountField from './account/AccountField.vue';
 
 const friends = useFriends();
 const confirm = useConfirm();
+const versus = useVersus();
+const router = useRouter();
 
 type Tab = 'friends' | 'requests';
 const TABS: { key: Tab; label: string }[] = [
@@ -40,9 +47,11 @@ const error = ref('');
 const sending = ref(false);
 /**
  * Rows whose action is in flight, keyed "respond:<request id>" (one key for Accept and Decline, valued with the one in
- * flight), "cancel:<request id>" and "remove:<user id>".
+ * flight), "cancel:<request id>", "remove:<user id>" and "battle:<user id>".
  */
 const busy = ref<Record<string, string>>({});
+/** The refusal of the last Battle click (the server's message), shown under that friend's row; one at a time. */
+const battleError = ref<{ id: number; message: string } | null>(null);
 
 async function load(): Promise<void> {
     failed.value = false;
@@ -168,11 +177,30 @@ async function cancel(request: FriendRequest): Promise<void> {
     else await refreshFriends();
 }
 
+/** Challenges the friend to a battle (by player id, a string as the API wants it); the player stays on this page. */
+async function battle(player: Player): Promise<void> {
+    const key = `battle:${player.id}`;
+    if (busy.value[key]) return;
+    busy.value[key] = 'battle';
+    battleError.value = null;
+    try {
+        const result = await versus.challenge(String(player.id));
+        if (!result.ok) battleError.value = { id: player.id, message: result.message };
+    } finally {
+        delete busy.value[key];
+    }
+}
+
+function history(player: Player): void {
+    void router.push({ path: '/versus/history', query: { opponent: String(player.id) } });
+}
+
 async function remove(player: Player): Promise<void> {
     if (!(await confirm.ask(`Remove ${player.name} from your friends?`, 'Remove'))) return;
     const result = await act(`remove:${player.id}`, () => friends.remove(player.id), 'Could not remove the friend. Try again.');
     if (result === 'failed') return;
     list.value = (list.value ?? []).filter((p) => p.id !== player.id);
+    if (battleError.value?.id === player.id) battleError.value = null;
     if (result === 'done') push(`${player.name} is no longer your friend.`, 'success');
 }
 </script>
@@ -222,9 +250,27 @@ async function remove(player: Player): Promise<void> {
                             <span class="fr-name">{{ p.name }}</span>
                             <span class="fr-text">Player id {{ p.id }}</span>
                         </span>
-                        <BaseButton size="sm" variant="secondary" :busy="!!busy[`remove:${p.id}`]" @click="remove(p)">
-                            Remove<span class="sr-only"> {{ p.name }}</span>
-                        </BaseButton>
+                        <span class="fr-actions">
+                            <BaseButton
+                                size="sm"
+                                variant="secondary"
+                                icon="Swords"
+                                :aria-label="`Battle ${p.name}`"
+                                :busy="!!busy[`battle:${p.id}`]"
+                                @click="battle(p)"
+                            />
+                            <BaseButton size="sm" variant="secondary" icon="History" :aria-label="`Battle history with ${p.name}`" @click="history(p)" />
+                            <BaseButton
+                                size="sm"
+                                variant="secondary"
+                                icon="Trash2"
+                                class="fr-remove"
+                                :aria-label="`Remove ${p.name}`"
+                                :busy="!!busy[`remove:${p.id}`]"
+                                @click="remove(p)"
+                            />
+                        </span>
+                        <p v-if="battleError?.id === p.id" class="fr-error" role="alert" data-testid="battle-error">{{ battleError.message }}</p>
                     </li>
                 </ul>
                 <p v-else class="fr-text">No friends yet. Send a request from Requests.</p>
@@ -387,6 +433,19 @@ async function remove(player: Player): Promise<void> {
     .fr-actions {
         display: flex;
         gap: 8px;
+    }
+
+    /* Remove's trash icon draws in the button's ink (currentColor). Two classes beat BaseButton's variant class. */
+    .fr-actions .fr-remove {
+        --btn-ink: var(--c-red);
+    }
+
+    .fr-error {
+        flex-basis: 100%;
+        margin: 0;
+        color: var(--c-red);
+        font-size: var(--fs-14);
+        font-weight: 600;
     }
 
     .fr-retry {

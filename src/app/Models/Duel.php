@@ -156,6 +156,20 @@ class Duel extends Model
         $query->where(fn (Builder $q) => $q->where('challenger_id', $userId)->orWhere('opponent_id', $userId));
     }
 
+    /**
+     * Duels between two players, either one the challenger. Unlike involving() twice, the same id twice matches only
+     * a duel with that player on both sides, which a challenge never creates.
+     *
+     * @param  Builder<Duel>  $query
+     */
+    #[Scope]
+    protected function betweenPlayers(Builder $query, int $userId, int $otherId): void
+    {
+        $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $pair) => $pair->where('challenger_id', $userId)->where('opponent_id', $otherId))
+            ->orWhere(fn (Builder $pair) => $pair->where('challenger_id', $otherId)->where('opponent_id', $userId)));
+    }
+
     protected function casts(): array
     {
         return [
