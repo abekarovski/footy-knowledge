@@ -10,7 +10,8 @@ Treat `$ARGUMENTS` as the issue id. Don't skip steps and don't invent data (PR n
 status names): when a step can't be done as written, stop and say why.
 
 **Never run `git checkout`/`switch`/`pull`/`stash`/`worktree` or `docker compose` as part of this
-skill.** It only reads a PR through `gh`.
+skill.** It only reads a PR through `gh`. Review runs no tests (no Pest, Playwright, Pint,
+Larastan, typecheck or build); it only reads the PR.
 
 ## 0. Locate the checkout
 

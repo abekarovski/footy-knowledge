@@ -90,7 +90,9 @@ it('catalogue:sync resolves the scopes after a sync, and --dry-run never does', 
         ->assertSuccessful();
     expect(scCounts())->toBe(['scope_entities' => 0, 'puzzle_scopes' => 0]);
 
-    $this->artisan('catalogue:sync', ['--path' => $snapshot])
+    // The snapshot is the one the first sync recorded, so only --force syncs it again (catalogue:sync skips an
+    // unchanged snapshot, tests/Feature/Catalogue/CatalogueSyncSkipTest.php).
+    $this->artisan('catalogue:sync', ['--path' => $snapshot, '--force' => true])
         ->expectsOutputToContain('scope_entities: '.(count($people) + 1).' created')
         ->expectsOutputToContain('puzzle_scopes: nothing')
         ->assertSuccessful();

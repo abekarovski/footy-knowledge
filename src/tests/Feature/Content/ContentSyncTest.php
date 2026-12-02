@@ -694,7 +694,7 @@ it('content:sync --check-qids lets an error that is not a Wikidata failure throu
     // A bug in checkQids() or anything below it, not an answer of Wikidata.
     app()->instance(WikidataClient::class, new class extends WikidataClient
     {
-        public function entities(array $qids): array
+        public function entities(array $qids, string $languages = self::DEFAULT_LANGUAGES): array
         {
             throw new RuntimeException('A bug, not a Wikidata failure');
         }

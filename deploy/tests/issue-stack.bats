@@ -486,7 +486,7 @@ EOF
     [ "$(stub_calls docker | grep -cF 'artisan e2e:prune')" = 2 ]
 }
 
-@test "runs.log gets a walk line that neither full-run counter matches" {
+@test "runs.log gets a walk line, not a checks or e2e line" {
     stack checks
     stack e2e
     stack walk "$STEPS"
@@ -498,9 +498,9 @@ EOF
     line="$(sed -n 3p "$STATE/runs.log")"
     [[ "$line" =~ ^$date\ walk\ tree=$tree\ exit=0\ dir= ]]
     [ "${line#* dir=}" = "$dir" ]
-    # The counters of footy-work-issue step 15.
+    [ "$(grep -c ' walk tree=' "$STATE/runs.log")" = 1 ]
     [ "$(grep -c ' checks tree=' "$STATE/runs.log")" = 1 ]
-    [ "$(grep -cE ' args= build=(built|skipped) ' "$STATE/runs.log")" = 1 ]
+    [ "$(grep -c ' e2e tree=' "$STATE/runs.log")" = 1 ]
 }
 
 @test "e2e never runs the walk driver" {
@@ -566,6 +566,17 @@ EOF
     [ "$(grep -cF "$STATE/logs/php:/var/log/php" "$o")" = 4 ]
     # The artisan service has none of it: phpunit.xml's values must win in the tests.
     ! awk '/^  artisan:/ { a = 1; next } /^  [a-z-]+:/ { a = 0 } a' "$o" | grep -q 'REVERB\|BROADCAST'
+}
+
+@test "up gives the php service the Google keys the Playwright specs need, whatever src/.env holds, and no other service" {
+    main_env_files
+    stack up
+    assert_success
+    o="$STATE/compose.override.yml"
+    for k in 'GOOGLE_CLIENT_ID: "e2e-client-id"' 'GOOGLE_CLIENT_SECRET: "e2e-client-secret"'; do
+        [ "$(grep -cF "$k" "$o")" = 1 ]
+        awk '/^  php:/ { a = 1; next } /^  [a-z-]+:/ { a = 0 } a' "$o" | grep -qF "$k"
+    done
 }
 
 @test "up keeps the generated app id, key and secret across runs, in a file only the user can read" {

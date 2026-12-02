@@ -36,6 +36,17 @@
 #       repos/<repo>/releases/latest; a 404 there means no release yet, then --tag is needed), follows
 #       the "Deploy to production" run and checks /up on production. Refuses when main's head has
 #       not deployed to staging successfully; a refused release is a FAIL with nothing released.
+#       Before the release it runs the full test suite on main's head (full-suite.sh next to this script,
+#       on this machine, about 1 h 40 min, after the staging-run and runner checks): a failing suite is the
+#       FAIL line "full suite failed on <sha12>: nothing was released", exit 1, no issue comment. After a pass the
+#       production runner, main's head and the tag are read again; a runner that went offline is a FAIL, a tag
+#       that was taken meanwhile is the FAIL line "tag <tag> was taken while the suite ran: nothing was
+#       released" (exit 1, no issue comment; another error than a 404 on that read: "could not read tag <tag>
+#       after the suite: nothing was released"), a main that
+#       moved on is the WARN line "main moved to <sha12> during the suite; releasing the tested <sha12>" and the
+#       release is still the tested commit. The suite does not run when main is already the latest release,
+#       and never for check or staging. --dry-run prints `dry-run: would run the full suite on <sha12>` and
+#       runs nothing.
 #       When main is already the latest release, its production run decides: succeeded -> NOTHING
 #       (exit 0); still going -> followed and verified (in both, a --tag other than that release: FAIL);
 #       failed, cancelled or none after RUN_APPEAR_WAIT -> FAIL (exit 1; none with --dry-run: a
@@ -65,7 +76,7 @@
 #             none); every exit prints its path.
 #
 # Needs gh, jq, curl, git and python3. gh logged in with the `repo` and `project` scopes, as an admin
-# of the repository (the runner list).
+# of the repository (the runner list). `production` also needs Docker and an init.sh'd main checkout (full-suite.sh).
 
 # shellcheck disable=SC2016  # the ``` fences in the issue comments are literal
 set -euo pipefail
@@ -792,6 +803,34 @@ case "$cmd" in
            ok "staging run $sid succeeded" ;;
       esac
       runner_online production || exit 1
+
+      # The full suite on the commit that becomes the release; a failure releases nothing and posts no comment (like
+      # every other "nothing was released" FAIL). full-suite.sh writes through its own `exec > >(tee ...)`: the pipe
+      # through cat ends only when that tee has written its last line too, so its output comes before the lines below.
+      if [ "$dry" = 1 ]; then
+        say "dry-run: would run the full suite on ${main:0:12}"
+      else
+        say; say "suite   running the full suite on ${main:0:12} (about 1 h 40 min)"
+        set +e; bash "$here/full-suite.sh" "$main" </dev/null | cat; src=${PIPESTATUS[0]}; set -e
+        if [ "$src" != 0 ]; then
+          bad "full suite failed on ${main:0:12}: nothing was released"; exit 1
+        fi
+        ok "full suite passed on ${main:0:12}"
+        # The suite took over an hour: the runner may be gone and main may have moved. The tested commit is released.
+        runner_online production || exit 1
+        now="$(gh api "repos/$REPO/commits/main" --jq .sha)" || now=""
+        if [ -z "$now" ]; then
+          warn "could not read main's head after the suite; releasing the tested ${main:0:12}"
+        elif [ "$now" != "$main" ]; then
+          warn "main moved to ${now:0:12} during the suite; releasing the tested ${main:0:12}"
+        fi
+        # The tag was free before the suite; somebody may have taken it during the hour. Same rule: only a 404 is free.
+        if tag_out="$(gh api "repos/$REPO/git/ref/tags/$tag" 2>&1)"; then
+          bad "tag $tag was taken while the suite ran: nothing was released"; exit 1
+        elif ! grep -qF "HTTP 404" <<<"$tag_out"; then
+          bad "could not read tag $tag after the suite: nothing was released"; exit 1
+        fi
+      fi
 
       if [ -n "$latest" ]; then
         say; say "Ships (${latest}..${main:0:7}):"

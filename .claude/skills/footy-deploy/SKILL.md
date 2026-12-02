@@ -1,6 +1,6 @@
 ---
 name: footy-deploy
-description: Deploys a GitHub issue of the Footy Knowledge quiz repo (abekarovski/footy-knowledge) end to end — checks its PR can be merged, merges it on GitHub (merge commit), follows the "Deploy to staging" workflow run until it finishes, verifies the run's "deployed <sha>" line and /up on staging, makes sure the issue is closed and Done on the board, comments the result on the issue and removes the issue's worktree and Docker stack. With --production it then publishes the next release (vX.Y.Z patch + 1) and verifies the "Deploy to production" run and /up on production; --production alone releases main. Use whenever the user wants a footy-knowledge issue or PR merged, deployed, shipped or released, or main released to production ("deploy 33", "merge and deploy 33", "ship 33 to production", "release main to production"). Not for North Plan Digital or Zoho Sprints tickets.
+description: Deploys a GitHub issue of the Footy Knowledge quiz repo (abekarovski/footy-knowledge) end to end — checks its PR can be merged, merges it on GitHub (merge commit), follows the "Deploy to staging" workflow run until it finishes, verifies the run's "deployed <sha>" line and /up on staging, makes sure the issue is closed and Done on the board, comments the result on the issue and removes the issue's worktree and Docker stack. With --production it then runs the full test suite (Pest, Pint, Larastan, vue-tsc, the Vite build and every Playwright spec) on main's head, publishes the next release (vX.Y.Z patch + 1) only when the suite passes, and verifies the "Deploy to production" run and /up on production; --production alone releases main. Use whenever the user wants a footy-knowledge issue or PR merged, deployed, shipped or released, or main released to production ("deploy 33", "merge and deploy 33", "ship 33 to production", "release main to production"). Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id> [--production] [--force] [--tag vX.Y.Z] [--pr <n>] [--dry-run] | --production
 ---
 
@@ -14,19 +14,21 @@ arguments, exit 0); its output also goes to `~/.local/state/claude-runs/footy-de
 (`none` when the first argument is missing or not `[a-z-]`), the path printed at the end of every run, `--help` and
 argument errors (exit 2) included.
 
-Tests: `bash deploy/tests/run.sh` shellchecks `deploy.sh` and runs `deploy/tests/footy-deploy.bats`.
+The release gate is `full-suite.sh` in the same `scripts/` (header: `--help`): `deploy.sh production` calls it, never
+the issue skills. Tests: `bash deploy/tests/run.sh` shellchecks `deploy.sh` and `full-suite.sh` and runs
+`deploy/tests/footy-deploy.bats` and `deploy/tests/full-suite.bats`.
 
 ## Arguments
 
 - `<issue-id>`: merge its PR and deploy to staging.
-- `--production`: after staging, release to production. Without an issue id: release main's head to production
-  only (steps 0, 3 and 4).
+- `--production`: after staging, run the full suite on main's head and, when it passes, release to production.
+  Without an issue id: the same for main's head only (steps 0, 3 and 4).
 - `--force`: merge although the issue is not `Ready for merge` on the board. Only when the user typed it or
   answered so in step 1.
 - `--tag vX.Y.Z`: the release tag instead of the patch + 1 of GitHub's latest release.
 - `--pr <n>`: the PR to merge when the issue has several open ones.
 - `--dry-run`: steps 0, 1 and, with `--production`, `deploy.sh production --dry-run`. Changes nothing, runs no
-  cleanup and never waits: `production --dry-run` does not wait for main's staging run to appear, and on one still
+  cleanup, runs no suite (it prints `dry-run: would run the full suite on <sha12>`) and never waits: `production --dry-run` does not wait for main's staging run to appear, and on one still
   going prints `dry-run: staging run <id> of main's head is <status>; would wait for it, then publish <tag>`, exit 0.
 
 ## Rules
@@ -45,8 +47,14 @@ Tests: `bash deploy/tests/run.sh` shellchecks `deploy.sh` and runs `deploy/tests
   (`<parent of $REPO_ROOT>/footy-knowledge-worktrees/<issue-id>-*` or `qa-<issue-id>`). From inside it,
   `deploy.sh staging` skips the cleanup (step 2) so the session keeps its directory.
 - `deploy.sh` waits up to 70 minutes for a run (up to 30 min queued behind another run of the same concurrency
-  group, up to 30 min of job with the 15 min lock wait inside it, 10 min slack), measured by the clock. Run `staging` and `production`
-  with Bash `run_in_background: true` and wait for the notification; never poll its output.
+  group, up to 30 min of job with the 15 min lock wait inside it, 10 min slack), measured by the clock. `production`
+  also runs the full suite before the release: about 1 h 40 min (Pest about 6 min, Playwright about 1.5 h on one
+  worker; measured on #50), with no timeout of its own. A `--production` run can therefore take about 1 h 40 min
+  for the suite plus up to 70 min for a staging run still going plus up to 70 min for the production run. Run
+  `staging` and `production` with Bash `run_in_background: true` and wait for the notification; never poll its
+  output, never kill the suite for being slow.
+- The suite is the only full run of the tests. Never run `issue-stack.sh checks` or `e2e` without a spec file, or
+  `full-suite.sh`, outside `deploy.sh production`, unless the user asks for it.
 - No AI attribution in comments or anything else posted.
 
 ## 0. Locate the checkout
@@ -206,6 +214,39 @@ still counts (exit 0). Never force the cleanup.
 bash <D> production --issue <issue-id> [--tag vX.Y.Z]    # run_in_background: true; without an issue: no --issue
 ```
 
+Order: main's head, the latest release, the tag, the staging run of main's head (waited for), the production runner,
+then the full suite on main's head, then the release. The suite is `full-suite.sh <main's head sha>`: it fetches
+`origin` (refs only), makes a detached worktree `<parent of $REPO_ROOT>/footy-knowledge-worktrees/release-gate` at
+that commit, starts its stack on port 30000 through `issue-stack.sh`, and runs `checks` and then `e2e` without spec
+files (no e2e when `checks` failed). It prints each step's start and end time. On the machine that runs `deploy.sh`,
+which needs Docker and a main checkout that `init.sh` has set up. Its log is
+`~/.local/state/claude-runs/footy-suite-<time>.log` (the path is the first line it prints). `--dry-run` prints
+`dry-run: would run the full suite on <sha12>` and runs nothing.
+
+- Pass: the last suite line is `suite   pass <sha12>`; the stack and the worktree are removed. `deploy.sh` then reads the
+  production runner and main's head again. A runner that went offline is `FAIL    runner production is offline`
+  (nothing released). When main moved on, `WARN    main moved to <sha12> during the suite; releasing the tested
+  <sha12>`: the release is still the tested commit (`--target`); the newer commit goes out with the next release. Put
+  the WARN into the report.
+- `FAIL    full suite failed on <sha12>: nothing was released` (exit 1, no `FAILED` line, no issue comment): the
+  suite's last line is `suite   FAIL <sha12>: <up|checks|e2e> failed` (exit 2 of `full-suite.sh`, a setup error such
+  as a commit the repository does not have, is the same FAIL line; so is the lock below). Nothing was published. The Docker stack is
+  stopped and removed (a failing `down` is a `WARN`); only the worktree is kept: the Playwright report is
+  `<parent of $REPO_ROOT>/footy-knowledge-worktrees/release-gate/src/storage/e2e/report/index.html`, the Pest and
+  check output is in the suite log; the suite prints the `git worktree remove` line that removes the worktree (the
+  next suite run also clears it first). Stop; report the failing step, the failing test or check lines from the
+  output and the log path. After a fix is merged to `main` (`/footy-resume-issue`, then `/footy-deploy <id>`), run
+  `/footy-deploy --production` again: it runs the whole suite again on the new head. Never release past a failed suite
+  by hand.
+- One suite at a time: `full-suite.sh` takes an exclusive lock on
+  `<parent of $REPO_ROOT>/footy-knowledge-worktrees/.stacks/release-gate.lock` before it clears a leftover run, because
+  every run uses the same worktree, stack and port 30000. While another run holds it, the suite prints
+  `suite   another full-suite.sh run holds <lock path>; nothing started` and exits 2, so `deploy.sh` ends with
+  `FAIL    full suite failed on <sha12>: nothing was released`; the run that holds the lock is not touched. Wait for
+  that run to end (or stop it), then run again. A suite stopped by Ctrl-C or `kill` (INT, TERM) stops its stack, keeps
+  the worktree, prints `suite   interrupted: stack stopped, worktree kept: <worktree>` and exits 130; the next run
+  clears the worktree.
+
 The latest release is GitHub's latest release (`repos/<repo>/releases/latest`, never a draft or a pre-release); a 404
 there means no release yet (`latest  no release yet`), and then the default tag needs `--tag`. Another error is
 `FAIL    could not read the latest release: nothing was released`. It refuses when main's head has no
@@ -238,7 +279,12 @@ When main is already the latest release, that release's own "Deploy to productio
   `... but it has no "Deploy to production" run`), exit 1. Stop; report the line and offer the choice in Rules (the
   rerun line for that run on the clipboard).
 
-`FAIL    release <tag> not created: nothing was released` (exit 1, no `FAILED` line, no comment): nothing was
+`FAIL    tag <tag> was taken while the suite ran: nothing was released` (exit 1, no `FAILED` line, no comment): the tag
+is read again after the suite passed, with the same rule as before it (only a 404 counts as free; another error is
+`FAIL    could not read tag <tag> after the suite: nothing was released`). Nothing was published. Run the skill again
+(without `--tag`, or with a free one); it runs the suite again.
+
+`FAIL    release <tag> not created: nothing was released` (exit 1, no `FAILED` line, no comment; the suite had passed): nothing was
 published or deployed. Stop; show the line and gh's error above it; run the skill again (`--tag` when the tag
 was the problem). `PENDING the production run <url> is still going after 70 min; ...` (exit 4, no comment): the
 release is published and its run not finished; not a failure. Report it and run the skill again later: main is then
@@ -252,7 +298,7 @@ the skill again (it follows the release's run). Any other exit 1: stop and repor
 ## 4. Report
 
 A few lines: the PR and merge commit, the staging run URL and result, the cleanup result, and with `--production`
-the release tag, the PRs it ships, the production run URL and result. A failure first, with its cause from the
+the suite result (`suite   pass <sha12>` and the log path), the release tag, the PRs it ships, the production run URL and result. A failure first, with its cause from the
 output and the choice in Rules: the printed `gh run rerun <run-id> -R abekarovski/footy-knowledge` line (the failed
 run's id) goes on the clipboard right after with
 `python3 -I ~/.claude/skills/clipboard/scripts/copy.py "<line>"`. The log path(s) at the end.
