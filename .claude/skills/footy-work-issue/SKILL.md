@@ -66,8 +66,8 @@ another process, build error), stop and report; remove the worktree (nothing of 
 yet): `bash <S> down …` then `git -C <REPO_ROOT> worktree remove <WORKTREES_DIR>/<branch>` and
 `git -C <REPO_ROOT> branch -D <branch>`.
 
-The stack's run log `<WORKTREES_DIR>/.stacks/footy-<port>/runs.log` gets one line per `checks`
-and per `e2e`. Note its current length as `<runs-start>` for step 15:
+The stack's run log `<WORKTREES_DIR>/.stacks/footy-<port>/runs.log` gets one line per `checks`,
+`e2e` and `walk`. Note its current length as `<runs-start>` for step 15:
 `cat <WORKTREES_DIR>/.stacks/footy-<port>/runs.log 2>/dev/null | wc -l`.
 
 ## 4. Mark the issue In progress
@@ -171,8 +171,10 @@ acceptance criteria: every criterion has a test, and the tests were added before
 code. When the change is player-facing (`src/resources/js`, `src/resources/css`, `src/e2e`, or an
 API the Vue app calls), walk the flow on `http://localhost:<port>` with the `claude-in-chrome`
 skill: register an `@e2e.test` account, do what the acceptance criteria describe, compare texts
-with `docs/reference/artifact.html` and the look with the issue's text. When no spec ran in the
-loop since the last frontend change, build first:
+with `docs/reference/artifact.html` and the look with the issue's text. For that walk, the
+detection rule in `$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome
+extension when it finds it connected, otherwise that file's headless Playwright fallback; record
+its `Walk method:` line. When no spec ran in the loop since the last frontend change, build first:
 `bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps npm run build`. A failure
 goes back to a footy-coder agent (step 5) with the exact output; then the targeted loop, then the
 code review again on the new diff (it rewrites `<review-file>`), then the review and walk again.
@@ -227,7 +229,8 @@ cd <worktree> && gh pr create -R abekarovski/footy-knowledge --head <branch> --b
 ```
 
 The body (scratchpad file) starts with `Closes #<issue-id>`, then a summary of the change and the
-verification (checks, e2e counts, browser walk). No AI attribution or "generated with" line.
+verification (checks, e2e counts, and for a player-facing change the `Walk method:` line and the
+`Browser walk:` result line of `browser-walk.md`). No AI attribution or "generated with" line.
 
 ## 11. Post the PR link on the issue
 
@@ -309,8 +312,9 @@ When `runs.log` has fewer lines than `<runs-start>` (`wc -l < …/runs.log`), th
 during this run: count the whole file (`tail -n +1`).
 
 An `e2e` with spec files or a project filter has them after `args=` and is not counted; a
-`build=failed` line never reached Playwright and is not a run. A clean run (no fix round, no
-change after the gate) reports 1 and 1.
+`build=failed` line never reached Playwright and is not a run; a `walk` line matches neither
+counter (a walk is not a full run). A clean run (no fix round, no change after the gate) reports
+1 and 1.
 
 The cleanup line:
 

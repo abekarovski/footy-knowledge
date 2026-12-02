@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# Runs the tests of deploy/, .github/workflows/, .claude/skills/_shared/issue-stack.sh and
-# .claude/skills/footy-deploy/scripts/deploy.sh in containers (deploy/tests/compose.yml), from any checkout:
+# Runs the tests of deploy/, .github/workflows/, .claude/skills/_shared/issue-stack.sh,
+# .claude/skills/_shared/browser-walk.cjs and .claude/skills/footy-deploy/scripts/deploy.sh in containers
+# (deploy/tests/compose.yml), from any checkout:
 #
 #   bash deploy/tests/run.sh [file.bats ...]
 #
@@ -11,7 +12,8 @@
 #   1. shellcheck on deploy/*.sh, deploy/tests/*.sh, deploy/tests/helpers.bash,
 #      .claude/skills/_shared/issue-stack.sh and .claude/skills/footy-deploy/scripts/deploy.sh;
 #   2. bats, one check per .bats file;
-#   3. actionlint on .github/workflows/*.yml (with .github/actionlint.yaml), skipped when there are no workflows.
+#   3. node --test deploy/tests/browser-walk.test.cjs (the walk driver without a browser);
+#   4. actionlint on .github/workflows/*.yml (with .github/actionlint.yaml), skipped when there are no workflows.
 # Prints one line per check (pass or FAIL, with the output of a failing check before it) and exits non-zero when any
 # check fails. Builds the test image the first time (and when the dockerfile changes).
 
@@ -77,6 +79,9 @@ for f in "${bats_files[@]}"; do
         failed=1
     fi
 done
+
+check "node --test deploy/tests/browser-walk.test.cjs" "${compose[@]}" run --rm -T deploy-test \
+    node --test deploy/tests/browser-walk.test.cjs
 
 workflows=()
 for f in "$root"/.github/workflows/*.yml "$root"/.github/workflows/*.yaml; do

@@ -36,7 +36,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
   walked in the browser. The footy skills' coder agents run only their own tests; the skill's final gate (full
-  `checks` and full `e2e` through `issue-stack.sh`) is that check. Never delete tests with the behaviour they cover
+  `checks` and full `e2e` through `issue-stack.sh`) is that check. The browser walk is done with the Chrome extension
+  (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
+  (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover
   while the frontend still calls it.
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
@@ -64,7 +66,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
-bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/, the issue-stack and footy-deploy scripts
+bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
@@ -430,7 +432,8 @@ docker compose restart reverb queue                                         # af
 - `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
-  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`), `env-keys.sh` (adds the
+  `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`,
+  `browser-walk.test.cjs`: `node --test` of `.claude/skills/_shared/browser-walk.cjs`), `env-keys.sh` (adds the
   missing `BROADCAST_CONNECTION` and `REVERB_*` keys to an env file, generates the Reverb app id, key and secret once,
   rewrites `BROADCAST_CONNECTION=log` to `reverb`, prints no value; `init.sh` runs it on `src/.env`). The deploy
   writes `docker/labels/traefik.reverb.labels` (only `/app/` goes to `reverb`), sets the `REVERB_*` connection keys,

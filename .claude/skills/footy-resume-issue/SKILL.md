@@ -137,7 +137,10 @@ on the PR.
 
 **Review and walk.** Check every item of the work order is addressed. When the failure or the
 fix is player-facing, walk the flow on `http://localhost:<port>` with the `claude-in-chrome`
-skill (an `@e2e.test` account). When no spec ran in the loop since the last frontend change,
+skill (an `@e2e.test` account). For that walk, the detection rule in
+`$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome extension when it
+finds it connected, otherwise that file's headless Playwright fallback; record its
+`Walk method:` line. When no spec ran in the loop since the last frontend change,
 build first: `bash <S> compose <WORKTREE> <port> run --rm -T --no-deps npm run build`. A failure
 goes back to a footy-coder agent (step 6) with the exact output; then the targeted loop, then the
 code review again on the new diff (it rewrites `<review-file>`), then the review and walk again.
@@ -190,6 +193,10 @@ The PR updates itself; never run `gh pr create` here.
 gh pr comment <pr-number> -R abekarovski/footy-knowledge --body "Pushed a fix for the on-hold findings: <short summary>."
 gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body "Resumed and pushed a fix: <short summary>. Review and QA results follow."
 ```
+
+For a player-facing fix the PR comment also carries the step 7 walk's `Walk method:` line and
+the `Browser walk:` result line of `browser-walk.md`: write the body to a scratchpad file and post
+it with `--body-file` instead of `--body`. No AI attribution or "generated with" line.
 
 ## 13. Post the step 7 review; review and QA again only when the code changed
 

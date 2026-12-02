@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# .claude/skills/_shared/issue-stack.sh (tree, checks, e2e) against a fixture repository with a linked worktree, with
-# docker stubbed (helpers.bash): the build stamp that lets `e2e` skip the build `checks` just made, runs.log and the
-# per-stack e2e lock.
+# .claude/skills/_shared/issue-stack.sh (tree, checks, e2e, walk) against a fixture repository with a linked worktree,
+# with docker stubbed (helpers.bash): the build stamp that lets `e2e` skip the build `checks` just made, runs.log and
+# the per-stack e2e lock that `e2e` and `walk` share.
 
 load helpers
 
@@ -34,6 +34,16 @@ make_worktree() {
     mkdir -p "$main/.claude/skills/_shared"
     cp "$REPO_ROOT/.claude/skills/_shared/issue-stack.sh" "$main/.claude/skills/_shared/"
     SCRIPT="$main/.claude/skills/_shared/issue-stack.sh"
+    # The walk driver next to the script (docker is stubbed, so its content is never run; a stub stands in when the
+    # checkout has none).
+    if [ -f "$REPO_ROOT/.claude/skills/_shared/browser-walk.cjs" ]; then
+        cp "$REPO_ROOT/.claude/skills/_shared/browser-walk.cjs" "$main/.claude/skills/_shared/"
+    else
+        echo '// browser-walk.cjs stub' > "$main/.claude/skills/_shared/browser-walk.cjs"
+    fi
+    DRIVER="$(cd "$main/.claude/skills/_shared" && pwd -P)/browser-walk.cjs"
+    STEPS="$BATS_TEST_TMPDIR/steps.json"
+    echo '{ "device": "desktop", "steps": [ { "name": "register", "do": "register" } ] }' > "$STEPS"
     echo a > "$main/src/a.txt"
     git -C "$main" init --quiet
     git -C "$main" add -A
@@ -78,6 +88,41 @@ call_line() {
     local n
     n="$(stub_calls docker | grep -nF -- "$1" | head -n 1 | cut -d: -f1)"
     echo "${n:-0}"
+}
+
+# The one walk run directory under $STATE/walk (fails when there is none or more than one).
+walk_dir() {
+    local dirs
+    dirs="$(find "$STATE/walk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)"
+    [ -n "$dirs" ] && [ "$(printf '%s\n' "$dirs" | wc -l)" = 1 ] || return 1
+    printf '%s\n' "$dirs"
+}
+
+# Waits up to 5 s until the file exists and contains the fixed string (any content when none is given).
+wait_for() {
+    for _ in $(seq 1 100); do
+        if [ -e "$1" ] && { [ $# -lt 2 ] || grep -qF -- "$2" "$1"; }; then return 0; fi
+        "$REAL_SLEEP" 0.05
+    done
+    return 1
+}
+
+# Makes docker calls whose arguments contain the fixed string wait until $BATS_TEST_TMPDIR/release exists;
+# $BATS_TEST_TMPDIR/blocked marks that such a call started. The call is logged once released.
+block_docker_on() {
+    local real="$BATS_TEST_TMPDIR/stub-real"
+    mkdir -p "$real"
+    mv "$STUB_BIN/docker" "$real/docker"
+    cat > "$STUB_BIN/docker" <<EOF
+#!/bin/bash
+case "\$*" in
+    *"$1"*)
+        touch "$BATS_TEST_TMPDIR/blocked"
+        while [ ! -e "$BATS_TEST_TMPDIR/release" ]; do "$REAL_SLEEP" 0.05; done ;;
+esac
+exec "$real/docker" "\$@"
+EOF
+    chmod +x "$STUB_BIN/docker"
 }
 
 # --- tree ---
@@ -279,6 +324,206 @@ call_line() {
     assert_output_contains "issue-stack: npm run build failed"
     refute_log_contains docker "run --rm -T e2e"
     grep -qE " e2e tree=[0-9a-f]{40} args= build=failed exit=1\$" "$STATE/runs.log"
+}
+
+# --- walk ---
+
+@test "the usage names walk" {
+    run bash "$SCRIPT"
+    assert_failure 2
+    assert_output_contains "walk     "
+    assert_output_contains "<steps.json>"
+}
+
+@test "walk without a steps file, or with one that cannot be read, exits 2 before any docker call" {
+    stack walk
+    assert_failure 2
+    assert_output_contains "<steps.json>"
+
+    stack walk "$BATS_TEST_TMPDIR/missing.json"
+    assert_failure 2
+    assert_output_contains "$BATS_TEST_TMPDIR/missing.json"
+
+    stack walk "$BATS_TEST_TMPDIR"
+    assert_failure 2
+    assert_output_contains "$BATS_TEST_TMPDIR"
+
+    chmod 000 "$STEPS"
+    stack walk "$STEPS"
+    assert_failure 2
+    assert_output_contains "$STEPS"
+
+    chmod 644 "$STEPS"
+    stack walk "$STEPS" extra
+    assert_failure 2
+    assert_output_contains "<steps.json>"
+
+    [ "$(stub_count docker)" = 0 ]
+    [ ! -e "$STATE/walk" ]
+}
+
+@test "walk on a stack that was never set up exits 2 before any docker call" {
+    rm "$STATE/compose.override.yml"
+    stack walk "$STEPS"
+    assert_failure 2
+    assert_output_contains "(run: up)"
+    [ "$(stub_count docker)" = 0 ]
+}
+
+@test "walk without browser-walk.cjs next to the script exits 2 before any docker call" {
+    rm "$DRIVER"
+    stack walk "$STEPS"
+    assert_failure 2
+    assert_output_contains "$DRIVER"
+    [ "$(stub_count docker)" = 0 ]
+    [ ! -e "$STATE/walk" ]
+}
+
+@test "walk on a stopped stack exits 1 without running the driver" {
+    stub_reset docker
+    stack walk "$STEPS"
+    assert_failure 1
+    assert_output_contains "footy-$PORT is not running"
+    refute_log_contains docker "--entrypoint node"
+    refute_log_contains docker "e2e:prune"
+    [ ! -e "$STATE/walk" ]
+}
+
+@test "walk runs the driver in the e2e service on a run directory with the steps, then e2e:prune, and builds nothing" {
+    stack walk "$STEPS"
+    assert_success
+    dir="$(walk_dir)"
+    [[ "${dir##*/}" =~ ^[0-9]{8}-[0-9]{6}-.{4}$ ]]
+    cmp "$STEPS" "$dir/steps.json"
+    assert_log_contains docker "-p footy-$PORT "
+    assert_log_contains docker "run --rm -T -v $DRIVER:/walk/browser-walk.cjs:ro -v $dir:/walk/run --entrypoint node e2e /walk/browser-walk.cjs /walk/run/steps.json /walk/run"
+    assert_log_contains docker "run --rm -T artisan e2e:prune"
+    [ "$(call_line '--entrypoint node')" -lt "$(call_line 'artisan e2e:prune')" ]
+    refute_log_contains docker "run --rm -T e2e"
+    [ "$(builds)" = 0 ]
+    printf '%s\n' "$output" | grep -qxF "walk    screenshots: $dir"
+}
+
+@test "a failing walk exits with the driver's code, still runs e2e:prune and names the directory" {
+    stub_when docker '*--entrypoint node*' 1
+    stack walk "$STEPS"
+    assert_failure 1
+    assert_log_contains docker "run --rm -T artisan e2e:prune"
+    dir="$(walk_dir)"
+    printf '%s\n' "$output" | grep -qxF "walk    screenshots: $dir"
+    grep -qE " walk tree=[0-9a-f]{40} exit=1 dir=" "$STATE/runs.log"
+
+    rm -rf "$STATE/walk"
+    stub_reset docker
+    stub_when docker '*ps -q nginx*' 0 cid
+    stub_when docker '*--entrypoint node*' 2
+    stack walk "$STEPS"
+    assert_failure 2
+    [ "$(stub_calls docker | grep -cF 'artisan e2e:prune')" = 2 ]
+}
+
+@test "a walk waits for the e2e lock another run holds, then runs the driver and e2e:prune" {
+    exec 8>"$STATE/e2e.lock"
+    flock 8
+    out="$BATS_TEST_TMPDIR/walk.out"
+    bash "$SCRIPT" walk "$WT" "$PORT" "$STEPS" >"$out" 2>&1 3>&- 8>&- &
+    pid=$!
+    wait_for "$out" "==> waiting for the e2e lock of footy-$PORT"
+    "$REAL_SLEEP" 0.3
+    refute_log_contains docker "--entrypoint node"
+    refute_log_contains docker "e2e:prune"
+
+    exec 8>&-
+    rc=0
+    wait "$pid" || rc=$?
+    [ "$rc" = 0 ]
+    assert_log_contains docker "--entrypoint node"
+    assert_log_contains docker "run --rm -T artisan e2e:prune"
+}
+
+@test "a walk waits while an e2e runs" {
+    block_docker_on "run --rm -T e2e"
+    bash "$SCRIPT" e2e "$WT" "$PORT" >"$BATS_TEST_TMPDIR/e2e.out" 2>&1 3>&- &
+    e2e_pid=$!
+    wait_for "$BATS_TEST_TMPDIR/blocked"
+    out="$BATS_TEST_TMPDIR/walk.out"
+    bash "$SCRIPT" walk "$WT" "$PORT" "$STEPS" >"$out" 2>&1 3>&- &
+    walk_pid=$!
+    wait_for "$out" "==> waiting for the e2e lock of footy-$PORT"
+    "$REAL_SLEEP" 0.3
+    refute_log_contains docker "--entrypoint node"
+
+    touch "$BATS_TEST_TMPDIR/release"
+    rc=0
+    wait "$e2e_pid" || rc=$?
+    [ "$rc" = 0 ]
+    wait "$walk_pid" || rc=$?
+    [ "$rc" = 0 ]
+    [ "$(call_line '--entrypoint node')" -gt "$(call_line 'artisan e2e:prune')" ]
+    [ "$(stub_calls docker | grep -cF 'artisan e2e:prune')" = 2 ]
+}
+
+@test "an e2e waits while a walk runs" {
+    block_docker_on "--entrypoint node"
+    bash "$SCRIPT" walk "$WT" "$PORT" "$STEPS" >"$BATS_TEST_TMPDIR/walk.out" 2>&1 3>&- &
+    walk_pid=$!
+    wait_for "$BATS_TEST_TMPDIR/blocked"
+    out="$BATS_TEST_TMPDIR/e2e.out"
+    bash "$SCRIPT" e2e "$WT" "$PORT" >"$out" 2>&1 3>&- &
+    e2e_pid=$!
+    wait_for "$out" "==> waiting for the e2e lock of footy-$PORT"
+    "$REAL_SLEEP" 0.3
+    refute_log_contains docker "npm run build"
+    refute_log_contains docker "run --rm -T e2e"
+
+    touch "$BATS_TEST_TMPDIR/release"
+    rc=0
+    wait "$walk_pid" || rc=$?
+    [ "$rc" = 0 ]
+    wait "$e2e_pid" || rc=$?
+    [ "$rc" = 0 ]
+    [ "$(call_line 'run --rm -T e2e')" -gt "$(call_line 'artisan e2e:prune')" ]
+    [ "$(stub_calls docker | grep -cF 'artisan e2e:prune')" = 2 ]
+}
+
+@test "runs.log gets a walk line that neither full-run counter matches" {
+    stack checks
+    stack e2e
+    stack walk "$STEPS"
+    assert_success
+    dir="$(walk_dir)"
+    date='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}'
+    [ "$(wc -l < "$STATE/runs.log")" = 3 ]
+    tree="$(tree_of)"
+    line="$(sed -n 3p "$STATE/runs.log")"
+    [[ "$line" =~ ^$date\ walk\ tree=$tree\ exit=0\ dir= ]]
+    [ "${line#* dir=}" = "$dir" ]
+    # The counters of footy-work-issue step 15.
+    [ "$(grep -c ' checks tree=' "$STATE/runs.log")" = 1 ]
+    [ "$(grep -cE ' args= build=(built|skipped) ' "$STATE/runs.log")" = 1 ]
+}
+
+@test "e2e never runs the walk driver" {
+    stack e2e
+    assert_success
+    stack e2e e2e/x.spec.ts
+    assert_success
+    refute_log_contains docker "browser-walk"
+    refute_log_contains docker "--entrypoint node"
+    [ ! -e "$STATE/walk" ]
+}
+
+@test "a walk leaves the build stamp: checks, walk, then e2e skips its build" {
+    stack checks
+    assert_success
+    stamp="$(cat "$STATE/build-stamp")"
+    stack walk "$STEPS"
+    assert_success
+    [ "$(cat "$STATE/build-stamp")" = "$stamp" ]
+    stack e2e
+    assert_success
+    assert_output_contains "==> npm run build skipped: checks built tree "
+    [ "$(builds)" = 1 ]
 }
 
 # --- reverb and queue ---

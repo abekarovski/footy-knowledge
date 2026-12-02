@@ -63,6 +63,7 @@ bash "$S" up     <worktree> <port>   # ~1 min cold, ~15 s warm: images, composer
 bash "$S" tree   <worktree> <port>   # the git tree hash of the worktree's content (uncommitted edits included); no stack needed
 bash "$S" checks <worktree> <port>   # Pest, Pint --test, Larastan, vue-tsc, Vite build; one pass/FAIL line each; writes the build stamp
 bash "$S" e2e    <worktree> <port>   # Playwright (src/e2e) against http://localhost:<port>, then e2e:prune; one at a time per stack
+bash "$S" walk   <worktree> <port> <steps.json>   # browser walk fallback (browser-walk.md): headless Playwright, one PNG per step, then e2e:prune; shares the e2e lock
 bash "$S" compose <worktree> <port> run --rm -T artisan test --filter=Foo   # any one-off command
 bash "$S" down   <worktree> <port>   # removes containers, network, database, images, state dir
 ```
@@ -75,14 +76,31 @@ built the same tree). After a new migration or seeder, run `up` again (it is ide
 tree hash and the sha256 of `src/public/build/manifest.json`) when its build passes on an unchanged
 tree. The next `e2e` skips its own `npm run build` when the stamp matches the current tree and
 manifest (`==> npm run build skipped: checks built tree <hash>`), and removes the stamp either way:
-`e2e` alone, a second `e2e` or `e2e` after an edit builds. `e2e` runs one at a time per stack
-(`flock` on `.stacks/footy-<port>/e2e.lock`, because every run ends with `e2e:prune`); a second one
-prints `==> waiting for the e2e lock of footy-<port>` and starts after the first finished. `checks`
-and `e2e` each append a line to `.stacks/footy-<port>/runs.log`:
-`<date -Is> checks tree=<hash> exit=<n>` and
+`e2e` alone, a second `e2e` or `e2e` after an edit builds. `e2e` and `walk` run one at a time per
+stack (`flock` on `.stacks/footy-<port>/e2e.lock`, because every run ends with `e2e:prune`); a
+second one prints `==> waiting for the e2e lock of footy-<port>` and starts after the first
+finished. `checks`, `e2e` and `walk` each append a line to `.stacks/footy-<port>/runs.log`:
+`<date -Is> checks tree=<hash> exit=<n>`,
 `<date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>` (a full `e2e` has an
 empty `args=`; `build=failed` means its own `npm run build` failed and Playwright did not run, so
-only `build=built` and `build=skipped` lines are Playwright runs).
+only `build=built` and `build=skipped` lines are Playwright runs) and
+`<date -Is> walk tree=<hash> exit=<n> dir=<run directory>`. A `walk` line is not a full run: it
+matches neither counter of `footy-work-issue` step 15 (` checks tree=`,
+` args= build=(built|skipped) `).
+
+`walk` runs `_shared/browser-walk.cjs` with `node` in the stack's `e2e` service against
+`http://localhost:<port>` on a copy of the steps file in a new run directory
+`.stacks/footy-<port>/walk/<date>-<time>-XXXX/`, which gets one PNG per step (outside the git
+tree), then always runs `artisan e2e:prune`, whatever the driver's exit. It prints
+`walk    screenshots: <dir>` and exits with the driver's code: 0 every step passed, 1 a step
+failed, 2 the walk could not run or the steps file is invalid (the driver's `walk: … is not valid
+JSON` or `walk: … has N errors:` list: fix the file and run again; any other exit 2 means the walk
+could not run). Before any container starts it exits 2 on a wrong argument count, a steps file it
+can't read, a stack never set up or a driver missing next to the script, and 1 when the stack is
+not running; then no prune, no `runs.log` line and no screenshots line. Exit codes in detail:
+`browser-walk.md`, "Exit codes". It builds nothing and leaves the build stamp alone. `./e2e.sh` and `e2e` never run the driver: it sits
+outside `src/`, so outside Playwright's `testDir`. The steps file format and when to walk this way:
+`browser-walk.md`.
 
 ## Worktree name and port per skill
 
