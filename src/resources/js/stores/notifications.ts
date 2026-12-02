@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, errorMessage } from '../api';
 import { push } from '../composables/toasts';
+import { play } from '../fx/sound';
 import { onUserEvent, onUserSubscribed, realtimeConfigured } from '../realtime';
 import type { AppNotification, NotificationPage } from '../types';
 
@@ -12,6 +13,13 @@ import type { AppNotification, NotificationPage } from '../types';
 // player's channel. Opening the
 // list marks every notification read on the server; the ones that were unread stay marked as new (`highlight`) until
 // the list closes. The text comes from the server and is shown as plain text.
+// A notification that arrives live (`notification.created` with an id the list does not hold) rings: the chime plays
+// (fx/sound.ts, only with Sound on) and every `onArrive` listener is called (the bell shakes, the Friends badge reads
+// its count again). What comes with a list load never rings.
+// The server's answer is the list: a live item it lacks stays only when it arrived after the request was sent (the
+// answer may predate its insert). One that arrived before was committed (the broadcast goes out after the commit), so
+// an answer without it means it was deleted (Notifier::forget(): a cancelled or declined friend request) or pruned:
+// it leaves the bell then, with no event of its own.
 
 const LIMIT = 50;
 /** A notification that arrives while the list is open is marked read again after this pause (a burst makes one call). */
@@ -36,6 +44,8 @@ export const useNotifications = defineStore('notifications', () => {
     const unread = computed(() => items.value.filter((n) => n.read_at === null).length);
 
     let stops: (() => void)[] = [];
+    /** Called for each notification that arrives live; kept across stop() (the shell's and the bell's own lifetimes). */
+    const arrivals = new Set<(n: AppNotification) => void>();
     let readTimer: ReturnType<typeof setTimeout> | undefined;
     let joinTimer: ReturnType<typeof setTimeout> | undefined;
     /** Whether the list has been asked for since start(); the join wait only loads when it has not. */
@@ -44,19 +54,27 @@ export const useNotifications = defineStore('notifications', () => {
     let startedFor: number | null = null;
     /** Bumped by stop(): an answer that was asked for in an older generation is dropped. */
     let generation = 0;
+    /** Counts the live arrivals; `arrivedAt` holds, per item the list holds that arrived live, its number. */
+    let seq = 0;
+    const arrivedAt = new Map<string, number>();
+
+    /** Forgets the arrival numbers of the items that left the list. */
+    function forgetGone(): void {
+        const held = new Set(items.value.map((n) => n.id));
+        for (const id of [...arrivedAt.keys()]) if (!held.has(id)) arrivedAt.delete(id);
+    }
 
     /**
-     * Takes the server's list. What arrived over the socket after the server answered is not in it yet: those
-     * notifications (newer than the server's newest) stay.
+     * Takes the server's list, answered to a request sent when `since` live arrivals had been counted. A live item the
+     * answer lacks stays only when it arrived after that (the answer may predate its insert); everything else the
+     * answer lacks was deleted or pruned on the server and goes. Another player's items never get here: stop() clears
+     * the list and bumps the generation, which drops a late answer.
      */
-    function apply(page: NotificationPage): void {
+    function apply(page: NotificationPage, since: number): void {
         const known = new Set(page.data.map((n) => n.id));
-        // An empty page keeps every socket item: the answer may have been asked for before the insert, and the push
-        // handled before the answer landed. Another player's items never get here: stop() clears the list and bumps
-        // the generation, which drops a late answer.
-        const newest = page.data.length > 0 ? Date.parse(page.data[0].created_at) : -Infinity;
-        const ahead = items.value.filter((n) => !known.has(n.id) && Date.parse(n.created_at) >= newest);
+        const ahead = items.value.filter((n) => !known.has(n.id) && (arrivedAt.get(n.id) ?? 0) > since);
         items.value = [...ahead, ...page.data].sort(newestFirst).slice(0, LIMIT);
+        forgetGone();
         if (open.value) {
             const fresh = page.data.filter((n) => n.read_at === null).map((n) => n.id);
             if (fresh.length > 0) {
@@ -69,9 +87,10 @@ export const useNotifications = defineStore('notifications', () => {
     async function load(): Promise<void> {
         asked = true;
         const mine = generation;
+        const since = seq;
         try {
             const page = (await api.get<NotificationPage>('/notifications')).data;
-            if (mine === generation) apply(page);
+            if (mine === generation) apply(page, since);
         } catch (e) {
             if (mine === generation) push(errorMessage(e, 'Could not load your notifications.'), 'error');
         }
@@ -79,9 +98,10 @@ export const useNotifications = defineStore('notifications', () => {
 
     async function markRead(): Promise<void> {
         const mine = generation;
+        const since = seq;
         try {
             const page = (await api.post<NotificationPage>('/notifications/read')).data;
-            if (mine === generation) apply(page);
+            if (mine === generation) apply(page, since);
         } catch (e) {
             if (mine === generation) push(errorMessage(e, 'Could not mark your notifications read.'), 'error');
         }
@@ -97,10 +117,29 @@ export const useNotifications = defineStore('notifications', () => {
     function onCreated(data: unknown): void {
         if (!isNotification(data) || items.value.some((n) => n.id === data.id)) return;
         items.value = [data, ...items.value].sort(newestFirst).slice(0, LIMIT);
+        arrivedAt.set(data.id, ++seq);
+        forgetGone();
         if (open.value && data.read_at === null) {
             highlight.value = [...highlight.value, data.id];
             scheduleRead();
         }
+        play('chime');
+        // Every listener runs: one that throws is a bug to report, not a reason to skip the others (the bell's ring).
+        arrivals.forEach((cb) => {
+            try {
+                cb(data);
+            } catch (e) {
+                console.error(e);
+            }
+        });
+    }
+
+    /** Calls `cb` with each notification that arrives live (never one from a list load); returns the unsubscribe. */
+    function onArrive(cb: (n: AppNotification) => void): () => void {
+        arrivals.add(cb);
+        return () => {
+            arrivals.delete(cb);
+        };
     }
 
     function onUpdated(data: unknown): void {
@@ -147,6 +186,7 @@ export const useNotifications = defineStore('notifications', () => {
         clearTimeout(readTimer);
         clearTimeout(joinTimer);
         items.value = [];
+        arrivedAt.clear();
         open.value = false;
         highlight.value = [];
     }
@@ -163,5 +203,5 @@ export const useNotifications = defineStore('notifications', () => {
         clearTimeout(readTimer);
     }
 
-    return { items, open, highlight, unread, start, stop, openList, closeList };
+    return { items, open, highlight, unread, start, stop, openList, closeList, onArrive };
 });

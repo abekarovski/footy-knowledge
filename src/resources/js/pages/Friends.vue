@@ -19,9 +19,10 @@ import AccountField from './account/AccountField.vue';
 // after a confirm. Requests has the form to send a request to an email or a player id, the incoming
 // requests (Accept, Decline) and the outgoing ones (Cancel). Loading the lists (on open and on Try again) sets the nav
 // badge to the number of Incoming requests (stores/friends.ts); after that Accept, Decline and a send that accepted a
-// request listed under Incoming lower it by one. Nothing here reads the count endpoint, so a request that arrives while
-// the page is open shows after a reload. An Accept or Cancel the API no longer finds (404: answered elsewhere, or the
-// other player accepted it) re-reads the friend list, so a friendship made meanwhile shows.
+// request listed under Incoming lower it by one. The lists are not live: a request that arrives while the page is open
+// raises the badge (AppShell reads the count again) and shows under Incoming after a reload; a send that accepted a
+// request not listed under Incoming reads the count again. An Accept or Cancel the API no longer finds (404: answered
+// elsewhere, or the other player accepted it) re-reads the friend list, so a friendship made meanwhile shows.
 
 const friends = useFriends();
 const confirm = useConfirm();
@@ -56,12 +57,13 @@ const battleError = ref<{ id: number; message: string } | null>(null);
 async function load(): Promise<void> {
     failed.value = false;
     list.value = null;
+    const since = friends.mark();
     try {
         const [players, requests] = await Promise.all([friends.list(), friends.requests()]);
         incoming.value = requests.incoming;
         outgoing.value = requests.outgoing;
         list.value = players;
-        friends.set(requests.incoming.length);
+        friends.set(requests.incoming.length, since);
     } catch {
         failed.value = true;
     }
@@ -128,14 +130,17 @@ async function send(): Promise<void> {
     sending.value = true;
     error.value = '';
     try {
+        const since = friends.mark();
         const request = await friends.send(target.value);
         target.value = '';
         if (request.status === 'accepted') {
-            // Only a request listed under Incoming can have been counted; one that arrived later never was.
+            // A request listed under Incoming was counted when the list loaded: one less. One that arrived later may have
+            // been counted by its live notification (or not, when the player was offline): the server's number.
             const listed = incoming.value.some((r) => r.user.id === request.user.id);
             incoming.value = incoming.value.filter((r) => r.user.id !== request.user.id);
             addFriend(request.user);
-            if (listed) friends.lower();
+            if (listed) friends.lower(since);
+            else void friends.refreshCount();
             push(`You are now friends with ${request.user.name}.`, 'success');
         } else {
             outgoing.value = [request, ...outgoing.value.filter((r) => r.id !== request.id)];
@@ -156,10 +161,11 @@ async function send(): Promise<void> {
  */
 async function respond(request: FriendRequest, action: 'accept' | 'decline'): Promise<void> {
     const run = () => (action === 'accept' ? friends.accept(request.id) : friends.decline(request.id));
+    const since = friends.mark();
     const result = await act(`respond:${request.id}`, run, 'Could not answer the request. Try again.', action);
     if (result === 'failed' || !incoming.value.some((r) => r.id === request.id)) return;
     incoming.value = incoming.value.filter((r) => r.id !== request.id);
-    friends.lower();
+    friends.lower(since);
     if (result === 'gone') return refreshFriends();
     if (action === 'accept') {
         addFriend(request.user);

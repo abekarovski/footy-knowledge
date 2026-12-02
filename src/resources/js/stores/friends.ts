@@ -3,38 +3,83 @@ import { ref } from 'vue';
 import { api } from '../api';
 import type { FriendRequest, Player } from '../types';
 
-// Friends (/api/friends*) and the nav badge's incoming request count. The count is read once when the app shell mounts
-// (app load, refresh, after login); the Friends page sets it from the Incoming list it loads, and afterwards the player's
-// own accept, decline or send that accepted a request lowers it; nothing is live. Lazy: only AppShell and pages/Friends
-// import this store, never the entry (budget.spec.ts).
+// Friends (/api/friends*) and the nav badge's incoming request count. The count is read when the app shell mounts (app
+// load, refresh, after login) and read again each time a friend request notification arrives live and on every join of
+// the player's channel, the first included (AppShell: notifications.onArrive, onUserSubscribed); the Friends page sets
+// it from the Incoming list it loads, and the player's own accept, decline or send that accepted a request lowers it.
+// Only the badge is live: the lists change on a reload. Lazy: only AppShell and pages/Friends import this store, never
+// the entry (budget.spec.ts).
 
 export const useFriends = defineStore('friends', () => {
     /** Pending requests addressed to the player; null before the read and after a failed one (no badge either way). */
     const incoming = ref<number | null>(null);
 
-    // Only the newest read writes (a shell that mounts again while an older read is in flight).
+    // Only the newest read writes (a shell that mounts again, or a notification that arrives, while an older read is in
+    // flight). A set() or a lower() wins over every read already started, and reads the count again when a read was in
+    // flight or one started after the page's own request was sent (`mark()`): that read may hold a request the page's
+    // answer does not, or have answered after the page's answer was committed.
     let reads = 0;
+    /** Whether the newest read, the one that would still write, has not answered yet. */
+    let pending = false;
 
-    async function loadCount(): Promise<void> {
+    async function read(): Promise<void> {
         const mine = ++reads;
-        incoming.value = null;
+        pending = true;
         try {
             const n = (await api.get<{ incoming: number }>('/friends/requests/count')).data.incoming;
             if (mine === reads) incoming.value = n;
         } catch {
-            // No badge and no error box on every page: the count is a hint, the Friends page has the list.
+            // No error box on every page: the count is a hint, the Friends page has the list.
+        } finally {
+            if (mine === reads) pending = false;
         }
     }
 
-    /** The count from the Incoming list the Friends page loaded; a count read still in flight no longer writes. */
-    function set(n: number): void {
-        reads++;
-        incoming.value = n;
+    /** The first read when the shell mounts: no badge until it answers, none when it fails. */
+    async function loadCount(): Promise<void> {
+        incoming.value = null;
+        await read();
     }
 
-    /** One incoming request less (accepted, declined or gone): the badge drops by one, never below 0. */
-    function lower(): void {
-        if (incoming.value !== null) incoming.value = Math.max(0, incoming.value - 1);
+    /**
+     * Reads the count again after a friend request notification arrived live. The server's number, never the old one
+     * plus 1: a count read on load may already hold the request whose notification lands just after the channel join.
+     * The badge keeps its value until the answer, and after a failed read.
+     */
+    async function refreshCount(): Promise<void> {
+        await read();
+    }
+
+    /** The read count now: the Friends page takes it right before sending a request whose answer sets or lowers the badge. */
+    function mark(): number {
+        return reads;
+    }
+
+    /** Takes a page's number over every read: reads the count again when one was in flight or started after `since`. */
+    function settle(n: number | null, since: number): void {
+        const stale = pending || reads > since;
+        reads++;
+        pending = false;
+        incoming.value = n;
+        if (stale) void read();
+    }
+
+    /**
+     * The count from the Incoming list the Friends page loaded, asked for at `since` (`mark()`). A count read in flight
+     * no longer writes; one in flight or started since may hold a request the list does not (a live request), so the
+     * count is then read again. Without any, no read: opening /friends reads the count only through its list.
+     */
+    function set(n: number, since: number): void {
+        settle(n, since);
+    }
+
+    /**
+     * One incoming request less (accepted, declined or gone), answered to a request sent at `since` (`mark()`): the badge
+     * drops by one, never below 0. A count read in flight, or one that started since, may have answered after the
+     * player's answer was committed and already counts it: the count is read again, which gives the server's number.
+     */
+    function lower(since: number): void {
+        settle(incoming.value === null ? null : Math.max(0, incoming.value - 1), since);
     }
 
     async function list(): Promise<Player[]> {
@@ -71,5 +116,5 @@ export const useFriends = defineStore('friends', () => {
         await api.delete(`/friends/${userId}`);
     }
 
-    return { incoming, loadCount, set, lower, list, requests, send, accept, decline, cancel, remove };
+    return { incoming, loadCount, refreshCount, mark, set, lower, list, requests, send, accept, decline, cancel, remove };
 });

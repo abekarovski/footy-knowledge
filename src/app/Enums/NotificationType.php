@@ -16,6 +16,12 @@ enum NotificationType: string
     /** A versus challenge. data: invite_id, challenger_id, outcome (null while open, then the invite's outcome). */
     case Invite = 'invite';
 
+    /** A friend request to the player. data: request_id, user_id (the sender). */
+    case FriendRequest = 'friend_request';
+
+    /** The player's friend request was accepted. data: request_id, user_id (the player who accepted). */
+    case FriendAccepted = 'friend_accepted';
+
     /**
      * The ids of the users this notification's text names (read at payload time, so a rename shows).
      *
@@ -27,6 +33,7 @@ enum NotificationType: string
         return match ($this) {
             self::Test => [],
             self::Invite => [(int) $data['challenger_id']],
+            self::FriendRequest, self::FriendAccepted => [(int) $data['user_id']],
         };
     }
 
@@ -41,6 +48,8 @@ enum NotificationType: string
         return match ($this) {
             self::Test => 'Test notification: the live connection works.',
             self::Invite => self::inviteText($data, $names),
+            self::FriendRequest => self::nameOf($data, $names).' sent you a friend request.',
+            self::FriendAccepted => self::nameOf($data, $names).' accepted your friend request.',
         };
     }
 
@@ -63,5 +72,17 @@ enum NotificationType: string
         };
 
         return "{$name} challenged you.{$outcome}";
+    }
+
+    /**
+     * The name of the player in data's user_id; one that is not in $names (a deleted or purged account) reads as
+     * User::DELETED_NAME.
+     *
+     * @param  array<string, scalar|null>  $data
+     * @param  array<int, string>  $names
+     */
+    private static function nameOf(array $data, array $names): string
+    {
+        return $names[(int) $data['user_id']] ?? User::DELETED_NAME;
     }
 }

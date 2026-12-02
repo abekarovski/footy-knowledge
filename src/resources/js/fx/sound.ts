@@ -3,8 +3,12 @@ import { useSettings } from '../stores/settings';
 // Synthesised sounds on one Web Audio context: oscillator + gain envelopes, no files. The AudioContext is created
 // on the first play after the Sound switch is on, never at import and never while the switch is off. Silent where
 // there is no AudioContext.
+// The chime is the one sound no gesture of the player starts (a notification arriving). A browser keeps a context
+// suspended until the player has acted on the page, and notes scheduled on a suspended context all play at once when
+// it resumes: so the chime plays only on a running context, and is skipped (not scheduled) otherwise. Before any
+// gesture it creates no context either.
 
-export type SoundName = 'tap' | 'right' | 'wrong' | 'points' | 'round' | 'final';
+export type SoundName = 'tap' | 'right' | 'wrong' | 'points' | 'round' | 'final' | 'chime';
 
 /** [frequency Hz, start s, length s] per note; `wave` is the oscillator type, `gain` the peak. */
 interface Sound {
@@ -20,9 +24,20 @@ const SOUNDS: Record<SoundName, Sound> = {
     points: { wave: 'triangle', gain: 0.16, notes: [[784, 0, 0.08], [988, 0.07, 0.12]] },
     round: { wave: 'sine', gain: 0.2, notes: [[523, 0, 0.12], [659, 0.11, 0.12], [784, 0.22, 0.24]] },
     final: { wave: 'triangle', gain: 0.2, notes: [[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.5]] },
+    // A new notification (stores/notifications.ts). The e2e tests tell it apart by its 1319 Hz note (support.ts chimes).
+    chime: { wave: 'sine', gain: 0.16, notes: [[1319, 0, 0.12], [1760, 0.1, 0.22]] },
 };
 
+/** Sounds no gesture of the player starts: played only on a running context, skipped otherwise. */
+const UNPROMPTED: ReadonlySet<SoundName> = new Set<SoundName>(['chime']);
+
 let ctx: AudioContext | null = null;
+
+/** Whether the player has acted on the page (`navigator.userActivation`); false where the browser cannot tell. */
+function hasBeenActive(): boolean {
+    const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    return activation?.hasBeenActive ?? false;
+}
 
 /** Safari and old browsers keep the prefixed name; null where Web Audio is missing. */
 function create(): AudioContext | null {
@@ -45,9 +60,15 @@ function create(): AudioContext | null {
 export function play(name: SoundName): void {
     try {
         if (!useSettings().sound) return;
-        ctx ??= create();
-        if (!ctx) return;
-        if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+        if (UNPROMPTED.has(name)) {
+            if (!ctx && !hasBeenActive()) return;
+            ctx ??= create();
+            if (ctx?.state !== 'running') return;
+        } else {
+            ctx ??= create();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+        }
         const sound = SOUNDS[name];
         const at = ctx.currentTime;
         for (const [freq, start, length] of sound.notes) {
