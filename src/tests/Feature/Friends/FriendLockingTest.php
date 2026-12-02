@@ -1,9 +1,11 @@
 <?php
 
 use App\Accounts\AccountDeleter;
+use App\Enums\NotificationType;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\User;
+use App\Notifications\Notifier;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -89,6 +91,53 @@ function friendsLockingExpect(array $transactions, array $userIds): void
     }
 }
 
+/**
+ * The positions of the statements in the one transaction whose SQL matches the pattern.
+ *
+ * @param  list<list<array{string, array<int, mixed>}>>  $transactions
+ * @return list<int>
+ */
+function friendsLockingPositions(array $transactions, string $pattern): array
+{
+    $positions = [];
+    foreach ($transactions[0] ?? [] as $i => [$sql]) {
+        if (preg_match($pattern, $sql) === 1) {
+            $positions[] = $i;
+        }
+    }
+
+    return $positions;
+}
+
+/**
+ * The one transaction sends exactly one such statement (insert into, delete from) to notifications, after the users
+ * lock and after every friend_requests and friendships write: the notification is the last write, under the locks
+ * already held.
+ *
+ * @param  list<list<array{string, array<int, mixed>}>>  $transactions
+ */
+function friendsLockingNotifiesLast(array $transactions, string $statement): void
+{
+    $notifications = friendsLockingPositions($transactions, '/^'.$statement.' `notifications`/');
+    // Every statement that inserts into, updates or deletes from friend_requests or friendships.
+    $friendWrites = friendsLockingPositions($transactions, '/^(insert into|update|delete from) `(friend_requests|friendships)`/');
+
+    expect($notifications)->toHaveCount(1)
+        ->and($notifications[0])->toBeGreaterThan(0)
+        ->and($friendWrites)->not->toBeEmpty()
+        ->and(max($friendWrites))->toBeLessThan($notifications[0]);
+}
+
+/**
+ * The one transaction sends no statement to the notifications table at all.
+ *
+ * @param  list<list<array{string, array<int, mixed>}>>  $transactions
+ */
+function friendsLockingNoNotifications(array $transactions): void
+{
+    expect(friendsLockingPositions($transactions, '/`notifications`/'))->toBe([]);
+}
+
 it('locks both users rows first, then reads with locking reads, on a send that creates a request', function () {
     $this->actingAs($this->ana);
 
@@ -97,6 +146,7 @@ it('locks both users rows first, then reads with locking reads, on a send that c
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNotifiesLast($transactions, 'insert into');
 });
 
 it('locks both users rows first, then reads with locking reads, on a send that accepts their request', function () {
@@ -107,6 +157,7 @@ it('locks both users rows first, then reads with locking reads, on a send that a
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNotifiesLast($transactions, 'insert into');
 });
 
 it('locks both users rows first, then reads with locking reads, on a send that is refused', function () {
@@ -117,6 +168,7 @@ it('locks both users rows first, then reads with locking reads, on a send that i
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNoNotifications($transactions);
 });
 
 it('locks both users rows first, then reads with locking reads, on an accept', function () {
@@ -127,6 +179,7 @@ it('locks both users rows first, then reads with locking reads, on an accept', f
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNotifiesLast($transactions, 'insert into');
 });
 
 it('locks both users rows first, then reads with locking reads, on a decline', function () {
@@ -137,6 +190,7 @@ it('locks both users rows first, then reads with locking reads, on a decline', f
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNotifiesLast($transactions, 'delete from');
 });
 
 it('locks both users rows first, then reads with locking reads, on a cancel', function () {
@@ -147,6 +201,7 @@ it('locks both users rows first, then reads with locking reads, on a cancel', fu
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNotifiesLast($transactions, 'delete from');
 });
 
 it('locks both users rows first, then reads with locking reads, on a remove', function () {
@@ -158,6 +213,7 @@ it('locks both users rows first, then reads with locking reads, on a remove', fu
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
+    friendsLockingNoNotifications($transactions);
 });
 
 it('locks the deleted users row before anything else in the account delete', function () {
@@ -172,6 +228,33 @@ it('locks the deleted users row before anything else in the account delete', fun
         ->toEndWith('for update')
         ->and($bindings)->toBe([$this->me->id]);
 });
+
+it('locks the deleted user and the receivers of their pending requests in one id ordered statement, before anything else', function (string $how) {
+    $bo = User::factory()->create();
+    FriendRequest::query()->create(['sender_id' => $this->me->id, 'receiver_id' => $this->ana->id]);
+    FriendRequest::query()->create(['sender_id' => $this->me->id, 'receiver_id' => $bo->id]);
+    // Their notifications, so the deleter has rows to forget.
+    app(Notifier::class)->send($this->ana, NotificationType::FriendRequest, ['request_id' => 1, 'user_id' => $this->me->id]);
+
+    $transactions = friendsLockingTransactions(
+        fn () => $how === 'delete' ? app(AccountDeleter::class)->delete($this->me) : app(AccountDeleter::class)->purge([$this->me->id]),
+    );
+
+    expect($transactions)->toHaveCount(1);
+    [$sql, $bindings] = $transactions[0][0];
+    sort($bindings);
+    expect($sql)->toStartWith('select')
+        ->toContain('from `users` where `id` in')
+        ->toContain('order by `id` asc')
+        ->toEndWith('for update')
+        ->and($bindings)->toBe(collect([$this->me->id, $this->ana->id, $bo->id])->sort()->values()->all());
+    // Every users lock after the first (the Notifier's own) is on a row already held.
+    foreach (array_slice($transactions[0], 1) as [$sql, $bindings]) {
+        if (str_contains($sql, 'from `users`') && str_ends_with($sql, 'for update')) {
+            expect($bindings[0])->toBeIn([$this->me->id, $this->ana->id, $bo->id]);
+        }
+    }
+})->with(['delete', 'purge']);
 
 it('locks the purged users rows, in id order, before anything else in e2e:prune', function () {
     $bo = User::factory()->create();
