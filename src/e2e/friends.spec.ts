@@ -2,20 +2,35 @@ import type { Page } from '@playwright/test';
 import {
     E2E_DOMAIN,
     expect,
+    expectOnline,
+    fakeRealtime,
+    fixture,
     friendsBadge,
     friendsLink,
+    gamesLink,
     openFriendsTab,
     playerId,
     register,
+    registerOnline,
     sendFriendRequest,
+    signedInNoGameStubs,
+    stubApi,
     test,
     type Player,
+    type Stub,
+    type Stubs,
 } from './support';
 
 // Friends of issue #36 (pages/Friends.vue, stores/friends.ts, the nav's Friends link and badge in AppShell.vue). Real
 // API: every test registers its own players, the others in browser contexts of their own (the otherPlayer fixture closes
-// them after the test). The badge count is read once per app load, set from the Incoming list when /friends opens, and
-// then changed only by the player's own actions in this tab; nothing is live.
+// them after the test). The badge count is read once per app load, set from the Incoming list when /friends opens,
+// lowered by the player's own actions in this tab, and read again (GET /api/friends/requests/count) each time a friend
+// request notification arrives live on the player's channel; the Incoming and Outgoing lists change only on a reload.
+// A test that reloads a receiver's page after a request first waits for the badge the live notification raised, one
+// request at a time (requestLive): no notification then lands after the reload and reads the count again.
+// The count is also read on every join of the player's channel, the first included. The last block plays races the
+// real stack cannot hold still on a stubbed API and a fake websocket (stubApi, fakeRealtime): a count read in flight
+// while the player answers a request or the Friends page sets the badge, and the joins of the channel.
 
 /** The toast with this text. */
 function toast(page: Page, text: string) {
@@ -49,9 +64,13 @@ async function openFriends(page: Page, reload = false): Promise<void> {
     await expect(page.getByTestId('loading')).toHaveCount(0);
 }
 
-/** Reloads the app on `path` and waits for the badge count it reads on load. */
-async function reloadOn(page: Page, path: string): Promise<void> {
-    const counted = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/friends/requests/count' && r.status() === 200);
+/**
+ * Reloads the app on `path` and waits for `reads` answers of the badge count: 1 the read on mount, 2 also the read on
+ * the first join of the player's channel (an online page, `watchLive`).
+ */
+async function reloadOn(page: Page, path: string, reads: 1 | 2 = 1): Promise<void> {
+    let seen = 0;
+    const counted = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/friends/requests/count' && r.status() === 200 && ++seen === reads);
     await page.goto(path);
     await counted;
 }
@@ -61,6 +80,16 @@ async function request(from: Page, to: Player): Promise<void> {
     const answer = await sendFriendRequest(from, to.email);
     expect(answer.status(), `request from the page to ${to.email}`).toBe(201);
     await expect(row(section(from, 'Outgoing'), to.name)).toBeVisible();
+}
+
+/**
+ * `from` sends `to` a request by email and `to`'s badge rises live to `count`: the request's notification has arrived
+ * on `toPage` (online: `registerOnline`, or `watchLive` before it loaded and `expectOnline`) and the count read it
+ * started has answered. One request at a time, so each badge value belongs to the notification just sent.
+ */
+async function requestLive(from: Page, to: Player, toPage: Page, count: number): Promise<void> {
+    await request(from, to);
+    await expect(friendsBadge(toPage)).toHaveText(String(count));
 }
 
 /** Accepts or declines the incoming request of `name` and waits for the API's answer. */
@@ -97,9 +126,32 @@ test('a player with no request has no badge, before and after a reload', async (
     await expect(friendsBadge(page)).toHaveCount(0);
 });
 
-test('send by email (any case, padded): toast and Outgoing; the receiver sees the badge and the request after a reload', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+test('a request that arrives while the player is on /games raises the badge live, without a reload', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
+    await gamesLink(page.getByTestId('app-nav')).click();
+    await expect(page).toHaveURL(/\/games$/);
+    await expect(friendsBadge(page)).toHaveCount(0);
+    await expect(friendsLink(page)).toHaveAccessibleName('Friends');
+    // A mark on this document: a reload or a full navigation would drop it.
+    await page.evaluate(() => ((window as unknown as { footyKept?: boolean }).footyKept = true));
+    const counted = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/friends/requests/count' && r.status() === 200);
+
     const other = await otherPlayer();
+    await request(other.page, me);
+
+    await counted;
+    await expect(friendsBadge(page)).toHaveText('1');
+    await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+    await expect(page).toHaveURL(/\/games$/);
+    expect(await page.evaluate(() => (window as unknown as { footyKept?: boolean }).footyKept), 'the page was not reloaded').toBe(true);
+});
+
+test('send by email (any case, padded): toast and Outgoing; the receiver’s badge rises live, stays after a reload, and the request shows', async ({
+    page,
+    newPlayerPage,
+}) => {
+    const me = await register(page);
+    const other = await newPlayerPage();
 
     const answer = await sendFriendRequest(page, `  ${other.player.email.toUpperCase()}  `);
     expect(answer.status()).toBe(201);
@@ -109,6 +161,8 @@ test('send by email (any case, padded): toast and Outgoing; the receiver sees th
     // Sending changes no badge of the sender.
     await expect(friendsBadge(page)).toHaveCount(0);
 
+    // Live first: the receiver's notification has arrived before the reload reads the count.
+    await expect(friendsBadge(other.page)).toHaveText('1');
     await reloadOn(other.page, '/');
     await expect(friendsBadge(other.page)).toHaveText('1');
     await expect(friendsLink(other.page)).toHaveAccessibleName('Friends, 1 pending request');
@@ -176,10 +230,11 @@ test('an empty form asks for an email or player id, a player id too long for any
     await expect(section(page, 'Outgoing').getByRole('listitem')).toHaveCount(0);
 });
 
-test('three requests: badge 3 after a reload, then 2, 1 and none as they are accepted and declined', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+test('three requests: badge 1, 2 and 3 live, 3 after a reload, then 2, 1 and none as they are accepted and declined', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
     const senders = [await otherPlayer(), await otherPlayer(), await otherPlayer()];
-    for (const s of senders) await request(s.page, me);
+    for (const [i, s] of senders.entries()) await requestLive(s.page, me, page, i + 1);
+    await expect(friendsLink(page)).toHaveAccessibleName('Friends, 3 pending requests');
 
     await reloadOn(page, '/');
     await expect(friendsBadge(page)).toHaveText('3');
@@ -217,9 +272,9 @@ test('three requests: badge 3 after a reload, then 2, 1 and none as they are acc
 });
 
 test('sending to a player who already asked you accepts that request and lowers the badge', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+    const { player: me } = await registerOnline(page);
     const other = await otherPlayer();
-    await request(other.page, me);
+    await requestLive(other.page, me, page, 1);
 
     await reloadOn(page, '/');
     await expect(friendsBadge(page)).toHaveText('1');
@@ -251,28 +306,39 @@ test('cancelling an outgoing request removes it and changes no badge', async ({ 
     await expect(friendsBadge(other.page)).toHaveCount(0);
 });
 
-test('Remove asks first: Cancel keeps the friend, Remove drops them on both sides', async ({ page, otherPlayer }) => {
-    const me = await register(page);
-    const other = await otherPlayer();
-    await request(other.page, me);
-
+/** Makes the player on `page` (online) and the other player friends (the other sends, the page accepts) and shows the Friends tab. */
+async function becomeFriends(page: Page, me: Player, other: { page: Page; player: Player }): Promise<void> {
+    await requestLive(other.page, me, page, 1);
     await openFriends(page, true);
     await openFriendsTab(page, 'Requests');
     await respond(page, other.player.name, 'Accept');
     await openFriendsTab(page, 'Friends');
+}
 
+test('Remove asks first: Cancel keeps the friend and sends nothing, Remove drops them on both sides', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
+    const other = await otherPlayer();
+    await becomeFriends(page, me, other);
+
+    let deletes = 0;
+    page.on('request', (r) => {
+        if (r.method() === 'DELETE' && /\/api\/friends\/\d+$/.test(new URL(r.url()).pathname)) deletes++;
+    });
     const friend = row(friendsPanel(page), other.player.name);
-    await friend.getByRole('button', { name: 'Remove' }).click();
+    const remove = friend.getByRole('button', { name: `Remove ${other.player.name}`, exact: true });
+    await remove.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(`Remove ${other.player.name} from your friends?`);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(friend).toBeVisible();
+    expect(deletes, 'DELETE /api/friends/{user} after Cancel').toBe(0);
 
-    await friend.getByRole('button', { name: 'Remove' }).click();
+    await remove.click();
     const removed = page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/\d+$/.test(new URL(r.url()).pathname));
     await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
     expect((await removed).status()).toBe(204);
+    expect(deletes, 'DELETE /api/friends/{user} after confirming').toBe(1);
     await expect(toast(page, `${other.player.name} is no longer your friend.`)).toBeVisible();
     await expect(friend).toHaveCount(0);
     await expect(friendsPanel(page)).toContainText('No friends yet. Send a request from Requests.');
@@ -282,26 +348,67 @@ test('Remove asks first: Cancel keeps the friend, Remove drops them on both side
     await expect(friendsPanel(other.page)).toContainText('No friends yet. Send a request from Requests.');
 });
 
-test('a request that arrives while the player is on /friends shows only after a reload', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+test('a friend row has three icon buttons, Battle, Battle history and Remove, and the Remove icon is red', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
+    const other = await otherPlayer();
+    await becomeFriends(page, me, other);
+
+    const name = other.player.name;
+    const friend = row(friendsPanel(page), name);
+    const buttons = friend.getByRole('button');
+    await expect(buttons).toHaveCount(3);
+    const names = await buttons.evaluateAll((els) => els.map((el) => [el.tagName, el.getAttribute('aria-label'), el.textContent?.trim() ?? '']));
+    expect(names).toEqual([
+        ['BUTTON', `Battle ${name}`, ''],
+        ['BUTTON', `Battle history with ${name}`, ''],
+        ['BUTTON', `Remove ${name}`, ''],
+    ]);
+    await expect(friendsPanel(page).getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+
+    // The trash icon draws with the button's colour (currentColor): the --c-red token, read from the page.
+    const colours = await friend.getByRole('button', { name: `Remove ${name}`, exact: true }).evaluate((button) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--c-red)';
+        document.body.append(probe);
+        const red = getComputedStyle(probe).color;
+        probe.remove();
+        const svg = button.querySelector('svg');
+        return { red, icon: svg ? getComputedStyle(svg).color : null, stroke: svg?.getAttribute('stroke') ?? null };
+    });
+    expect(colours.icon).toBe(colours.red);
+    expect(colours.stroke).toBe('currentColor');
+    const battleIcon = await friend.getByRole('button', { name: `Battle ${name}`, exact: true }).evaluate((b) => {
+        const svg = b.querySelector('svg');
+        return svg ? getComputedStyle(svg).color : null;
+    });
+    expect(battleIcon, 'only Remove is red').not.toBe(colours.red);
+});
+
+test('a request that arrives while the player is on /friends raises the badge live; the Incoming list shows it after a reload', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
     await openFriends(page);
     await expect(friendsBadge(page)).toHaveCount(0);
 
     const other = await otherPlayer();
-    await request(other.page, me);
+    await requestLive(other.page, me, page, 1);
+    await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
 
+    // The open page's lists are not live: switching tabs shows what it loaded.
     await openFriendsTab(page, 'Requests');
+    await expect(section(page, 'Incoming')).toContainText('No incoming requests.');
     await openFriendsTab(page, 'Friends');
-    await expect(friendsBadge(page)).toHaveCount(0);
+    await expect(friendsBadge(page)).toHaveText('1');
 
     await reloadOn(page, '/friends');
     await expect(friendsBadge(page)).toHaveText('1');
+    await openFriendsTab(page, 'Requests');
+    await expect(row(section(page, 'Incoming'), other.player.name)).toBeVisible();
 });
 
 test('while an Accept is in flight both Accept and Decline of that request are locked; the friend shows after the answer', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+    const { player: me } = await registerOnline(page);
     const other = await otherPlayer();
-    await request(other.page, me);
+    await requestLive(other.page, me, page, 1);
 
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -329,9 +436,9 @@ test('while an Accept is in flight both Accept and Decline of that request are l
 });
 
 test('Accept on a request already accepted in another tab: "Request not found.", and the friend shows without a reload', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+    const { player: me } = await registerOnline(page);
     const other = await otherPlayer();
-    await request(other.page, me);
+    await requestLive(other.page, me, page, 1);
 
     await openFriends(page, true);
     await openFriendsTab(page, 'Requests');
@@ -375,17 +482,21 @@ test('Cancel on a request the other player has accepted meanwhile: "Request not 
     await expect(row(friendsPanel(page), other.player.name)).toBeVisible();
 });
 
-test('a send that accepts a request which arrived after the page loaded leaves the badge as it was', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+test('a request that arrives after the page loaded raises the badge live to 2; a send that accepts it lowers the badge to 1', async ({ page, otherPlayer }) => {
+    const { player: me } = await registerOnline(page);
     const counted = await otherPlayer();
-    await request(counted.page, me);
+    await requestLive(counted.page, me, page, 1);
 
     await openFriends(page, true);
     await expect(friendsBadge(page)).toHaveText('1');
+    await expectOnline(page);
 
-    // This request arrives after the badge count and the page's lists were read: it was never counted.
+    // This request arrives after the page's lists were read: the badge reads the count again, the lists stay as loaded.
     const late = await otherPlayer();
-    await request(late.page, me);
+    await requestLive(late.page, me, page, 2);
+    await expect(friendsLink(page)).toHaveAccessibleName('Friends, 2 pending requests');
+    await openFriendsTab(page, 'Requests');
+    await expect(row(section(page, 'Incoming'), late.player.name)).toHaveCount(0);
 
     const answer = await sendFriendRequest(page, late.player.email);
     expect(answer.status()).toBe(200);
@@ -402,13 +513,15 @@ test('a send that accepts a request which arrived after the page loaded leaves t
 });
 
 test('opening /friends sets the badge from the Incoming list it loads, without reading the count again', async ({ page, otherPlayer }) => {
-    const me = await register(page);
+    const { player: me } = await registerOnline(page);
     const stays = await otherPlayer();
     const leaves = await otherPlayer();
-    await request(stays.page, me);
-    await request(leaves.page, me);
+    // Both notifications have arrived (and the count reads they started have answered) before the reload.
+    await requestLive(stays.page, me, page, 1);
+    await requestLive(leaves.page, me, page, 2);
 
-    await reloadOn(page, '/');
+    // The count is read on mount and on the first join: both have answered before the counting starts.
+    await reloadOn(page, '/', 2);
     await expect(friendsBadge(page)).toHaveText('2');
     let counts = 0;
     page.on('request', (r) => {
@@ -431,5 +544,282 @@ test('opening /friends sets the badge from the Incoming list it loads, without r
     await expect(friendsBadge(page)).toHaveCount(0);
     await expect(friendsLink(page)).toHaveAccessibleName('Friends');
     await expect(section(page, 'Incoming')).toContainText('No incoming requests.');
-    expect(counts, 'GET /api/friends/requests/count after the app load').toBe(0);
+    expect(counts, 'GET /api/friends/requests/count after the app load and the first join').toBe(0);
+});
+
+/** A friend request notification as the server pushes it (`notification.created`). */
+function friendRequestNotification(n: number) {
+    return {
+        id: `0194f8a0-0000-7000-8000-${String(2000 + n).padStart(12, '0')}`,
+        type: 'friend_request',
+        text: `Player ${n} sent you a friend request.`,
+        data: { request_id: 100 + n, user_id: 200 + n },
+        created_at: `2026-01-15T20:${String(n).padStart(2, '0')}:00+00:00`,
+        read_at: null,
+    };
+}
+
+/**
+ * The stubbed server of the badge tests: the incoming count with its reads, and the notification loads (one per join
+ * of the channel). `holdNext()` holds the answer of the next count read, its number taken when it was asked, until
+ * `release()`.
+ */
+function badgeApi(incoming: number) {
+    const server = { incoming, reads: 0, loads: 0, holding: false };
+    let held: Promise<void> | null = null;
+    let release = (): void => undefined;
+    const stubs: Stubs = {
+        'GET /api/friends/requests/count': async (): Promise<Stub> => {
+            server.reads++;
+            const answer = { json: { incoming: server.incoming } };
+            if (held) {
+                const wait = held;
+                held = null;
+                server.holding = true;
+                await wait;
+            }
+            return answer;
+        },
+        'GET /api/notifications': () => {
+            server.loads++;
+            return { json: fixture('notifications-empty.json') };
+        },
+    };
+    return {
+        server,
+        stubs,
+        holdNext: (): void => {
+            held = new Promise<void>((resolve) => (release = resolve));
+        },
+        release: (): void => release(),
+    };
+}
+
+/** Opens /games on a stubbed page and waits for the shell's two count reads: on mount and on the first join. */
+async function openGamesJoined(page: Page, api: ReturnType<typeof badgeApi>) {
+    const fake = await fakeRealtime(page);
+    await page.goto('/games');
+    await expect.poll(() => api.server.loads, 'the list loaded on the first join').toBe(1);
+    await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count on mount and on the first join').toBe(2);
+    return fake;
+}
+
+/** Waits for the next answer of GET /api/friends/requests/count after `release()`, then a moment for it to be written. */
+async function releaseCount(page: Page, api: ReturnType<typeof badgeApi>): Promise<void> {
+    const late = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/friends/requests/count');
+    api.release();
+    await late;
+    await page.waitForTimeout(300);
+}
+
+test.describe('the badge on a stubbed API', () => {
+    test('a count read in flight when the player accepts a request does not write the old count over the decrement', async ({ page }) => {
+        // The server: Pat Sweeper's request (fixtures/friend-requests.json, id 31) is pending, a second one arrives.
+        const api = badgeApi(1);
+        const accepted = fixture<{ incoming: { id: number; user: { id: number; name: string } }[] }>('friend-requests.json').incoming[0];
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                ...api.stubs,
+                'POST /api/friends/requests/31/accept': () => {
+                    api.server.incoming--;
+                    return { json: { request: { ...accepted, status: 'accepted' } } };
+                },
+            }),
+        );
+        const fake = await openGamesJoined(page, api);
+        await expect(friendsBadge(page)).toHaveText('1');
+        // No count read in flight: the Friends page sets the badge from its Incoming list without reading again.
+        await openFriends(page);
+        await openFriendsTab(page, 'Requests');
+        await expect(friendsBadge(page)).toHaveText('1');
+        const reads = api.server.reads;
+
+        // A second request arrives live: the count read it starts is answered (2) before the accept commits, and held.
+        api.server.incoming = 2;
+        api.holdNext();
+        await fake.push('notification.created', friendRequestNotification(1));
+        await expect.poll(() => api.server.holding, 'the count read is held').toBe(true);
+        await expect(friendsBadge(page)).toHaveText('1');
+
+        await page.getByRole('region', { name: 'Incoming', exact: true }).getByRole('button', { name: 'Accept' }).click();
+        await expect(toast(page, `You are now friends with ${accepted.user.name}.`)).toBeVisible();
+        // The accept discards the held read and reads the count again: the server's number after the accept.
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count after the accept').toBe(reads + 2);
+        await expect(friendsBadge(page)).toHaveText('1');
+
+        // The held answer (2, from before the accept) lands last and changes nothing.
+        await releaseCount(page, api);
+        await expect(friendsBadge(page)).toHaveText('1');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a count read in flight when the Friends page sets the badge from an older list is read again', async ({ page }) => {
+        const api = badgeApi(0);
+        let releaseList = (): void => undefined;
+        const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+        let listAsked = false;
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                ...api.stubs,
+                // The lists were read before the request below existed: no incoming request.
+                'GET /api/friends/requests': async (): Promise<Stub> => {
+                    listAsked = true;
+                    await listHeld;
+                    return { json: { incoming: [], outgoing: [] } };
+                },
+            }),
+        );
+        const fake = await openGamesJoined(page, api);
+        await expect(friendsBadge(page)).toHaveCount(0);
+        await friendsLink(page).click();
+        await expect.poll(() => listAsked, 'the Friends page asked for the lists').toBe(true);
+        const reads = api.server.reads;
+
+        // A request arrives live while the lists are in flight: its count read (1) is held.
+        api.server.incoming = 1;
+        api.holdNext();
+        await fake.push('notification.created', friendRequestNotification(1));
+        await expect.poll(() => api.server.holding, 'the count read is held').toBe(true);
+
+        // The lists answer 0 (set(0)): the read in flight no longer writes, and the count is read again.
+        releaseList();
+        await expect(page.getByTestId('loading')).toHaveCount(0);
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count after the lists').toBe(reads + 2);
+        await expect(friendsBadge(page)).toHaveText('1');
+
+        await releaseCount(page, api);
+        await expect(friendsBadge(page)).toHaveText('1');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a count read that answered after the lists were asked for is not overwritten by the older list', async ({ page }) => {
+        const api = badgeApi(2);
+        const incoming = (id: number, userId: number, name: string) => ({
+            id,
+            status: 'pending',
+            direction: 'incoming',
+            created_at: '2026-01-15T19:30:00+00:00',
+            user: { id: userId, name },
+        });
+        let releaseList = (): void => undefined;
+        const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+        let listAsked = false;
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                ...api.stubs,
+                // Read with the two requests pending; the answer lands after the third request was counted.
+                'GET /api/friends/requests': async (): Promise<Stub> => {
+                    listAsked = true;
+                    const answer = { json: { incoming: [incoming(31, 21, 'Pat Sweeper'), incoming(33, 23, 'Kim Keeper')], outgoing: [] } };
+                    await listHeld;
+                    return answer;
+                },
+            }),
+        );
+        const fake = await openGamesJoined(page, api);
+        await expect(friendsBadge(page)).toHaveText('2');
+        await friendsLink(page).click();
+        await expect.poll(() => listAsked, 'the Friends page asked for the lists').toBe(true);
+        const reads = api.server.reads;
+
+        // A third request arrives live: its count read answers 3 at once, while the lists are still in flight.
+        api.server.incoming = 3;
+        await fake.push('notification.created', friendRequestNotification(1));
+        await expect(friendsBadge(page)).toHaveText('3');
+        expect(api.server.reads).toBe(reads + 1);
+
+        // The lists answer 2 (set(2)): a count read started after they were asked for, so the count is read again.
+        releaseList();
+        await expect(page.getByTestId('loading')).toHaveCount(0);
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count after the lists').toBe(reads + 2);
+        await expect(friendsBadge(page)).toHaveText('3');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 3 pending requests');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a count read that answered while a Decline was in flight is not lowered from', async ({ page }) => {
+        // Pat Sweeper's request (fixtures/friend-requests.json, id 31) is pending.
+        const api = badgeApi(1);
+        const declined = fixture<{ incoming: { id: number; user: { id: number; name: string } }[] }>('friend-requests.json').incoming[0];
+        let releaseDecline = (): void => undefined;
+        const declineHeld = new Promise<void>((resolve) => (releaseDecline = resolve));
+        let declineAsked = false;
+        const unexpected = await stubApi(
+            page,
+            signedInNoGameStubs({
+                ...api.stubs,
+                // The decline commits at once; its answer reaches the page only after releaseDecline().
+                'POST /api/friends/requests/31/decline': async (): Promise<Stub> => {
+                    api.server.incoming--;
+                    declineAsked = true;
+                    await declineHeld;
+                    return { json: { request: { ...declined, status: 'declined' } } };
+                },
+            }),
+        );
+        const fake = await openGamesJoined(page, api);
+        await openFriends(page);
+        await openFriendsTab(page, 'Requests');
+        await expect(friendsBadge(page)).toHaveText('1');
+        const reads = api.server.reads;
+
+        await page.getByRole('region', { name: 'Incoming', exact: true }).getByRole('button', { name: 'Decline' }).click();
+        await expect.poll(() => declineAsked, 'the decline was sent').toBe(true);
+
+        // A request arrives live after the decline committed: its count read answers 1 (the new request only).
+        api.server.incoming++;
+        await fake.push('notification.created', friendRequestNotification(1));
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count on the live request').toBe(reads + 1);
+        await expect(friendsBadge(page)).toHaveText('1');
+
+        // The decline's answer lands (lower()): that read already held the decline, so the count is read again.
+        releaseDecline();
+        await expect(toast(page, 'Request declined.')).toBeVisible();
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count after the decline').toBe(reads + 2);
+        await expect(friendsBadge(page)).toHaveText('1');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a request made between the app load and the first join shows once the channel is joined', async ({ page }) => {
+        const api = badgeApi(0);
+        const unexpected = await stubApi(page, signedInNoGameStubs(api.stubs));
+        const fake = await fakeRealtime(page);
+        // The subscription is left unanswered: the channel is not joined yet.
+        fake.hold();
+        await page.goto('/games');
+        await expect.poll(() => api.server.reads, 'GET /api/friends/requests/count on mount').toBe(1);
+        await expect(friendsBadge(page)).toHaveCount(0);
+
+        // Its notification went out while nobody was on the channel; the join's list load never rings.
+        api.server.incoming = 1;
+        fake.release();
+        await expect.poll(() => api.server.loads, 'the list loaded on the first join').toBe(1);
+        await expect(friendsBadge(page)).toHaveText('1');
+        expect(api.server.reads, 'GET /api/friends/requests/count on mount and on the first join').toBe(2);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('every join of the channel reads the count again, a re-join after a drop too', async ({ page }) => {
+        const api = badgeApi(0);
+        const unexpected = await stubApi(page, signedInNoGameStubs(api.stubs));
+        const fake = await openGamesJoined(page, api);
+        expect(fake.opened(), 'sockets opened').toBe(1);
+        await expect(friendsBadge(page)).toHaveCount(0);
+
+        // A request arrives while the socket is down: no event announces it.
+        api.server.incoming = 1;
+        fake.drop();
+        await expect.poll(() => fake.opened(), 'the client reconnected').toBe(2);
+        await expect.poll(() => api.server.loads, 'the list loaded on the re-join').toBe(2);
+        await expect(friendsBadge(page)).toHaveText('1');
+        await expect(friendsLink(page)).toHaveAccessibleName('Friends, 1 pending request');
+        expect(api.server.reads, 'GET /api/friends/requests/count after the re-join').toBe(3);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
 });

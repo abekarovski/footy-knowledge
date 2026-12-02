@@ -4,9 +4,12 @@ import Icon from '../ui/Icon.vue';
 
 // The notifications bell: a 48x48 button in the look of the match HUD's buttons with the unread count as a badge
 // at its top right (none at 0, 1 to 9, "9+" above). The badge is absolutely positioned, so it never moves anything.
+// `ring` counts the notifications that arrived live: each increment shakes the icon once (the global `.fx-shake`,
+// transform only, off under reduced motion). The icon's wrapper is keyed by it, so a new ring restarts the animation,
+// and it is 0 at mount, so a mount never shakes. The wrapper is the icon's size: neither the button nor the badge moves.
 // Props in, events out: the list and the store are components/NotificationsBell.vue's.
 
-const props = defineProps<{ unread: number }>();
+const props = withDefaults(defineProps<{ unread: number; ring?: number }>(), { ring: 0 });
 const emit = defineEmits<{ open: [] }>();
 
 const hint = useId();
@@ -21,7 +24,9 @@ const count = computed(() => (props.unread > 9 ? '9+' : String(props.unread)));
         :aria-describedby="unread > 0 ? hint : undefined"
         @click="emit('open')"
     >
-        <Icon name="Bell" :size="24" />
+        <span :key="ring" class="kit-bell-icon" :class="{ 'fx-shake': ring > 0 }" data-testid="bell-ring" aria-hidden="true">
+            <Icon name="Bell" :size="24" />
+        </span>
         <span v-if="unread > 0" class="kit-bell-badge t-number" data-testid="bell-badge" aria-hidden="true">{{ count }}</span>
         <span v-if="unread > 0" :id="hint" class="sr-only">{{ unread }} unread</span>
     </button>
@@ -44,6 +49,10 @@ const count = computed(() => (props.unread > 9 ? '9+' : String(props.unread)));
         color: var(--c-chalk);
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
+    }
+
+    .kit-bell-icon {
+        display: inline-flex;
     }
 
     .kit-bell-badge {

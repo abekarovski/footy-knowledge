@@ -2,9 +2,11 @@
 
 namespace App\Friends;
 
+use App\Enums\NotificationType;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\User;
+use App\Notifications\Notifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -24,6 +26,14 @@ use Illuminate\Validation\ValidationException;
  * (App\Accounts\AccountDeleter) locks the deleted users rows first in the same order, so a write that waited for it
  * finds the other player gone. Locking reads of missing rows take gap locks, so two writes between different
  * players can still deadlock on an insert; the rolled back transaction runs again (ATTEMPTS).
+ *
+ * Notifications: a new request notifies the receiver (NotificationType::FriendRequest); an accept, and a send that
+ * accepts the other player's pending request, notify the original sender (NotificationType::FriendAccepted). Each is
+ * written last through the Notifier, inside the same transaction, under the users locks already held (the notified
+ * player is one of the two locked rows, so the Notifier's own users lock adds no new lock). A refused or rolled back
+ * write leaves no notification, and the broadcast goes out only after the commit. Decline and cancel notify nobody
+ * and delete the request's FriendRequest notification the same way (Notifier::forget(), nothing broadcast), so a
+ * send and cancel loop can't fill the receiver's bell; remove notifies nobody.
  */
 class FriendGraph
 {
@@ -37,6 +47,8 @@ class FriendGraph
 
     /** Runs of a write transaction: a deadlock or a lock wait timeout rolls it back and runs it again. */
     private const int ATTEMPTS = 3;
+
+    public function __construct(private readonly Notifier $notifier) {}
 
     /**
      * Sends a request to the player with that email (trimmed; the users collation matches it case-insensitive) or
@@ -76,12 +88,20 @@ class FriendGraph
             if ($theirs !== null) {
                 $this->befriend($from->id, $target->id);
                 $theirs->setRelation('sender', $target);
+                $this->notifier->send($target, NotificationType::FriendAccepted, [
+                    'request_id' => $theirs->id,
+                    'user_id' => $from->id,
+                ]);
 
                 return ['request' => $theirs, 'accepted' => true];
             }
 
             $request = FriendRequest::query()->create(['sender_id' => $from->id, 'receiver_id' => $target->id]);
             $request->setRelation('receiver', $target);
+            $this->notifier->send($target, NotificationType::FriendRequest, [
+                'request_id' => $request->id,
+                'user_id' => $from->id,
+            ]);
 
             return ['request' => $request, 'accepted' => false];
         }, self::ATTEMPTS);
@@ -100,6 +120,10 @@ class FriendGraph
             $request = $this->addressedTo($receiver, $id)->with('sender:id,name')->lockForUpdate()->first();
             if ($request !== null) {
                 $this->befriend($request->sender_id, $request->receiver_id);
+                $this->notifier->send($request->sender, NotificationType::FriendAccepted, [
+                    'request_id' => $request->id,
+                    'user_id' => $receiver->id,
+                ]);
             }
 
             return $request;
@@ -117,7 +141,9 @@ class FriendGraph
         return DB::transaction(function () use ($receiver, $id, $found): ?FriendRequest {
             $this->lockUsers($found->sender_id, $found->receiver_id);
             $request = $this->addressedTo($receiver, $id)->with('sender:id,name')->lockForUpdate()->first();
-            $request?->delete();
+            if ($request !== null && (bool) $request->delete()) {
+                $this->notifier->forget($receiver, NotificationType::FriendRequest, 'request_id', $request->id);
+            }
 
             return $request;
         }, self::ATTEMPTS);
@@ -133,9 +159,13 @@ class FriendGraph
 
         return DB::transaction(function () use ($sender, $id, $found): bool {
             $this->lockUsers($found->sender_id, $found->receiver_id);
-            $request = $this->sentBy($sender, $id)->lockForUpdate()->first();
+            $request = $this->sentBy($sender, $id)->with('receiver:id')->lockForUpdate()->first();
+            if ($request === null || ! $request->delete()) {
+                return false;
+            }
+            $this->notifier->forget($request->receiver, NotificationType::FriendRequest, 'request_id', $request->id);
 
-            return $request !== null && (bool) $request->delete();
+            return true;
         }, self::ATTEMPTS);
     }
 

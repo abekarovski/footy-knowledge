@@ -18,6 +18,7 @@ import {
     startSingle,
     status,
     stubApi,
+    stubInstallPrompt,
     tab,
     test,
     type Stubs,
@@ -81,6 +82,21 @@ async function openConfirm(page: Page): Promise<Locator> {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Start a new game?');
     return dialog;
+}
+
+/** The three icon buttons of each stubbed friend row (fixtures/friends.json) show, each at least 48x48 and on the page. */
+async function expectFriendButtons(page: Page): Promise<void> {
+    const width = page.viewportSize()!.width;
+    for (const friend of ['Alex Winger', 'Jo Striker']) {
+        for (const name of [`Battle ${friend}`, `Battle history with ${friend}`, `Remove ${friend}`]) {
+            const button = page.getByRole('button', { name, exact: true });
+            await expect(button).toBeVisible();
+            const box = (await button.boundingBox())!;
+            expect(box.width, `${name}: width`).toBeGreaterThanOrEqual(48);
+            expect(box.height, `${name}: height`).toBeGreaterThanOrEqual(48);
+            expect(box.x + box.width, `${name}: right edge`).toBeLessThanOrEqual(width + 0.5);
+        }
+    }
 }
 
 /** Buttons, links, inputs and tabs on the page that are smaller than `min` x `min`, described for the failure message. */
@@ -160,7 +176,20 @@ test.describe('stage 2', () => {
 
         test('Friends, Friends tab: every button at least 48x48', async ({ page }) => {
             await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
-            await expect(page.getByRole('button', { name: 'Remove' }).first()).toBeVisible();
+            await expectFriendButtons(page);
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
+        });
+    });
+
+    test.describe('1280x800', () => {
+        test.use(viewport({ width: 1280, height: 800 }));
+
+        test('Friends, Friends tab: no horizontal overflow, every button at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            await expectFriendButtons(page);
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll, 'scrollWidth of the Friends tab').toBeLessThanOrEqual(widths.inner);
             const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
             expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
         });
@@ -283,6 +312,39 @@ test.describe('Friends cards', () => {
 
                 expect(problems, 'cards not as wide as the tablist').toEqual([]);
             });
+        });
+    }
+});
+
+// Install app (issue #63) on Home and Account, shown by a stubbed beforeinstallprompt: a real button of at least 48x48
+// that keeps the page inside the viewport.
+test.describe('Install app', () => {
+    for (const v of [
+        { width: 360, height: 640 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const screen of SCREENS.filter((s) => s.name === 'Home' || s.name === 'Account')) {
+                test(`${screen.name}: the button is at least 48x48, every target at least 44x44, no horizontal overflow`, async ({ page }) => {
+                    const install = await stubInstallPrompt(page);
+                    await openScreen(page, screen);
+                    await install.fire();
+                    const button = page.getByRole('button', { name: 'Install app' });
+                    await expect(button).toBeVisible();
+                    await button.scrollIntoViewIfNeeded();
+                    const box = await boxOf(button, 'Install app');
+                    expect(await button.evaluate((el) => el.tagName)).toBe('BUTTON');
+                    expect(box.width, `Install app ${describeBox(box)}: width`).toBeGreaterThanOrEqual(48);
+                    expect(box.height, `Install app ${describeBox(box)}: height`).toBeGreaterThanOrEqual(48);
+                    expect(box.x, `Install app ${describeBox(box)}: left edge`).toBeGreaterThanOrEqual(0);
+                    expect(box.x + box.width, `Install app ${describeBox(box)}: right edge`).toBeLessThanOrEqual(v.width);
+                    expect(await smallTargets(page), `targets under 44x44 on ${screen.name}`).toEqual([]);
+                    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                    expect(widths.scroll, `scrollWidth of ${screen.name}`).toBeLessThanOrEqual(widths.inner);
+                });
+            }
         });
     }
 });
