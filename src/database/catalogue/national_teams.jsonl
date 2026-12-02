@@ -1,0 +1,496 @@
+{"qid":"Q14132","name":"North Korea men's national football team","nation":"Q423","gender":"men"}
+{"qid":"Q17228","name":"Catalonia national football team","nation":"Q5705","gender":"men"}
+{"qid":"Q19048","name":"Hungary women's national football team","nation":"Q28","gender":"women"}
+{"qid":"Q27971","name":"Tunisia men's national football team","nation":"Q948","gender":"men"}
+{"qid":"Q28089","name":"Egypt men's national football team","nation":"Q79","gender":"men"}
+{"qid":"Q34044","name":"Scotland men's national football team","nation":"Q22","gender":"men"}
+{"qid":"Q42267","name":"Spain men's national football team","nation":"Q29","gender":"men"}
+{"qid":"Q43310","name":"Germany men's national association football team","nation":"Q183","gender":"men"}
+{"qid":"Q43966","name":"Padania national football team","nation":null,"gender":"men"}
+{"qid":"Q44270","name":"Burkina Faso men's national football team","nation":"Q965","gender":"men"}
+{"qid":"Q47050","name":"Netherlands national association football team","nation":"Q55","gender":"men"}
+{"qid":"Q47233","name":"Dominican Republic men's national association football team","nation":"Q786","gender":"men"}
+{"qid":"Q47762","name":"England men's national association football team","nation":"Q21","gender":"men"}
+{"qid":"Q47774","name":"France men's national association football team","nation":"Q142","gender":"men"}
+{"qid":"Q79800","name":"Argentina national football team","nation":"Q414","gender":"men"}
+{"qid":"Q83459","name":"Brazil men's national football team","nation":"Q155","gender":"men"}
+{"qid":"Q113143","name":"Kosovo men's national association football team","nation":"Q1246","gender":"men"}
+{"qid":"Q117869","name":"Azerbaijan women's national football team","nation":"Q227","gender":"women"}
+{"qid":"Q119322","name":"Botswana men's national football team","nation":"Q963","gender":"men"}
+{"qid":"Q130582","name":"China men's national football team","nation":"Q148","gender":"men"}
+{"qid":"Q130702","name":"Hong Kong women's national football team","nation":"Q8646","gender":"women"}
+{"qid":"Q131785","name":"Denmark men's national football team","nation":"Q35","gender":"men"}
+{"qid":"Q134479","name":"Croatia men's national football team","nation":"Q224","gender":"men"}
+{"qid":"Q134916","name":"Uruguay men's national football team","nation":"Q77","gender":"men"}
+{"qid":"Q134925","name":"Greece men's national football team","nation":"Q41","gender":"men"}
+{"qid":"Q152424","name":"East Germany national football team","nation":"Q16957","gender":"men"}
+{"qid":"Q154408","name":"Germany women's national football team","nation":"Q183","gender":"women"}
+{"qid":"Q156975","name":"Saarland national football team","nation":"Q310293","gender":"men"}
+{"qid":"Q160826","name":"Sweden men's national football team","nation":"Q34","gender":"men"}
+{"qid":"Q163534","name":"Austria men's national football team","nation":"Q40","gender":"men"}
+{"qid":"Q163547","name":"Republic of Ireland men's national association football team","nation":"Q27","gender":"men"}
+{"qid":"Q164089","name":"Mexico men's national football team","nation":"Q96","gender":"men"}
+{"qid":"Q164134","name":"United States men's national soccer team","nation":"Q30","gender":"men"}
+{"qid":"Q165141","name":"Switzerland men's national football team","nation":"Q39","gender":"men"}
+{"qid":"Q166196","name":"Poland men's national football team","nation":"Q36","gender":"men"}
+{"qid":"Q166776","name":"Belgium men's national football team","nation":"Q31","gender":"men"}
+{"qid":"Q168397","name":"Romania men's national association football team","nation":"Q218","gender":"men"}
+{"qid":"Q170327","name":"South Africa men's national association football team","nation":"Q258","gender":"men"}
+{"qid":"Q170403","name":"Ukraine men's national football team","nation":"Q212","gender":"men"}
+{"qid":"Q170561","name":"Hungary men's national football team","nation":"Q28","gender":"men"}
+{"qid":"Q170566","name":"Japan men's national football team","nation":"Q17","gender":"men"}
+{"qid":"Q172014","name":"Ghana men's national football team","nation":"Q117","gender":"men"}
+{"qid":"Q172020","name":"Paraguay men's national football team","nation":"Q733","gender":"men"}
+{"qid":"Q172025","name":"Chile men's national football team","nation":"Q298","gender":"men"}
+{"qid":"Q172221","name":"Slovenia men's national football team","nation":"Q215","gender":"men"}
+{"qid":"Q174512","name":"Slovakia men's national football team","nation":"Q214","gender":"men"}
+{"qid":"Q175145","name":"Ivory Coast men's national football team","nation":"Q1008","gender":"men"}
+{"qid":"Q175309","name":"Cameroon men's national football team","nation":"Q1009","gender":"men"}
+{"qid":"Q175315","name":"New Zealand men's national football team","nation":"Q664","gender":"men"}
+{"qid":"Q180187","name":"Honduras men's national football team","nation":"Q783","gender":"men"}
+{"qid":"Q180798","name":"Andorra men's national football team","nation":"Q228","gender":"men"}
+{"qid":"Q180800","name":"Azerbaijan men's national football team","nation":"Q227","gender":"men"}
+{"qid":"Q180845","name":"Bulgaria men's national football team","nation":"Q219","gender":"men"}
+{"qid":"Q180857","name":"Wales men's national association football team","nation":"Q25","gender":"men"}
+{"qid":"Q181190","name":"Bosnia and Herzegovina men's national football team","nation":"Q225","gender":"men"}
+{"qid":"Q181903","name":"Algeria men's national football team","nation":"Q262","gender":"men"}
+{"qid":"Q181930","name":"Nigeria men's national football team","nation":"Q1033","gender":"men"}
+{"qid":"Q182072","name":"Czechoslovakia men's national association football team","nation":"Q33946","gender":"men"}
+{"qid":"Q182740","name":"Serbia men's national football team","nation":"Q403","gender":"men"}
+{"qid":"Q183326","name":"Armenia men's national football team","nation":"Q399","gender":"men"}
+{"qid":"Q183468","name":"Kazakhstan men's national football team","nation":"Q232","gender":"men"}
+{"qid":"Q184266","name":"Luxembourg men's national football team","nation":"Q32","gender":"men"}
+{"qid":"Q184387","name":"Norway men's national association football team","nation":"Q20","gender":"men"}
+{"qid":"Q184602","name":"Iran men's national football team","nation":"Q794","gender":"men"}
+{"qid":"Q185350","name":"San Marino men's national football team","nation":"Q238","gender":"men"}
+{"qid":"Q186243","name":"Iraq men's national football team","nation":"Q796","gender":"men"}
+{"qid":"Q186252","name":"Belarus men's national football team","nation":"Q184","gender":"men"}
+{"qid":"Q186262","name":"Albania men's national football team","nation":"Q222","gender":"men"}
+{"qid":"Q186268","name":"Georgia men's national football team","nation":"Q230","gender":"men"}
+{"qid":"Q186276","name":"Lithuania men's national football team","nation":"Q37","gender":"men"}
+{"qid":"Q186532","name":"Finland men's national football team","nation":"Q33","gender":"men"}
+{"qid":"Q186690","name":"Liechtenstein men's national football team","nation":"Q347","gender":"men"}
+{"qid":"Q186914","name":"Estonia men's national football team","nation":"Q191","gender":"men"}
+{"qid":"Q187664","name":"Saint Kitts and Nevis men's national football team","nation":"Q763","gender":"men"}
+{"qid":"Q188228","name":"El Salvador men's national football team","nation":"Q792","gender":"men"}
+{"qid":"Q188363","name":"Yugoslavia men's national football team","nation":"Q36704","gender":"men"}
+{"qid":"Q188568","name":"North Macedonia men's national football team","nation":"Q221","gender":"men"}
+{"qid":"Q188782","name":"Malta men's national football team","nation":"Q233","gender":"men"}
+{"qid":"Q188791","name":"Cyprus men's national football team","nation":"Q229","gender":"men"}
+{"qid":"Q189018","name":"Montenegro men's national football team","nation":"Q236","gender":"men"}
+{"qid":"Q189198","name":"Iceland men's national football team","nation":"Q189","gender":"men"}
+{"qid":"Q189275","name":"Soviet Union national association football team","nation":"Q15180","gender":"men"}
+{"qid":"Q189322","name":"Latvia men's national football team","nation":"Q211","gender":"men"}
+{"qid":"Q189723","name":"Saudi Arabia men's national football team","nation":"Q851","gender":"men"}
+{"qid":"Q189948","name":"Central African Republic men's national football team","nation":"Q929","gender":"men"}
+{"qid":"Q190978","name":"Northern Ireland men's national association football team","nation":"Q26","gender":"men"}
+{"qid":"Q191142","name":"Moldova men's national football team","nation":"Q217","gender":"men"}
+{"qid":"Q191406","name":"Israel men's national football team","nation":"Q801","gender":"men"}
+{"qid":"Q191595","name":"Togo men's national football team","nation":"Q945","gender":"men"}
+{"qid":"Q192149","name":"Trinidad and Tobago men's national football team","nation":"Q754","gender":"men"}
+{"qid":"Q192828","name":"Angola men's national football team","nation":"Q916","gender":"men"}
+{"qid":"Q192966","name":"Afghanistan men's national football team","nation":"Q889","gender":"men"}
+{"qid":"Q193386","name":"Bolivia men's national football team","nation":"Q750","gender":"men"}
+{"qid":"Q194387","name":"Costa Rica men's national football team","nation":"Q800","gender":"men"}
+{"qid":"Q200688","name":"Faroe Islands men's national football team","nation":"Q4628","gender":"men"}
+{"qid":"Q203961","name":"Bohemia and Moravia national football team","nation":null,"gender":"men"}
+{"qid":"Q204204","name":"England women's national football team","nation":"Q21","gender":"women"}
+{"qid":"Q206350","name":"Zambia men's national football team","nation":"Q953","gender":"men"}
+{"qid":"Q206828","name":"Kuwait national football team","nation":"Q817","gender":"men"}
+{"qid":"Q206830","name":"Oman men's national football team","nation":"Q842","gender":"men"}
+{"qid":"Q207337","name":"Morocco men's national football team","nation":"Q1028","gender":"men"}
+{"qid":"Q207441","name":"Senegal men's national association football team","nation":"Q1041","gender":"men"}
+{"qid":"Q208635","name":"Canadian men's national soccer team","nation":"Q16","gender":"men"}
+{"qid":"Q210460","name":"Bahrain men's national football team","nation":"Q398","gender":"men"}
+{"qid":"Q211733","name":"Mali men's national football team","nation":"Q912","gender":"men"}
+{"qid":"Q212166","name":"Peru men's national football team","nation":"Q419","gender":"men"}
+{"qid":"Q212206","name":"India men's national football team","nation":"Q668","gender":"men"}
+{"qid":"Q212564","name":"Colombia men's national football team","nation":"Q739","gender":"men"}
+{"qid":"Q214151","name":"Venezuela men's national football team","nation":"Q717","gender":"men"}
+{"qid":"Q218167","name":"Federated States of Micronesia national football team","nation":"Q702","gender":"men"}
+{"qid":"Q219854","name":"Philippines men's national association football team","nation":"Q928","gender":"men"}
+{"qid":"Q220724","name":"Dominica men's national football team","nation":"Q784","gender":"men"}
+{"qid":"Q221093","name":"Lesotho men's national football team","nation":"Q1013","gender":"men"}
+{"qid":"Q221426","name":"Saint Vincent and the Grenadines men's national football team","nation":"Q757","gender":"men"}
+{"qid":"Q223748","name":"Panama men's national football team","nation":"Q804","gender":"men"}
+{"qid":"Q232731","name":"Qatar men's national football team","nation":"Q846","gender":"men"}
+{"qid":"Q235399","name":"Jamaica men's national association football team","nation":"Q766","gender":"men"}
+{"qid":"Q235411","name":"Guinea men's national football team","nation":"Q1006","gender":"men"}
+{"qid":"Q235416","name":"Gabon men's national football team","nation":"Q1000","gender":"men"}
+{"qid":"Q235910","name":"Emirates men's national football team","nation":"Q878","gender":"men"}
+{"qid":"Q236006","name":"Haiti men's national football team","nation":"Q790","gender":"men"}
+{"qid":"Q236014","name":"Cuban men's national football team","nation":"Q241","gender":"men"}
+{"qid":"Q238861","name":"Singapore women's national football team","nation":"Q334","gender":"women"}
+{"qid":"Q239405","name":"Tahiti men's national football team","nation":"Q30971","gender":"men"}
+{"qid":"Q239520","name":"Kenya men's national football team","nation":"Q114","gender":"men"}
+{"qid":"Q239528","name":"Singapore men's national football team","nation":"Q334","gender":"men"}
+{"qid":"Q239535","name":"Benin men's national football team","nation":"Q962","gender":"men"}
+{"qid":"Q239549","name":"Thailand men's national football team","nation":"Q869","gender":"men"}
+{"qid":"Q239555","name":"Brunei men's national football team","nation":"Q921","gender":"men"}
+{"qid":"Q241353","name":"Mongolia men's national football team","nation":"Q711","gender":"men"}
+{"qid":"Q241670","name":"Bangladesh men's national football team","nation":"Q902","gender":"men"}
+{"qid":"Q242119","name":"Hong Kong men's national football team","nation":"Q8646","gender":"men"}
+{"qid":"Q242845","name":"Uganda men's national football team","nation":"Q1036","gender":"men"}
+{"qid":"Q244374","name":"Kyrgyzstan men's national football team","nation":"Q813","gender":"men"}
+{"qid":"Q244431","name":"Bhutan men's national football team","nation":"Q917","gender":"men"}
+{"qid":"Q244590","name":"Bahamas men's national football team","nation":"Q778","gender":"men"}
+{"qid":"Q244728","name":"Tanzania men's national football team","nation":"Q924","gender":"men"}
+{"qid":"Q245153","name":"Niger men's national football team","nation":"Q1032","gender":"men"}
+{"qid":"Q245919","name":"Cyprus women's national football team","nation":"Q229","gender":"women"}
+{"qid":"Q253688","name":"Egypt women's national football team","nation":"Q79","gender":"women"}
+{"qid":"Q254231","name":"Mozambique men's national football team","nation":"Q1029","gender":"men"}
+{"qid":"Q255771","name":"Equatorial Guinea men's national association football team","nation":"Q983","gender":"men"}
+{"qid":"Q255798","name":"Equatorial Guinea women's national association football team","nation":"Q983","gender":"women"}
+{"qid":"Q257411","name":"Ethiopia men's national football team","nation":"Q115","gender":"men"}
+{"qid":"Q257422","name":"Ethiopia women's national football team","nation":"Q115","gender":"women"}
+{"qid":"Q261405","name":"Chile women's national association football team","nation":"Q298","gender":"women"}
+{"qid":"Q263708","name":"British Virgin Islands men's national football team","nation":"Q25305","gender":"men"}
+{"qid":"Q267245","name":"Portugal men's national football team","nation":"Q45","gender":"men"}
+{"qid":"Q267972","name":"Antigua and Barbuda men's national football team","nation":"Q781","gender":"men"}
+{"qid":"Q268070","name":"Armenia women's national football team","nation":"Q399","gender":"women"}
+{"qid":"Q268208","name":"Australia men's national soccer team","nation":"Q408","gender":"men"}
+{"qid":"Q270080","name":"DR Congo men's national football team","nation":"Q974","gender":"men"}
+{"qid":"Q270168","name":"Guatemala men's national football team","nation":"Q774","gender":"men"}
+{"qid":"Q270181","name":"The Gambia men's national football team","nation":"Q1005","gender":"men"}
+{"qid":"Q270203","name":"Guam men's national football team","nation":"Q16635","gender":"men"}
+{"qid":"Q270666","name":"Grenada men's national football team","nation":"Q769","gender":"men"}
+{"qid":"Q270682","name":"Sudan men's national football team","nation":"Q1049","gender":"men"}
+{"qid":"Q270689","name":"Vietnam men's national football team","nation":"Q881","gender":"men"}
+{"qid":"Q270973","name":"Timor-Leste men's national football team","nation":"Q574","gender":"men"}
+{"qid":"Q271753","name":"Myanmar men's national football team","nation":"Q836","gender":"men"}
+{"qid":"Q272097","name":"Syria men's national association football team","nation":"Q858","gender":"men"}
+{"qid":"Q275669","name":"Cook Islands men's national football team","nation":"Q26988","gender":"men"}
+{"qid":"Q275675","name":"Chad men's national football team","nation":"Q657","gender":"men"}
+{"qid":"Q275698","name":"Djibouti men's national football team","nation":"Q977","gender":"men"}
+{"qid":"Q275933","name":"Fiji men's national football team","nation":"Q712","gender":"men"}
+{"qid":"Q275940","name":"Jordan men's national football team","nation":"Q810","gender":"men"}
+{"qid":"Q276076","name":"Palestine men's national football team","nation":"Q219060","gender":"men"}
+{"qid":"Q276079","name":"Laos men's national football team","nation":"Q819","gender":"men"}
+{"qid":"Q276089","name":"Libya men's national football team","nation":"Q1016","gender":"men"}
+{"qid":"Q278971","name":"Venezuela women's national association football team","nation":"Q717","gender":"women"}
+{"qid":"Q284113","name":"Saint-Martin national football team","nation":"Q126125","gender":"men"}
+{"qid":"Q285708","name":"Macau men's national football team","nation":"Q14773","gender":"men"}
+{"qid":"Q303070","name":"Austria women's national football team","nation":"Q40","gender":"women"}
+{"qid":"Q318919","name":"American Samoa men's national football team","nation":"Q16641","gender":"men"}
+{"qid":"Q318922","name":"Malaysia men's national football team","nation":"Q833","gender":"men"}
+{"qid":"Q318925","name":"Cambodia men's national football team","nation":"Q424","gender":"men"}
+{"qid":"Q318928","name":"Lebanon men's national football team","nation":"Q822","gender":"men"}
+{"qid":"Q319776","name":"Rwanda men's national football team","nation":"Q1037","gender":"men"}
+{"qid":"Q326864","name":"Yemen men's national football team","nation":"Q805","gender":"men"}
+{"qid":"Q327100","name":"Zimbabwe men's national football team","nation":"Q954","gender":"men"}
+{"qid":"Q327769","name":"Suriname men's national football team","nation":"Q730","gender":"men"}
+{"qid":"Q327924","name":"Nicaragua men's national football team","nation":"Q811","gender":"men"}
+{"qid":"Q328295","name":"New Caledonia men's national association football team","nation":"Q33788","gender":"men"}
+{"qid":"Q328318","name":"Vanuatu men's national football team","nation":"Q686","gender":"men"}
+{"qid":"Q328687","name":"Namibia men's national football team","nation":"Q1030","gender":"men"}
+{"qid":"Q330039","name":"Cape Verde men's national football team","nation":"Q1011","gender":"men"}
+{"qid":"Q330056","name":"Congo men's national football team","nation":"Q971","gender":"men"}
+{"qid":"Q330125","name":"Guyana men's national football team","nation":"Q734","gender":"men"}
+{"qid":"Q330148","name":"Sierra Leone men's national football team","nation":"Q1044","gender":"men"}
+{"qid":"Q330971","name":"Nepal men's national football team","nation":"Q837","gender":"men"}
+{"qid":"Q333490","name":"Eswatini men's national football team","nation":"Q1050","gender":"men"}
+{"qid":"Q334526","name":"United States women's national soccer team","nation":"Q30","gender":"women"}
+{"qid":"Q365548","name":"Malawi men's national football team","nation":"Q1020","gender":"men"}
+{"qid":"Q373462","name":"Cayman Islands men's national football team","nation":"Q5785","gender":"men"}
+{"qid":"Q385115","name":"Namibia women's national association football team","nation":"Q1030","gender":"women"}
+{"qid":"Q386139","name":"Tajikistan men's national football team","nation":"Q863","gender":"men"}
+{"qid":"Q387301","name":"Liberia men's national football team","nation":"Q1014","gender":"men"}
+{"qid":"Q387312","name":"Maldives men's national football team","nation":"Q826","gender":"men"}
+{"qid":"Q387812","name":"Solomon Islands men's national football team","nation":"Q685","gender":"men"}
+{"qid":"Q388232","name":"Japan women's national football team","nation":"Q17","gender":"women"}
+{"qid":"Q389097","name":"Somalia men's national football team","nation":"Q1045","gender":"men"}
+{"qid":"Q390989","name":"Pakistan men's national football team","nation":"Q843","gender":"men"}
+{"qid":"Q455123","name":"Guinea-Bissau men's national football team","nation":"Q1007","gender":"men"}
+{"qid":"Q455131","name":"Eritrea men's national football team","nation":"Q986","gender":"men"}
+{"qid":"Q455413","name":"Belize men's national association football team","nation":"Q242","gender":"men"}
+{"qid":"Q459101","name":"Aruba men's national football team","nation":"Q21203","gender":"men"}
+{"qid":"Q459110","name":"Burundi men's national football team","nation":"Q967","gender":"men"}
+{"qid":"Q459119","name":"Chinese Taipei men's national football team","nation":"Q216923","gender":"men"}
+{"qid":"Q468417","name":"American Samoa women's national association football team","nation":"Q16641","gender":"women"}
+{"qid":"Q477067","name":"Mauritania men's national football team","nation":"Q1025","gender":"men"}
+{"qid":"Q477079","name":"Samoa men's national football team","nation":"Q683","gender":"men"}
+{"qid":"Q477304","name":"Madagascar men's national football team","nation":"Q1019","gender":"men"}
+{"qid":"Q477448","name":"Tonga men's national football team","nation":"Q678","gender":"men"}
+{"qid":"Q477452","name":"Puerto Rico men's national football team","nation":"Q1183","gender":"men"}
+{"qid":"Q477647","name":"Papua New Guinea men's national soccer team","nation":"Q691","gender":"men"}
+{"qid":"Q477833","name":"Mauritius men's national football team","nation":"Q1027","gender":"men"}
+{"qid":"Q478339","name":"Sri Lanka men's national football team","nation":"Q854","gender":"men"}
+{"qid":"Q483856","name":"Turkey men's national football team","nation":"Q43","gender":"men"}
+{"qid":"Q483868","name":"Czechia men's national football team","nation":"Q213","gender":"men"}
+{"qid":"Q486628","name":"Turkmenistan men's national football team","nation":"Q874","gender":"men"}
+{"qid":"Q487321","name":"Uzbekistan men's national football team","nation":"Q265","gender":"men"}
+{"qid":"Q495350","name":"South Korea women's national association football team","nation":"Q884","gender":"women"}
+{"qid":"Q497334","name":"Guadeloupe national football team","nation":"Q17012","gender":"men"}
+{"qid":"Q497630","name":"Anguilla men's national football team","nation":"Q25228","gender":"men"}
+{"qid":"Q497637","name":"Comoros men's national football team","nation":"Q970","gender":"men"}
+{"qid":"Q497653","name":"Bermuda men's national football team","nation":"Q23635","gender":"men"}
+{"qid":"Q497659","name":"Barbados men's national football team","nation":"Q244","gender":"men"}
+{"qid":"Q497989","name":"Montserrat men's national football team","nation":"Q13353","gender":"men"}
+{"qid":"Q499287","name":"Turks and Caicos Islands men's national football team","nation":"Q18221","gender":"men"}
+{"qid":"Q499946","name":"Canada women's national soccer team","nation":"Q16","gender":"women"}
+{"qid":"Q503755","name":"New Zealand women's national football team","nation":"Q664","gender":"women"}
+{"qid":"Q505805","name":"Panama women's national association football team","nation":"Q804","gender":"women"}
+{"qid":"Q511521","name":"Bosnia and Herzegovina women's national football team","nation":"Q225","gender":"women"}
+{"qid":"Q514498","name":"Denmark women's national football team","nation":"Q35","gender":"women"}
+{"qid":"Q528417","name":"North Macedonia women's national football team","nation":"Q221","gender":"women"}
+{"qid":"Q542109","name":"Angola women's national football team","nation":"Q916","gender":"women"}
+{"qid":"Q543842","name":"South Korea men's national football team","nation":"Q884","gender":"men"}
+{"qid":"Q567979","name":"Shetland association football team","nation":"Q47134","gender":"men"}
+{"qid":"Q571275","name":"Guyana women's national football team","nation":"Q734","gender":"women"}
+{"qid":"Q577077","name":"Czech Republic women's national football team","nation":"Q213","gender":"women"}
+{"qid":"Q583626","name":"Gibraltar men's national football team","nation":"Q1410","gender":"men"}
+{"qid":"Q585168","name":"Wallis and Futuna national football team","nation":"Q35555","gender":"men"}
+{"qid":"Q597838","name":"Asturias autonomous football team","nation":null,"gender":"men"}
+{"qid":"Q599923","name":"Mexico women's national association football team","nation":"Q96","gender":"women"}
+{"qid":"Q601613","name":"Valencian Community autonomous football team","nation":null,"gender":"men"}
+{"qid":"Q602457","name":"Estonia women's national football team","nation":"Q191","gender":"women"}
+{"qid":"Q603750","name":"Northern Cyprus national football team","nation":null,"gender":"men"}
+{"qid":"Q605155","name":"Réunion national football team","nation":"Q17070","gender":"men"}
+{"qid":"Q606853","name":"Nigeria women's national football team","nation":"Q1033","gender":"women"}
+{"qid":"Q611761","name":"Mayotte national football team","nation":null,"gender":"men"}
+{"qid":"Q614931","name":"Slovenia women's national football team","nation":"Q215","gender":"women"}
+{"qid":"Q620771","name":"Faroe Islands women's national football team","nation":"Q4628","gender":"women"}
+{"qid":"Q627130","name":"South Sudan men's national football team","nation":"Q958","gender":"men"}
+{"qid":"Q633286","name":"Cameroon women's national association football team","nation":"Q1009","gender":"women"}
+{"qid":"Q634290","name":"Nauru national soccer team","nation":"Q697","gender":"men"}
+{"qid":"Q635433","name":"Jersey official association football team","nation":null,"gender":"men"}
+{"qid":"Q637831","name":"Saint Lucia men's national football team","nation":"Q760","gender":"men"}
+{"qid":"Q638166","name":"Seychelles men's national football team","nation":"Q1042","gender":"men"}
+{"qid":"Q640408","name":"Chinese Taipei women's national football team","nation":"Q216923","gender":"women"}
+{"qid":"Q643073","name":"São Tomé and Príncipe men's national football team","nation":"Q1039","gender":"men"}
+{"qid":"Q645918","name":"Argentina women's national association football team","nation":"Q414","gender":"women"}
+{"qid":"Q646896","name":"Tanzania women's national football team","nation":"Q924","gender":"women"}
+{"qid":"Q649464","name":"Northern Ireland women’s national football team","nation":"Q26","gender":"women"}
+{"qid":"Q650731","name":"Georgia women's national football team","nation":"Q230","gender":"women"}
+{"qid":"Q657451","name":"Indonesia men's national football team","nation":"Q252","gender":"men"}
+{"qid":"Q661357","name":"Switzerland women's national football team","nation":"Q39","gender":"women"}
+{"qid":"Q676899","name":"Italy men's national association football team","nation":"Q38","gender":"men"}
+{"qid":"Q684531","name":"Sint Maarten national football team","nation":"Q26273","gender":"men"}
+{"qid":"Q690468","name":"Zanzibar national football team","nation":"Q1774","gender":"men"}
+{"qid":"Q692087","name":"United States Virgin Islands men's national soccer team","nation":"Q11703","gender":"men"}
+{"qid":"Q721418","name":"CIS national football team","nation":"Q7779","gender":"men"}
+{"qid":"Q725543","name":"Kiribati national football team","nation":"Q710","gender":"men"}
+{"qid":"Q726066","name":"Sweden women's national association football team","nation":"Q34","gender":"women"}
+{"qid":"Q726080","name":"Russia men's national football team","nation":"Q159","gender":"men"}
+{"qid":"Q726592","name":"French Guiana football team","nation":"Q3769","gender":"men"}
+{"qid":"Q729640","name":"Curaçao men's national football team","nation":"Q25279","gender":"men"}
+{"qid":"Q733047","name":"Tuvalu national football team","nation":"Q672","gender":"men"}
+{"qid":"Q738846","name":"Basque Country regional football team","nation":null,"gender":"men"}
+{"qid":"Q739684","name":"Martinique national football team","nation":"Q17054","gender":"men"}
+{"qid":"Q747967","name":"Soviet Union women's national football team","nation":"Q15180","gender":"women"}
+{"qid":"Q751670","name":"France women's national football team","nation":"Q142","gender":"women"}
+{"qid":"Q751994","name":"Norway women's national football team","nation":"Q20","gender":"women"}
+{"qid":"Q754199","name":"Northern Mariana Islands national football team","nation":"Q16644","gender":"men"}
+{"qid":"Q756037","name":"China women's national football team","nation":"Q148","gender":"women"}
+{"qid":"Q757014","name":"Brazil women's national football team","nation":"Q155","gender":"women"}
+{"qid":"Q775805","name":"Italy women's national football team","nation":"Q38","gender":"women"}
+{"qid":"Q776363","name":"Senegal women's national football team","nation":"Q1041","gender":"women"}
+{"qid":"Q782012","name":"Australia women's national association football team","nation":"Q408","gender":"women"}
+{"qid":"Q792326","name":"Belgium women's national football team","nation":"Q31","gender":"women"}
+{"qid":"Q831395","name":"Russia women's national football team","nation":"Q159","gender":"women"}
+{"qid":"Q834051","name":"Bulgaria women's national football team","nation":"Q219","gender":"women"}
+{"qid":"Q839723","name":"North Korea women's national football team","nation":"Q423","gender":"women"}
+{"qid":"Q841563","name":"Netherlands women's national association football team","nation":"Q55","gender":"women"}
+{"qid":"Q843165","name":"Iceland women's national football team","nation":"Q189","gender":"women"}
+{"qid":"Q847121","name":"Finland women's national football team","nation":"Q33","gender":"women"}
+{"qid":"Q847476","name":"Ukraine women's national football team","nation":"Q212","gender":"women"}
+{"qid":"Q847623","name":"Spain women's national association football team","nation":"Q29","gender":"women"}
+{"qid":"Q851535","name":"Uzbekistan women's national football team","nation":"Q265","gender":"women"}
+{"qid":"Q862307","name":"Sealand national football team","nation":null,"gender":"men"}
+{"qid":"Q863561","name":"Palau national football team","nation":"Q695","gender":"men"}
+{"qid":"Q869689","name":"Greenland national football team","nation":"Q223","gender":"men"}
+{"qid":"Q871172","name":"Czechoslovakia women's national football team","nation":"Q33946","gender":"women"}
+{"qid":"Q872146","name":"South Vietnam national football team","nation":"Q180573","gender":"men"}
+{"qid":"Q876633","name":"Niue national football team","nation":"Q34020","gender":"men"}
+{"qid":"Q877555","name":"Monaco national football team","nation":null,"gender":"men"}
+{"qid":"Q891377","name":"Bolivia women's national football team","nation":"Q750","gender":"women"}
+{"qid":"Q910598","name":"Brittany national football team","nation":null,"gender":"men"}
+{"qid":"Q916273","name":"Greece women's national football team","nation":"Q41","gender":"women"}
+{"qid":"Q916700","name":"Portugal women's national football team","nation":"Q45","gender":"women"}
+{"qid":"Q916809","name":"Haiti women's national association football team","nation":"Q790","gender":"women"}
+{"qid":"Q917512","name":"Scotland women's national football team","nation":"Q22","gender":"women"}
+{"qid":"Q918214","name":"United Kingdom national association football team","nation":null,"gender":"men"}
+{"qid":"Q931329","name":"Solomon Islands women's national football team","nation":"Q685","gender":"women"}
+{"qid":"Q933074","name":"Philippines women's national football team","nation":"Q928","gender":"women"}
+{"qid":"Q934030","name":"Albania women's national football team","nation":"Q222","gender":"women"}
+{"qid":"Q937655","name":"Kazakhstan women's national football team","nation":"Q232","gender":"women"}
+{"qid":"Q937678","name":"Turkey women's national association football team","nation":"Q43","gender":"women"}
+{"qid":"Q938177","name":"Ghana women's national football team","nation":"Q117","gender":"women"}
+{"qid":"Q941100","name":"Cuba women's national football team","nation":"Q241","gender":"women"}
+{"qid":"Q966256","name":"Serbia women's national football team","nation":"Q403","gender":"women"}
+{"qid":"Q980162","name":"Wales women's national association football team","nation":"Q25","gender":"women"}
+{"qid":"Q987584","name":"Ecuador men's national football team","nation":"Q736","gender":"men"}
+{"qid":"Q997616","name":"Belarus women's national football team","nation":"Q184","gender":"women"}
+{"qid":"Q1037645","name":"Netherlands Antilles national football team","nation":"Q25227","gender":"men"}
+{"qid":"Q1042928","name":"India women's national football team","nation":"Q668","gender":"women"}
+{"qid":"Q1053751","name":"PDR Yemen national football team","nation":"Q199841","gender":"men"}
+{"qid":"Q1055369","name":"Croatia women's national football team","nation":"Q224","gender":"women"}
+{"qid":"Q1064587","name":"Israel women's national football team","nation":"Q801","gender":"women"}
+{"qid":"Q1065284","name":"Latvia women's national football team","nation":"Q211","gender":"women"}
+{"qid":"Q1077259","name":"Poland women's national football team","nation":"Q36","gender":"women"}
+{"qid":"Q1077282","name":"Romania women's national football team","nation":"Q218","gender":"women"}
+{"qid":"Q1093016","name":"Slovakia women's national football team","nation":"Q214","gender":"women"}
+{"qid":"Q1093037","name":"Luxembourg women's national football team","nation":"Q32","gender":"women"}
+{"qid":"Q1093046","name":"Republic of Ireland women's national football team","nation":"Q27","gender":"women"}
+{"qid":"Q1093060","name":"Lithuania women's national football team","nation":"Q37","gender":"women"}
+{"qid":"Q1125275","name":"Andalusia autonomous football team","nation":null,"gender":"men"}
+{"qid":"Q1131732","name":"Serbia and Montenegro national football team","nation":null,"gender":"men"}
+{"qid":"Q1136312","name":"Costa Rica women's national association football team","nation":"Q800","gender":"women"}
+{"qid":"Q1138723","name":"Colombia women's national association football team","nation":"Q739","gender":"women"}
+{"qid":"Q1187363","name":"Malta women's national football team","nation":"Q233","gender":"women"}
+{"qid":"Q1192223","name":"Malaysia women's national football team","nation":"Q833","gender":"women"}
+{"qid":"Q1197887","name":"South Africa women's national association football team","nation":"Q258","gender":"women"}
+{"qid":"Q1225631","name":"Algeria women's national association football team","nation":"Q262","gender":"women"}
+{"qid":"Q1253316","name":"Russian Empire national football team","nation":"Q34266","gender":"men"}
+{"qid":"Q1282236","name":"Ecuador women's national football team","nation":"Q736","gender":"women"}
+{"qid":"Q1295317","name":"New Caledonia women's national football team","nation":"Q33788","gender":"women"}
+{"qid":"Q1322761","name":"Galicia national football team","nation":null,"gender":"men"}
+{"qid":"Q1365053","name":"Vanuatu women's national football team","nation":"Q686","gender":"women"}
+{"qid":"Q1411396","name":"Fiji women's national football team","nation":"Q712","gender":"women"}
+{"qid":"Q1413794","name":"FLN football team","nation":"Q262","gender":"men"}
+{"qid":"Q1449066","name":"Tunisia women's national football team","nation":"Q948","gender":"women"}
+{"qid":"Q1471011","name":"Mali women's national football team","nation":"Q912","gender":"women"}
+{"qid":"Q1478232","name":"Falkland Islands official football team","nation":"Q9648","gender":"men"}
+{"qid":"Q1478236","name":"Cocos Islands national football team","nation":"Q36004","gender":"men"}
+{"qid":"Q1478238","name":"Isle of Man national association football team","nation":"Q9676","gender":"men"}
+{"qid":"Q1478243","name":"Guernsey official association football team","nation":null,"gender":"men"}
+{"qid":"Q1478366","name":"United States Virgin Islands women's national soccer team","nation":"Q11703","gender":"women"}
+{"qid":"Q1478379","name":"DR Congo women's national association football team","nation":"Q974","gender":"women"}
+{"qid":"Q1478384","name":"Congo women's national football team","nation":"Q971","gender":"women"}
+{"qid":"Q1478411","name":"Trinidad and Tobago women's national football team","nation":"Q754","gender":"women"}
+{"qid":"Q1514765","name":"Myanmar women's national football team","nation":"Q836","gender":"women"}
+{"qid":"Q1516237","name":"Ireland national football team","nation":"Q22890","gender":"men"}
+{"qid":"Q1544423","name":"Ivory Coast women's national football team","nation":"Q1008","gender":"women"}
+{"qid":"Q1552940","name":"Guatemala women's national football team","nation":"Q774","gender":"women"}
+{"qid":"Q1626798","name":"Honduras women's national football team","nation":"Q783","gender":"women"}
+{"qid":"Q1627340","name":"Nicaragua women's national football team","nation":"Q811","gender":"women"}
+{"qid":"Q1632873","name":"Montenegro women's national association football team","nation":"Q236","gender":"women"}
+{"qid":"Q1647271","name":"Samoa women's national association football team","nation":"Q683","gender":"women"}
+{"qid":"Q1659562","name":"Papua New Guinea women's national soccer team","nation":"Q691","gender":"women"}
+{"qid":"Q1672395","name":"Iran women's national football team","nation":"Q794","gender":"women"}
+{"qid":"Q1679841","name":"Jamaica women's national association football team","nation":"Q766","gender":"women"}
+{"qid":"Q1712536","name":"Tahiti women's national football team","nation":"Q42000","gender":"women"}
+{"qid":"Q1743437","name":"Kiribati women's national football team","nation":"Q710","gender":"women"}
+{"qid":"Q1810721","name":"Morocco women's national football team","nation":"Q1028","gender":"women"}
+{"qid":"Q1811072","name":"Lebanon women's national football team","nation":"Q822","gender":"women"}
+{"qid":"Q1812231","name":"Dominican Republic women's national association football team","nation":"Q786","gender":"women"}
+{"qid":"Q1813275","name":"Guam women's national football team","nation":"Q16635","gender":"women"}
+{"qid":"Q1813705","name":"Eritrea women's national football team","nation":"Q986","gender":"women"}
+{"qid":"Q1813717","name":"Guinea women's national football team","nation":"Q1006","gender":"women"}
+{"qid":"Q1813724","name":"Liberia women's national football team","nation":"Q1014","gender":"women"}
+{"qid":"Q1813730","name":"El Salvador women's national football team","nation":"Q792","gender":"women"}
+{"qid":"Q1886981","name":"Suriname women's national association football team","nation":"Q730","gender":"women"}
+{"qid":"Q1887246","name":"Puerto Rico women's national association football team","nation":"Q1183","gender":"women"}
+{"qid":"Q1943350","name":"Moldova women's national football team","nation":"Q217","gender":"women"}
+{"qid":"Q1996890","name":"Åland Islands official football team","nation":"Q5689","gender":"men"}
+{"qid":"Q2020313","name":"Eswatini women's national football team","nation":"Q1050","gender":"women"}
+{"qid":"Q2036930","name":"Vietnam women's national football team","nation":"Q881","gender":"women"}
+{"qid":"Q2051510","name":"Paraguay women's national football team","nation":"Q733","gender":"women"}
+{"qid":"Q2063760","name":"Thailand women's national football team","nation":"Q869","gender":"women"}
+{"qid":"Q2064317","name":"Peru women's national association football team","nation":"Q419","gender":"women"}
+{"qid":"Q2117671","name":"Tonga women's national association football team","nation":"Q678","gender":"women"}
+{"qid":"Q2117869","name":"Cook Islands women's national football team","nation":"Q26988","gender":"women"}
+{"qid":"Q2281868","name":"Aruba women's national football team","nation":"Q21203","gender":"women"}
+{"qid":"Q2288370","name":"Corsica national football team","nation":null,"gender":"men"}
+{"qid":"Q2300435","name":"Uruguay women's national football team","nation":"Q77","gender":"women"}
+{"qid":"Q2475519","name":"Zimbabwe women's national football team","nation":"Q954","gender":"women"}
+{"qid":"Q2535606","name":"Dutch East Indies national football team","nation":null,"gender":"men"}
+{"qid":"Q2642190","name":"São Tomé and Príncipe women's national football team","nation":"Q1039","gender":"women"}
+{"qid":"Q2650499","name":"Nepal women's national football team","nation":"Q837","gender":"women"}
+{"qid":"Q2697050","name":"Netherlands Antilles women's national football team","nation":"Q25227","gender":"women"}
+{"qid":"Q3043280","name":"Benin women's national football team","nation":"Q962","gender":"women"}
+{"qid":"Q3043286","name":"Mozambique women's national football team","nation":"Q1029","gender":"women"}
+{"qid":"Q3066712","name":"Zambia women's national association football team","nation":"Q953","gender":"women"}
+{"qid":"Q3066716","name":"Gabon women's national football team","nation":"Q1000","gender":"women"}
+{"qid":"Q3066726","name":"Lesotho women's national football team","nation":"Q1013","gender":"women"}
+{"qid":"Q3067045","name":"Kenya women's national football team","nation":"Q114","gender":"women"}
+{"qid":"Q3067051","name":"Malawi women's national football team","nation":"Q1020","gender":"women"}
+{"qid":"Q3067079","name":"Uganda women's national football team","nation":"Q1036","gender":"women"}
+{"qid":"Q3067093","name":"Botswana women's national football team","nation":"Q963","gender":"women"}
+{"qid":"Q3067161","name":"Niger women's national football team","nation":"Q1032","gender":"women"}
+{"qid":"Q3067424","name":"Sierra Leone women's national football team","nation":"Q1044","gender":"women"}
+{"qid":"Q3068773","name":"East Germany women's national football team","nation":"Q16957","gender":"women"}
+{"qid":"Q3133778","name":"Bahrain women's national football team","nation":"Q398","gender":"women"}
+{"qid":"Q3272573","name":"Indonesia women's national football team","nation":"Q252","gender":"women"}
+{"qid":"Q3277080","name":"Palestine women's national football team","nation":"Q219060","gender":"women"}
+{"qid":"Q3277091","name":"Afghanistan women's national football team","nation":"Q889","gender":"women"}
+{"qid":"Q3277193","name":"Belize women's national football team","nation":"Q242","gender":"women"}
+{"qid":"Q3277211","name":"Maldives women's national football team","nation":"Q826","gender":"women"}
+{"qid":"Q3277219","name":"Pakistan women's national football team","nation":"Q843","gender":"women"}
+{"qid":"Q3277260","name":"Grenada women's national football team","nation":"Q769","gender":"women"}
+{"qid":"Q3277264","name":"Bahamas women's national football team","nation":"Q778","gender":"women"}
+{"qid":"Q3277267","name":"Saint Lucia women's national football team","nation":"Q760","gender":"women"}
+{"qid":"Q3277271","name":"Cayman Islands women's national football team","nation":"Q5785","gender":"women"}
+{"qid":"Q3277275","name":"British Virgin Islands women's national football team","nation":"Q25305","gender":"women"}
+{"qid":"Q3277279","name":"Bermuda women's national football team","nation":"Q23635","gender":"women"}
+{"qid":"Q3277281","name":"Dominica women's national football team","nation":"Q784","gender":"women"}
+{"qid":"Q3277282","name":"Barbados women's national football team","nation":"Q244","gender":"women"}
+{"qid":"Q3277295","name":"Antigua and Barbuda women's national football team","nation":"Q781","gender":"women"}
+{"qid":"Q3277468","name":"Saint Vincent and the Grenadines women's national football team","nation":"Q757","gender":"women"}
+{"qid":"Q3277476","name":"Saint Kitts and Nevis women's national football team","nation":"Q763","gender":"women"}
+{"qid":"Q3277480","name":"Turks and Caicos Islands women's national football team","nation":"Q18221","gender":"women"}
+{"qid":"Q3428524","name":"Kyrgyzstan women's national football team","nation":"Q813","gender":"women"}
+{"qid":"Q3428565","name":"United Arab Emirates women's national football team","nation":"Q878","gender":"women"}
+{"qid":"Q3428572","name":"Anguilla women's national football team","nation":"Q25228","gender":"women"}
+{"qid":"Q3428900","name":"Syria women's national football team","nation":"Q858","gender":"women"}
+{"qid":"Q3428907","name":"Bangladesh women's national football team","nation":"Q902","gender":"women"}
+{"qid":"Q3439920","name":"Laos women's national football team","nation":"Q819","gender":"women"}
+{"qid":"Q3440016","name":"Jordan women's national football team","nation":"Q810","gender":"women"}
+{"qid":"Q3589953","name":"Djibouti women's national football team","nation":"Q977","gender":"women"}
+{"qid":"Q3590236","name":"Guinea-Bissau women's national football team","nation":"Q1007","gender":"women"}
+{"qid":"Q3590516","name":"Comoros women's national football team","nation":"Q970","gender":"women"}
+{"qid":"Q3590609","name":"Burkina Faso women's national football team","nation":"Q965","gender":"women"}
+{"qid":"Q3590610","name":"Burundi women's national football team","nation":"Q967","gender":"women"}
+{"qid":"Q3590796","name":"Togo women's national football team","nation":"Q945","gender":"women"}
+{"qid":"Q3775351","name":"Martinique women's national football team","nation":"Q17054","gender":"women"}
+{"qid":"Q4754571","name":"Andorra women's national football team","nation":"Q228","gender":"women"}
+{"qid":"Q4902258","name":"Bhutan women's national football team","nation":"Q917","gender":"women"}
+{"qid":"Q4978957","name":"Brunei women's national football team","nation":"Q921","gender":"women"}
+{"qid":"Q4993229","name":"Curaçao women's national football team","nation":"Q25279","gender":"women"}
+{"qid":"Q5025136","name":"Cambodia women's national football team","nation":"Q424","gender":"women"}
+{"qid":"Q5035121","name":"Cape Verde women's national football team","nation":"Q1011","gender":"women"}
+{"qid":"Q5060298","name":"Central African Republic women's national association football team","nation":"Q929","gender":"women"}
+{"qid":"Q5066398","name":"Chad women's national football team","nation":"Q657","gender":"women"}
+{"qid":"Q5501777","name":"French Guiana women's national football team","nation":"Q3769","gender":"women"}
+{"qid":"Q5519622","name":"Gambia women's national football team","nation":"Q1005","gender":"women"}
+{"qid":"Q6067941","name":"Iraq women's national football team","nation":"Q796","gender":"women"}
+{"qid":"Q6448933","name":"Kuwait women's national football team","nation":"Q817","gender":"women"}
+{"qid":"Q6544054","name":"Liechtenstein women's national football team","nation":"Q347","gender":"women"}
+{"qid":"Q6722749","name":"Macau women's national football team","nation":"Q14773","gender":"women"}
+{"qid":"Q6726164","name":"Madagascar women's national football team","nation":"Q1019","gender":"women"}
+{"qid":"Q6793706","name":"Mauritania women's national football team","nation":"Q1025","gender":"women"}
+{"qid":"Q6793819","name":"Mauritius women's national football team","nation":"Q1027","gender":"women"}
+{"qid":"Q6906601","name":"Montserrat women's national football team","nation":"Q13353","gender":"women"}
+{"qid":"Q7089559","name":"Oman women's national football team","nation":"Q842","gender":"women"}
+{"qid":"Q7267152","name":"Qatar women's national football team","nation":"Q846","gender":"women"}
+{"qid":"Q7281985","name":"Raetia national football team","nation":"Q156789","gender":"men"}
+{"qid":"Q7383740","name":"Rwanda women's national football team","nation":"Q1037","gender":"women"}
+{"qid":"Q7386165","name":"Réunion women's national football team","nation":"Q17070","gender":"women"}
+{"qid":"Q7414852","name":"San Marino women's national football team","nation":"Q238","gender":"women"}
+{"qid":"Q7458964","name":"Seychelles women's national football team","nation":"Q1042","gender":"women"}
+{"qid":"Q7559177","name":"Somalia women's national football team","nation":"Q1045","gender":"women"}
+{"qid":"Q7568582","name":"South Sudan women's national football team","nation":"Q958","gender":"women"}
+{"qid":"Q7586013","name":"Sri Lanka women's national football team","nation":"Q854","gender":"women"}
+{"qid":"Q7633354","name":"Sudan women's national football team","nation":"Q1049","gender":"women"}
+{"qid":"Q7676833","name":"Tajikistan women's national football team","nation":"Q863","gender":"women"}
+{"qid":"Q7806952","name":"Timor-Leste women's national football team","nation":"Q574","gender":"women"}
+{"qid":"Q7855446","name":"Turkmenistan women's national football team","nation":"Q874","gender":"women"}
+{"qid":"Q8052110","name":"Yemen women's national football team","nation":"Q805","gender":"women"}
+{"qid":"Q8066308","name":"Zanzibar women's national football team","nation":"Q1774","gender":"women"}
+{"qid":"Q11304772","name":"Northern Mariana Islands women's national football team","nation":"Q16644","gender":"women"}
+{"qid":"Q12409740","name":"Mandatory Palestine national football team","nation":"Q193714","gender":"men"}
+{"qid":"Q15642595","name":"Abkhazia national football team","nation":"Q31354462","gender":"men"}
+{"qid":"Q16843318","name":"Libya women's national football team","nation":"Q1016","gender":"women"}
+{"qid":"Q16849840","name":"Iraq national school football team","nation":"Q796","gender":"men"}
+{"qid":"Q17150968","name":"County of Nice national football team","nation":null,"gender":"men"}
+{"qid":"Q17354596","name":"Gibraltar women's national football team","nation":"Q1410","gender":"women"}
+{"qid":"Q20977930","name":"Catalonia women's national football team","nation":"Q5705","gender":"women"}
+{"qid":"Q24342311","name":"Western Armenia national football team","nation":null,"gender":"men"}
+{"qid":"Q25091456","name":"Galicia women's national football team","nation":"Q29","gender":"women"}
+{"qid":"Q28197112","name":"Malaya national football team","nation":"Q1479726","gender":"men"}
+{"qid":"Q28439908","name":"Kosovo women's national football team","nation":"Q1246","gender":"women"}
+{"qid":"Q105116723","name":"Russian student women's football team","nation":"Q159","gender":"women"}
+{"qid":"Q116462922","name":"Argentina women's national under-15 football team","nation":"Q414","gender":"women"}
+{"qid":"Q118583457","name":"CIS women's national football team","nation":"Q7779","gender":"women"}
+{"qid":"Q136684236","name":"Somalia women's national football team","nation":"Q1045","gender":"women"}
+{"qid":"Q141732937","name":"Finland women's national football B team","nation":"Q33","gender":"women"}

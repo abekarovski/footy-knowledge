@@ -6,25 +6,54 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Content\Drafting\PeopleDrafter;
 use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
+use App\Enums\CompetitionType;
 use App\Enums\Confederation;
 use App\Enums\EntityKind;
 use App\Enums\Position;
+use App\Enums\TeamGender;
 use App\Support\TextNormalizer;
+use Illuminate\Support\Carbon;
 use JsonException;
 use RuntimeException;
 
 /**
- * Builds the catalogue snapshot rows from Wikidata: footballers (P106 Q937857) with at least N sitelinks plus the
- * people of the content pack, the clubs of their spells, those clubs' home venues, and the nations all of them name.
- * The QID list comes from SPARQL (one query per sitelink range, so each finishes well inside the query service's
- * 60 s limit), everything else from wbgetentities through WikidataClient::entities(). A nation whose players' P54
- * national teams give no FIFA code or no confederation (none at all included) gets its teams from one more SPARQL
- * query per LOOKUP_BATCH nations (nationalTeamQuery()); the national teams give the FIFA codes and, through their
- * associations' P463, the confederations. Only the
- * properties named below are read: no transfer fees, no market values.
+ * Builds the Wikidata part of the catalogue snapshot (database/catalogue): footballers (P106 Q937857) with at least N
+ * sitelinks plus the people of the content pack plus every person with a P54 at a club of a kept league edition (and
+ * the candidates of the national teams of kept World Cup and Euro editions, kept only when a committed openfootball or
+ * martj42 file references them), the clubs and senior national teams of their spells, the clubs' home venues, the
+ * nations all of them name, the competitions of Competitions with their editions, and the team names.
  *
- * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>, confederations: list<string>}
- * @phpstan-type Result array{snapshot: array<string, list<array<string, mixed>>>, report: Report}
+ * The QID lists come from SPARQL (one query per sitelink range, so each finishes well inside the query service's 60 s
+ * limit; one per competition for its editions, one per team for its members), everything else from wbgetentities
+ * through WikidataClient::entities(). A nation whose players' P54 national teams give no FIFA code or no confederation
+ * (none at all included) gets its teams from one more SPARQL query per LOOKUP_BATCH nations (nationalTeamQuery()); the
+ * national teams give the FIFA codes and, through their associations' P463, the confederations. Only the properties
+ * named below are read: no transfer fees, no market values.
+ *
+ * What a fetch writes and keeps:
+ * - A P54 statement is a spell when its team is a kept club or a senior national team (TeamClassifier::genderOf():
+ *   P31 a national team class and P2094 "men's association football" or "women's association football"); a P54 at
+ *   another national team (Italy under-21, Q922698) gives no spell and is counted in the report. A spell carries the
+ *   statement id as ref, P1350 (appearances) and P1351 (goals) as league_apps and league_goals, and `retrieved`.
+ *   On a club spell they are league-only totals; on a national team spell, caps and international goals.
+ * - An edition item (P3450 of a competition) is kept when its P31 is in the competition's edition classes, it has a
+ *   P1923 or a P1346 and it has a P580/P582 or a P585 (editions()); the others are listed in the report with their QID
+ *   and the rule they fail. An edition's teams are its P1923 teams that are kept clubs or senior national teams (the
+ *   2022 World Cup's from its group items, Competitions::GROUP_EDITIONS; a World Cup before 2022 lists "<Country> at the
+ *   FIFA World Cup" items, read as the national team their P31 class is a subclass of, editionTeams()); its winner is
+ *   its only P1346 team that is kept. team-name-links.json of the catalogue directory dates a team's other names.
+ * - Raw data of the run: every answer of Wikidata is saved by WikidataClient under the FetchRun's directory as it
+ *   arrives (RawAnswers), so a run that fails keeps what it fetched and a run started again on that directory
+ *   (--resume) asks Wikidata only for what is missing. The items read and the national-team player candidates are
+ *   returned under `raw`; the command writes them next to the answers under storage/app/catalogue-runs, never into
+ *   the catalogue directory.
+ * - Memory: the items are kept compressed (ItemStore) and a person's entity is read from there when needed, never held
+ *   in the lists of people: 2026-12-02 the first real fetch ran out of 3 GB after 70 minutes holding every trimmed
+ *   item as a PHP array (about 25 KB each).
+ *
+ * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>, confederations: list<string>, editions: list<array{qid: string, label: string|null, reason: string}>, non_senior: list<array{qid: string, label: string|null, spells: int}>, candidates: int}
+ * @phpstan-type Raw array{queries: list<string>, items: ItemStore, candidates: list<array<string, mixed>>}
+ * @phpstan-type Result array{snapshot: array<string, list<array<string, mixed>>>, report: Report, raw: Raw}
  */
 final class CatalogueFetcher
 {
@@ -68,6 +97,31 @@ final class CatalogueFetcher
     public const string LOCATED_IN = 'P131';
 
     public const string FIFA_CODE = 'P3441';
+
+    /** dissolved, abolished or demolished date (P576): the end of a state such as West Germany. */
+    public const string DISSOLVED = 'P576';
+
+    /** official name (P1448), a monolingual text, dated with P580/P582 on a team that was renamed. */
+    public const string OFFICIAL_NAME = 'P1448';
+
+    /** winner (P1346) and participating team (P1923) of an edition. */
+    public const string WINNER = 'P1346';
+
+    public const string PARTICIPANT = 'P1923';
+
+    /** sports season of league or competition (P3450): an edition's competition. */
+    public const string SEASON_OF = 'P3450';
+
+    /** has part(s) (P527): the group items of an edition. */
+    public const string HAS_PART = 'P527';
+
+    /** number of matches played (P1350) and number of goals scored (P1351): the qualifiers of a P54 statement. */
+    public const string APPEARANCES = 'P1350';
+
+    public const string GOALS = 'P1351';
+
+    /** The largest league_apps and league_goals (smallint unsigned). */
+    public const int COUNT_MAX = 65535;
 
     /** member of (P463): a national association's membership of its confederation. */
     public const string MEMBER_OF = 'P463';
@@ -184,23 +238,32 @@ final class CatalogueFetcher
         'Q288320' => [self::LOCATED_IN => ['Q12225231' => 'Al Bayt in Yemen, set in revision 1776573535 of 2022-11-21; Al Khor (Q311717) until then, P17 Qatar']],
     ];
 
+    /** The longest text a names.jsonl entry may have (CatalogueSnapshot checks 1 to 150 characters). */
+    private const int NAME_MAX = 150;
+
     /** When two kinds reach the same item and the pack does not say which it is. */
-    private const array KIND_PRIORITY = ['person', 'club', 'stadium', 'nation'];
+    private const array KIND_PRIORITY = ['person', 'club', 'national_team', 'stadium', 'nation', 'competition'];
 
     /** The properties the fetch reads; every other statement is dropped as soon as an entity arrives. */
     private const array READ = [
         TeamClassifier::INSTANCE_OF, self::COUNTRY, self::CITIZENSHIP, self::MEMBER_OF_SPORTS_TEAM, self::HOME_VENUE,
         self::LOCATED_IN, self::HEADQUARTERS, PositionResolver::SUBCLASS_OF, self::POSITION, self::DATE_OF_BIRTH,
         self::INCEPTION, self::CAPACITY, self::COUNTRY_FOR_SPORT, self::OPENING, self::FIFA_CODE, TeamClassifier::SPORT,
-        self::MEMBER_OF, self::OWNED_BY,
+        self::MEMBER_OF, self::OWNED_BY, TeamClassifier::COMPETITION_CLASS, self::DISSOLVED, self::OFFICIAL_NAME,
+        self::WINNER, self::PARTICIPANT, self::SEASON_OF, self::HAS_PART, self::START_TIME, self::END_TIME,
+        WikidataItems::POINT_IN_TIME, TeamClassifier::PART_OF, TeamClassifier::PARENT_ORGANIZATION,
     ];
 
     private const array READ_QUALIFIERS = [
         self::START_TIME, self::END_TIME, WikidataItems::POINT_IN_TIME, self::ACQUISITION, self::COUNTRY_FOR_SPORT,
+        self::APPEARANCES, self::GOALS,
     ];
 
-    /** The parts of a snak's value the fetch reads: an item's id, a time with its precision, a quantity's amount. */
-    private const array VALUE_KEYS = ['id' => true, 'time' => true, 'precision' => true, 'amount' => true];
+    /**
+     * The parts of a snak's value the fetch reads: an item's id, a time with its precision, a quantity's amount, a
+     * monolingual text with its language.
+     */
+    private const array VALUE_KEYS = ['id' => true, 'time' => true, 'precision' => true, 'amount' => true, 'text' => true, 'language' => true];
 
     /**
      * QIDs per WikidataClient::entities() call: one wbgetentities request, so only 50 full entities are decoded at a
@@ -208,11 +271,17 @@ final class CatalogueFetcher
      */
     private const int LOAD_BATCH = 50;
 
-    /** @var array<string, array<string, mixed>|null> fetched entities by the QID asked for, null when not returned */
-    private array $items = [];
+    /** The trimmed entities fetched, by the QID asked for (null when not returned). */
+    private ItemStore $items;
+
+    /** The items of the saved answers of a resumed run, read when the first item is missing. */
+    private ?SavedItems $saved = null;
 
     /** @var list<string> */
     private array $skipped = [];
+
+    /** @var array<string, string> the club each first-team item stands for, by the item's QID */
+    private array $firstTeams = [];
 
     /** @var array<string, list<array<string, mixed>>> the national teams of each nation QID that players' P54 reach */
     private array $teamsOf = [];
@@ -229,7 +298,42 @@ final class CatalogueFetcher
     /** @var array<string, true> the WRONG_STATEMENTS items fetched */
     private array $wrongFetched = [];
 
-    public function __construct(private readonly WikidataClient $wikidata) {}
+    /** @var list<string> every SPARQL query of the run (its rows are in the run's saved answers) */
+    private array $queries = [];
+
+    /** The run this fetch belongs to: where its answers are saved and its progress goes; null in a plain fetch(). */
+    private ?FetchRun $run = null;
+
+    /** The phase the progress lines name. */
+    private string $phase = '';
+
+    /** The HTTP requests of the run so far, for the progress lines (answers read from a resumed run count too). */
+    private int $requests = 0;
+
+    /** @var array<string, string> the label of each national team that is no senior team, by QID */
+    private array $nonSenior = [];
+
+    /** @var array<string, int> the P54 statements at each of them */
+    private array $nonSeniorSpells = [];
+
+    /** @var list<array{qid: string, label: string|null, reason: string}> */
+    private array $excludedEditions = [];
+
+    /** The date `retrieved` of every fact the run writes (Y-m-d). */
+    private string $today = '';
+
+    /** The client of the catalogue fetch: a copy that waits the Retry-After the query service asks for (forCatalogueFetch()). */
+    private readonly WikidataClient $plain;
+
+    /** The client of this fetch: $plain, saving its answers to the run's directory when there is a run. */
+    private WikidataClient $wikidata;
+
+    public function __construct(WikidataClient $wikidata)
+    {
+        $this->plain = $wikidata->forCatalogueFetch();
+        $this->wikidata = $this->plain;
+        $this->items = new ItemStore;
+    }
 
     /**
      * The people queries for a sitelink threshold, one per SHARD_OFFSETS range.
@@ -267,6 +371,18 @@ final class CatalogueFetcher
     }
 
     /**
+     * The SPARQL query for the national teams that carry a FIFA code (P3441): the senior men's and women's teams of
+     * every FIFA member, which no kept player's P54 need reach (Singapore, Lesotho and Mongolia have none). Youth
+     * teams that carry a code too are dropped by the senior test (TeamClassifier::genderOf()).
+     */
+    public static function fifaNationalTeamsQuery(): string
+    {
+        $classes = implode(' ', array_map(fn (string $qid) => "wd:{$qid}", array_keys(TeamClassifier::NATIONAL_CLASSES)));
+
+        return "SELECT DISTINCT ?team WHERE { VALUES ?class { {$classes} } ?team wdt:".TeamClassifier::INSTANCE_OF.' ?class ; wdt:'.self::FIFA_CODE.' ?code . }';
+    }
+
+    /**
      * The QID and kind of every content pack entity, with its name.
      *
      * @return array<string, array{kind: string, name: string}>
@@ -297,40 +413,113 @@ final class CatalogueFetcher
     }
 
     /**
+     * The SPARQL query for the edition items of a competition: the items whose P3450 (sports season of league or
+     * competition) is the competition.
+     */
+    public static function editionsQuery(string $competition): string
+    {
+        return 'SELECT ?edition WHERE { ?edition wdt:'.self::SEASON_OF." wd:{$competition} }";
+    }
+
+    /**
+     * The SPARQL query for the people with a (non-deprecated) P54 statement at a team. p:/ps: rather than wdt:, which
+     * hides every normal-rank statement of a person that has a preferred P54 statement anywhere.
+     */
+    public static function membersQuery(string $team): string
+    {
+        return 'SELECT DISTINCT ?person WHERE { ?person p:'.self::MEMBER_OF_SPORTS_TEAM.' ?statement . ?statement ps:'
+            .self::MEMBER_OF_SPORTS_TEAM." wd:{$team} ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }";
+    }
+
+    /**
+     * @param  string|null  $catalogueDir  the catalogue directory the snapshot is written to: read for team-name-links.json
+     *                                     and for the persons its openfootball/ and martj42/ files reference, which
+     *                                     stay in people.jsonl whatever the sets say (null: none)
+     * @param  FetchRun|null  $run  the run: its directory takes every Wikidata answer as it arrives and gives the answers
+     *                              saved before back (a resumed run), its progress sink gets a line per phase and batch,
+     *                              and its day is the `retrieved` of every fact (null: nothing saved, no lines, today)
      * @return Result
      *
-     * @throws RuntimeException when the pack's entities.json is unreadable, a pack QID is a redirect or the people
-     *                          queries return no row
+     * @throws RuntimeException when the pack's entities.json is unreadable, a pack QID is a redirect, the people
+     *                          queries return no row or team-name-links.json is not what it should be
      */
-    public function fetch(int $minSitelinks, string $packDir): array
+    public function fetch(int $minSitelinks, string $packDir, ?string $catalogueDir = null, ?FetchRun $run = null): array
     {
-        $this->items = [];
+        $this->run = $run;
+        $this->wikidata = $run === null ? $this->plain : $this->plain->recordingTo($run->answers);
+        $this->requests = 0;
+        $this->queries = [];
+        $this->phase = '';
+        $this->items = new ItemStore;
+        $this->saved = null;
         $this->skipped = [];
+        $this->firstTeams = [];
         $this->teamsOf = [];
         $this->lookupTeamsOf = [];
         $this->lookedUp = [];
         $this->dropped = [];
         $this->wrongFetched = [];
+        $this->nonSenior = [];
+        $this->nonSeniorSpells = [];
+        $this->excludedEditions = [];
+        $this->today = $run?->retrieved() ?? Carbon::now()->toDateString();
         $pack = self::packEntities($packDir);
+        $this->phase('content pack entities');
         $this->refuseRedirects($pack);
+        $links = self::teamNameLinks($catalogueDir);
+        $this->phase('team name links');
+        $this->load(array_column($links, 'state'));
 
+        // Competitions, their editions, and the teams of the editions: clubs, whose members become people, and national
+        // teams, whose members become candidates.
+        $this->phase('competitions');
+        $this->load(Competitions::qids());
+        $competitions = $this->named(Competitions::qids(), EntityKind::Competition, $pack);
+        $this->phase('editions');
+        $editions = $this->editions($competitions);
+        $this->phase('edition teams');
+        $editionTeams = $this->editionTeams($editions);
+        $memberQids = [];
+        $candidateQids = [];
+        foreach ($editions as $edition) {
+            $spec = Competitions::ALL[$edition['key']];
+            foreach ($edition['teams'] as $entry) {
+                $kind = $editionTeams[$entry['team']] ?? null;
+                if ($kind === 'club' && $spec['members']) {
+                    $memberQids[$entry['team']] = true;
+                } elseif ($kind === 'national' && $spec['type'] === CompetitionType::International) {
+                    $candidateQids[$entry['team']] = true;
+                }
+            }
+        }
+        $members = $this->membersOf(array_keys($memberQids), 'members of the clubs of the league editions');
+        $candidates = $this->membersOf(array_keys($candidateQids), 'members of the national teams of the editions');
+
+        // People: the sitelink set, the pack, the members of the clubs, the persons a committed file references.
+        $this->phase('people by sitelinks');
         $found = [];
-        foreach (self::queries($minSitelinks) as $query) {
-            $found = [...$found, ...WikidataItems::qids($this->wikidata->sparql($query), 'item')];
+        foreach (self::queries($minSitelinks) as $i => $query) {
+            $found = [...$found, ...WikidataItems::qids($this->sparql($query, 'range '.($i + 1).'/'.count(self::SHARD_OFFSETS)), 'item')];
         }
         if ($found === []) {
             throw new RuntimeException("The people queries returned no footballers with at least {$minSitelinks} sitelinks.");
         }
-
-        // People.
-        $personQids = $this->sorted([...$found, ...$this->packOf($pack, EntityKind::Person)]);
+        $personQids = $this->sorted([...$found, ...$this->packOf($pack, EntityKind::Person), ...$members, ...self::referenced($catalogueDir)]);
+        $this->phase('people');
         $this->load($personQids);
-        $people = $this->named($personQids, EntityKind::Person, $pack);
+        $people = $this->named($personQids, EntityKind::Person, $pack, true, false);
 
-        // Teams of their spells.
+        // Candidates: the people of the national teams of the editions, written to people.jsonl only when a committed
+        // file references them (above) and otherwise to the run's candidates.jsonl.
+        $candidateQids = $this->sorted($candidates);
+        $this->phase('national team player candidates');
+        $this->load($candidateQids);
+        $candidatePeople = $this->named($candidateQids, EntityKind::Person, $pack, false, false);
+
+        // Teams of their spells, and of the editions.
         $teamQids = [];
         foreach ($people as $person) {
-            foreach (WikidataItems::statements($person['entity'], self::MEMBER_OF_SPORTS_TEAM) as $statement) {
+            foreach (WikidataItems::statements($this->entityOf($person), self::MEMBER_OF_SPORTS_TEAM) as $statement) {
                 if (($team = WikidataItems::item($statement)) !== null) {
                     $teamQids[] = $team;
                 }
@@ -343,10 +532,18 @@ final class CatalogueFetcher
             }
         }
         $packClubs = $this->packOf($pack, EntityKind::Club);
-        $this->load([...$teamQids, ...$packClubs]);
-        [$clubs, $nationalTeams, $unknown] = $this->teams($this->sorted($teamQids), $packClubs, $pack);
+        $this->phase('teams');
+        $this->phase('national teams with a FIFA code');
+        $fifaTeams = WikidataItems::qids($this->sparql(self::fifaNationalTeamsQuery()), 'team');
+        $listed = [...array_keys($editionTeams), ...array_column($links, 'team'), ...$this->packOf($pack, EntityKind::NationalTeam), ...$fifaTeams];
+        $this->load([...$teamQids, ...$listed, ...$packClubs]);
+        // A club's first-team item (Q97905919 for FC Bayern Munich) stands for the club, which is a team of its own here.
+        $teamQids = [...$teamQids, ...$this->findFirstTeams([...$teamQids, ...$listed], $packClubs)];
+        [$clubs, $nationalTeams, $unknown] = $this->teams($this->sorted([...$teamQids, ...$listed]), $packClubs, $pack);
+        $seniors = $this->seniors($nationalTeams, $pack);
 
         // Home venues of the clubs.
+        $this->phase('stadiums');
         $stadiumQids = $this->packOf($pack, EntityKind::Stadium);
         foreach ($clubs as $club) {
             foreach (WikidataItems::statements($club['entity'], self::HOME_VENUE) as $statement) {
@@ -359,6 +556,7 @@ final class CatalogueFetcher
         $stadiums = $this->named($this->sorted($stadiumQids), EntityKind::Stadium, $pack);
 
         // Places for the cities, the positions, the P31 classes of unknown teams.
+        $this->phase('places, positions and team classes');
         $places = [];
         foreach ($clubs as $club) {
             $places[] = $this->firstBestItem($club['entity'], self::HEADQUARTERS);
@@ -367,10 +565,12 @@ final class CatalogueFetcher
             $places[] = $this->firstBestItem($stadium['entity'], self::LOCATED_IN);
         }
         $positionQids = [];
-        foreach ($people as $person) {
-            foreach (WikidataItems::best($person['entity'], self::POSITION) as $statement) {
-                if (($position = WikidataItems::item($statement)) !== null) {
-                    $positionQids[] = $position;
+        foreach ([$people, $candidatePeople] as $set) {
+            foreach ($set as $person) {
+                foreach (WikidataItems::best($this->entityOf($person), self::POSITION) as $statement) {
+                    if (($position = WikidataItems::item($statement)) !== null) {
+                        $positionQids[] = $position;
+                    }
                 }
             }
         }
@@ -383,41 +583,43 @@ final class CatalogueFetcher
         $this->load([...array_filter($places), ...$positionQids, ...array_keys($classes)]);
         $resolver = new PositionResolver(function (array $qids): array {
             $this->load($qids);
+            $entities = [];
+            foreach ($qids as $qid) {
+                if (($entity = $this->items->get($qid)) !== null) {
+                    $entities[$qid] = $entity;
+                }
+            }
 
-            return array_filter(array_intersect_key($this->items, array_flip($qids)));
+            return $entities;
         });
         $groups = $resolver->resolve(array_values(array_unique($positionQids)));
 
-        // The nations of the people and the national teams, fetched so that a redirected QID (merged items) stands
-        // for its target: named() keeps a nation under its target's id.
-        $personNations = array_map(fn (array $person) => $this->nationOfPerson($person['entity']), $people);
+        // The nations of the people, the candidates and the national teams, fetched so that a redirected QID (merged
+        // items) stands for its target: named() keeps a nation under its target's id.
+        $this->phase('nations');
+        $personNations = array_map(fn (array $person) => $this->nationOfPerson($this->entityOf($person)), $people);
+        $candidateNations = array_map(fn (array $person) => $this->nationOfPerson($this->entityOf($person)), $candidatePeople);
         $teamNations = array_map(TeamClassifier::nationOf(...), $nationalTeams);
-        $this->load([...array_values($personNations), ...$teamNations]);
+        $seniorNationQids = array_map(fn (array $team) => TeamClassifier::nationOf($team['entity']), $seniors);
+        $this->load([...array_values($personNations), ...array_values($candidateNations), ...$teamNations, ...array_values($seniorNationQids)]);
 
         // People, then the nations a club or stadium can be placed in: those of the people and the pack that have a
         // FIFA code (England, Scotland, Wales, Northern Ireland, the Faroe Islands...), never Catalonia or the
         // Basque Country.
-        $personRows = [];
         $nationQids = $this->packOf($pack, EntityKind::Nation);
-        foreach ($people as $qid => $person) {
-            $nation = $this->canonical($personNations[$qid]);
-            $position = null;
-            foreach (WikidataItems::best($person['entity'], self::POSITION) as $statement) {
-                $position = $groups[WikidataItems::item($statement) ?? ''] ?? null;
-                if ($position !== null) {
-                    break;
-                }
+        $personRows = $this->personRows($people, $personNations, $groups, $clubs, $seniors, $nationQids);
+        $candidateRows = $this->personRows($candidatePeople, $candidateNations, $groups, $clubs, $seniors, $nationQids);
+        $competitionRows = [];
+        foreach ($competitions as $qid => $competition) {
+            $key = Competitions::keyOf($qid);
+            if ($key === null) {
+                $this->skipped[] = "competition {$qid}: redirects, the QID of Competitions::ALL must be changed";
+
+                continue;
             }
-            $born = WikidataItems::best($person['entity'], self::DATE_OF_BIRTH);
-            $personRows[$qid] = [
-                'qid' => $qid,
-                'name' => $person['name'],
-                'born' => $this->date($qid, $born === [] ? null : WikidataItems::time($born[0])),
-                'nation' => $nation,
-                'position' => $position?->value,
-                'spells' => $this->spells($qid, $person['entity'], $clubs),
-            ];
-            $nationQids[] = $nation;
+            $spec = Competitions::ALL[$key];
+            $competitionRows[$qid] = ['qid' => $qid, 'name' => $competition['name'], 'type' => $spec['type']->value, 'nation' => $spec['nation']];
+            $nationQids[] = $spec['nation'];
         }
         foreach ($nationalTeams as $i => $team) {
             if (($nation = $this->canonical($teamNations[$i])) !== null) {
@@ -425,13 +627,22 @@ final class CatalogueFetcher
             }
         }
         // Nations no player's P54 reaches a national team of (Malta, Bahrain, Kuwait...), or whose national teams give
-        // no code or no confederation, get theirs from the lookup.
-        $this->lookUpNationalTeams($nationQids);
-        $this->load($nationQids);
+        // no code or no confederation, get theirs from the lookup. The nation of a senior national team is a nation of
+        // the snapshot only when it has a FIFA code.
+        $seniorNations = array_map(fn (?string $qid) => $this->canonical($qid), $seniorNationQids);
+        $allNations = [...$nationQids, ...array_values(array_filter($seniorNations))];
+        $this->phase('national teams of the nations');
+        $this->lookUpNationalTeams($allNations);
+        $this->load($allNations);
         $footballNations = [];
-        foreach ($this->sorted($nationQids) as $qid) {
+        foreach ($this->sorted($allNations) as $qid) {
             if ($this->codes($this->items[$qid] ?? [], $qid) !== []) {
                 $footballNations[$qid] = true;
+            }
+        }
+        foreach ($seniorNations as $nation) {
+            if ($nation !== null && isset($footballNations[$nation])) {
+                $nationQids[] = $nation;
             }
         }
         $starts = [];
@@ -480,7 +691,18 @@ final class CatalogueFetcher
             ];
             $nationQids[] = $nation;
         }
+        $nationalTeamRows = [];
+        foreach ($seniors as $qid => $team) {
+            $nation = $seniorNations[$qid] ?? null;
+            $nationalTeamRows[$qid] = [
+                'qid' => $qid,
+                'name' => $team['name'],
+                'nation' => $nation !== null && isset($footballNations[$nation]) ? $nation : null,
+                'gender' => TeamClassifier::genderOf($team['entity'])?->value,
+            ];
+        }
         $nationQids = array_values(array_filter($nationQids, fn (?string $qid) => $qid !== null));
+        $this->phase('nations of clubs and stadiums');
         $this->load($nationQids);
         $nations = $this->named($this->sorted($nationQids), EntityKind::Nation, $pack);
         $taken = fn (string $qid): bool => isset($personRows[$qid]) || isset($clubRows[$qid]) || isset($stadiumRows[$qid]);
@@ -488,16 +710,29 @@ final class CatalogueFetcher
         $clubRows = $this->countryFallback($clubRows, $clubs, $nations, $tried, $taken, $pack);
         $stadiumRows = $this->countryFallback($stadiumRows, $stadiums, $nations, $tried, $taken, $pack);
         // The nations of clubs and stadiums and those countryFallback() added.
+        $this->phase('national teams of the nations of clubs and stadiums');
         $this->lookUpNationalTeams(array_keys($nations));
-        [$nationRows, $codes, $confederations] = $this->nationRows($nations);
+        [$nationRows, $codes, $confederations] = $this->nationRows($nations, $pack);
 
         $snapshot = $this->resolveKinds([
             'people' => $personRows,
             'clubs' => $clubRows,
             'stadiums' => $stadiumRows,
             'nations' => $nationRows,
+            'national_teams' => $nationalTeamRows,
+            'competitions' => $competitionRows,
+            'editions' => $this->editionRows($editions, $clubs, $seniors),
+            'team_names' => $this->teamNames($clubs, $seniors, $links),
         ], $pack);
+        $names = $this->namesRows($snapshot['people'], $snapshot['national_teams'], $snapshot['clubs'], $snapshot['nations']);
+        $candidateRows = $this->restrict($candidateRows, $snapshot);
         $this->reportWrongStatements();
+
+        $candidateOut = [];
+        foreach ($candidateRows as $qid => $row) {
+            $candidateOut[] = [...$row, 'names' => $this->namesOf($qid, $row['name'])];
+        }
+        $snapshot['names'] = $names;
 
         return [
             'snapshot' => array_map(array_values(...), $snapshot),
@@ -505,17 +740,136 @@ final class CatalogueFetcher
                 'counts' => array_map(count(...), $snapshot),
                 'skipped' => $this->skipped,
                 'classes' => $this->histogram($classes),
-                'positions' => $this->unmappedPositions($people, $groups),
+                'positions' => $this->unmappedPositions([...$people, ...$candidatePeople], $groups),
                 'codes' => $codes,
                 'confederations' => $confederations,
+                'editions' => $this->excludedEditions,
+                'non_senior' => $this->nonSeniorReport(),
+                'candidates' => count($candidateOut),
+            ],
+            'raw' => [
+                'queries' => $this->queries,
+                'items' => $this->items,
+                'candidates' => $candidateOut,
             ],
         ];
     }
 
     /**
-     * An entity reduced to what the fetch reads: its id, English label and the READ statements with their rank,
-     * main value and READ_QUALIFIERS, each snak cut down to its snaktype and the VALUE_KEYS of its value, so tens of
-     * thousands of items fit in memory.
+     * The reviewed links of a state item to a team (database/catalogue/team-name-links.json): the state's P571 and
+     * P576 date a name of the team that Wikidata dates nowhere else (West Germany: Q713750 -> Q43310).
+     *
+     * @return list<array{state: string, team: string, name: string}>
+     *
+     * @throws RuntimeException when the file is not a list of {state, team, name} with QIDs and a name
+     */
+    private static function teamNameLinks(?string $dir): array
+    {
+        $path = $dir === null ? null : mb_rtrim($dir, '/').'/team-name-links.json';
+        if ($path === null || ! is_file($path)) {
+            return [];
+        }
+        try {
+            $links = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new RuntimeException("{$path}: not valid JSON ({$e->getMessage()})");
+        }
+        if (! is_array($links) || ! array_is_list($links)) {
+            throw new RuntimeException("{$path}: not one top-level array");
+        }
+        $kept = [];
+        foreach ($links as $i => $link) {
+            $state = is_array($link) ? ($link['state'] ?? null) : null;
+            $team = is_array($link) ? ($link['team'] ?? null) : null;
+            $name = is_array($link) ? ($link['name'] ?? null) : null;
+            if (! is_string($state) || preg_match('/^Q[1-9]\d*$/', $state) !== 1 || ! is_string($team) || preg_match('/^Q[1-9]\d*$/', $team) !== 1
+                || ! is_string($name) || mb_trim($name) === '') {
+                throw new RuntimeException("{$path}: entry {$i} needs a \"state\" and a \"team\" QID and a \"name\"");
+            }
+            $kept[] = ['state' => $state, 'team' => $team, 'name' => $name];
+        }
+
+        return $kept;
+    }
+
+    /**
+     * The persons the committed openfootball/ and martj42/ files of the catalogue directory reference (scorer, person):
+     * they stay in people.jsonl, so a rerun after those files were written changes no byte.
+     *
+     * @return list<string>
+     */
+    private static function referenced(?string $dir): array
+    {
+        $qids = [];
+        foreach ([['openfootball/goals', 'scorer'], ['openfootball/squads', 'person'], ['martj42/goals', 'scorer']] as [$file, $key]) {
+            $path = $dir === null ? null : mb_rtrim($dir, '/')."/{$file}.jsonl";
+            if ($path === null || ! is_file($path)) {
+                continue;
+            }
+            foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                $row = json_decode($line, true);
+                $qid = is_array($row) ? ($row[$key] ?? null) : null;
+                if (is_string($qid) && preg_match('/^Q[1-9]\d*$/', $qid) === 1) {
+                    $qids[$qid] = true;
+                }
+            }
+        }
+
+        return array_keys($qids);
+    }
+
+    /**
+     * The English label of an item, else its mul label.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    private static function labelOrMul(array $entity): ?string
+    {
+        $label = WikidataItems::label($entity) ?? ($entity['labels']['mul']['value'] ?? null);
+
+        return is_string($label) && mb_trim($label) !== '' ? $label : null;
+    }
+
+    /**
+     * The split season a label begins with ("2025–26 La Liga", "2025-26 Serie A", "2025–2026 ...") when it starts in
+     * $startYear, else null.
+     */
+    private static function seasonOfLabel(?string $label, ?int $startYear): ?string
+    {
+        if ($label === null || $startYear === null || preg_match('/^(\d{4})\s*[–-]\s*(\d{4}|\d{2})(?!\d)/u', $label, $match) !== 1) {
+            return null;
+        }
+        $first = (int) $match[1];
+        $second = (int) mb_substr($match[2], -2);
+        if ($first !== $startYear || $second !== ($first + 1) % 100) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d', $first, $second);
+    }
+
+    /**
+     * "YYYY" when both dates fall in one year, "YYYY-YY" when the end is in the year after the start, else null.
+     */
+    private static function season(?string $start, ?string $end): ?string
+    {
+        $from = WikidataItems::year($start);
+        $to = WikidataItems::year($end);
+        if ($from === null || $to === null || $from < 1000 || $from > 9999) {
+            return null;
+        }
+        if ($to === $from) {
+            return sprintf('%04d', $from);
+        }
+
+        return $to === $from + 1 ? sprintf('%04d-%02d', $from, $to % 100) : null;
+    }
+
+    /**
+     * An entity reduced to what the fetch reads: its id, revision, English and mul labels, English aliases and the READ
+     * statements with their id, rank, main value and READ_QUALIFIERS, each snak cut down to its snaktype and the
+     * VALUE_KEYS of its value, so tens of thousands of items fit in memory. The result is shaped like a
+     * wbgetentities entity, so trim() of a trimmed entity is the same entity (the recorded fixtures are trimmed).
      *
      * @param  array<string, mixed>  $entity
      * @return array<string, mixed>
@@ -529,6 +883,9 @@ final class CatalogueFetcher
                     continue;
                 }
                 $kept = ['mainsnak' => self::snak((array) ($statement['mainsnak'] ?? [])), 'rank' => $statement['rank'] ?? 'normal'];
+                if (is_string($statement['id'] ?? null)) {
+                    $kept['id'] = $statement['id'];
+                }
                 foreach (self::READ_QUALIFIERS as $qualifier) {
                     foreach ((array) ($statement['qualifiers'][$qualifier] ?? []) as $snak) {
                         $kept['qualifiers'][$qualifier][] = self::snak((array) $snak);
@@ -538,9 +895,24 @@ final class CatalogueFetcher
             }
         }
 
+        $labels = [];
+        foreach (['en', 'mul'] as $language) {
+            if (isset($entity['labels'][$language])) {
+                $labels[$language] = $entity['labels'][$language];
+            }
+        }
+        $aliases = [];
+        foreach ((array) ($entity['aliases']['en'] ?? []) as $alias) {
+            if (is_array($alias) && is_string($alias['value'] ?? null)) {
+                $aliases['en'][] = ['language' => 'en', 'value' => $alias['value']];
+            }
+        }
+
         return [
             'id' => $entity['id'] ?? null,
-            'labels' => isset($entity['labels']['en']) ? ['en' => $entity['labels']['en']] : [],
+            'lastrevid' => $entity['lastrevid'] ?? null,
+            'labels' => $labels,
+            'aliases' => $aliases,
             'claims' => $claims,
         ];
     }
@@ -580,6 +952,634 @@ final class CatalogueFetcher
     }
 
     /**
+     * The result rows of a SPARQL query. The query is noted for the run's raw data; the rows are in the run's saved
+     * answers, never kept here (a hundred thousand rows of members are 100 MB as arrays).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function sparql(string $query, string $label = ''): array
+    {
+        $bindings = $this->wikidata->sparql($query);
+        $this->queries[] = $query;
+        $this->requests++;
+        $this->run?->say(mb_trim("{$this->phase}: SPARQL query {$label}").' ('.count($bindings).' rows, request '.$this->requests.')');
+
+        return $bindings;
+    }
+
+    /**
+     * The QIDs of the people with a P54 at any of the teams, one query per team.
+     *
+     * @param  list<string>  $teams
+     * @return list<string>
+     */
+    private function membersOf(array $teams, string $phase): array
+    {
+        $this->phase($phase);
+        $teams = $this->sorted($teams);
+        $members = [];
+        foreach ($teams as $i => $team) {
+            foreach (WikidataItems::qids($this->sparql(self::membersQuery($team), ($i + 1).'/'.count($teams)." ({$team})"), 'person') as $qid) {
+                $members[$qid] = true;
+            }
+        }
+
+        return array_map(strval(...), array_keys($members));
+    }
+
+    /** Names the phase the progress lines belong to and prints its first line. */
+    private function phase(string $name): void
+    {
+        $this->phase = $name;
+        $this->run?->say("phase: {$name}");
+    }
+
+    /**
+     * The entity of a person of named(): read from the item store, never held in the list of people.
+     *
+     * @param  array{entity: array<string, mixed>, name: string, key: string}  $person
+     * @return array<string, mixed>
+     */
+    private function entityOf(array $person): array
+    {
+        return $this->items->get($person['key']) ?? [];
+    }
+
+    /**
+     * The edition items of the competitions that pass the edition rule (Competitions): the item's P31 is in the
+     * competition's edition classes, it has a P1923 or a P1346 and it has a P580/P582 or a P585. Every other item
+     * of the competition's P3450 answer is listed in the report with its QID and the first rule it fails. An
+     * edition with a start and an end year more than one year apart (a qualification cycle) fails with the dates.
+     * Teams and winners are QIDs as the statements hold them (editionTeams() follows redirects).
+     *
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $competitions  by QID
+     * @return list<array{key: string, competition: string, qid: string, season: string, start: string|null, end: string|null, teams: list<array{team: string, ref: string|null}>, winners: list<array{team: string, ref: string|null}>, ref: string|null}>
+     */
+    private function editions(array $competitions): array
+    {
+        $found = [];
+        foreach (Competitions::ALL as $key => $spec) {
+            if (isset($competitions[$spec['qid']])) {
+                $found[$key] = $this->sorted(WikidataItems::qids($this->sparql(self::editionsQuery($spec['qid'])), 'edition'));
+            }
+        }
+        $this->load(array_merge(...array_values($found)));
+
+        $editions = [];
+        foreach ($found as $key => $qids) {
+            $spec = Competitions::ALL[$key];
+            foreach ($qids as $qid) {
+                $item = $this->items[$qid] ?? null;
+                $label = $item === null ? null : self::labelOrMul($item);
+                $fail = function (string $reason) use ($qid, $label): void {
+                    $this->excludedEditions[] = ['qid' => $qid, 'label' => $label, 'reason' => $reason];
+                    $this->skipped[] = "edition {$qid} (".($label ?? 'no label')."): {$reason}";
+                };
+                if ($item === null) {
+                    $fail('not returned by wbgetentities');
+
+                    continue;
+                }
+
+                // Rule 1: its P31 is in the competition's edition classes.
+                $classes = TeamClassifier::classes($item);
+                if (array_intersect($classes, $spec['classes']) === []) {
+                    $fail('fails rule 1: P31 '.($classes === [] ? 'none' : implode(', ', $classes))." is none of the edition classes of {$key} (".implode(', ', $spec['classes']).')');
+
+                    continue;
+                }
+
+                // Rule 2: it has a P1923 or a P1346.
+                $teams = $this->statementItems($item, self::PARTICIPANT, false);
+                if (in_array($qid, Competitions::GROUP_EDITIONS, true)) {
+                    $parts = array_column($this->statementItems($item, self::HAS_PART, false), 'team');
+                    $this->load($parts);
+                    $listed = array_column($teams, 'team');
+                    foreach ($parts as $part) {
+                        $group = $this->items[$part] ?? null;
+                        if ($group === null || ! in_array(Competitions::GROUP_CLASS, TeamClassifier::classes($group), true)) {
+                            continue;
+                        }
+                        foreach ($this->statementItems($group, self::PARTICIPANT, false) as $entry) {
+                            if (! in_array($entry['team'], $listed, true)) {
+                                $teams[] = $entry;
+                                $listed[] = $entry['team'];
+                            }
+                        }
+                    }
+                }
+                $winners = $this->statementItems($item, self::WINNER, true);
+                if ($teams === [] && $winners === []) {
+                    $fail('fails rule 2: no participating team (P1923) and no winner (P1346)');
+
+                    continue;
+                }
+
+                // Rule 3: it has a P580/P582 or a P585.
+                $start = $this->editionTime($item, [self::START_TIME, WikidataItems::POINT_IN_TIME, self::END_TIME]);
+                $end = $this->editionTime($item, [self::END_TIME, WikidataItems::POINT_IN_TIME, self::START_TIME]);
+                if ($start === null && $end === null) {
+                    $fail('fails rule 3: no start time (P580), end time (P582) or point in time (P585)');
+
+                    continue;
+                }
+                $startDate = $this->date($qid, $start);
+                $endDate = $this->date($qid, $end);
+                $season = self::season($startDate ?? $endDate, $endDate ?? $startDate);
+                // A start and no end or point in time (the 2025-26 La Liga item has only P580): the dates alone read as the
+                // calendar year of the start. The label's season ("2025–26 La Liga") says better, and no end is not the start.
+                if ($startDate !== null && $this->editionTime($item, [self::END_TIME, WikidataItems::POINT_IN_TIME]) === null) {
+                    $labelled = self::seasonOfLabel($label, WikidataItems::year($startDate));
+                    if ($labelled !== null) {
+                        $season = $labelled;
+                        $endDate = null;
+                    }
+                }
+                if ($season === null) {
+                    $fail('fails rule 3: start '.($startDate ?? 'none').' and end '.($endDate ?? 'none').' are no calendar year or two consecutive years');
+
+                    continue;
+                }
+
+                $ref = null;
+                foreach (WikidataItems::statements($item, self::SEASON_OF) as $statement) {
+                    if (WikidataItems::item($statement) === $spec['qid']) {
+                        $ref = is_string($statement['id'] ?? null) ? $statement['id'] : null;
+                        break;
+                    }
+                }
+                $editions[] = [
+                    'key' => $key,
+                    'competition' => $spec['qid'],
+                    'qid' => $qid,
+                    'season' => $season,
+                    'start' => $startDate,
+                    'end' => $endDate,
+                    'teams' => $teams,
+                    'winners' => $winners,
+                    'ref' => $ref,
+                ];
+            }
+        }
+
+        $resolved = EditionDuplicates::resolve($editions);
+        foreach ($resolved['dropped'] as $drop) {
+            $label = isset($this->items[$drop['qid']]) ? self::labelOrMul($this->items[$drop['qid']]) : null;
+            $this->excludedEditions[] = ['qid' => $drop['qid'], 'label' => $label, 'reason' => $drop['reason']];
+            $this->skipped[] = "edition {$drop['qid']} (".($label ?? 'no label')."): {$drop['reason']}";
+        }
+
+        return $resolved['kept'];
+    }
+
+    /**
+     * The first value of the first of $properties the item has as a time statement (best rank).
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<string>  $properties
+     * @return array{date: string, precision: int}|null
+     */
+    private function editionTime(array $item, array $properties): ?array
+    {
+        foreach ($properties as $property) {
+            foreach (WikidataItems::best($item, $property) as $statement) {
+                if (($time = WikidataItems::time($statement)) !== null) {
+                    return $time;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The items of a property's statements with their statement ids (non-deprecated ones; the best ones when $best).
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<array{team: string, ref: string|null}>
+     */
+    private function statementItems(array $item, string $property, bool $best): array
+    {
+        $entries = [];
+        foreach ($best ? WikidataItems::best($item, $property) : WikidataItems::statements($item, $property) as $statement) {
+            if (($qid = WikidataItems::item($statement)) !== null) {
+                $entries[] = ['team' => $qid, 'ref' => is_string($statement['id'] ?? null) ? $statement['id'] : null];
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Loads the teams and winners of the editions, follows redirects in them (in the editions), and says which of the
+     * teams are clubs (TeamClassifier CLUB) and which senior national teams (genderOf()); any other team is left to
+     * teams() to classify and report. A World Cup before 2022 lists "<Country> at the FIFA World Cup" items under
+     * P1923, not the national teams: such an item stands for the senior national team its P31 class is a subclass of
+     * (P31 "Russia at the FIFA World Cup", whose P279 is Russia's national team), the statement id staying the ref.
+     *
+     * @param  list<array<string, mixed>>  $editions
+     * @return array<string, string> 'club' or 'national' by team QID
+     */
+    private function editionTeams(array &$editions): array
+    {
+        $qids = [];
+        foreach ($editions as $edition) {
+            foreach ([...$edition['teams'], ...$edition['winners']] as $entry) {
+                $qids[] = $entry['team'];
+            }
+        }
+        $this->load($qids);
+        $classOf = [];
+        foreach (array_unique($qids) as $qid) {
+            $entity = $this->items[$this->canonical($qid) ?? $qid] ?? $this->items[$qid] ?? null;
+            if ($entity !== null && TeamClassifier::classify($qid, $entity) === TeamClassifier::UNKNOWN) {
+                $classOf[$qid] = TeamClassifier::classes($entity);
+            }
+        }
+        $this->load(array_merge([], ...array_values($classOf)));
+        $targetsOf = [];
+        foreach ($classOf as $qid => $classes) {
+            foreach ($classes as $class) {
+                foreach (WikidataItems::statements($this->items[$class] ?? [], PositionResolver::SUBCLASS_OF) as $statement) {
+                    if (($target = WikidataItems::item($statement)) !== null) {
+                        $targetsOf[$qid][] = $target;
+                    }
+                }
+            }
+        }
+        $this->load(array_merge([], ...array_values($targetsOf)));
+        $stands = [];
+        foreach ($targetsOf as $qid => $targets) {
+            foreach ($targets as $target) {
+                $entity = $this->items[$target] ?? null;
+                if ($entity !== null && TeamClassifier::classify($target, $entity) === TeamClassifier::NATIONAL && TeamClassifier::genderOf($entity) !== null) {
+                    $stands[$qid] = $target;
+                    break;
+                }
+            }
+        }
+
+        $kinds = [];
+        foreach ($editions as $i => $edition) {
+            foreach (['teams', 'winners'] as $list) {
+                foreach ($edition[$list] as $j => $entry) {
+                    $team = $stands[$entry['team']] ?? $this->canonical($entry['team']) ?? $entry['team'];
+                    $editions[$i][$list][$j]['team'] = $team;
+                    $entity = $this->items[$team] ?? $this->items[$entry['team']] ?? null;
+                    if ($entity === null) {
+                        continue;
+                    }
+                    $class = TeamClassifier::classify($team, $entity);
+                    if ($class === TeamClassifier::CLUB) {
+                        $kinds[$team] = 'club';
+                    } elseif ($class === TeamClassifier::NATIONAL && TeamClassifier::genderOf($entity) !== null) {
+                        $kinds[$team] = 'national';
+                    }
+                }
+            }
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * editions.jsonl rows: the kept editions with the teams and the winner that are kept clubs or senior national
+     * teams, a first-team item as its club. Several different winners (Wikidata's UEFA Euro 2004 lists two) give no
+     * winner.
+     *
+     * @param  list<array<string, mixed>>  $editions
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $clubs
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $seniors
+     * @return array<string, array<string, mixed>> by edition QID
+     */
+    private function editionRows(array $editions, array $clubs, array $seniors): array
+    {
+        $rows = [];
+        foreach ($editions as $edition) {
+            // A first-team item stands for its club; the club's own statement keeps its id when both are listed.
+            $kept = function (array $entries) use ($clubs, $seniors): array {
+                usort($entries, fn (array $a, array $b) => isset($this->firstTeams[$a['team']]) <=> isset($this->firstTeams[$b['team']]));
+
+                return array_reduce($entries, function (array $carry, array $entry) use ($clubs, $seniors) {
+                    $team = $this->firstTeams[$entry['team']] ?? $entry['team'];
+                    if (isset($clubs[$team]) || isset($seniors[$team])) {
+                        $carry[$team] ??= $entry['ref'];
+                    }
+
+                    return $carry;
+                }, []);
+            };
+            $teams = $kept($edition['teams']);
+            $winners = $kept($edition['winners']);
+            if (count($winners) > 1) {
+                $this->skipped[] = "edition {$edition['qid']}: several winners (".implode(', ', array_keys($winners)).'), none kept';
+            }
+            $rows[$edition['qid']] = [
+                'qid' => $edition['qid'],
+                'competition' => $edition['competition'],
+                'season' => $edition['season'],
+                'start' => $edition['start'],
+                'end' => $edition['end'],
+                'winner' => count($winners) === 1 ? ['team' => array_key_first($winners), 'ref' => array_values($winners)[0]] : null,
+                'teams' => array_map(fn (string $team, ?string $ref) => ['team' => $team, 'ref' => $ref], array_keys($teams), array_values($teams)),
+                'ref' => $edition['ref'],
+                'retrieved' => $this->today,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * team_names.jsonl rows: every P1448 statement of a kept club or senior national team that has a P580 or a P582,
+     * and one row per team-name-links.json entry (the name, dated by the state's P571 and P576, both statement ids as
+     * ref).
+     *
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $clubs
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $seniors
+     * @param  list<array{state: string, team: string, name: string}>  $links
+     * @return list<array<string, mixed>>
+     */
+    private function teamNames(array $clubs, array $seniors, array $links): array
+    {
+        $rows = [];
+        foreach ([...$clubs, ...$seniors] as $team => $item) {
+            foreach (WikidataItems::statements($item['entity'], self::OFFICIAL_NAME) as $statement) {
+                $text = $statement['mainsnak']['datavalue']['value']['text'] ?? null;
+                $from = $this->date($team, WikidataItems::qualifierTime($statement, self::START_TIME));
+                $to = $this->date($team, WikidataItems::qualifierTime($statement, self::END_TIME));
+                if (! is_string($text) || ($from === null && $to === null) || ! $this->nameFits($team, $text)) {
+                    continue;
+                }
+                $rows[] = [
+                    'team' => $team,
+                    'name' => $text,
+                    'from' => $from,
+                    'to' => $to,
+                    'ref' => is_string($statement['id'] ?? null) ? $statement['id'] : null,
+                    'retrieved' => $this->today,
+                ];
+            }
+        }
+
+        foreach ($links as $link) {
+            $state = $this->items[$link['state']] ?? null;
+            if (! isset($clubs[$link['team']]) && ! isset($seniors[$link['team']])) {
+                $this->skipped[] = "team-name-links.json: team {$link['team']} is no kept club or senior national team, \"{$link['name']}\" left out";
+
+                continue;
+            }
+            if ($state === null) {
+                $this->skipped[] = "team-name-links.json: state {$link['state']} not returned by wbgetentities, \"{$link['name']}\" left out";
+
+                continue;
+            }
+            $refs = [];
+            $range = [];
+            foreach ([self::INCEPTION, self::DISSOLVED] as $property) {
+                $range[$property] = null;
+                foreach (WikidataItems::best($state, $property) as $statement) {
+                    if (($time = WikidataItems::time($statement)) !== null) {
+                        $range[$property] = $this->date($link['state'], $time);
+                        if (is_string($statement['id'] ?? null)) {
+                            $refs[] = $statement['id'];
+                        }
+                        break;
+                    }
+                }
+            }
+            if ($range[self::INCEPTION] === null && $range[self::DISSOLVED] === null) {
+                $this->skipped[] = "team-name-links.json: state {$link['state']} has no P571 or P576, \"{$link['name']}\" left out";
+
+                continue;
+            }
+            if ($this->nameFits($link['team'], $link['name'])) {
+                $rows[] = [
+                    'team' => $link['team'],
+                    'name' => $link['name'],
+                    'from' => $range[self::INCEPTION],
+                    'to' => $range[self::DISSOLVED],
+                    'ref' => $refs === [] ? null : implode(' ', $refs),
+                    'retrieved' => $this->today,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** Whether a team name is one the snapshot accepts (at most MAX_NAME characters, a letter or digit after norm()). */
+    private function nameFits(string $team, string $name): bool
+    {
+        if (mb_strlen($name) > self::MAX_NAME || TextNormalizer::norm($name) === '') {
+            $this->skipped[] = "name of {$team}: \"".mb_substr($name, 0, 40).'" is longer than '.self::MAX_NAME.' characters or has no letter or digit, left out';
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The senior national teams among the national teams (TeamClassifier::genderOf()), named; the others are no
+     * team of the snapshot, their P54 statements are counted in the report.
+     *
+     * @param  list<array<string, mixed>>  $nationalTeams
+     * @param  array<string, array{kind: string, name: string}>  $pack
+     * @return array<string, array{entity: array<string, mixed>, name: string}>
+     */
+    private function seniors(array $nationalTeams, array $pack): array
+    {
+        $qids = [];
+        foreach ($nationalTeams as $team) {
+            $id = is_string($team['id'] ?? null) ? $team['id'] : null;
+            if ($id === null) {
+                continue;
+            }
+            if (TeamClassifier::genderOf($team) !== null) {
+                $qids[] = $id;
+
+                continue;
+            }
+            $label = WikidataItems::label($team) ?? 'no English label';
+            $this->nonSenior[$id] = $label;
+            $classes = [];
+            foreach (WikidataItems::statements($team, TeamClassifier::COMPETITION_CLASS) as $statement) {
+                $classes[] = WikidataItems::item($statement) ?? '?';
+            }
+            $this->skipped[] = "team {$id} ({$label}): national team that is no senior team (P2094 ".($classes === [] ? 'none' : implode(', ', $classes)).'), its spells are skipped';
+        }
+        $this->load($qids);
+
+        return $this->named($this->sorted($qids), EntityKind::NationalTeam, $pack);
+    }
+
+    /** @return list<array{qid: string, label: string|null, spells: int}> */
+    private function nonSeniorReport(): array
+    {
+        $rows = [];
+        foreach ($this->nonSenior as $qid => $label) {
+            $rows[] = ['qid' => $qid, 'label' => $label, 'spells' => $this->nonSeniorSpells[$qid] ?? 0];
+        }
+        usort($rows, fn (array $a, array $b) => $b['spells'] <=> $a['spells'] ?: SnapshotWriter::number($a['qid']) <=> SnapshotWriter::number($b['qid']));
+
+        return $rows;
+    }
+
+    /**
+     * The rows of a set of people: name, birth, nation, position and spells.
+     *
+     * @param  array<string, array{entity: array<string, mixed>, name: string, key: string}>  $set
+     * @param  array<string, string|null>  $nations  the nation each person's statements hold, by QID
+     * @param  array<string, Position|null>  $groups
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $clubs
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $seniors
+     * @param  list<string|null>  $nationQids  gets the nation of every row
+     * @return array<string, array<string, mixed>>
+     */
+    private function personRows(array $set, array $nations, array $groups, array $clubs, array $seniors, array &$nationQids): array
+    {
+        $rows = [];
+        foreach ($set as $qid => $person) {
+            $entity = $this->entityOf($person);
+            $nation = $this->canonical($nations[$qid]);
+            $position = null;
+            foreach (WikidataItems::best($entity, self::POSITION) as $statement) {
+                $position = $groups[WikidataItems::item($statement) ?? ''] ?? null;
+                if ($position !== null) {
+                    break;
+                }
+            }
+            $born = WikidataItems::best($entity, self::DATE_OF_BIRTH);
+            $rows[$qid] = [
+                'qid' => $qid,
+                'name' => $person['name'],
+                'born' => $this->date($qid, $born === [] ? null : WikidataItems::time($born[0])),
+                'nation' => $nation,
+                'position' => $position?->value,
+                'spells' => $this->spells($qid, $entity, $clubs, $seniors),
+            ];
+            $nationQids[] = $nation;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * names.jsonl rows: the names of every written person, national team and club. A national team that is the only
+     * men's team of its nation also gets the nation's label and English aliases ("Côte d'Ivoire", "Cabo Verde"),
+     * which sources use for the country; a nation with two men's teams (Algeria and the FLN team) gives them to
+     * neither, so the country's name never makes the two teams ambiguous.
+     *
+     * @param  array<string, array<string, mixed>>  $people
+     * @param  array<string, array<string, mixed>>  $nationalTeams
+     * @param  array<string, array<string, mixed>>  $clubs
+     * @param  array<string, array<string, mixed>>  $nations
+     * @return list<array<string, mixed>>
+     */
+    private function namesRows(array $people, array $nationalTeams, array $clubs, array $nations): array
+    {
+        $menOf = [];
+        foreach ($nationalTeams as $row) {
+            if ($row['gender'] === TeamGender::Men->value && $row['nation'] !== null) {
+                $menOf[$row['nation']] = ($menOf[$row['nation']] ?? 0) + 1;
+            }
+        }
+
+        $firstTeamsOf = [];
+        foreach ($this->firstTeams as $team => $club) {
+            $firstTeamsOf[$club][] = $team;
+        }
+
+        $rows = [];
+        foreach ([...$people, ...$nationalTeams, ...$clubs] as $qid => $row) {
+            $names = $this->namesOf($qid, (string) $row['name']);
+            // A club answers to the names of its first-team items too (openfootball says "FC Bayern München").
+            foreach ($firstTeamsOf[$qid] ?? [] as $team) {
+                $label = WikidataItems::label($this->items[$team] ?? []);
+                if ($label !== null && mb_strlen($label) <= self::NAME_MAX && TextNormalizer::norm($label) !== '') {
+                    $names = array_values(array_unique([...$names, ...$this->namesOf($team, $label)]));
+                }
+            }
+            $nation = $row['nation'] ?? null;
+            if (isset($nationalTeams[$qid]) && $row['gender'] === TeamGender::Men->value && is_string($nation) && ($menOf[$nation] ?? 0) === 1 && isset($nations[$nation])) {
+                $names = array_values(array_unique([...$names, ...$this->namesOf($nation, (string) $nations[$nation]['name'])]));
+            }
+            $rows[] = ['qid' => $qid, 'names' => $names];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The name the snapshot has for an item, then its English aliases, each once: what a source's spelling is
+     * matched against. Never an entity_aliases row.
+     *
+     * @return list<string>
+     */
+    private function namesOf(string $qid, string $name): array
+    {
+        $names = [$name];
+        foreach ((array) ($this->items[$qid]['aliases']['en'] ?? []) as $alias) {
+            $value = is_array($alias) ? ($alias['value'] ?? null) : null;
+            if (is_string($value) && mb_trim($value) !== '' && mb_strlen($value) <= self::NAME_MAX && ! in_array($value, $names, true)) {
+                $names[] = $value;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * A candidate row as it would be written to people.jsonl: a nation that is not a nation of the snapshot is
+     * dropped, and so is a spell at a team that is no club or national team of it.
+     *
+     * @param  array<string, array<string, mixed>>  $rows
+     * @param  array<string, array<string, array<string, mixed>>>  $snapshot
+     * @return array<string, array<string, mixed>>
+     */
+    private function restrict(array $rows, array $snapshot): array
+    {
+        foreach ($rows as $qid => $row) {
+            if ($row['nation'] !== null && ! isset($snapshot['nations'][$row['nation']])) {
+                $rows[$qid]['nation'] = null;
+            }
+            $rows[$qid]['spells'] = array_values(array_filter(
+                $row['spells'],
+                fn (array $spell) => isset($snapshot['clubs'][$spell['team']]) || isset($snapshot['national_teams'][$spell['team']]),
+            ));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The appearances or goals of a P54 statement (P1350, P1351): the one distinct whole number from 0 to COUNT_MAX of
+     * its qualifiers; null when it has none, several or one outside the column, the last two reported.
+     *
+     * @param  array<string, mixed>  $statement
+     */
+    private function count(string $qid, array $statement, string $property): ?int
+    {
+        $amounts = [];
+        foreach ((array) ($statement['qualifiers'][$property] ?? []) as $snak) {
+            $amount = is_array($snak) ? ($snak['datavalue']['value']['amount'] ?? null) : null;
+            if (is_string($amount) && preg_match('/^\+?(\d+)$/', $amount, $m) === 1) {
+                $amounts[(int) $m[1]] = true;
+            } elseif (is_string($amount)) {
+                $this->skipped[] = "{$property} of {$qid}: {$amount} is no whole number from 0 to ".self::COUNT_MAX.', left out';
+            }
+        }
+        if (count($amounts) > 1) {
+            $this->skipped[] = "{$property} of {$qid}: several values (".implode(', ', array_keys($amounts)).') on one statement, left out';
+
+            return null;
+        }
+
+        return $this->inRange("{$property} of {$qid}", $amounts === [] ? null : array_key_first($amounts), 0, self::COUNT_MAX);
+    }
+
+    /**
      * @param  array<string, array{kind: string, name: string}>  $pack
      * @return list<string>
      */
@@ -597,18 +1597,36 @@ final class CatalogueFetcher
     {
         $missing = [];
         foreach ($qids as $qid) {
-            if ($qid !== null && ! array_key_exists($qid, $this->items)) {
+            if ($qid !== null && ! $this->items->has($qid)) {
                 $missing[$qid] = true;
             }
         }
         if ($missing === []) {
             return;
         }
-        foreach (array_chunk($this->sorted(array_keys($missing)), self::LOAD_BATCH) as $batch) {
-            $entities = $this->wikidata->entities($batch);
-            foreach ($batch as $qid) {
-                $this->items[$qid] = isset($entities[$qid]) ? $this->withoutWrongStatements(self::trim($entities[$qid])) : null;
+        // A resumed run reads what it holds in any saved answer, whatever batch it came in, before it asks Wikidata.
+        if ($this->run?->resume === true) {
+            $this->saved ??= new SavedItems($this->run->answers);
+            $found = $this->saved->each($this->sorted(array_keys($missing)), function (string $qid, array $entity) use (&$missing): void {
+                $this->items->set($qid, $this->withoutWrongStatements(self::trim($entity)));
+                unset($missing[$qid]);
+            });
+            if ($found > 0) {
+                $this->run->say("{$this->phase}: {$found} items read from the saved answers");
             }
+            if ($missing === []) {
+                return;
+            }
+        }
+        $batches = array_chunk($this->sorted(array_keys($missing)), self::LOAD_BATCH);
+        foreach ($batches as $i => $batch) {
+            $entities = $this->wikidata->entities($batch, WikidataClient::CATALOGUE_LANGUAGES);
+            foreach ($batch as $qid) {
+                $this->items->set($qid, isset($entities[$qid]) ? $this->withoutWrongStatements(self::trim($entities[$qid])) : null);
+            }
+            unset($entities);
+            $this->requests++;
+            $this->run?->say("{$this->phase}: items batch ".($i + 1).'/'.count($batches).' ('.count($batch).' ids, '.$this->items->count().' items read, request '.$this->requests.')');
         }
     }
 
@@ -707,17 +1725,23 @@ final class CatalogueFetcher
      * "ß" becomes "ss", "æ" "ae"), with no letter or digit left after norm() (an empty alias_norm), or on
      * QUARANTINED is skipped, unless it is a pack entity of this kind: it then keeps the pack's name.
      *
+     * A competition falls back to its `mul` label (Serie A has no English one) and keeps the pack's name when the pack
+     * has it; a person, club, stadium, nation or national team has only the English label. $report false leaves the
+     * skipped items out of the report (the candidates: tens of thousands of lines). $keepEntity false leaves `entity`
+     * empty: the people, of which a fetch reads a hundred thousand, are read from the item store through `key` (the QID
+     * asked for, where `id` the entity names may be its redirect target) when needed.
+     *
      * @param  list<string>  $qids
      * @param  array<string, array{kind: string, name: string}>  $pack
-     * @return array<string, array{entity: array<string, mixed>, name: string}>
+     * @return array<string, array{entity: array<string, mixed>, name: string, key: string}>
      */
-    private function named(array $qids, EntityKind $kind, array $pack): array
+    private function named(array $qids, EntityKind $kind, array $pack, bool $report = true, bool $keepEntity = true): array
     {
         $kept = [];
         foreach ($qids as $qid) {
             $entity = $this->items[$qid] ?? null;
             $packed = ($pack[$qid]['kind'] ?? null) === $kind->value;
-            $label = $entity === null ? null : WikidataItems::label($entity);
+            $label = $entity === null ? null : ($kind === EntityKind::Competition ? self::labelOrMul($entity) : WikidataItems::label($entity));
             $quarantine = self::QUARANTINED[$qid] ?? self::QUARANTINED[$this->canonical($qid) ?? $qid] ?? null;
             if ($quarantine !== null) {
                 $label = null;
@@ -735,15 +1759,73 @@ final class CatalogueFetcher
                 $why = $entity === null ? 'not returned by wbgetentities' : 'no English label';
             }
             if ($label === null && ! $packed) {
-                $this->skipped[] = "{$kind->value} {$qid}: {$why}";
+                if ($report) {
+                    $this->skipped[] = "{$kind->value} {$qid}: {$why}";
+                }
 
                 continue;
             }
             $id = $packed ? $qid : (is_string($entity['id'] ?? null) ? $entity['id'] : $qid);
-            $kept[$id] ??= ['entity' => $entity ?? [], 'name' => $label ?? $pack[$qid]['name']];
+            $kept[$id] ??= [
+                'entity' => $keepEntity ? $entity ?? [] : [],
+                'key' => $qid,
+                'name' => $kind === EntityKind::Competition && $packed ? $pack[$qid]['name'] : ($label ?? $pack[$qid]['name']),
+            ];
         }
 
         return $kept;
+    }
+
+    /**
+     * Finds the first-team items among the teams (TeamClassifier::parentLinks(): P31 men's association football team,
+     * part of P361 or parent organization P749 a club, or a reviewed TeamClassifier::FIRST_TEAMS entry) and sets
+     * $firstTeams to the club each stands for. The club must be an item with a football club class
+     * (TeamClassifier::isParentClub()) and the only one among the links; a first team that is part of a multi-sports
+     * club only (APOEL F.C., part of APOEL Nicosia), of several clubs or of none that is a club stays a club of its own,
+     * reported. A women's section or a reserve team is no first team and never gets here. Returns the clubs, so the
+     * caller makes them teams of the snapshot.
+     *
+     * @param  list<string>  $teams
+     * @param  list<string>  $packClubs
+     * @return list<string>
+     */
+    private function findFirstTeams(array $teams, array $packClubs): array
+    {
+        $this->phase('first teams of clubs');
+        $links = [];
+        foreach (array_unique($teams) as $qid) {
+            $team = $this->canonical($qid) ?? $qid;
+            $entity = $this->items[$team] ?? null;
+            if ($entity === null || in_array($team, $packClubs, true) || isset(TeamClassifier::SECTIONS[$team])) {
+                continue;
+            }
+            if (($parents = TeamClassifier::parentLinks($entity)) !== []) {
+                $links[$team] = $parents;
+            }
+        }
+        $this->load(array_merge([], ...array_values($links)));
+        // The target of a parent that Wikidata redirects.
+        $this->load(array_map(fn (string $parent) => $this->canonical($parent) ?? $parent, array_merge([], ...array_values($links))));
+
+        $clubs = [];
+        foreach ($links as $team => $parents) {
+            $found = array_values(array_unique(array_filter(
+                array_map(fn (string $parent) => $this->canonical($parent) ?? $parent, $parents),
+                fn (string $parent) => $parent !== $team && ($this->items[$parent] ?? null) !== null && TeamClassifier::isParentClub($parent, $this->items[$parent]),
+            )));
+            if (count($found) === 1) {
+                $this->firstTeams[$team] = $found[0];
+                $clubs[] = $found[0];
+
+                continue;
+            }
+            $label = WikidataItems::label($this->items[$team] ?? []) ?? 'no English label';
+            $this->skipped[] = $found === []
+                ? "team {$team} ({$label}): first team that is part of no football club item (P361, P749: ".implode(', ', $parents).'), kept as a club'
+                : "team {$team} ({$label}): first team of several clubs (".implode(', ', $found).'), kept as a club';
+        }
+
+        return array_values(array_unique($clubs));
     }
 
     /**
@@ -769,6 +1851,11 @@ final class CatalogueFetcher
             $label = WikidataItems::label($entity) ?? 'no English label';
             if (isset(TeamClassifier::SECTIONS[$qid])) {
                 $this->skipped[] = "team {$qid} ({$label}): its spells go to its football club ".TeamClassifier::SECTIONS[$qid];
+
+                continue;
+            }
+            if (isset($this->firstTeams[$qid])) {
+                $this->skipped[] = "team {$qid} ({$label}): first team of club {$this->firstTeams[$qid]}, its spells, editions and names go to the club";
 
                 continue;
             }
@@ -820,20 +1907,32 @@ final class CatalogueFetcher
     }
 
     /**
-     * One spell per non-deprecated P54 statement whose team is a kept club; a multi-sports club on
-     * TeamClassifier::SECTIONS stands for its football club, and a spell that is then the same as another is kept once.
+     * One spell per non-deprecated P54 statement whose team is a kept club or a senior national team; a multi-sports
+     * club on TeamClassifier::SECTIONS stands for its football club, a first-team item for its club (findFirstTeams()),
+     * and a spell that is then the same as another
+     * (apart from its statement id) is kept once. A statement at a national team that is no senior team gives no
+     * spell and is counted (nonSeniorReport()). league_apps and league_goals are the P1350 and P1351 qualifiers: on a
+     * club spell the totals of the league only, on a national team spell caps and international goals.
      *
      * @param  array<string, mixed>  $person
      * @param  array<string, array{entity: array<string, mixed>, name: string}>  $clubs
-     * @return list<array{club: string, start: string|null, end: string|null, loan: bool}>
+     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $seniors
+     * @return list<array{team: string, start: string|null, end: string|null, loan: bool, league_apps: int|null, league_goals: int|null, ref: string|null, retrieved: string}>
      */
-    private function spells(string $qid, array $person, array $clubs): array
+    private function spells(string $qid, array $person, array $clubs, array $seniors): array
     {
         $spells = [];
+        $seen = [];
         foreach (WikidataItems::statements($person, self::MEMBER_OF_SPORTS_TEAM) as $statement) {
-            $club = $this->canonical(WikidataItems::item($statement));
-            $club = TeamClassifier::SECTIONS[$club ?? ''] ?? $club;
-            if ($club === null || ! isset($clubs[$club])) {
+            $team = $this->canonical(WikidataItems::item($statement));
+            $team = TeamClassifier::SECTIONS[$team ?? ''] ?? $team;
+            $team = $this->firstTeams[$team ?? ''] ?? $team;
+            if ($team !== null && isset($this->nonSenior[$team])) {
+                $this->nonSeniorSpells[$team] = ($this->nonSeniorSpells[$team] ?? 0) + 1;
+
+                continue;
+            }
+            if ($team === null || (! isset($clubs[$team]) && ! isset($seniors[$team]))) {
                 continue;
             }
             $loan = false;
@@ -841,13 +1940,17 @@ final class CatalogueFetcher
                 $loan = $loan || (is_array($snak) && WikidataItems::item($snak) === self::LOAN);
             }
             $spell = [
-                'club' => $club,
+                'team' => $team,
                 'start' => $this->date($qid, WikidataItems::qualifierTime($statement, self::START_TIME)),
                 'end' => $this->date($qid, WikidataItems::qualifierTime($statement, self::END_TIME)),
                 'loan' => $loan,
+                'league_apps' => $this->count($qid, $statement, self::APPEARANCES),
+                'league_goals' => $this->count($qid, $statement, self::GOALS),
             ];
-            if (! in_array($spell, $spells, true)) {
-                $spells[] = $spell;
+            $key = json_encode($spell, JSON_THROW_ON_ERROR);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $spells[] = [...$spell, 'ref' => is_string($statement['id'] ?? null) ? $statement['id'] : null, 'retrieved' => $this->today];
             }
         }
 
@@ -990,7 +2093,8 @@ final class CatalogueFetcher
 
     /**
      * The FIFA codes of a nation, sorted, from the first of these that gives one: its own P3441, the P3441 of its
-     * national teams that players' P54 reach, the P3441 of its national teams from the lookup. A code on
+     * men's national teams that players' P54 reach, of all those, of its men's national teams from the lookup, of all
+     * those (a women's team may hold another code: Singapore's SIN and SGP). A code on
      * NON_FIFA_CODES never counts, so a nation whose own code is one falls back to its teams' codes.
      *
      * @param  array<string, mixed>  $nation
@@ -1000,7 +2104,11 @@ final class CatalogueFetcher
     private function codes(array $nation, string $qid, array &$excluded = []): array
     {
         $excluded = [];
-        foreach ([[$nation], $this->teamsOf[$qid] ?? [], $this->lookupTeamsOf[$qid] ?? []] as $items) {
+        $men = fn (array $items): array => array_values(array_filter($items, fn (array $item): bool => TeamClassifier::genderOf($item) === TeamGender::Men));
+        $teams = $this->teamsOf[$qid] ?? [];
+        $lookup = $this->lookupTeamsOf[$qid] ?? [];
+
+        foreach ([[$nation], $men($teams), $teams, $men($lookup), $lookup] as $items) {
             $found = [];
             $codes = $this->teamCodes($items, $found);
             $excluded = array_values(array_unique([...$excluded, ...$found]));
@@ -1062,6 +2170,8 @@ final class CatalogueFetcher
             $asked = array_fill_keys($batch, true);
             $this->lookedUp += $asked;
             $teamQids = WikidataItems::qids($this->wikidata->sparql(self::nationalTeamQuery($batch)), 'team');
+            $this->requests++;
+            $this->run?->say("{$this->phase}: SPARQL national teams of ".count($batch).' nations ('.count($teamQids).' teams, request '.$this->requests.')');
             $this->load($teamQids);
             $teams = [];
             foreach ($teamQids as $qid) {
@@ -1254,15 +2364,56 @@ final class CatalogueFetcher
     }
 
     /**
+     * The nations among $qids whose P31 is, through P279*, under a root class of CountryClasses: one SPARQL query per
+     * LOOKUP_BATCH of them, in the run's saved answers like every other request.
+     *
+     * @param  list<string>  $qids
+     * @return array<string, true>
+     */
+    private function countries(array $qids): array
+    {
+        $this->phase('country classes of the nations without a FIFA code');
+        $found = [];
+        $batches = array_chunk($this->sorted($qids), self::LOOKUP_BATCH);
+        foreach ($batches as $i => $batch) {
+            $found += CountryClasses::members($this->sparql(CountryClasses::query($batch), ($i + 1).'/'.count($batches).' ('.count($batch).' nations)'));
+        }
+
+        return $found;
+    }
+
+    /**
      * The nation rows with their FIFA codes and confederations. fifa_code: the one code of codes() (the nation's own
      * P3441, else its P54 national teams', else its lookup teams'; never one on NON_FIFA_CODES); a code two nations
-     * claim is dropped from both. confederation: the one confederation of nationConfederations(), else null, reported.
+     * claim goes to the one that has a confederation when only one does, else it is dropped from both. confederation: the one confederation of nationConfederations(), else null, reported.
+     *
+     * A nation that is no pack nation and has no code at all (codes() is empty: no national team of it gives one) stays
+     * only when its P31 is under a root class of CountryClasses; the others are left out and reported, and
+     * resolveKinds() then removes every reference to them (a person whose only nation it was keeps none). A nation
+     * with a code stays whatever its class (Catalonia, Åland, the Shetland Islands), also when the code is dropped
+     * because two nations claim it (Tahiti, Chinese Taipei).
      *
      * @param  array<string, array{entity: array<string, mixed>, name: string}>  $nations
+     * @param  array<string, array{kind: string, name: string}>  $pack
      * @return array{0: array<string, array{qid: string, name: string, fifa_code: string|null, confederation: string|null}>, 1: list<string>, 2: list<string>}
      */
-    private function nationRows(array $nations): array
+    private function nationRows(array $nations, array $pack): array
     {
+        $codeless = [];
+        foreach ($nations as $qid => $nation) {
+            if (($pack[$qid]['kind'] ?? null) !== EntityKind::Nation->value && $this->codes($nation['entity'], $qid) === []) {
+                $codeless[] = $qid;
+            }
+        }
+        $countries = $this->countries($codeless);
+        foreach ($codeless as $qid) {
+            if (! isset($countries[$qid])) {
+                $this->skipped[] = "nation {$qid} ({$nations[$qid]['name']}): no FIFA code and its P31 is under none of the classes "
+                    .implode(', ', array_values(CountryClasses::ROOTS)).', left out';
+                unset($nations[$qid]);
+            }
+        }
+
         $owners = [];
         foreach (array_keys($nations) as $qid) {
             foreach ([...$this->teamsOf[$qid] ?? [], ...$this->lookupTeamsOf[$qid] ?? []] as $team) {
@@ -1305,9 +2456,15 @@ final class CatalogueFetcher
         }
         foreach ($holders as $code => $qids) {
             if (count($qids) > 1) {
-                $report[] = "{$code}: claimed by ".implode(', ', $qids).', dropped from all of them';
+                $confederated = array_values(array_filter($qids, fn (string $qid): bool => $rows[$qid]['confederation'] !== null));
+                $keeper = count($confederated) === 1 ? $confederated[0] : null;
+                $report[] = "{$code}: claimed by ".implode(', ', $qids).', '.($keeper === null
+                    ? 'dropped from all of them'
+                    : "kept for {$keeper}, the only one with a confederation, dropped from the others");
                 foreach ($qids as $qid) {
-                    $rows[$qid]['fifa_code'] = null;
+                    if ($qid !== $keeper) {
+                        $rows[$qid]['fifa_code'] = null;
+                    }
                 }
             }
         }
@@ -1316,16 +2473,23 @@ final class CatalogueFetcher
     }
 
     /**
-     * Keeps every QID in one file only: its pack kind, else person, club, stadium, nation. References to an item
-     * dropped from a file are removed and reported.
+     * Keeps every QID in one file only: its pack kind, else person, club, national team, stadium, nation, competition.
+     * References to an item dropped from a file are removed and reported: a nation not in the nations, a spell or
+     * stadium at one not in the clubs and national teams or stadiums, an edition of a competition not in the
+     * competitions, a team of an edition or a team name that is no club or national team of the snapshot.
      *
-     * @param  array<string, array<string, array<string, mixed>>>  $files
+     * @param  array<string, array<array-key, array<string, mixed>>>  $files  people, clubs, stadiums, nations,
+     *                                                                        national_teams and competitions by QID,
+     *                                                                        editions by QID, team_names in a list
      * @param  array<string, array{kind: string, name: string}>  $pack
-     * @return array<string, array<string, array<string, mixed>>>
+     * @return array<string, array<array-key, array<string, mixed>>>
      */
     private function resolveKinds(array $files, array $pack): array
     {
-        $kinds = ['person' => 'people', 'club' => 'clubs', 'stadium' => 'stadiums', 'nation' => 'nations'];
+        $kinds = [
+            'person' => 'people', 'club' => 'clubs', 'national_team' => 'national_teams', 'stadium' => 'stadiums',
+            'nation' => 'nations', 'competition' => 'competitions',
+        ];
         $owner = [];
         foreach ($pack as $qid => $entity) {
             $owner[$qid] = $kinds[$entity['kind']];
@@ -1335,8 +2499,8 @@ final class CatalogueFetcher
                 $owner[$qid] ??= $kinds[$kind];
             }
         }
-        foreach ($files as $file => $rows) {
-            foreach (array_keys($rows) as $qid) {
+        foreach ($kinds as $file) {
+            foreach (array_keys($files[$file]) as $qid) {
                 if ($owner[$qid] !== $file) {
                     $this->skipped[] = "{$file} {$qid}: also reached as {$owner[$qid]}, kept there";
                     unset($files[$file][$qid]);
@@ -1345,7 +2509,8 @@ final class CatalogueFetcher
         }
 
         $has = fn (string $file, ?string $qid): bool => $qid !== null && isset($files[$file][$qid]);
-        foreach (['people', 'clubs', 'stadiums'] as $file) {
+        $hasTeam = fn (?string $qid): bool => $has('clubs', $qid) || $has('national_teams', $qid);
+        foreach (['people', 'clubs', 'stadiums', 'national_teams', 'competitions'] as $file) {
             foreach ($files[$file] as $qid => $row) {
                 if ($row['nation'] !== null && ! $has('nations', $row['nation'])) {
                     $this->skipped[] = "nation {$row['nation']} of {$qid}: not in the nations, left out";
@@ -1354,11 +2519,24 @@ final class CatalogueFetcher
             }
         }
         foreach ($files['people'] as $qid => $row) {
-            $files['people'][$qid]['spells'] = array_values(array_filter($row['spells'], fn (array $s) => $has('clubs', $s['club'])));
+            $files['people'][$qid]['spells'] = array_values(array_filter($row['spells'], fn (array $s) => $hasTeam($s['team'])));
         }
         foreach ($files['clubs'] as $qid => $row) {
             $files['clubs'][$qid]['stadiums'] = array_values(array_filter($row['stadiums'], fn (array $h) => $has('stadiums', $h['stadium'])));
         }
+        foreach ($files['editions'] as $qid => $row) {
+            if (! $has('competitions', $row['competition'])) {
+                $this->skipped[] = "edition {$qid}: its competition {$row['competition']} is not in the competitions, left out";
+                unset($files['editions'][$qid]);
+
+                continue;
+            }
+            $files['editions'][$qid]['teams'] = array_values(array_filter($row['teams'], fn (array $t) => $hasTeam($t['team'])));
+            if (is_array($row['winner']) && ! $hasTeam($row['winner']['team'])) {
+                $files['editions'][$qid]['winner'] = null;
+            }
+        }
+        $files['team_names'] = array_values(array_filter($files['team_names'], fn (array $row) => $hasTeam($row['team'])));
 
         return $files;
     }
@@ -1382,7 +2560,7 @@ final class CatalogueFetcher
     /**
      * The best P413 values that map to no group, with how many people have them.
      *
-     * @param  array<string, array{entity: array<string, mixed>, name: string}>  $people
+     * @param  array<string, array{entity: array<string, mixed>, name: string, key: string}>  $people
      * @param  array<string, Position|null>  $groups
      * @return list<array{qid: string, label: string|null, count: int}>
      */
@@ -1391,7 +2569,7 @@ final class CatalogueFetcher
         $counts = [];
         foreach ($people as $person) {
             $values = [];
-            foreach (WikidataItems::best($person['entity'], self::POSITION) as $statement) {
+            foreach (WikidataItems::best($this->entityOf($person), self::POSITION) as $statement) {
                 if (($qid = WikidataItems::item($statement)) !== null && ($groups[$qid] ?? null) === null) {
                     $values[$qid] = true;
                 }

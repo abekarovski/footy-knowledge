@@ -35,6 +35,9 @@ final class SyncReport
     /** @var array<string, array<string, int>> */
     private array $counts = [];
 
+    /** @var list<string> */
+    private array $notes = [];
+
     /**
      * @param  list<string>  $sections  the sections lines() reports, in this order
      */
@@ -45,6 +48,20 @@ final class SyncReport
         if ($count > 0) {
             $this->counts[$section][$action] = ($this->counts[$section][$action] ?? 0) + $count;
         }
+    }
+
+    /** A line the run reports besides the counts (a gap it found, not a change it made). */
+    public function note(string $line): void
+    {
+        $this->notes[] = $line;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function notes(): array
+    {
+        return $this->notes;
     }
 
     public function count(string $section, string $action): int

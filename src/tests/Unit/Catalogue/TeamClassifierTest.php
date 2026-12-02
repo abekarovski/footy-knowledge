@@ -3,6 +3,7 @@
 use App\Catalogue\Fetch\PositionResolver;
 use App\Catalogue\Fetch\TeamClassifier;
 use App\Enums\Position;
+use App\Enums\TeamGender;
 
 /*
  * TeamClassifier and PositionResolver on the recorded Wikidata items of tests/Fixtures/catalogue/wikidata
@@ -46,6 +47,40 @@ it('classifies teams by their P31 classes and the reviewed exclusion list', func
     'Legia Warsaw (only sports club and multi-sports club, no P641)' => ['Q1812607', 'unknown'],
     'FC Barcelona the company (multi-sports club and not-for-profit organization, P641 association football)' => ['Q3091261', 'unknown'],
 ]);
+
+it('gives a senior national team the gender of its P2094, and no youth, Olympic or disability team any', function (string $qid, ?TeamGender $expected) {
+    expect(TeamClassifier::genderOf(recordedWikidataItem($qid)))->toBe($expected);
+})->with([
+    'England men\'s national team (P2094 men\'s association football)' => ['Q47762', TeamGender::Men],
+    'Portugal men\'s national team' => ['Q267245', TeamGender::Men],
+    'England women\'s national team (P2094 women\'s association football)' => ['Q204204', TeamGender::Women],
+    'Spain women\'s national team' => ['Q847623', TeamGender::Women],
+    'England under-21 (P2094 under-21)' => ['Q204238', null],
+    'Italy under-21 (same P31 as a senior team, P2094 under-21)' => ['Q922698', null],
+    'England women\'s under-19' => ['Q5378067', null],
+    'Great Britain women\'s Olympic team' => ['Q918209', null],
+    'Northern Ireland national Junior football team (no P2094)' => ['Q16842384', null],
+    'Manchester United (a club)' => ['Q18656', null],
+]);
+
+it('gives no gender for a P2094 that is both, unknown, or only deprecated, and ignores a deprecated one beside a good one', function () {
+    $team = fn (array $statements) => [
+        'claims' => [
+            'P31' => [subclassOf('Q135408445')],
+            'P2094' => $statements,
+        ],
+    ];
+    $men = subclassOf('Q31930761');
+    $women = subclassOf('Q606060');
+    $deprecated = [...subclassOf('Q606060'), 'rank' => 'deprecated'];
+
+    expect(TeamClassifier::genderOf($team([$men])))->toBe(TeamGender::Men)
+        ->and(TeamClassifier::genderOf($team([$men, $deprecated])))->toBe(TeamGender::Men)
+        ->and(TeamClassifier::genderOf($team([$men, $women])))->toBeNull()
+        ->and(TeamClassifier::genderOf($team([$men, subclassOf('Q44417630')])))->toBeNull()
+        ->and(TeamClassifier::genderOf($team([$deprecated])))->toBeNull()
+        ->and(TeamClassifier::genderOf($team([])))->toBeNull();
+});
 
 it('counts a team of generic classes only as a club when its P641 holds association football', function () {
     $boca = recordedWikidataItem('Q170703');
@@ -240,3 +275,77 @@ function subclassOf(string $qid): array
         'mainsnak' => ['snaktype' => 'value', 'datavalue' => ['type' => 'wikibase-entityid', 'value' => ['id' => $qid]]],
     ];
 }
+
+it('takes the reviewed senior teams that have no P2094 on Wikidata: Guam men, Somalia women', function () {
+    $team = fn (string $qid, array $claims = []) => ['id' => $qid, 'claims' => ['P31' => [subclassOf('Q135408445')], ...$claims]];
+
+    expect(TeamClassifier::genderOf($team('Q270203')))->toBe(TeamGender::Men)
+        ->and(TeamClassifier::genderOf($team('Q136684236')))->toBe(TeamGender::Women)
+        ->and(TeamClassifier::genderOf($team('Q99999999')))->toBeNull()
+        // A P2094 on Wikidata decides: the reviewed list is only for items without one.
+        ->and(TeamClassifier::genderOf($team('Q270203', ['P2094' => [subclassOf('Q44417630')]])))->toBeNull();
+});
+
+/** @return array<string, mixed> a team item with P31 classes and, per property, the items it links to */
+function teamItemOf(string $qid, array $classes, array $links = []): array
+{
+    $claims = ['P31' => array_map(subclassOf(...), $classes)];
+    foreach ($links as $property => $targets) {
+        $claims[$property] = array_map(subclassOf(...), $targets);
+    }
+
+    return ['id' => $qid, 'claims' => $claims];
+}
+
+it('knows the first-team item of a club: a men\'s association football team that is no women\'s team', function () {
+    expect(TeamClassifier::isFirstTeam(teamItemOf('Q97905919', ['Q103229495'], ['P361' => ['Q15789']])))->toBeTrue()
+        ->and(TeamClassifier::isFirstTeam(teamItemOf('Q97927363', ['Q15944511', 'Q103229495'], ['P361' => ['Q155186']])))->toBeTrue()
+        // A club that is also a men's team (Manchester United, AC Milan) is the club, not the first team of one.
+        ->and(TeamClassifier::isFirstTeam(teamItemOf('Q1543', ['Q476028', 'Q103229495'])))->toBeTrue()
+        ->and(TeamClassifier::isFirstTeam(teamItemOf('Q540384', ['Q28140340'], ['P361' => ['Q15789']])))->toBeFalse()
+        ->and(TeamClassifier::isFirstTeam(teamItemOf('Q757320', ['Q476028', 'Q103229495', 'Q28140340'])))->toBeFalse()
+        ->and(TeamClassifier::isFirstTeam(teamItemOf('Q221602', ['Q476028'], ['P361' => ['Q2363882']])))->toBeFalse();
+});
+
+it('names the clubs a first team is part of: P361 and P749, no deprecated one, each once, and the reviewed ones', function () {
+    $deprecated = [...subclassOf('Q3'), 'rank' => 'deprecated'];
+
+    expect(TeamClassifier::parentLinks(teamItemOf('Q97905919', ['Q103229495'], ['P361' => ['Q15789']])))->toBe(['Q15789'])
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q97905884', ['Q103229495'], ['P749' => ['Q105254']])))->toBe(['Q105254'])
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q97906010', ['Q103229495'], ['P361' => ['Q101859', 'Q19964966', 'Q101859']])))->toBe(['Q101859', 'Q19964966'])
+        ->and(TeamClassifier::parentLinks(['id' => 'Q1', 'claims' => ['P31' => [subclassOf('Q103229495')], 'P361' => [$deprecated]]]))->toBe([])
+        // No link on Wikidata: the reviewed FIRST_TEAMS decide.
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q97905916', ['Q103229495'])))->toBe(['Q15755'])
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q97927360', ['Q103229495'])))->toBe(['Q141971'])
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q99999999', ['Q103229495'])))->toBe([])
+        // A women's section or a club that is no first team has no parent here, whatever it is part of.
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q540384', ['Q28140340'], ['P361' => ['Q15789']])))->toBe([])
+        ->and(TeamClassifier::parentLinks(teamItemOf('Q221602', ['Q476028'], ['P361' => ['Q2363882']])))->toBe([]);
+    foreach (TeamClassifier::FIRST_TEAMS as $team => $club) {
+        expect(TeamClassifier::FIRST_TEAMS)->not->toHaveKey($club, "{$team} -> {$club}")
+            ->and(TeamClassifier::SECTIONS)->not->toHaveKey($team);
+    }
+});
+
+it('takes a club as the parent of a first team, never a multi-sports club, a women\'s club or an excluded team', function (array $classes, array $links, bool $expected) {
+    $parent = teamItemOf('Q15789', $classes, ['P641' => ['Q2736'], ...$links]);
+
+    expect(TeamClassifier::isParentClub('Q15789', $parent))->toBe($expected);
+})->with([
+    'Bayern Munich (sports club, association football club)' => [['Q847017', 'Q476028'], [], true],
+    'Chelsea (only men\'s association football team)' => [['Q103229495'], [], true],
+    'APOEL Nicosia (only multi-sports club, P641 association football)' => [['Q13580678'], [], false],
+    'SC Eltersdorf (only sports club, P641 association football)' => [['Q847017'], [], true],
+    'a team of no football class' => [['Q10517054'], [], false],
+    'a women\'s association football club' => [['Q51481377'], [], false],
+    'a club that is a reserve team' => [['Q476028', 'Q2412834'], [], false],
+]);
+
+it('keeps the reserve teams that Wikidata calls a first men\'s team on the exclusion list, so no first-team rule moves them to a club', function () {
+    // Label "... II", description "first men's soccer team", P361 the first team's club (2026-12-02).
+    foreach (['Q17521353' => 'Arminia Bielefeld II', 'Q18127493' => 'SSV Jahn Regensburg II', 'Q28065693' => 'Hansa Rostock II', 'Q51804971' => 'Energie Cottbus II'] as $qid => $label) {
+        expect(TeamClassifier::EXCLUDED_TEAMS)->toHaveKey($qid)
+            ->and(TeamClassifier::EXCLUDED_TEAMS[$qid])->toBe($label)
+            ->and(TeamClassifier::classify($qid, teamItemOf($qid, ['Q103229495'], ['P361' => ['Q105844']])))->toBe(TeamClassifier::EXCLUDED);
+    }
+});

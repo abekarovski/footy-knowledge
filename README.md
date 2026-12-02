@@ -717,7 +717,12 @@ it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
 same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ScopeSeeder` (the scope resolution, below); a
-pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything.
+pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
+catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
+`entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it
+uses and the migrations, table `catalogue_fingerprints`) is skipped with one line, so a deploy that changes
+no catalogue file does not sync it again; `ScopeSeeder` runs either way. `artisan catalogue:sync --force` syncs
+regardless.
 
 ### Scopes
 
@@ -801,7 +806,8 @@ the committed files.
 
 ```bash
 docker compose run --rm artisan catalogue:sync --dry-run    # validate, print what would change, write nothing
-docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too)
+docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too); skipped when unchanged since the last sync
+docker compose run --rm artisan catalogue:sync --force      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
 ```
 
@@ -809,8 +815,9 @@ docker compose run --rm artisan catalogue:fetch             # local only: rewrit
   matches entities by `wikidata_qid` in one transaction and prints one line per section (`nations`, `stadiums`,
   `clubs`, `people`, `spells`, `club_stadiums`), then the scope resolution's lines (not on a dry run). Pack entities
   keep the name and aliases of `src/database/content/entities.json`; the snapshot fills their child columns, spells
-  and club stadiums. A second run reports only `unchanged` and writes nothing. `--path=<dir>` loads another
-  snapshot directory.
+  and club stadiums. A second run with a changed snapshot or code reports only `unchanged` and writes nothing; one with nothing
+  changed is skipped (one line with the fingerprint, before the snapshot is read) unless `--force`. `--path=<dir>`
+  loads another snapshot directory.
 - `catalogue:fetch` refuses to run outside `APP_ENV` `local` (and `testing`). It writes the four files only when the
   whole fetch succeeded and prints what it left out: teams whose P31 class `App\Catalogue\Fetch\TeamClassifier`
   does not know, positions `App\Catalogue\Fetch\PositionResolver` cannot map, dropped FIFA codes. Review that

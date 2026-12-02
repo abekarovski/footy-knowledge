@@ -9,3 +9,7 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Recorded source files for the catalogue tests stay byte for byte (some have CRLF line endings)
+/tests/Fixtures/catalogue/openfootball/** -text
+/tests/Fixtures/catalogue/martj42/** -text

@@ -1,0 +1,379 @@
+{
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q9448 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q19346732"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q106542969"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q111134726"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q82595 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q384900"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q324867 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q1488480"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q15804 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q755113"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q13394 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q1231109"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q18756 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q330050"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q18740961"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q64547253"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q19317 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q170645"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q203851"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q284163"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q138679595"
+   }
+  }
+ ],
+ "SELECT ?edition WHERE { ?edition wdt:P3450 wd:Q260858 }": [
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q102920"
+   }
+  },
+  {
+   "edition": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q15098367"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q19481 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q18656 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q10520"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q11571"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q18741 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q184586"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q50602 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q9617 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q15789 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q104761 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q8760 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q7156 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q8682 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q10520"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q11571"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q184586"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q2609 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q1422 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q11571"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q68060"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q180305 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q483020 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q10520"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q68060"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q192071 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q31442"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q47762 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q10520"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q152286"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q152832"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q180857 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q184586"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q93555"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q93828"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q47774 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q283991"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q286511"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q79800 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q270890"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q275415"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q43310 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q257025"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q258251"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q134925 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q928459"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q935587"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q267245 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q11571"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q351972"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q355193"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q42267 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q283824"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q288833"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q232731 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q602311"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q681606"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q47050 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q164134 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q184602 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q207441 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q987584 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q28089 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q365965"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q372508"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?person WHERE { ?person p:P54 ?statement . ?statement ps:P54 wd:Q726080 ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }": [
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q79100"
+   }
+  },
+  {
+   "person": {
+    "type": "uri",
+    "value": "http://www.wikidata.org/entity/Q446262"
+   }
+  }
+ ],
+ "SELECT DISTINCT ?team WHERE { VALUES ?class { wd:Q6979593 wd:Q135408445 wd:Q23905105 } ?team wdt:P31 ?class ; wdt:P3441 ?code . }": []
+}

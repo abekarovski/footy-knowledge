@@ -1,5 +1,6 @@
 <?php
 
+use App\Content\Wikidata\RawAnswers;
 use App\Content\Wikidata\WikidataClient;
 use App\Content\Wikidata\WikidataException;
 use Illuminate\Http\Client\ConnectionException;
@@ -446,6 +447,85 @@ describe('retries and pacing', function () {
         Sleep::assertNeverSlept();
     });
 
+    describe('the catalogue fetch client (patient)', function () {
+        // The first real run (2026-12-01, 10 min 19 s) failed on a SPARQL answer HTTP 429 with Retry-After 120: the
+        // fetch is a long local run, so it waits what the query service asks.
+        it('waits a SPARQL 429 with Retry-After 120 and retries', function () {
+            Http::fakeSequence('https://query.wikidata.org/sparql*')
+                ->push('Too many requests', 429, ['Retry-After' => '120'])
+                ->push(['results' => ['bindings' => [['item' => ['type' => 'literal', 'value' => 'x']]]]]);
+
+            $rows = app(WikidataClient::class)->forCatalogueFetch()->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1');
+
+            expect($rows)->toHaveCount(1);
+            Http::assertSentCount(2);
+            Sleep::assertSequence([Sleep::for(120)->seconds()]);
+        });
+
+        it('waits a wbgetentities 429 with Retry-After 600, the limit', function () {
+            Http::fakeSequence('https://www.wikidata.org/w/api.php*')
+                ->push('Too many requests', 429, ['Retry-After' => '600'])
+                ->push(q1Response());
+
+            expect(app(WikidataClient::class)->forCatalogueFetch()->entities(['Q1']))->toHaveKey('Q1');
+            Sleep::assertSequence([Sleep::for(600)->seconds()]);
+        });
+
+        it('still throws without waiting over its limit, with the same message format', function () {
+            Http::fakeSequence('https://query.wikidata.org/sparql*')
+                ->push('Too many requests', 429, ['Retry-After' => '601'])
+                ->push(['results' => ['bindings' => []]]);
+
+            expect(fn () => app(WikidataClient::class)->forCatalogueFetch()->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
+                ->toThrow(WikidataException::class, 'Wikidata asked to wait 601 s before the next attempt (HTTP 429), more than the 600 s this client waits: try again later');
+            Http::assertSentCount(1);
+            Sleep::assertNeverSlept();
+        });
+
+        it('retries a request that is throttled again and again, 8 attempts in all', function () {
+            $sequence = Http::fakeSequence('https://query.wikidata.org/sparql*');
+            for ($i = 0; $i < 7; $i++) {
+                $sequence->push('Too many requests', 429, ['Retry-After' => '120']);
+            }
+            $sequence->push(['results' => ['bindings' => []]]);
+
+            expect(app(WikidataClient::class)->forCatalogueFetch()->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))->toBe([]);
+            Http::assertSentCount(8);
+            Sleep::assertSleptTimes(7);
+        });
+
+        it('gives up on the 8th attempt', function () {
+            Http::fake(['https://query.wikidata.org/sparql*' => Http::response('Too many requests', 429, ['Retry-After' => '120'])]);
+
+            expect(fn () => app(WikidataClient::class)->forCatalogueFetch()->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
+                ->toThrow(WikidataException::class, 'Wikidata request failed after 8 attempts: HTTP 429');
+            Http::assertSentCount(8);
+        });
+
+        it('backs off 1, 2, 4, 8, 16, 32 and 64 s without a Retry-After', function () {
+            $sequence = Http::fakeSequence('https://www.wikidata.org/w/api.php*');
+            for ($i = 0; $i < 7; $i++) {
+                $sequence->push('Service unavailable', 503);
+            }
+            $sequence->push(q1Response());
+
+            app(WikidataClient::class)->forCatalogueFetch()->entities(['Q1']);
+
+            Sleep::assertSequence(array_map(fn (int $s) => Sleep::for($s)->seconds(), [1, 2, 4, 8, 16, 32, 64]));
+        });
+
+        it('leaves the shared client with 60 s and 5 attempts', function () {
+            $client = app(WikidataClient::class);
+            $client->forCatalogueFetch();
+            Http::fakeSequence('https://query.wikidata.org/sparql*')
+                ->push('Too many requests', 429, ['Retry-After' => '120'])
+                ->push(['results' => ['bindings' => []]]);
+
+            expect(fn () => $client->sparql('SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1'))
+                ->toThrow(WikidataException::class, 'more than the 60 s this client waits');
+        });
+    });
+
     it('backs off 1, 2 and 4 s when no Retry-After is sent', function () {
         Http::fakeSequence('https://www.wikidata.org/w/api.php*')
             ->push('Too many requests', 429)
@@ -660,4 +740,124 @@ it('throws on a wbgetentities error response', function () {
 
 it('throws a WikidataException that existing RuntimeException handlers (catalogue:fetch) still catch', function () {
     expect(new WikidataException('x'))->toBeInstanceOf(RuntimeException::class);
+});
+
+/*
+ * A client that records to a RawAnswers (the catalogue fetch): every usable answer is on disk before the caller reads
+ * it, and a request that was saved is answered from disk. The entity cache is not used (the run's answers replace it).
+ */
+
+const SAVED_QUERY = 'SELECT ?item WHERE { ?item wdt:P31 wd:Q5 } LIMIT 1';
+
+function sparqlAnswer(string $qid = 'Q42'): array
+{
+    return ['head' => ['vars' => ['item']], 'results' => ['bindings' => [['item' => ['type' => 'uri', 'value' => "http://www.wikidata.org/entity/{$qid}"]]]]];
+}
+
+it('saves a SPARQL answer as it arrives and answers the same query from disk the next time', function () {
+    Http::fake(['query.wikidata.org/*' => Http::response(sparqlAnswer())]);
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+    $client = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers);
+
+    $first = $client->sparql(SAVED_QUERY);
+    $again = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers)->sparql(SAVED_QUERY);
+
+    expect($first)->toBe(sparqlAnswer()['results']['bindings'])
+        ->and($again)->toBe($first)
+        ->and($answers->count())->toBe(1)
+        ->and(json_decode((string) $answers->get(RawAnswers::key('sparql', SAVED_QUERY)), true))->toBe(sparqlAnswer());
+    Http::assertSentCount(1);
+    File::deleteDirectory($answers->dir);
+});
+
+it('saves every wbgetentities request of a recording client and asks for none of them twice', function () {
+    fakeWbgetentities();
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+    $qids = array_map(fn (int $i) => "Q{$i}", range(1, 120));
+    $client = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers);
+
+    $first = $client->entities($qids, WikidataClient::CATALOGUE_LANGUAGES);
+    $second = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers)->entities($qids, WikidataClient::CATALOGUE_LANGUAGES);
+
+    expect($second)->toBe($first)
+        ->and($answers->count())->toBe(3);
+    Http::assertSentCount(3);
+    // Neither the entity cache nor its info revalidation: the run's answers stand in for them.
+    expect(File::exists($this->cacheDir))->toBeFalse();
+    File::deleteDirectory($answers->dir);
+});
+
+it('saves an answer that is not usable nowhere, and asks for it again', function (Closure $answer) {
+    Http::fake(['*.wikidata.org/*' => Http::sequence()->push($answer(), 200)->push(sparqlAnswer())->push(['entities' => ['Q1' => ['id' => 'Q1', 'lastrevid' => 5, 'labels' => [], 'claims' => []]]])]);
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+    $client = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers);
+
+    expect($client->sparql(SAVED_QUERY))->toBe(sparqlAnswer()['results']['bindings'])
+        ->and($answers->count())->toBe(1);
+    File::deleteDirectory($answers->dir);
+})->with([
+    'a SPARQL body cut off by a stack trace' => [fn () => 'java.util.concurrent.TimeoutException at com.bigdata'],
+    'a SPARQL body without results' => [fn () => ['head' => []]],
+]);
+
+it('does not save a wbgetentities error, and a saved file that cannot be read counts as missing', function () {
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+    $client = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers);
+    Http::fake(['*.wikidata.org/*' => Http::sequence()->push(['error' => ['code' => 'badvalue', 'info' => 'bad']])->push(sparqlAnswer())]);
+
+    expect(fn () => $client->entities(['Q1'], WikidataClient::CATALOGUE_LANGUAGES))->toThrow(WikidataException::class, 'wbgetentities error')
+        ->and($answers->count())->toBe(0);
+
+    // A saved answer that is no gzip (a crash before the rename never leaves one, a full disk might) is asked for again.
+    File::ensureDirectoryExists("{$answers->dir}/answers");
+    File::put("{$answers->dir}/answers/".RawAnswers::key('sparql', SAVED_QUERY).'.json.gz', 'not gzip');
+
+    expect($client->sparql(SAVED_QUERY))->toBe(sparqlAnswer()['results']['bindings'])
+        ->and($answers->get(RawAnswers::key('sparql', SAVED_QUERY)))->toBeString();
+    File::deleteDirectory($answers->dir);
+});
+
+it('fetches a chunk again when its saved wbgetentities answer answers none of its ids', function (string $saved) {
+    fakeWbgetentities();
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+    $answers->put(RawAnswers::key('entities', 'Q1|Q2', WikidataClient::CATALOGUE_PROPS, WikidataClient::CATALOGUE_LANGUAGES), $saved);
+    $client = app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers);
+
+    expect(array_keys($client->entities(['Q1', 'Q2'], WikidataClient::CATALOGUE_LANGUAGES)))->toBe(['Q1', 'Q2']);
+    Http::assertSentCount(1);
+    // The new answer replaced the unusable one: a resume asks for nothing.
+    expect(array_keys(app(WikidataClient::class)->forCatalogueFetch()->recordingTo($answers)->entities(['Q1', 'Q2'], WikidataClient::CATALOGUE_LANGUAGES)))->toBe(['Q1', 'Q2']);
+    Http::assertSentCount(1);
+    File::deleteDirectory($answers->dir);
+})->with([
+    'no entities' => ['{"entities":[],"success":1}'],
+    'an empty entities object' => ['{"entities":{},"success":1}'],
+    'entities that are none of the ids' => ['{"entities":{"Q99":{"id":"Q99","lastrevid":1}},"success":1}'],
+]);
+
+it('keeps the entity cache for a client that records nothing', function () {
+    fakeWbgetentities();
+
+    app(WikidataClient::class)->entities(['Q1']);
+
+    expect(File::exists("{$this->cacheDir}/Q1-1001.json"))->toBeTrue();
+});
+
+it('names an answer by its request, so the same request finds the same file', function () {
+    expect(RawAnswers::key('sparql', 'a'))->toBe(RawAnswers::key('sparql', 'a'))
+        ->not->toBe(RawAnswers::key('sparql', 'b'))
+        ->not->toBe(RawAnswers::key('entities', 'a'))
+        ->and(RawAnswers::key('entities', 'Q1|Q2', 'props', 'en'))->not->toBe(RawAnswers::key('entities', 'Q1|Q2', 'props', 'en|mul'))
+        ->and(RawAnswers::key('entities', 'ab', 'c'))->not->toBe(RawAnswers::key('entities', 'a', 'bc'));
+});
+
+it('writes an answer under a temporary name and renames it, leaving no temporary file', function () {
+    $answers = new RawAnswers(storage_path('framework/testing/raw-answers-'.Str::random(10)));
+
+    $answers->put('sparql-x', '{"a":1}');
+
+    expect($answers->get('sparql-x'))->toBe('{"a":1}')
+        ->and($answers->get('sparql-y'))->toBeNull()
+        ->and(array_map('basename', File::files("{$answers->dir}/answers")))->toBe(['sparql-x.json.gz']);
+    File::deleteDirectory($answers->dir);
 });

@@ -19,22 +19,30 @@ it('runs from tests with the empty fixture snapshot, never the committed one', f
     expect(config('content.catalogue_path'))->toBe(base_path('tests/Fixtures/catalogue/empty'));
 });
 
-it('db:seed syncs the content pack, then the catalogue snapshot, and a second seed changes nothing', function () {
+it('db:seed syncs the content pack, then the catalogue snapshot, and a second seed skips the unchanged snapshot', function () {
     config(['content.catalogue_path' => CatalogueFixture::make()]);
 
     $this->seed();
 
-    // The 64 entities of the fixture snapshot and the five competitions of the content pack.
-    expect(Entity::query()->count())->toBe(69)
+    // The 76 entities of the fixture snapshot that are not competitions (people, clubs, national teams, editions, ...) and
+    // the six competitions: the five of the content pack, three of them in the snapshot too, and La Liga.
+    expect(Entity::query()->count())->toBe(82)
         ->and(Entity::query()->where('wikidata_qid', 'Q8682')->value('name'))->toBe('Real Madrid')
-        ->and(Spell::query()->count())->toBe(40)
+        ->and(Spell::query()->count())->toBe(45)
         ->and(Puzzle::query()->count())->toBeGreaterThan(0);
 
     $this->artisan('db:seed', ['--force' => true])
-        ->expectsOutputToContain('people: 20 unchanged')
-        ->expectsOutputToContain('spells: 40 unchanged')
+        ->expectsOutputToContain('Catalogue snapshot unchanged since the last sync')
         ->assertSuccessful();
-    expect(Entity::query()->count())->toBe(69);
+    expect(Entity::query()->count())->toBe(82);
+
+    // The same sync, forced, finds everything in line.
+    $this->artisan('catalogue:sync', ['--force' => true])
+        ->expectsOutputToContain('people: 22 unchanged')
+        ->expectsOutputToContain('spells: 45 unchanged')
+        ->expectsOutputToContain('matches: 11 unchanged')
+        ->assertSuccessful();
+    expect(Entity::query()->count())->toBe(82);
 });
 
 it('db:seed fails on a content pack error before the catalogue writes anything', function () {
@@ -56,9 +64,9 @@ it('CatalogueSeeder checks the snapshot against the database once', function () 
 
     $seed = CatalogueFixture::kindLookups(fn () => $this->seed(CatalogueSeeder::class));
 
-    expect($once)->toBe(5)
+    expect($once)->toBe(8)
         ->and($seed)->toBe($once)
-        ->and(Entity::query()->count())->toBe(64);
+        ->and(Entity::query()->count())->toBe(80);
 });
 
 it('CatalogueSeeder prints every snapshot error and writes nothing', function () {
@@ -73,6 +81,6 @@ it('CatalogueSeeder prints every snapshot error and writes nothing', function ()
     $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
 
     expect($exit)->toBe(1)
-        ->and($output)->toContain('The catalogue snapshot in '.$dir.' has 1 error(s); nothing was written: people.jsonl line 17 (Q990302): born must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "1990-02-30"');
+        ->and($output)->toContain('The catalogue snapshot in '.$dir.' has 1 error(s); nothing was written: people.jsonl line 18 (Q990302): born must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "1990-02-30"');
     expect(DB::table('entities')->count())->toBe(0);
 });

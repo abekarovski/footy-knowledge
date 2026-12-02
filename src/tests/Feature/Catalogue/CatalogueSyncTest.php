@@ -24,7 +24,8 @@ use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
 // The pack (config content.path) is the live one, database/content: of its 54 entities, the 49 that are not
-// competitions are all in the fixture snapshot, which has no competitions file.
+// competitions are all in the fixture snapshot, and three of its five competitions (Q9448, Q18756, Q19317). The other
+// files of the fixture snapshot are tested in CatalogueSyncFactsTest.
 
 afterEach(function () {
     CatalogueFixture::cleanup();
@@ -131,23 +132,31 @@ it('creates the catalogue on the first run and fills the child columns of the pa
         ->and($report->count('stadiums', SyncReport::UPDATED))->toBe(10)
         ->and($report->count('clubs', SyncReport::CREATED))->toBe(4)
         ->and($report->count('clubs', SyncReport::UPDATED))->toBe(11)
-        ->and($report->count('people', SyncReport::CREATED))->toBe(2)
+        ->and($report->count('national_teams', SyncReport::CREATED))->toBe(7)
+        // Q9448 gets its nation; Q18756 and Q19317 are in line with the pack already; Q324867 is not in the pack.
+        ->and($report->count('competitions', SyncReport::CREATED))->toBe(1)
+        ->and($report->count('competitions', SyncReport::UPDATED))->toBe(1)
+        ->and($report->count('competitions', SyncReport::UNCHANGED))->toBe(2)
+        ->and($report->count('people', SyncReport::CREATED))->toBe(4)
         ->and($report->count('people', SyncReport::UPDATED))->toBe(18)
-        ->and($report->count('spells', SyncReport::CREATED))->toBe(40)
+        ->and($report->count('spells', SyncReport::CREATED))->toBe(45)
         ->and($report->count('club_stadiums', SyncReport::CREATED))->toBe(12)
-        ->and($report->lines())->toBe([
+        ->and(array_slice($report->lines(), 0, 9))->toBe([
             'nations: 7 created, 10 updated',
             'stadiums: 2 created, 10 updated',
             'clubs: 4 created, 11 updated',
-            'people: 2 created, 18 updated',
-            'spells: 40 created',
+            'national_teams: 7 created',
+            'competitions: 1 created, 1 updated, 2 unchanged',
+            'editions: 3 created',
+            'people: 4 created, 18 updated',
+            'spells: 45 created',
             'club_stadiums: 12 created',
         ])
         ->and(catalogueTableCounts())->toBe([
-            'entities' => 69, 'entity_aliases' => 69 + 18, 'people' => 20, 'clubs' => 15, 'nations' => 17, 'stadiums' => 12,
-            'spells' => 40, 'club_stadiums' => 12,
+            'entities' => 82, 'entity_aliases' => 82 + 18, 'people' => 22, 'clubs' => 15, 'nations' => 17, 'stadiums' => 12,
+            'spells' => 45, 'club_stadiums' => 12,
         ])
-        ->and(DB::table('spells')->distinct()->pluck('team_kind')->all())->toBe(['club']);
+        ->and(DB::table('spells')->distinct()->orderBy('team_kind')->pluck('team_kind')->all())->toBe(['club', 'national_team']);
 
     $messi = Person::query()->findOrFail(entityByQid('Q615')->id);
     $barcelona = Club::query()->findOrFail(entityByQid('Q7156')->id);
@@ -190,12 +199,15 @@ it('reports nothing created, updated or deleted on a second run and sends no INS
 
     expect($writes)->toBe([])
         ->and($report->changed())->toBeFalse()
-        ->and($report->lines())->toBe([
+        ->and(array_slice($report->lines(), 0, 9))->toBe([
             'nations: 17 unchanged',
             'stadiums: 12 unchanged',
             'clubs: 15 unchanged',
-            'people: 20 unchanged',
-            'spells: 40 unchanged',
+            'national_teams: 7 unchanged',
+            'competitions: 4 unchanged',
+            'editions: 3 unchanged',
+            'people: 22 unchanged',
+            'spells: 45 unchanged',
             'club_stadiums: 12 unchanged',
         ])
         ->and(catalogueTableCounts())->toBe($before);
@@ -206,7 +218,7 @@ it('keeps the name and aliases of all 54 pack entities when the snapshot labels 
     $before = packNamesAndAliases();
     $relabel = fn (array $lines) => array_map(fn (array $line) => [...$line, 'name' => 'Wikidata '.$line['name']], $lines);
 
-    runCatalogueSync(['nations' => $relabel, 'stadiums' => $relabel, 'clubs' => $relabel, 'people' => $relabel]);
+    runCatalogueSync(['nations' => $relabel, 'stadiums' => $relabel, 'clubs' => $relabel, 'people' => $relabel, 'competitions' => $relabel]);
 
     expect($before)->toHaveCount(54)
         ->and(packNamesAndAliases())->toBe($before)
@@ -264,14 +276,14 @@ it('replaces the player spells of a snapshot person, leaving coach spells and ab
     $absentSpell = Spell::query()->create(['person_id' => $absent->id, 'team_id' => entityByQid('Q9616')->id, 'team_kind' => EntityKind::Club, 'role' => SpellRole::Player, 'started_year' => 2001]);
 
     $report = runCatalogueSync(['people' => fn (array $lines) => changeLine($lines, 'Q615', fn (array $l) => [...$l, 'spells' => [
-        ['club' => 'Q7156', 'start' => '2004-10-16', 'end' => '2021-08-05', 'loan' => false],
-        ['club' => 'Q483020', 'start' => '2021-08-10', 'end' => '2023-07-01', 'loan' => false],
+        ['team' => 'Q7156', 'start' => '2004-10-16', 'end' => '2021-08-05', 'loan' => false, 'league_apps' => null, 'league_goals' => null, 'ref' => 'Q615$fixture-spell-1', 'retrieved' => '2026-12-01'],
+        ['team' => 'Q483020', 'start' => '2021-08-10', 'end' => '2023-07-01', 'loan' => false, 'league_apps' => null, 'league_goals' => null, 'ref' => 'Q615$fixture-spell-2', 'retrieved' => '2026-12-01'],
     ]])]);
 
     expect($report->count('spells', SyncReport::CREATED))->toBe(1)
         ->and($report->count('spells', SyncReport::DELETED))->toBe(1)
-        ->and($report->count('spells', SyncReport::UNCHANGED))->toBe(39)
-        ->and($report->count('people', SyncReport::UNCHANGED))->toBe(20)
+        ->and($report->count('spells', SyncReport::UNCHANGED))->toBe(44)
+        ->and($report->count('people', SyncReport::UNCHANGED))->toBe(22)
         ->and(playerSpellsOf('Q615'))->toBe([
             ['Q483020', '2021-08-10', '2023-07-01', 2021, 2023, false],
             ['Q7156', '2004-10-16', '2021-08-05', 2004, 2021, false],
@@ -315,7 +327,7 @@ it('never deletes an entity that left the snapshot, nor its spells', function ()
 it('never sets fee_eur', function () {
     runCatalogueSync();
 
-    expect(Spell::query()->count())->toBe(40)
+    expect(Spell::query()->count())->toBe(45)
         ->and(Spell::query()->whereNotNull('fee_eur')->count())->toBe(0);
 });
 
@@ -336,10 +348,10 @@ it('moves a fifa_code from one nation to another, also from a nation that left t
         'Q990001' => [...$l, 'fifa_code' => 'ARG'],
         default => $l,
     }, array_values(array_filter($lines, fn (array $l) => $l['qid'] !== 'Q414')));
-    // Argentina left the snapshot; its people point at Fixture Land instead.
+    // Argentina left the snapshot; its people and its national team point at Fixture Land instead.
     $people = fn (array $lines) => array_map(fn (array $l) => $l['nation'] === 'Q414' ? [...$l, 'nation' => 'Q990001'] : $l, $lines);
 
-    $report = runCatalogueSync(['nations' => $swap, 'people' => $people]);
+    $report = runCatalogueSync(['nations' => $swap, 'people' => $people, 'national_teams' => $people]);
 
     $code = fn (string $qid) => Nation::query()->findOrFail(entityByQid($qid)->id)->fifa_code;
     // Q20, Q34 and Q990001 take a code; Q414, no longer in the snapshot, loses ARG and counts as updated too.
@@ -413,7 +425,7 @@ it('creates the missing child row of a stored entity instead of failing the sync
     $report = runCatalogueSync();
 
     $keeper = Person::query()->findOrFail($id);
-    expect($report->count('people', SyncReport::CREATED))->toBe(19)
+    expect($report->count('people', SyncReport::CREATED))->toBe(21)
         ->and($report->count('people', SyncReport::UPDATED))->toBe(1)
         ->and($keeper->position)->toBe(Position::Goalkeeper)
         ->and($keeper->nation_id)->toBe(entityByQid('Q990001')->id)
@@ -426,7 +438,7 @@ it('refuses a name with no letter or digit left after TextNormalizer::norm()', f
 
     $snapshot = CatalogueSnapshot::load($dir);
 
-    expect($snapshot->errors())->toBe(['people.jsonl line 16 (Q990301): name "!!!" has no letter or digit left after TextNormalizer::norm()']);
+    expect($snapshot->errors())->toBe(['people.jsonl line 17 (Q990301): name "!!!" has no letter or digit left after TextNormalizer::norm()']);
     expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'name "!!!" has no letter or digit');
     expect(entityByQid('Q990301')->name)->toBe('Fixture Keeper')
         ->and(entityByQid('Q990301')->aliases()->pluck('alias')->all())->toBe(['Fixture Keeper']);
@@ -443,7 +455,7 @@ it('refuses a name whose TextNormalizer::norm() is longer than entity_aliases.al
 
     $snapshot = CatalogueSnapshot::load($dir);
 
-    expect($snapshot->errors())->toBe(["people.jsonl line 16 (Q990301): name \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150"]);
+    expect($snapshot->errors())->toBe(["people.jsonl line 17 (Q990301): name \"$long\" is 152 characters long after TextNormalizer::norm(), more than 150"]);
     expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'is 152 characters long after TextNormalizer::norm()');
     expect(entityByQid('Q990301')->name)->toBe('Fixture Keeper')
         ->and(entityByQid('Q990301')->aliases()->pluck('alias')->all())->toBe(['Fixture Keeper'])
@@ -457,7 +469,8 @@ it('catalogue:sync checks the snapshot against the database once', function () {
     $sync = CatalogueFixture::kindLookups(fn () => $this->artisan('catalogue:sync', ['--path' => $dir])->assertSuccessful()->run());
     $dryRun = CatalogueFixture::kindLookups(fn () => $this->artisan('catalogue:sync', ['--path' => $dir, '--dry-run' => true])->assertSuccessful()->run());
 
-    expect($once)->toBe(5)
+    // Seven entity files with lines (nations to people, editions included) and the content pack.
+    expect($once)->toBe(8)
         ->and($sync)->toBe($once)
         ->and($dryRun)->toBe($once);
 });
@@ -481,7 +494,7 @@ it('lists every snapshot error at once and writes nothing', function () {
             'Q990203', fn (array $l) => ['name' => $l['name'], ...$l]),
         'people' => fn (array $lines) => [
             ...changeLine(changeLine($lines, 'Q990302', fn (array $l) => [...$l, 'born' => '1990-13-01', 'position' => 'striker', 'name' => '']),
-                'Q990301', fn (array $l) => [...$l, 'spells' => [['club' => 'Q3', 'start' => '2008/1', 'end' => null, 'loan' => 'yes']], 'name' => str_repeat('n', 151)]),
+                'Q990301', fn (array $l) => [...$l, 'spells' => [['team' => 'Q3', 'start' => '2008/1', 'end' => null, 'loan' => 'yes', 'league_apps' => null, 'league_goals' => null, 'ref' => 'x', 'retrieved' => '2026-12-01']], 'name' => str_repeat('n', 151)]),
             ['qid' => 'Q7156', 'name' => 'Duplicate', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []],
             ['qid' => 'Q5', 'name' => 'Unsorted', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []],
         ],
@@ -502,33 +515,33 @@ it('lists every snapshot error at once and writes nothing', function () {
         'clubs.jsonl line 13 (Q990203): keys must be exactly qid, name, nation, city, founded_year, stadiums in this order',
         'clubs.jsonl line 14 (Q990204): founded_year must be a whole number from -32768 to 32767 or null, got 40000',
         'clubs.jsonl line 14 (Q990204): stadium 1 has unknown stadium "Q2"',
-        'people.jsonl line 16 (Q990301): name must be text of 1 to 150 characters',
-        'people.jsonl line 16 (Q990301): spell 1 has unknown club "Q3"',
-        'people.jsonl line 16 (Q990301): spell 1 start must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "2008/1"',
-        'people.jsonl line 16 (Q990301): spell 1 loan must be true or false',
-        'people.jsonl line 17 (Q990302): name must be text of 1 to 150 characters',
-        'people.jsonl line 17 (Q990302): born must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "1990-13-01"',
-        'people.jsonl line 17 (Q990302): position must be goalkeeper, defender, midfielder, forward or null, got "striker"',
-        'people.jsonl line 21 (Q7156): "Q7156" is not sorted by its number (after "Q66606355")',
-        'people.jsonl line 21 (Q7156): "Q7156" is also in clubs.jsonl',
-        'people.jsonl line 22 (Q5): "Q5" is not sorted by its number (after "Q7156")',
-        'people.jsonl line 23: not valid JSON (Syntax error)',
+        'people.jsonl line 17 (Q990301): name must be text of 1 to 150 characters',
+        'people.jsonl line 17 (Q990301): spell 1 has unknown team "Q3"',
+        'people.jsonl line 17 (Q990301): spell 1 start must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "2008/1"',
+        'people.jsonl line 17 (Q990301): spell 1 loan must be true or false',
+        'people.jsonl line 18 (Q990302): name must be text of 1 to 150 characters',
+        'people.jsonl line 18 (Q990302): born must be a YYYY-MM-DD, YYYY-MM or YYYY date or null, got "1990-13-01"',
+        'people.jsonl line 18 (Q990302): position must be goalkeeper, defender, midfielder, forward or null, got "striker"',
+        'people.jsonl line 23 (Q7156): "Q7156" is not sorted by its number (after "Q66606355")',
+        'people.jsonl line 23 (Q7156): "Q7156" is also in clubs.jsonl',
+        'people.jsonl line 24 (Q5): "Q5" is not sorted by its number (after "Q7156")',
+        'people.jsonl line 25: not valid JSON (Syntax error)',
     ]);
 
-    expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'unknown club "Q3"');
+    expect(fn () => app(CatalogueSync::class)->run($snapshot))->toThrow(InvalidArgumentException::class, 'unknown team "Q3"');
     $this->artisan('catalogue:sync', ['--path' => $dir])
         // checkDatabase() adds one: Q7156 is a club in the content pack.
         ->expectsOutputToContain('The catalogue snapshot in '.$dir.' has 22 error(s); nothing was written:')
         ->expectsOutputToContain('people.jsonl: "Q7156" is a club in the content pack (entities.json), not a person')
-        ->expectsOutputToContain('people.jsonl line 16 (Q990301): spell 1 has unknown club "Q3"')
-        ->expectsOutputToContain('people.jsonl line 23: not valid JSON (Syntax error)')
+        ->expectsOutputToContain('people.jsonl line 17 (Q990301): spell 1 has unknown team "Q3"')
+        ->expectsOutputToContain('people.jsonl line 25: not valid JSON (Syntax error)')
         ->assertFailed();
     expect(catalogueTableCounts()['entities'])->toBe(0);
 });
 
 it('reports a missing file, an empty line and a line that is not an object', function () {
-    $empty = fn () => [];
-    $dir = CatalogueFixture::make(['stadiums' => null, 'clubs' => $empty, 'people' => $empty], ['nations.jsonl' => "[1]\n\n"]);
+    // Every other file of the empty snapshot is there, so nothing else refers to the missing ones.
+    $dir = CatalogueFixture::make(['stadiums' => null], ['nations.jsonl' => "[1]\n\n"], '../empty');
 
     expect(CatalogueSnapshot::load($dir)->errors())->toBe([
         'nations.jsonl line 1: not a JSON object',
@@ -543,8 +556,9 @@ it('refuses a QID stored with another kind or listed with another kind in the co
     // Q7156 (Barcelona) is a club in entities.json and stored as one; this snapshot has it in people.jsonl.
     $dir = CatalogueFixture::make([
         'clubs' => fn (array $lines) => array_values(array_filter($lines, fn (array $l) => $l['qid'] !== 'Q7156')),
+        'team_names' => fn (array $lines) => array_values(array_filter($lines, fn (array $l) => $l['team'] !== 'Q7156')),
         'people' => function (array $lines) {
-            $lines = array_map(fn (array $l) => [...$l, 'spells' => array_values(array_filter($l['spells'], fn (array $s) => $s['club'] !== 'Q7156'))], $lines);
+            $lines = array_map(fn (array $l) => [...$l, 'spells' => array_values(array_filter($l['spells'], fn (array $s) => $s['team'] !== 'Q7156'))], $lines);
             $lines[] = ['qid' => 'Q7156', 'name' => 'FC Barcelona', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []];
             usort($lines, fn (array $a, array $b) => (int) mb_substr($a['qid'], 1) <=> (int) mb_substr($b['qid'], 1));
 
@@ -584,8 +598,8 @@ it('catalogue:sync --dry-run reports what it would do and writes nothing', funct
 
     $this->artisan('catalogue:sync', ['--dry-run' => true, '--path' => CatalogueFixture::make()])
         ->expectsOutputToContain('Dry run: nothing was written. The sync would do:')
-        ->expectsOutputToContain('people: 2 created, 18 updated')
-        ->expectsOutputToContain('spells: 40 created')
+        ->expectsOutputToContain('people: 4 created, 18 updated')
+        ->expectsOutputToContain('spells: 45 created')
         ->assertSuccessful();
 
     expect(catalogueTableCounts())->toBe($before)
@@ -603,7 +617,7 @@ it('catalogue:sync syncs the configured snapshot by default, --path another one'
         ->expectsOutputToContain('people: nothing')
         ->assertSuccessful();
 
-    expect(catalogueTableCounts()['entities'])->toBe(64);
+    expect(catalogueTableCounts()['entities'])->toBe(80);
 });
 
 it('casts people.position to the Position enum', function () {
