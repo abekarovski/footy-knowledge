@@ -27,11 +27,19 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
-- The catalogue beyond the pack (people, clubs, stadiums, nations, spells, club stadiums) comes only from the
-  committed Wikidata snapshot in `src/database/catalogue/` (format and refresh steps: its `README.md`), loaded by
-  `catalogue:sync`. The snapshot is regenerated only by `catalogue:fetch` on a developer machine, reviewed as a git
-  diff and committed; servers never call Wikidata. Pack entities own their name and aliases; the snapshot fills
-  their child columns, spells and club stadiums.
+- The catalogue beyond the pack (people, clubs, stadiums, nations, national teams, competitions, editions, spells,
+  club stadiums, team names, matches, goals, shootouts, squads) comes only from the committed snapshot in
+  `src/database/catalogue/` (format, sources, pinned SHAs and refresh steps: its `README.md`), loaded by
+  `catalogue:sync`. Three sources, all CC0 and the only ones `config/catalogue.php` allows: Wikidata, openfootball (six
+  repositories) and martj42/international_results, the GitHub ones read at the commit SHAs pinned in
+  `App\Content\Drafting\Datasets::SHAS`. The snapshot is regenerated only by `catalogue:fetch --source=wikidata`, then
+  `--source=openfootball`, then `--source=martj42` on a developer machine, reviewed as a git diff and committed;
+  servers never call a source. Every name a GitHub source writes resolves to a Wikidata QID or goes on `review.jsonl`;
+  `identity-overrides.jsonl` is hand-reviewed, each row with a URL as evidence. Never imported: football-data.co.uk,
+  StatsBomb/hudl, FBref, Transfermarkt (Wikidata P2446 link-out only), worldfootball.net, RSSSF (licence or terms).
+  Wikipedia, OpenLigaDB, the Fjelstul World Cup DB and engsoccerdata only verify or give override evidence
+  (`docs/research/data-sources.md`). Pack entities own their name and aliases; the snapshot fills their child columns,
+  spells and club stadiums.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when `artisan test` and `./e2e.sh` both pass and the flow was
@@ -57,8 +65,9 @@ docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan anal
 docker compose run --rm npm run build                                       # Vite build into src/public/build
 docker compose run --rm npm run typecheck                                   # vue-tsc
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
-docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing
-docker compose run --rm artisan catalogue:fetch                             # local only: rewrite the snapshot from Wikidata
+docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing (never skips)
+docker compose run --rm artisan catalogue:sync --force                      # sync although the snapshot is the one the last sync recorded
+docker compose run --rm artisan catalogue:fetch --source=wikidata           # local only: rewrite a source's files; then --source=openfootball, then --source=martj42
 docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, scopes (idempotent)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
 docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game, gaps
@@ -84,13 +93,17 @@ docker compose restart reverb queue                                         # af
   `RoundSetKind::Duel` a versus battle (mode `versus`: one round set, two plays). Versus: `DuelStatus` (`Active`,
   `Finished`; a `duels` row exists only once an invite is accepted), `DuelInviteStatus` (`Pending`, `Accepted`,
   `Declined`, `Withdrawn`, `Expired`), `DuelEndReason` (`Completed`, `Deadline`, `Forfeit`, `Disconnect`,
-  `Abandoned`).
+  `Abandoned`). Catalogue facts: `DatePrecision` (`Day`, `Month`, `Year`: the `<x>_precision` columns), `FactSource`
+  (`Wikidata`, `Openfootball`, `Martj42`: the `source` columns, the keys of `config/catalogue.php`), `Confirmation`
+  (`Confirmed`, `Single`, `Conflicting`).
 - `src/app/Models/`: accounts (`User`: soft deletes; a deleted account stays anonymised, name `User::DELETED_NAME`
   "Deleted player"; player lookups use `User::query()`, so a deleted account is never found; `Play::user` and
   `Duel::challenger|opponent|winner|forfeitedBy` and `DuelInvite::challenger|opponent` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
   `Stadium`, `Competition`, `Edition`, `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` +
-  `team_kind`: a club or a national team), `ClubStadium`, `Honour` (per `Edition`), `EditionTeam` (stage `Stage`),
-  `Squad`), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`,
+  `team_kind`: a club or a national team; `league_apps`, `league_goals`), `ClubStadium`, `Honour` (per `Edition`),
+  `EditionTeam` (stage `Stage`), `Squad`, `FootballMatch` on `matches` (`Match` is a PHP keyword; home and away team,
+  each `*_team_id` + `*_team_kind`; played day with its precision), `Goal`, `Shootout`, `TeamName` (a team's name for a
+  date range); every fact row has `source`, `source_ref`, `retrieved_at`, `second_*` and `confirmation`), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`,
   `WordSuggestion`, `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`),
   `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `DuelInvite`, `LeaderboardEntry`), friends (`Friendship`: one row
   per pair, the lower user id first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications
@@ -112,11 +125,31 @@ docker compose restart reverb queue                                         # af
     player's bell entry, no foreign key because the notifications prune may delete it)): scopes `pending()` and
     `involving()`. `User::challengesSent()` and `challengesReceived()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
-  sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`), `CatalogueSnapshot` (loads and validates
-  the snapshot, every error in one run), `CatalogueSync` (one transaction, writes only what differs), `Season`
-  (`years()`: "2022" and "2022-23" to first and last year, used by `Edition`), `Fetch/`
-  (`CatalogueFetcher`, `TeamClassifier`, `PositionResolver`, `SnapshotWriter`; used only by `catalogue:fetch`).
-  Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in `src/app/Enums/`.
+  sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`, and the fact writers `replaceMatches()` (one
+  date range), `replaceGoals()`, `replaceShootouts()`, `replaceTeamNames()`, `replaceEditionTeams()`,
+  `replaceSquads()`, `replaceHonours()`), `CatalogueSnapshot` (loads and validates the snapshot, every error in one
+  run, streaming: it keeps no line, `stream()`, `chunks()` and `lines()` read a file again; `date()` gives a snapshot
+  date's day, year, month and precision), `JsonLines` (the line reader), `FactIndex` (the year of every match and goal
+  line and the league tables' input, so matches are reconciled and written one year at a time), `CatalogueSync` (one
+  transaction, writes only what differs, in foreign key order, streams people and matches; it leaves the framework's
+  transactions manager off the connection while it runs (not when the caller already has a transaction open), so
+  nothing inside it may register an after-commit callback, event or job (`CatalogueSyncSkipTest`); a match is deleted only when one of its sources has its files in the
+  snapshot; `unchanged()`: the skip), `SyncFingerprint` (SHA-256 of the snapshot files, the pack's `entities.json`, every PHP file under
+  `src/app/Catalogue/` at any depth, `src/config/catalogue.php`, the classes under `src/app/` those files use (`use`
+  lines incl. grouped and aliased, fully qualified names, own-namespace classes; transitively) and the
+  migrations; a real sync records it in `catalogue_fingerprints` (model `CatalogueFingerprint`) in its
+  transaction when it differs from the newest row; `catalogue:sync` and `CatalogueSeeder` skip a snapshot whose
+  fingerprint is the newest one, with one line, before reading it, and `catalogue:sync --force` syncs anyway; a dry
+  run never skips and never records; a skip resolves no scopes), `Reconciler` (pure: pairs openfootball with martj42 and Wikidata with
+  openfootball into `confirmed`, `single` or `conflicting` facts), `Identity/` (`IdentityResolver`, `NameForms`,
+  `Resolution`: pure name to QID tiers, an override first), `Checks/ReferenceChecks` (2015-16 Premier League table,
+  World Cup 2022 goals), `Season` (`years()`: "2022" and "2022-23" to first and last year, used by `Edition`), `Fetch/`
+  (`CatalogueFetcher`, `Competitions` (the eight fixed competitions: QIDs and edition classes), `TeamClassifier`,
+  `PositionResolver`, `SnapshotWriter` (per-source files, carried `retrieved`), `GithubFiles` (the files at the pinned
+  SHAs, the `ref` formats), `Openfootball/` and `Martj42/` (pure readers), `Github/` (`OpenfootballFetcher`,
+  `Martj42Fetcher`, `NameResolution`, `ReviewList`, `InternationalsCheck`, `CatalogueData`); used only by
+  `catalogue:fetch`). Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in
+  `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
   transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client:
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
@@ -420,15 +453,17 @@ docker compose restart reverb queue                                         # af
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
 - `src/database/content/`: the content pack (seven JSON files, `README.md`, `drafts/` that `content:sync` never reads).
-- `src/database/catalogue/`: the Wikidata catalogue snapshot (`nations`, `stadiums`, `clubs`, `people` `.jsonl`,
-  `README.md`).
+- `src/database/catalogue/`: the catalogue snapshot: Wikidata (`nations`, `stadiums`, `clubs`, `people`,
+  `national_teams`, `competitions`, `editions`, `team_names`, `names` `.jsonl`, `team-name-links.json`), `openfootball/`
+  and `martj42/` (`matches`, `goals`, `shootouts`, `squads`, `team_names` `.jsonl` as each source has them),
+  `review.jsonl` (names and facts a person must look at), `identity-overrides.jsonl` (hand-reviewed), `README.md`.
 - `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ScopeSeeder` (run by `db:seed`: the
-  `content:sync` and `catalogue:sync` syncs, then `ScopeResolver::resolve()`), `PrototypeContentSeeder`
+  `content:sync` and `catalogue:sync` syncs (the catalogue one skipped when unchanged), then `ScopeResolver::resolve()`, always), `PrototypeContentSeeder`
   (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
-  the recorded answers in `tests/Fixtures/catalogue/wikidata/`.
+  the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`.
 - `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),

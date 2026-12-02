@@ -3,11 +3,13 @@
 namespace App\Catalogue\Fetch;
 
 use App\Content\Drafting\WikidataItems;
+use App\Enums\TeamGender;
 
 /**
  * Sorts the teams of footballers' P54 (member of sports team) by their direct P31 (instance of) classes, any
  * non-deprecated statement, in this order: a QID on EXCLUDED_TEAMS or a class in EXCLUDED_CLASSES is excluded, a
- * class in NATIONAL_CLASSES makes a national team (nations and FIFA codes, never a spell), a class in CLUB_CLASSES a
+ * class in NATIONAL_CLASSES makes a national team (nations and FIFA codes; a spell and a national_teams.jsonl row only
+ * when genderOf() names a senior team), a class in CLUB_CLASSES a
  * club, and so does a team whose classes are all GENERIC_CLASSES when its P641 (sport) holds a FOOTBALL sport
  * (Boca Juniors and San Lorenzo are only "sports club"); anything else is unknown, skipped and counted in
  * catalogue:fetch's P31 histogram so the tables grow in review. Every class and team was checked on Wikidata on
@@ -30,6 +32,48 @@ final class TeamClassifier
     public const string COUNTRY_FOR_SPORT = 'P1532';
 
     public const string SPORT = 'P641';
+
+    /** competition class (P2094): "men's association football" or "women's association football" for a senior team. */
+    public const string COMPETITION_CLASS = 'P2094';
+
+    /** part of (P361) and parent organization (P749): the club a first-team item belongs to. */
+    public const string PART_OF = 'P361';
+
+    public const string PARENT_ORGANIZATION = 'P749';
+
+    /** men's association football team: the class of a club's first-team item (Q97905919, "first men's soccer team of FC Bayern München"). */
+    public const string FIRST_TEAM_CLASS = 'Q103229495';
+
+    /** multi-sports club: a club of several sports, whose football club is a separate item. */
+    public const string MULTI_SPORTS_CLASS = 'Q13580678';
+
+    /** women's association football team and women's association football club: a women's section. */
+    public const array WOMEN_CLASSES = [
+        'Q28140340' => "women's association football team",
+        'Q51481377' => "women's association football club",
+    ];
+
+    /**
+     * The P2094 values of a senior national team, checked on Wikidata on 2026-12-01: Germany (Q43310) and Argentina
+     * (Q79800) have Q31930761, Germany women (Q154408) Q606060; Italy under-21 (Q922698) and Portugal under-21
+     * (Q1630430) have Q44417630 "men's U21 association football". 250 teams with P31 Q135408445, Q31930761 and a
+     * P3441, 215 teams with P31 Q23905105, Q606060 and a P3441.
+     */
+    public const array SENIOR_COMPETITION_CLASSES = [
+        'Q31930761' => TeamGender::Men,
+        'Q606060' => TeamGender::Women,
+    ];
+
+    /**
+     * Senior national teams whose item has no P2094 (the skipped-team report of the 2026-12-02 fetch lists them), by
+     * their English labels "Guam men's national football team" and "Somalia women's national football team", reviewed
+     * on 2026-12-02: no age group, no Olympic or disability team. Only an item without any P2094 statement is read
+     * from here.
+     */
+    public const array SENIOR_WITHOUT_COMPETITION_CLASS = [
+        'Q270203' => TeamGender::Men,
+        'Q136684236' => TeamGender::Women,
+    ];
 
     /** Clubs, men's and women's. */
     public const array CLUB_CLASSES = [
@@ -63,6 +107,17 @@ final class TeamClassifier
         'Q2736' => 'association football',
         'Q31930761' => "men's association football",
         'Q606060' => "women's association football",
+    ];
+
+    /**
+     * First-team items of a club that carry neither P361 nor P749, by QID, with the club item they stand for. Checked on
+     * Wikidata on 2026-12-02: each item's P31 is Q103229495, its description is "first men's team of <the club>", and
+     * the club item has the same English label and country (Q183). FC Augsburg's club and first team both have P118
+     * (league) Bundesliga Q82595; 1. FC Union Berlin's club and first team both have P527 (has part) Q135403565.
+     */
+    public const array FIRST_TEAMS = [
+        'Q97905916' => 'Q15755', // FC Augsburg, "first men's team of FC Augsburg" -> FC Augsburg
+        'Q97927360' => 'Q141971', // 1. FC Union Berlin, "first men's team of 1. FC Union Berlin" -> 1. FC Union Berlin
     ];
 
     /**
@@ -216,6 +271,8 @@ final class TeamClassifier
         'Q16852137' => 'The Football League XI', // representative team
         'Q17189914' => 'J.League U-22 Selection',
         'Q17209538' => 'Kwansei Gakuin University Soccer Club',
+        'Q17521353' => 'Arminia Bielefeld II', // P31 men's association football team, P361 Arminia Bielefeld; the label says reserve
+        'Q18127493' => 'SSV Jahn Regensburg II', // same
         'Q18343817' => 'Portland Timbers 2', // reserve team of Portland Timbers
         'Q18378129' => 'Tacoma Defiance', // reserve squad of Seattle Sounders FC
         'Q18704184' => 'Karlsruher SC II',
@@ -231,6 +288,7 @@ final class TeamClassifier
         'Q24185264' => 'Gamba Osaka U-23',
         'Q26944827' => 'FC St. Pauli II',
         'Q26955857' => 'Fortuna Düsseldorf II',
+        'Q28065693' => 'Hansa Rostock II', // same
         'Q28129709' => 'FC Tokyo U-23',
         'Q28404864' => 'CA Osasuna Juvenil',
         'Q28450940' => 'RCD Espanyol Youth',
@@ -238,6 +296,7 @@ final class TeamClassifier
         'Q30115818' => 'UD Salamanca B',
         'Q39045328' => 'FC Krylia Sovetov-2 Samara',
         'Q48862992' => 'Galatasaray U21',
+        'Q51804971' => 'Energie Cottbus II', // same
         'Q55614755' => 'JFA Academy Fukushima LSC',
         'Q55632216' => 'SK Slavia Prague B',
         'Q60761240' => 'North Texas SC', // reserve team of FC Dallas
@@ -264,6 +323,63 @@ final class TeamClassifier
     }
 
     /**
+     * Whether the item is a club's first-team item: P31 holds FIRST_TEAM_CLASS and no women's class. A club that is
+     * also a men's team (Manchester United, AC Milan) is one too; whether it stands for another club is
+     * parentLinks()'s question.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    public static function isFirstTeam(array $entity): bool
+    {
+        $classes = array_flip(self::classes($entity));
+
+        return isset($classes[self::FIRST_TEAM_CLASS]) && array_intersect_key($classes, self::WOMEN_CLASSES) === [];
+    }
+
+    /**
+     * The items a first-team item is part of (P361) or has as parent organization (P749), non-deprecated, each once,
+     * in statement order; for an item with neither, the club FIRST_TEAMS names. Empty for an item that is no first team
+     * (a women's section, a club that is part of a multi-sports club).
+     *
+     * @param  array<string, mixed>  $entity
+     * @return list<string>
+     */
+    public static function parentLinks(array $entity): array
+    {
+        if (! self::isFirstTeam($entity) || self::classify(is_string($entity['id'] ?? null) ? $entity['id'] : '', $entity) === self::EXCLUDED) {
+            return [];
+        }
+        $parents = [];
+        foreach ([self::PART_OF, self::PARENT_ORGANIZATION] as $property) {
+            foreach (WikidataItems::statements($entity, $property) as $statement) {
+                if (($qid = WikidataItems::item($statement)) !== null) {
+                    $parents[] = $qid;
+                }
+            }
+        }
+        $parents = array_values(array_unique($parents));
+        $reviewed = self::FIRST_TEAMS[is_string($entity['id'] ?? null) ? $entity['id'] : ''] ?? null;
+
+        return $parents === [] && $reviewed !== null ? [$reviewed] : $parents;
+    }
+
+    /**
+     * Whether an item can be the club a first team stands for: a club (classify()) that is no multi-sports club
+     * (APOEL Nicosia has nine sports, APOEL F.C. is its football club) and no women's team or club. A sports club that
+     * plays association football (SC Eltersdorf, 1. FC Schweinfurt 05) is one.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    public static function isParentClub(string $qid, array $entity): bool
+    {
+        $classes = array_flip(self::classes($entity));
+
+        return self::classify($qid, $entity) === self::CLUB
+            && ! isset($classes[self::MULTI_SPORTS_CLASS])
+            && array_intersect_key($classes, self::WOMEN_CLASSES) === [];
+    }
+
+    /**
      * Whether a non-deprecated P641 (sport) statement of the item names association football.
      *
      * @param  array<string, mixed>  $entity
@@ -277,6 +393,36 @@ final class TeamClassifier
         }
 
         return false;
+    }
+
+    /**
+     * The gender of a senior national team: the item is a NATIONAL_CLASSES team and every non-deprecated P2094 value is
+     * "men's association football" (men) or every one is "women's association football" (women). Youth teams, which
+     * share the P31 classes, have another P2094 (or none) and are no senior team: null, as for a team that is none of
+     * these, one with no P2094 and one with a men's and a women's value.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    public static function genderOf(array $entity): ?TeamGender
+    {
+        if (array_intersect_key(array_flip(self::classes($entity)), self::NATIONAL_CLASSES) === []) {
+            return null;
+        }
+        $genders = [];
+        $statements = WikidataItems::statements($entity, self::COMPETITION_CLASS);
+        if ($statements === [] && is_string($entity['id'] ?? null) && isset(self::SENIOR_WITHOUT_COMPETITION_CLASS[$entity['id']])) {
+            return self::SENIOR_WITHOUT_COMPETITION_CLASS[$entity['id']];
+        }
+        foreach ($statements as $statement) {
+            $class = WikidataItems::item($statement);
+            $gender = self::SENIOR_COMPETITION_CLASSES[$class ?? ''] ?? null;
+            if ($gender === null) {
+                return null;
+            }
+            $genders[$gender->value] = $gender;
+        }
+
+        return count($genders) === 1 ? array_values($genders)[0] : null;
     }
 
     /**
