@@ -63,7 +63,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
-docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons from icon.svg
+docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash deploy/tests/run.sh                                                    # shellcheck, bats and actionlint for deploy/, .github/workflows/, the issue-stack and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
@@ -72,7 +72,8 @@ docker compose restart reverb queue                                         # af
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
 `E2E_TOOLS=1` inside the container, so the icons run uses `docker compose run -e`. It writes
-`src/public/icons/icon-{192,512,maskable-512}.png`; commit them after editing `icon.svg`.
+`src/public/icons/icon-{192,512,maskable-512}.png` (`tools/icons.ts`) and `src/public/images/og-card.png`, the
+1200 x 630 share card of the public pages (`tools/og-card.ts`); commit them after editing `icon.svg` or the card.
 
 ## Layout
 
@@ -419,14 +420,41 @@ docker compose restart reverb queue                                         # af
 - `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
   `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
   the runner labels.
+- `src/app/Seo/`: `SitePages` (the paths of the Vue router the server knows and the head of each: `find($path)`
+  returns a `SeoPage` or null for an unknown path, in any letter case like the router but a game key only as
+  written (`/PLAY` 200, `/games/Quickfire` 404), with the lowercase path as canonical; `knownPaths()`, every path
+  `find()` knows, concrete (`/versus/123`, `/dev/kit` local only); `indexable()`, the sitemap's paths: `/`, `/games/<key>` for the
+  five keys, `/privacy`, `/terms`; `games()`, the game titles and descriptions, the exact strings of `GAMES` in
+  `stores/game.ts`; `url($path)`, `https://<host of APP_URL><path>`; `notFound()`). Public pages are indexable;
+  `/login`, `/register`, `/account`, `/play`, `/games`, `/games/<key>/play`, `/games/<key>/leaderboard`,
+  `/leaderboard`, `/history`, `/friends`, `/versus`, `/versus/play`, `/versus/history`, `/versus/<digits>` (no
+  database lookup) and `/dev/kit` (local only) are known but noindex. `SeoPage` (readonly: `title`, `description`,
+  `url`, `image`, `indexable`, `jsonLd`), built from config and constants only, never a model. A new router path or
+  game needs an entry here: `tests/Feature/Seo/DriftTest.php` reads `router.ts` and `stores/game.ts` and fails
+  otherwise, and when a path of `knownPaths()` is missing from `router.ts`.
+- `src/routes/web.php`: the Google routes, `/robots.txt` and `/sitemap.xml` (`CrawlerController`), then the SPA
+  catch-all (`SpaController`, same `where` as before, name `spa`): a path `SitePages` knows answers 200, any other 404
+  with the same shell (the SPA still renders); a page that is not indexable and the 404 add `X-Robots-Tag: noindex`.
+  The two crawler routes run `withoutMiddleware` of `EncryptCookies`, `AddQueuedCookiesToResponse`, `StartSession`,
+  `ShareErrorsFromSession` and `PreventRequestForgery`: no cookie, no `sessions` row (they were static files).
+  `CrawlerController`: in production robots.txt is `User-agent: *`, an empty `Disallow:` and
+  `Sitemap: https://<host>/sitemap.xml`, and the sitemap is `application/xml` with the indexable URLs; in any other
+  environment robots.txt is `Disallow: /` and the sitemap 404. There is no `src/public/robots.txt`: nginx serves a
+  file in `src/public` before Laravel. `Http/Middleware/NoIndexOutsideProduction` (prepended to the global middleware
+  in `src/bootstrap/app.php`) sets `X-Robots-Tag: noindex` on every response outside production, 404s, API, `/up` and
+  the maintenance 503 included; static files nginx serves itself carry no header.
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
-  `src/public/manifest.webmanifest` with `src/public/icons/`), the `reverb-key` meta (the public app key; none
+  `src/public/manifest.webmanifest` with `src/public/icons/`), the head from `partials/seo.blade.php` (`$seo`, the
+  only view data: title and description on every page; on an indexable page the canonical, Open Graph with
+  `og:image` `https://<host>/images/og-card.png` 1200 x 630, the Twitter card `summary_large_image`, and on `/` one
+  `WebSite` JSON-LD script; on any other page `<meta name="robots" content="noindex">`), the `reverb-key` meta (the public app key; none
   without it) and `reverb-port` meta (from `REVERB_CLIENT_PORT`, when set; the secret is never rendered) and the
   `dev-kit` meta, written only when `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
   and coming soon."), standalone HTML without `@vite`, a form or session helpers; it inlines `tokens.css` and loads
   the two fonts from `src/public/fonts/`. It renders every HTML 503; `/api/*` gets 503 JSON.
 - `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
-  from `@fontsource` for the 503 page only; outside the Vite build, so not in the font budget.
+  from `@fontsource` for the 503 page (the card tool `e2e/tools/og-card.ts` reads the second too); outside the Vite
+  build, so not in the font budget.
 - `deploy/maintenance.sh`: maintenance mode on, off or status per environment (`artisan down --secret`, the secret
   in the git-ignored `docker/env/maintenance.env` on the machine that runs the app; README "Maintenance mode").
 
@@ -459,7 +487,11 @@ docker compose restart reverb queue                                         # af
   Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: guests and players both see them,
   no redirect; outside the shell because it starts realtime and loads the friends count, which a guest cannot);
-  `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`.
+  `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`. The server answers
+  a path the router lacks with 404 and the same shell (`App\Seo\SitePages`), so the catch-all still runs. A
+  `router.afterEach` in `router.ts` sets `document.title` to "Footy Knowledge" once a navigation lands on a path other
+  than the one the server rendered (`window.location.pathname` at load) and back to the server's title (read at load)
+  when a navigation lands on that path again.
 - `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
   `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
   is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
@@ -659,8 +691,11 @@ docker compose restart reverb queue                                         # af
   with the opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
   `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
   run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
-  removes `src/storage/framework/down` itself and stops when one already exists). `tools/icons.ts` renders the icons
-  (not a test).
+  removes `src/storage/framework/down` itself and stops when one already exists), `seo` (an unknown path and an
+  unknown game key answer 404 and the SPA lands on Home or Games, `/privacy` 200 for a guest, the tab title after
+  client-side navigation and a redirect, robots.txt and the
+  sitemap of the local stack through nginx, the share card a 1200 x 630 PNG). `tools/icons.ts` renders the icons and
+  `tools/og-card.ts` the share card (not tests).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
   `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
   (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
@@ -705,6 +740,16 @@ docker compose restart reverb queue                                         # af
   player's own accept, decline (a 404 on either too) or accepting send lowers it by one, never below 0. Nothing is
   live: a request that arrives while the player is on `/friends` shows after a reload.
 - The notifications bell, the Live connection row on Account and the realtime connection are new and add no rule.
+- Search and link previews (new, #65): the public pages (`/`, `/games/<key>`, `/privacy`, `/terms`) carry a
+  server-rendered title, description, canonical, Open Graph and Twitter card; `/` is "Footy Knowledge – Football
+  quiz" with "Footy Knowledge is a football quiz in five games: Longest Word, Connections, Quickfire, Step by Step and
+  Associations.", a game page "<title> – Footy Knowledge" with the `GAMES` description. Every other page is
+  noindex. A path the SPA has no page for answers 404 with the shell (the SPA still redirects it as before), and
+  `/versus/<digits>` answers 200 whether or not the battle exists. Outside production every response is noindex and
+  robots.txt disallows everything. The SPA keeps the server's title while the player stays on the path the server
+  rendered, sets `document.title` to "Footy Knowledge" once a navigation (a redirect included, e.g. a guest's
+  `/games/quickfire` to `/login`) lands on any other path, and restores the server's title when a navigation lands on
+  the rendered path again (`/privacy`, `/terms`, Back to `/privacy`).
 - Versus (new, #39): a player challenges another by account email or player ID to a 1v1 battle over the classic match
   (all five games, Longest Word, Connections, Quickfire, Step by Step, Associations). It adds no rule, text or score to
   the five games: both players get the same puzzles, letters and orders and play at their own pace in any order. The

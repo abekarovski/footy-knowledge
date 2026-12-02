@@ -18,7 +18,7 @@
     @if (app()->isLocal())
     <meta name="dev-kit" content="1">
     @endif
-    <title>Footy Knowledge</title>
+    @include('partials.seo')
     @vite('resources/js/app.ts')
 </head>
 <body>

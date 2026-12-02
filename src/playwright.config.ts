@@ -39,8 +39,8 @@ export default defineConfig({
             use: { ...devices['Pixel 7'], reducedMotion: 'no-preference' },
             testMatch: 'motion.spec.ts',
         },
-        // Build tools, not tests: renders the app icons (e2e/tools/icons.ts). Only with E2E_TOOLS=1, so a normal run
-        // never sees it.
+        // Build tools, not tests: renders the app icons (e2e/tools/icons.ts) and the share card (e2e/tools/og-card.ts).
+        // Only with E2E_TOOLS=1, so a normal run never sees it.
         ...(process.env.E2E_TOOLS === '1'
             ? [{ name: 'tools', use: { ...devices['Desktop Chrome'] }, testMatch: 'tools/*.ts' }]
             : []),
