@@ -16,6 +16,8 @@ import {
     LoaderCircle,
     LogOut,
     RotateCcw,
+    Swords,
+    Trash2,
     Trophy,
     User,
     Users,
@@ -48,6 +50,8 @@ export const ICONS = {
     CircleAlert,
     LoaderCircle,
     Bell,
+    Swords,
+    Trash2,
 } as const;
 
 export type IconName = keyof typeof ICONS;

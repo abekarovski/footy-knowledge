@@ -101,7 +101,8 @@ docker compose restart reverb queue                                         # af
     `challenger_away_until` and `opponent_away_until` (the end of a disconnected player's reconnect window, null
     otherwise), `challenger_seen_at` and `opponent_seen_at` (the last heartbeat)): totals and per-round scores are
     not copied, they are `plays.total_score` and `play_rounds.score` of the round set. `plays()` (both plays), `invite()`,
-    scopes `active()` and `involving($userId)`, helpers `isActive()`, `isPlayer()`, `otherPlayer()`, `side()`
+    scopes `active()`, `involving($userId)` and `betweenPlayers($userId, $otherId)` (the duels of exactly that pair, either
+    one the challenger), helpers `isActive()`, `isPlayer()`, `otherPlayer()`, `side()`
     (`challenger` or `opponent`), `awayUntil()`, `seenAt()`.
   - `DuelInvite` (table `duel_invites`: `challenger_id`, `opponent_id`, `status`, `expires_at`, `answered_at`,
     `duel_id` (unique, only an accepted invite has one), `rematch_of_duel_id`, `notification_id` (the invited
@@ -337,7 +338,8 @@ docker compose restart reverb queue                                         # af
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
   `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`), `Requests/Game/`,
-  `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255), `Requests/Account/`
+  `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255; `VersusHistoryRequest`: optional
+  `opponent`, a positive integer), `Requests/Account/`
   (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares; the name "Deleted player" is
   refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in any letter case, 422 on
   `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match`, `single` or `versus`, `max`
@@ -380,7 +382,9 @@ docker compose restart reverb queue                                         # af
   - `GET /api/versus/duels/{duel}` (the caller's own battle, running or finished: `DuelState` and `now` with `result`;
     403 for a third player).
   - `GET /api/me/versus` (the caller's finished battles, abandoned ones too, newest first, 10 a page: `id`,
-    `opponent {id, name}`, `my_total`, `opponent_total`, `outcome`, `reason`, `finished_at`) and
+    `opponent {id, name}`, `my_total`, `opponent_total`, `outcome`, `reason`, `finished_at`; `?opponent=<id>` (a positive
+    integer, else 422 on `opponent`) lists only the battles between the caller and that player, either one the
+    challenger; an unknown id or no battles gives an empty `data`; the page links keep the filter) and
     `GET /api/me/versus/stats` (`played`, `won`, `drawn`, `lost`, `points` over finished, non-abandoned battles; a
     forfeit and a reconnect timeout are a loss for the player who left). Versus plays never appear in `/api/me/stats`,
     `/api/me/games` or `/api/leaderboard`.
@@ -482,16 +486,21 @@ docker compose restart reverb queue                                         # af
   `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
   is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
+  each friend row has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
+  id, so the refusals are those of `/versus`, shown under that row as `data-testid="battle-error"`; the player stays on
+  `/friends` and the shell's invite banner shows the outgoing invite), "Battle history with <name>" (goes to
+  `/versus/history?opponent=<id>`) and "Remove <name>" (`Trash2`, red; the same confirm as before);
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
   are sent as `user_id`, anything else as `email`), `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
   the "Email or player ID" challenge form, the server's refusal text under the field,
   `data-testid="challenge-error"`; the battle stats from `GET /api/me/versus/stats`; a link to History; an active
-  battle sends the player on to `/versus/play`), `VersusHistory` (10 a page, "No battles yet.", rows
+  battle sends the player on to `/versus/play`), `VersusHistory` (10 a page, "No battles yet."; the `opponent` query lists only the battles against that player, and
+  a change of it reloads from page 1; rows
   `versus-row` with `versus-score` and `versus-outcome`: "Win", "Loss", "Draw", "Forfeit", "Abandoned"; a reconnect
   timeout reads "Forfeit"), `VersusBattle` (`GET /api/versus/duels/{id}` in `VersusResult`, no Rematch),
   `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (a top bar with the notifications bell (not on the match); one `<nav aria-label="Main">`
-  with Home, Games, Leaderboard, My games, Account and Friends: bottom bar below 1024 px, hidden on `/play` and
+  with Home, Games, Leaderboard, My games, Friends and Account: bottom bar below 1024 px, hidden on `/play` and
   `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
   Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
   requests", read by `friends.loadCount()` when AppShell mounts, read again by `friends.refreshCount()` on each live
@@ -529,7 +538,7 @@ docker compose restart reverb queue                                         # af
   `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
-  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications), `NumberRoll`, `ProgressRing`, `Chip`.
+  `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications, `Swords` is Battle, `Trash2` is Remove), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
   above nine; `ring`: each increment shakes the icon, `.fx-shake` on a span keyed by `ring`,
@@ -665,11 +674,15 @@ docker compose restart reverb queue                                         # af
   `watchBellMotion(page)` (records the computed `transform` of `bell-ring` every frame) and `bellMoved(page)`.
 - Specs: `auth`, `account`, `legal` (`/privacy` and `/terms` for guests and players, the links on Log in, Register and
   Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
-  problem), `home`, `pages`, `shell`, `match`, `full-time`, `game-events`,
+  problem), `home`, `pages`, `shell` (the nav order: Friends with its badge before Account, which is last, in the bar and the
+  rail), `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
   `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
   match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
-  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the badge rises live on a request), `games-pages` (`/games`, `/games/:key`,
+  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the badge rises live
+  on a request; each friend row has exactly the three icon buttons, Remove's icon is red), `friends-versus` (the Battle
+  button on `/friends`: the outgoing banner and the incoming one, the refusals under the friend's row from the real
+  stack and stubbed, the battle history filtered to one friend), `games-pages` (`/games`, `/games/:key`,
   `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `notifications` (the bell: stubbed and on
   the real stack; the ring: shake, chime with Sound on and off, none for loaded items, none before a gesture and no
   queued chime on the first tap (`emulateAutoplayPolicy` in the spec: Playwright's Chromium counts every page as
@@ -692,11 +705,12 @@ docker compose restart reverb queue                                         # af
   the player disconnected after about 10 s and resuming clears it; not back in 30 s forfeits ("<B> disconnected.", a
   Forfeit in B's history); both away is abandoned with no winner and no stats; a reload or reopened app goes straight
   back to `/versus/play` and the other player sees no disconnect), `versus-history` (stats and history after a win by
-  forfeit and a draw, a battle's score per round; an opponent who deletes the account mid-battle forfeits as "Deleted
+  forfeit and a draw, a battle's score per round; the `opponent` filter; an opponent who deletes the account mid-battle forfeits as "Deleted
   player forfeited." and the name stays in the history, stats and detail), `devkit-kit-versus` (the versus kit parts
   in every state, 48 px targets, animations on `transform` and `opacity` only, reduced motion), `fx`
   (sound, haptics), `manifest`,
-  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets; the versus block at 360x640, 390x844, 768x1024,
+  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets; the Friends tab's three icon buttons per friend at
+  least 48x48 and on the page at 390 px and 1280x800; the versus block at 360x640, 390x844, 768x1024,
   1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the battle HUD (both bugs, the opponent's pips,
   Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock in view), the line under the HUD
   with a disconnected opponent, the result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a

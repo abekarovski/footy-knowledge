@@ -83,6 +83,21 @@ async function openConfirm(page: Page): Promise<Locator> {
     return dialog;
 }
 
+/** The three icon buttons of each stubbed friend row (fixtures/friends.json) show, each at least 48x48 and on the page. */
+async function expectFriendButtons(page: Page): Promise<void> {
+    const width = page.viewportSize()!.width;
+    for (const friend of ['Alex Winger', 'Jo Striker']) {
+        for (const name of [`Battle ${friend}`, `Battle history with ${friend}`, `Remove ${friend}`]) {
+            const button = page.getByRole('button', { name, exact: true });
+            await expect(button).toBeVisible();
+            const box = (await button.boundingBox())!;
+            expect(box.width, `${name}: width`).toBeGreaterThanOrEqual(48);
+            expect(box.height, `${name}: height`).toBeGreaterThanOrEqual(48);
+            expect(box.x + box.width, `${name}: right edge`).toBeLessThanOrEqual(width + 0.5);
+        }
+    }
+}
+
 /** Buttons, links, inputs and tabs on the page that are smaller than `min` x `min`, described for the failure message. */
 async function smallTargets(page: Page, min = 44): Promise<string[]> {
     return page.evaluate((min) => {
@@ -160,7 +175,20 @@ test.describe('stage 2', () => {
 
         test('Friends, Friends tab: every button at least 48x48', async ({ page }) => {
             await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
-            await expect(page.getByRole('button', { name: 'Remove' }).first()).toBeVisible();
+            await expectFriendButtons(page);
+            const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
+            expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
+        });
+    });
+
+    test.describe('1280x800', () => {
+        test.use(viewport({ width: 1280, height: 800 }));
+
+        test('Friends, Friends tab: no horizontal overflow, every button at least 48x48', async ({ page }) => {
+            await openScreen(page, SCREENS.find((s) => s.path === '/friends')!);
+            await expectFriendButtons(page);
+            const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+            expect(widths.scroll, 'scrollWidth of the Friends tab').toBeLessThanOrEqual(widths.inner);
             const small = (await smallTargets(page, 48)).filter((t) => !t.startsWith('a '));
             expect(small, 'targets under 48x48 on the Friends tab').toEqual([]);
         });
