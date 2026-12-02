@@ -23,6 +23,7 @@ const STATES = [
     'kit-bell-none',
     'kit-bell-3',
     'kit-bell-many',
+    'kit-bell-ring',
     'kit-notifications-empty',
     'kit-notifications-list',
 ];
@@ -96,6 +97,7 @@ test('the bell shows no badge at 0, the count up to 9 and 9+ above, always named
         ['kit-bell-none', null],
         ['kit-bell-3', '3'],
         ['kit-bell-many', '9+'],
+        ['kit-bell-ring', null],
     ] as const) {
         const demo = section.getByTestId(id);
         const bell = demo.getByRole('button', { name: 'Notifications' });
@@ -112,6 +114,31 @@ test('the bell shows no badge at 0, the count up to 9 and 9+ above, always named
     }
     await expect(section.getByTestId('kit-bell-3').getByRole('button', { name: 'Notifications' })).toHaveAccessibleDescription('3 unread');
     await expect(section.getByTestId('kit-bell-many').getByRole('button', { name: 'Notifications' })).toHaveAccessibleDescription('12 unread');
+});
+
+test('Ring raises the demo bell\'s badge and restarts the shake on its icon, which assistive tech does not see', async ({ page }) => {
+    const section = await openHud(page);
+    const demo = section.getByTestId('kit-bell-ring');
+    const bell = demo.getByRole('button', { name: 'Notifications' });
+    const icon = demo.getByTestId('bell-ring');
+    await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    await expect(icon, 'no shake at mount').not.toHaveClass(/\bfx-shake\b/);
+    await expect(demo.getByTestId('bell-badge')).toHaveCount(0);
+    // In view first: the click must not scroll, since the boxes are measured in the viewport.
+    await demo.scrollIntoViewIfNeeded();
+    const box = await bell.boundingBox();
+
+    await demo.getByRole('button', { name: 'Ring', exact: true }).click();
+    await expect(icon).toHaveClass(/\bfx-shake\b/);
+    await expect(demo.getByTestId('bell-badge')).toHaveText('1');
+    expect(await bell.boundingBox(), 'the bell does not move').toEqual(box);
+
+    // Each ring is a new icon element, so the animation starts again.
+    const first = await icon.elementHandle();
+    await demo.getByRole('button', { name: 'Ring', exact: true }).click();
+    await expect(demo.getByTestId('bell-badge')).toHaveText('2');
+    expect(await first!.evaluate((el) => el.isConnected), 'the first ring\'s icon is replaced').toBe(false);
+    await expect(icon).toHaveClass(/\bfx-shake\b/);
 });
 
 test('the notification list shows the empty text, and read and unread entries newest first with their times', async ({ page }) => {
@@ -449,6 +476,7 @@ test.describe('motion on', () => {
         await section.getByTestId('kit-scorebug-add').click();
         await section.getByTestId('kit-scorebug-subtract').click();
         await section.getByTestId('kit-rail-rail').getByRole('tab', { name: 'Associations', exact: true }).click();
+        await section.getByTestId('kit-bell-ring').getByRole('button', { name: 'Ring', exact: true }).click();
         await page.waitForTimeout(600);
 
         const seenKeys = await page.evaluate(
@@ -457,6 +485,7 @@ test.describe('motion on', () => {
         const names = Object.keys(seenKeys).join('\n');
         expect(names, 'the intro animated').toContain('kit-intro');
         expect(names, 'a flight animated').toContain('script on span.kit-fly');
+        expect(names, 'the bell shook').toMatch(/fx-shake on span\.kit-bell-icon/);
         const offending = Object.entries(seenKeys)
             .filter(([, keys]) => keys.some((k) => !ALLOWED_KEYS.includes(k)))
             .map(([what, keys]) => `${what}: ${keys.join(', ')}`);

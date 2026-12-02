@@ -70,9 +70,14 @@ When step 1 found the PR player-facing, walk the flow it changes yourself on
 `http://localhost:<port>` with the `claude-in-chrome` skill: register a fresh account with an
 `@e2e.test` email (`artisan e2e:prune` removes those), do what the issue's acceptance criteria
 describe, and check the result against them, the texts against `docs/reference/artifact.html`
-and the look against the issue's text. Note exactly what was clicked and what happened. If the
-browser tools are unavailable, say so in the result; the walk then counts as not done, not as
-passed.
+and the look against the issue's text. For that walk, the detection rule in
+`$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome extension when it
+finds it connected, otherwise that file's headless Playwright fallback; record its
+`Walk method:` line. Note exactly what was clicked and what happened. A walk through the headless
+Playwright fallback counts as a completed walk; only a walk neither method could run counts as
+not done (`Browser walk: not done (<reason>)`), never as passed. Read every fallback PNG here,
+before step 4's `issue-stack.sh down` deletes the stack's state directory; the result line names
+the directory as it was, no copy is made.
 
 ## 4. Remove the QA worktree and stack
 
@@ -88,7 +93,8 @@ suite yet, said so), and the browser walk (when applicable) matched the acceptan
 Never call something passed that didn't pass; a partial or unclear report is a failure.
 
 - Passed: `gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body-file <file>` with
-  the Pest and e2e counts and the browser walk in one line.
+  the Pest and e2e counts in one line and, for a player-facing PR, the `Walk method:` line and
+  the `Browser walk:` result line of `browser-walk.md`.
 - Failed: the same command with exactly what failed: which step, expected vs. actual, the failing
   tests or findings.
 

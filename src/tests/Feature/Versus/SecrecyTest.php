@@ -56,6 +56,7 @@ it('never sends an answer, a guess or a round state to the opponent', function (
         'game' => $this->getJson('/api/versus/current/game')->assertOk()->json(),
         'play' => $this->getJson("/api/games/{$playA->id}")->assertOk()->json(),
         'history' => $this->getJson('/api/me/versus')->assertOk()->json(),
+        'history_opponent' => $this->getJson("/api/me/versus?opponent={$b->id}")->assertOk()->json(),
     ];
     $payloads = [];
     Event::assertDispatched(VersusDuelChanged::class, function (VersusDuelChanged $e) use (&$payloads) {
@@ -88,7 +89,7 @@ it('never sends an answer, a guess or a round state to the opponent', function (
     }
 
     // No answer-bearing key and no text of the opponent's anywhere in what the versus endpoints and events send.
-    $versusOnly = [$responses['current'], $responses['duel'], $responses['show'], $responses['game']['versus'], $responses['play']['versus'], $responses['history'], $payloads, $notification];
+    $versusOnly = [$responses['current'], $responses['duel'], $responses['show'], $responses['game']['versus'], $responses['play']['versus'], $responses['history'], $responses['history_opponent'], $payloads, $notification];
     foreach ($versusOnly as $value) {
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);
         expect(array_intersect(jsonKeys($value), ['secret', 'solution', 'state', 'payload', 'guesses', 'guess', 'answer', 'answers', 'best_word', 'seed_word', 'tokens', 'answer_index', 'letters', 'word']))->toBe([])

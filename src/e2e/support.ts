@@ -1141,6 +1141,69 @@ export async function registerOnline(page: Page): Promise<{ player: Player; id: 
     return { player, id: await playerId(page) };
 }
 
+// --- the bell's ring (issue #50) -------------------------------------------------------------------------------
+
+/**
+ * Records every oscillator the page creates (`BaseAudioContext.prototype.createOscillator`) in `window.__oscillators`.
+ * fx/sound.ts `play()` sets `frequency.value` right after creating a node, so the frequency is read later. A context
+ * that is still suspended (no gesture yet) creates nodes too, so every played sound counts. No test hook in the
+ * bundle: this spies on the Web Audio calls themselves. Call before the page loads.
+ */
+export async function recordOscillators(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const w = window as unknown as { __oscillators: OscillatorNode[]; BaseAudioContext?: typeof BaseAudioContext };
+        w.__oscillators = [];
+        const Base = w.BaseAudioContext;
+        if (!Base) return;
+        const create = Base.prototype.createOscillator;
+        Base.prototype.createOscillator = function (this: BaseAudioContext): OscillatorNode {
+            const node = create.call(this);
+            w.__oscillators.push(node);
+            return node;
+        };
+    });
+}
+
+/** The first note of the chime, fx/sound.ts `SOUNDS.chime` (1319 Hz, then 1760 Hz); no other sound uses it. */
+const CHIME_HZ = 1319;
+
+/** How many chimes the page has played: its oscillators at the chime's first note (needs `recordOscillators`). */
+export function chimes(page: Page): Promise<number> {
+    return page.evaluate(
+        (hz) => (window as unknown as { __oscillators: OscillatorNode[] }).__oscillators.filter((o) => Math.round(o.frequency.value) === hz).length,
+        CHIME_HZ,
+    );
+}
+
+/** Turns the Sound setting on (`footy-sound`, stores/settings.ts) before the page's scripts run, on every load. */
+export async function soundOn(page: Page): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem('footy-sound', 'true'));
+}
+
+/**
+ * Records, every frame from the first paint on, the computed `transform` of the bell's icon (`bell-ring`, the first
+ * bell on the page) into `window.__bellTransforms` (the distinct values). Call before the page loads.
+ */
+export async function watchBellMotion(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const seen = new Set<string>();
+        (window as unknown as { __bellTransforms: Set<string> }).__bellTransforms = seen;
+        const sample = (): void => {
+            const icon = document.querySelector('[data-testid="bell-ring"]');
+            if (icon) seen.add(getComputedStyle(icon).transform);
+            requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+    });
+}
+
+/** Whether the bell's icon has moved since the page loaded: a recorded transform other than none or the identity. */
+export function bellMoved(page: Page): Promise<boolean> {
+    return page.evaluate(() =>
+        [...(window as unknown as { __bellTransforms: Set<string> }).__bellTransforms].some((t) => t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)'),
+    );
+}
+
 export interface ApiAnswer<T = Record<string, unknown>> {
     status: number;
     json: T;
@@ -1183,6 +1246,17 @@ export interface DuelAnswer {
     opponent: DuelSideState;
     result: { outcome: string; reason: string; winner_id: number | null; forfeited_by: number | null } | null;
     now: number;
+}
+
+/**
+ * Makes `a` and `b` friends through the API, sent from the test (no page navigates): `a` sends a request to `b`'s
+ * player id (201), `b` accepts it (200).
+ */
+export async function befriend(a: Contender, b: Contender): Promise<void> {
+    const sent = await apiCall<{ request: { id: number } }>(a.page, 'POST', '/friends/requests', { user_id: b.id });
+    expect(sent.status, `friend request from ${a.player.name} to ${b.player.name}`).toBe(201);
+    const accepted = await apiCall(b.page, 'POST', `/friends/requests/${sent.json.request.id}/accept`);
+    expect(accepted.status, `${b.player.name} accepts the request of ${a.player.name}`).toBe(200);
 }
 
 /** The battle with this id as the page's player may read it. */
@@ -1322,4 +1396,65 @@ export function inviteStub(role: 'challenger' | 'opponent', secondsLeft = 60): S
             },
         };
     };
+}
+
+/** The user agent of Safari on an iPhone: the Install app button's iOS path (no `beforeinstallprompt` there). */
+export const IPHONE_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+
+/** The stand-in for Chromium's install event (see `stubInstallPrompt`). */
+export interface InstallPromptStub {
+    /** Dispatches a synthetic `beforeinstallprompt` on the page's window; resolves with whether the app called `preventDefault()`. */
+    fire(): Promise<boolean>;
+    /** How many times the page called `prompt()` on a fired event since it loaded. */
+    prompts(): Promise<number>;
+}
+
+/**
+ * Chromium's `beforeinstallprompt`, stubbed: `fire()` dispatches an event with a `prompt()` that counts its calls
+ * and a `userChoice` that resolves with `outcome`. Call before the page loads (an init script holds the counter).
+ */
+export async function stubInstallPrompt(page: Page, outcome: 'accepted' | 'dismissed' = 'accepted'): Promise<InstallPromptStub> {
+    await page.addInitScript(() => {
+        (window as unknown as { __installPrompts: number }).__installPrompts = 0;
+    });
+    return {
+        fire: () =>
+            page.evaluate((outcome) => {
+                const counter = window as unknown as { __installPrompts: number };
+                const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+                    prompt: () => {
+                        counter.__installPrompts++;
+                        return Promise.resolve();
+                    },
+                    userChoice: Promise.resolve({ outcome, platform: 'web' }),
+                });
+                window.dispatchEvent(event);
+                return event.defaultPrevented;
+            }, outcome),
+        prompts: () => page.evaluate(() => (window as unknown as { __installPrompts: number }).__installPrompts),
+    };
+}
+
+/**
+ * Emulates the app opened from the home screen: `display-mode` makes `matchMedia('(display-mode: standalone)')`
+ * match `on` (every other query still goes to the browser: the Sheet and fx read `prefers-reduced-motion`),
+ * `navigator` sets iOS Safari's `navigator.standalone` to `on`. Call before the page loads.
+ */
+export async function emulateStandalone(page: Page, via: 'display-mode' | 'navigator', on = true): Promise<void> {
+    await page.addInitScript(
+        ({ via, on }) => {
+            if (via === 'navigator') {
+                Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => on });
+                return;
+            }
+            const original = window.matchMedia.bind(window);
+            window.matchMedia = (query: string): MediaQueryList => {
+                const list = original(query);
+                if (query.replace(/\s+/g, '') !== '(display-mode:standalone)') return list;
+                return Object.defineProperty(list, 'matches', { configurable: true, get: () => on });
+            };
+        },
+        { via, on },
+    );
 }

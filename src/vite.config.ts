@@ -1,6 +1,7 @@
-import { readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 
@@ -18,6 +19,54 @@ const COMPONENT_IDS = new Map(
 // The dev kit's pages (/dev/kit, only where the server writes the dev-kit meta): their styles stay out of the one
 // CSS file players load and come with the dev kit's lazy chunk, which puts them into the page when it runs.
 const DEV_KIT = /\/resources\/js\/pages\/(DevKit|devkit\/\w+)\.vue$/;
+
+// The service worker (issue #63): writes public/build/sw.js and public/build/offline.html from the templates in
+// resources/sw/. VERSION is the first 16 hex characters of a sha256 over the sorted file names of the bundle (Vite puts
+// content hashes in them), the rendered offline screen and the worker template, so a change to code, CSS, fonts or the
+// offline screen gives a new worker and a new cache name (footy-app-<VERSION>) and the same tree always the same one.
+// URLs are written from the site root (/build/...), not from the build base: on the servers the base is absolute
+// (ASSET_URL), and the worker's own requests must stay on the page's origin. The two fonts are the 503 page's faces.
+const SW_FONTS = { __FONT_400__: 'barlow-latin-400-normal.woff2', __FONT_800I__: 'barlow-condensed-latin-800-italic.woff2' };
+const SW_OFFLINE = '/build/offline.html';
+
+function readSource(path: string): string {
+    return readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+}
+
+function fill(template: string, values: Record<string, string>): string {
+    return Object.entries(values).reduce((out, [placeholder, value]) => out.split(placeholder).join(value), template);
+}
+
+function serviceWorker(): Plugin {
+    return {
+        name: 'footy:service-worker',
+        apply: 'build',
+        enforce: 'post',
+        generateBundle(_, bundle) {
+            const fonts: Record<string, string> = {};
+            for (const [placeholder, name] of Object.entries(SW_FONTS)) {
+                const font = Object.values(bundle).find((file) => file.type === 'asset' && file.names.includes(name));
+                if (font === undefined) this.error(`footy:service-worker: the build has no font asset ${name}`);
+                fonts[placeholder] = `/build/${font.fileName}`;
+            }
+            const offline = fill(readSource('./resources/sw/offline.html'), { __TOKENS__: readSource('./resources/css/tokens.css'), ...fonts });
+            const template = readSource('./resources/sw/sw.js');
+            const files = Object.values(bundle)
+                .map((file) => file.fileName)
+                .sort();
+            const version = createHash('sha256').update(files.join('\n')).update('\0').update(offline).update('\0').update(template).digest('hex').slice(0, 16);
+            const sw = fill(template, { __VERSION__: version, __PRECACHE__: JSON.stringify([SW_OFFLINE, ...Object.values(fonts)]) });
+            for (const [fileName, source] of [
+                ['offline.html', offline],
+                ['sw.js', sw],
+            ]) {
+                const left = /__[A-Z0-9_]+__/.exec(source);
+                if (left !== null) this.error(`footy:service-worker: ${left[0]} is left in ${fileName}`);
+                this.emitFile({ type: 'asset', fileName, source });
+            }
+        },
+    };
+}
 
 export default defineConfig({
     plugins: [
@@ -71,6 +120,7 @@ export default defineConfig({
                 return n > 0 ? { code: out, map: null } : null;
             },
         },
+        serviceWorker(),
     ],
     // motion-v, canvas-confetti and laravel-echo with pusher-js (the echo group) get their own chunks, loaded only by
     // the lazy chunks that import them, never by the entry (e2e/budget.spec.ts checks it; realtime/client.ts is the

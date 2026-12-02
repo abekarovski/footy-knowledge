@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { api } from '../api';
 import type { VersusOutcome, VersusRow } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
@@ -7,6 +8,7 @@ import Skeleton from '../ui/Skeleton.vue';
 
 // The player's past battles (/versus/history), newest first, 10 a page: the opponent, both totals, the outcome and the
 // date; a row opens the battle (/versus/:id) with both players' score per round. An abandoned battle is listed too.
+// `?opponent=<id>` (the Friends page's History button) lists only the battles against that player, paged the same way.
 
 interface Page {
     data: VersusRow[];
@@ -17,24 +19,37 @@ interface Page {
 
 const LABELS: Record<VersusOutcome, string> = { win: 'Win', loss: 'Loss', draw: 'Draw', forfeit: 'Forfeit', abandoned: 'Abandoned' };
 
+const route = useRoute();
+// A filter is one positive integer, what the API accepts; anything else (letters, a repeated key) is no filter.
+const opponent = computed(() => (typeof route.query.opponent === 'string' && /^[1-9]\d*$/.test(route.query.opponent) ? route.query.opponent : undefined));
 const page = ref<Page | null>(null);
 const failed = ref(false);
 const target = ref(1);
 const date = (iso: string | null): string =>
     iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
-// Moving between pages keeps the current rows until the next page arrives; a failed load shows the retry block.
+// Moving between pages keeps the current rows until the next page arrives; a failed load shows the retry block. Only
+// the latest load writes the page, so an answer for the list before a query change never replaces the new one.
+let latest = 0;
 async function load(n = target.value): Promise<void> {
+    const call = ++latest;
     failed.value = false;
     target.value = n;
     try {
-        page.value = (await api.get<Page>('/me/versus', { params: { page: n } })).data;
+        const params = opponent.value === undefined ? { page: n } : { page: n, opponent: opponent.value };
+        const answer = (await api.get<Page>('/me/versus', { params })).data;
+        if (call === latest) page.value = answer;
     } catch {
-        failed.value = true;
+        if (call === latest) failed.value = true;
     }
 }
 
 onMounted(() => load());
+// A change of the query alone keeps this page mounted: drop the rows of the old list and start again on page 1.
+watch(opponent, () => {
+    page.value = null;
+    void load(1);
+});
 </script>
 
 <template>

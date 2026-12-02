@@ -57,6 +57,9 @@ const notes: AppNotification[] = [
     { id: 'demo-1', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-14T08:15:00+00:00', read_at: '2026-01-14T09:00:00+00:00' },
 ];
 
+// The ringing bell: each "Ring" is a notification arriving live (the badge rises, the icon shakes).
+const rings = ref(0);
+
 // RoundIntro: plays over a demo stage with a board button under it.
 const quickfire = computed(() => GAMES.find((g) => g.key === 'quickfire')!);
 const intro = ref<'idle' | 'playing' | 'done'>('idle');
@@ -155,6 +158,10 @@ function introDone(reason: string): void {
             <div data-testid="kit-bell-none"><BellButton :unread="0" /></div>
             <div data-testid="kit-bell-3"><BellButton :unread="3" /></div>
             <div data-testid="kit-bell-many"><BellButton :unread="12" /></div>
+            <div class="hud-demos-row" data-testid="kit-bell-ring">
+                <BellButton :unread="rings" :ring="rings" />
+                <BaseButton variant="secondary" size="sm" @click="rings++">Ring</BaseButton>
+            </div>
         </div>
         <div class="hud-demos-grid">
             <div class="hud-demos-sheet" data-testid="kit-notifications-empty">

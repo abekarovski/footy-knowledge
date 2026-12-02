@@ -11,7 +11,7 @@ const devKit: RouteRecordRaw[] = document.querySelector('meta[name="dev-kit"]')
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Account and Friends, and the match
+        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Friends and Account, and the match
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
         // it: the shell starts the realtime connection and loads the friends count, which a guest cannot.
@@ -90,6 +90,15 @@ router.beforeEach(async (to) => {
     if (!('key' in to.params)) return true;
     const { registry } = await import('./components/games/registry');
     return Object.hasOwn(registry, String(to.params.key)) ? true : { name: 'games' };
+});
+
+// The server renders the title of the path it answered (App\Seo\SitePages), which is what crawlers read. It shows
+// while the player is on that path, also when they come back to it; a navigation, a redirect included, that lands
+// anywhere else shows the site name, as every page did before the server titles.
+const serverPath = window.location.pathname;
+const serverTitle = document.title;
+router.afterEach((to, _from, failure) => {
+    if (!failure) document.title = to.path === serverPath ? serverTitle : 'Footy Knowledge';
 });
 
 // Every navigation is a view transition (a no-op where the browser has none or the player wants less motion).

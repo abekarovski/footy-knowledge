@@ -16,6 +16,11 @@ export default defineConfig({
         baseURL: process.env.E2E_BASE_URL ?? 'https://local-footy-knowledge.com',
         // The local certificate is self-signed.
         ignoreHTTPSErrors: true,
+        // The app registers a service worker (issue #63). page.route does not see the requests a worker answers, so
+        // stubbed pages would stop being stubbed after a navigation: workers are blocked unless a spec allows them
+        // (offline.spec.ts with test.use, maintenance.spec.ts with browser.newContext). Contexts that fixtures make with
+        // browser.newContext get this option too.
+        serviceWorkers: 'block',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
@@ -39,8 +44,8 @@ export default defineConfig({
             use: { ...devices['Pixel 7'], reducedMotion: 'no-preference' },
             testMatch: 'motion.spec.ts',
         },
-        // Build tools, not tests: renders the app icons (e2e/tools/icons.ts). Only with E2E_TOOLS=1, so a normal run
-        // never sees it.
+        // Build tools, not tests: renders the app icons (e2e/tools/icons.ts) and the share card (e2e/tools/og-card.ts).
+        // Only with E2E_TOOLS=1, so a normal run never sees it.
         ...(process.env.E2E_TOOLS === '1'
             ? [{ name: 'tools', use: { ...devices['Desktop Chrome'] }, testMatch: 'tools/*.ts' }]
             : []),
