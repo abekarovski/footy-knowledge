@@ -172,7 +172,7 @@ test.describe('the Friends badge', () => {
         await expect(friendsLink(page)).toHaveAccessibleName('Friends');
     });
 
-    test('the count is read once per load, not on every page change', async ({ page }) => {
+    test('the count is read on load and on the channel join, not on every page change', async ({ page }) => {
         let reads = 0;
         await stubApi(
             page,
@@ -185,13 +185,15 @@ test.describe('the Friends badge', () => {
         );
         await page.goto('/');
         await expect(friendsBadge(page)).toHaveText('2');
+        // Read on mount and on the first join of the channel (the fake socket); nothing in flight when /friends opens.
+        await expect.poll(() => reads, 'GET /api/friends/requests/count on mount and on the first join').toBe(2);
         await page.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' }).click();
         await expect(page.getByTestId('leaderboard-row').first()).toBeVisible();
         await friendsLink(page).click();
         await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toBeVisible();
         // Opening /friends sets the badge from the Incoming list it loads (fixtures/friend-requests.json: one request).
         await expect(friendsBadge(page)).toHaveText('1');
-        expect(reads).toBe(1);
+        expect(reads).toBe(2);
     });
 
     test.describe('a failed count read', () => {

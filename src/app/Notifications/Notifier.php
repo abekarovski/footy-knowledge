@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The only writer of notifications: never $user->notify(), a Laravel Notification class or Notification::create
- * elsewhere. A player keeps their newest 50, so `unread` never passes the list.
+ * elsewhere. A player keeps their newest 50, so `unread` never passes the list. Rows are deleted only by the prune,
+ * forget() and App\Accounts\AccountDeleter.
  */
 class Notifier
 {
@@ -51,6 +52,25 @@ class Notifier
             $notification->save();
 
             event(new NotificationUpdated($notification));
+        });
+    }
+
+    /**
+     * Deletes the player's rows of that type whose data[$key] equals the value (an int stored in data matches its
+     * string too) and answers how many. Nothing is broadcast: the client drops them on its next load of the list.
+     * Callers that hold the player's users row lock (App\Friends\FriendGraph) keep it; the lock taken here is the
+     * same row.
+     */
+    public function forget(User $user, NotificationType $type, string $key, int|string $value): int
+    {
+        return DB::transaction(function () use ($user, $type, $key, $value): int {
+            // The same lock as send(): a forget never runs between a send's insert and its prune.
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+            return $user->notifications()->reorder()
+                ->where('type', $type)
+                ->where("data->{$key}", $value)
+                ->delete();
         });
     }
 
