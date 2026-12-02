@@ -78,7 +78,7 @@ watch(() => props.game, load, { immediate: true });
                 >
                     <div class="lb-entry" data-testid="leaderboard-row">
                         <span class="lb-medal t-number">{{ r.rank }}</span>
-                        <span class="lb-name">{{ r.name }}</span>
+                        <span class="lb-name" :title="r.name">{{ r.name }}</span>
                         <Chip v-if="r.is_me" variant="you" data-testid="you-chip">You</Chip>
                         <span class="lb-score" data-testid="leaderboard-score"><b class="t-number">{{ r.score }}</b> / {{ r.max }}</span>
                         <span class="lb-date">{{ date(r.finished_at) }}</span>
@@ -90,7 +90,7 @@ watch(() => props.game, load, { immediate: true });
                 <li v-for="r in rest" :key="r.game_id" class="lb-row" :class="{ 'lb-row--me': r.is_me }" data-testid="leaderboard-row">
                     <span class="lb-rank t-number">{{ r.rank }}</span>
                     <span class="lb-who">
-                        <span class="lb-name">{{ r.name }}</span>
+                        <span class="lb-name" :title="r.name">{{ r.name }}</span>
                         <span class="lb-date">{{ date(r.finished_at) }}</span>
                     </span>
                     <Chip v-if="r.is_me" variant="you" data-testid="you-chip">You</Chip>

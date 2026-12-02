@@ -91,11 +91,11 @@ const winnerId = computed(() => result.value?.winner_id ?? null);
 
         <div class="vr-totals">
             <div class="vr-total vr-total--me" :data-winner="winnerId === duel.me.id" data-testid="versus-total-me">
-                <span class="vr-name">{{ duel.me.name }}</span>
+                <span class="vr-name" :title="duel.me.name">{{ duel.me.name }}</span>
                 <span class="vr-points t-number">{{ duel.me.total }}</span>
             </div>
             <div class="vr-total" :data-winner="winnerId === duel.opponent.id" data-testid="versus-total-opponent">
-                <span class="vr-name">{{ duel.opponent.name }}</span>
+                <span class="vr-name" :title="duel.opponent.name">{{ duel.opponent.name }}</span>
                 <span class="vr-points t-number">{{ duel.opponent.total }}</span>
             </div>
         </div>
@@ -107,8 +107,8 @@ const winnerId = computed(() => result.value?.winner_id ?? null);
             <thead>
                 <tr>
                     <th scope="col">Round</th>
-                    <th scope="col" class="vr-num">{{ duel.me.name }}</th>
-                    <th scope="col" class="vr-num">{{ duel.opponent.name }}</th>
+                    <th scope="col" class="vr-num" :title="duel.me.name">{{ duel.me.name }}</th>
+                    <th scope="col" class="vr-num" :title="duel.opponent.name">{{ duel.opponent.name }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -136,16 +136,19 @@ const winnerId = computed(() => result.value?.winner_id ?? null);
         padding: 20px 16px;
     }
 
+    /* A winner's name is one unbroken word at worst (30 characters): it wraps anywhere rather than run out. */
     .vr-headline {
         margin: 0;
         font-size: var(--fs-40);
         font-weight: 900;
+        overflow-wrap: anywhere;
     }
 
     .vr-reason {
         margin: 0;
         color: var(--c-mute);
         font-weight: 600;
+        overflow-wrap: anywhere;
     }
 
     .vr-totals {

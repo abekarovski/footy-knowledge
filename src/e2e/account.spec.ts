@@ -6,6 +6,7 @@ import {
     googleSignIn,
     kickOff,
     login,
+    longName,
     logout,
     newGoogleProfile,
     newPlayer,
@@ -131,19 +132,33 @@ test('the name changes: busy button, toast, the new name on the page and in the 
     await expect(page.getByTestId('player-name')).toHaveText(newName);
 });
 
-test('a name of 21 characters is refused under the field, with no toast', async ({ page }) => {
+test('a name of 30 characters is saved and shows in full on the Profile card', async ({ page }) => {
+    await register(page);
+    await openAccount(page);
+
+    const newName = longName();
+    expect(newName).toHaveLength(30);
+    const name = section(page, 'Name');
+    await name.getByLabel('Your name').fill(newName);
+    await name.getByRole('button', { name: 'Save name' }).click();
+
+    await expect(toast(page, 'Name saved.')).toBeVisible();
+    await expect(page.getByTestId('account-name')).toHaveText(newName);
+});
+
+test('a name of 31 characters is refused under the field, with no toast', async ({ page }) => {
     const player = await register(page);
     await openAccount(page);
 
     const name = section(page, 'Name');
     const input = name.getByLabel('Your name');
-    await input.fill('A'.repeat(21));
+    await input.fill('A'.repeat(31));
     const save = name.getByRole('button', { name: 'Save name' });
     await save.click();
 
-    await expect(name.getByTestId('field-error')).toContainText('20 characters');
+    await expect(name.getByTestId('field-error')).toContainText('30 characters');
     await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(input).toHaveAccessibleDescription(/20 characters/);
+    await expect(input).toHaveAccessibleDescription(/30 characters/);
     await expect(save).not.toHaveAttribute('aria-busy', 'true');
     await expect(toast(page, 'Name saved.')).toHaveCount(0);
     await expect(page.getByTestId('account-name')).toHaveText(player.name);

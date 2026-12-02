@@ -73,7 +73,7 @@ watch(opponent, () => {
                 <li v-for="row in page.data" :key="row.id" class="vh-row" :data-outcome="row.outcome" data-testid="versus-row">
                     <RouterLink :to="`/versus/${row.id}`" class="vh-link">
                         <span class="vh-who">
-                            <span class="vh-name">{{ row.opponent.name }}</span>
+                            <span class="vh-name" :title="row.opponent.name">{{ row.opponent.name }}</span>
                             <span class="vh-date">{{ date(row.finished_at) }}</span>
                         </span>
                         <span class="vh-score t-number" data-testid="versus-score">{{ row.my_total }} - {{ row.opponent_total }}</span>

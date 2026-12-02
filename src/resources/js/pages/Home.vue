@@ -224,7 +224,7 @@ onMounted(load);
                 <ol v-else class="home-list">
                     <li v-for="row in top" :key="row.game_id" class="home-row" :data-me="row.is_me" data-testid="top-row">
                         <span class="home-rank t-number">{{ row.rank }}</span>
-                        <span class="home-name">{{ row.name }}</span>
+                        <span class="home-name" :title="row.name">{{ row.name }}</span>
                         <Chip v-if="row.is_me" variant="you">You</Chip>
                         <span class="home-row-score t-number">{{ row.score }}</span>
                     </li>

@@ -25,6 +25,7 @@ const confirm = useConfirm();
     .confirm-question {
         margin: 0;
         font: 600 var(--fs-20) / 1.3 var(--font-text);
+        overflow-wrap: anywhere;
     }
 }
 </style>

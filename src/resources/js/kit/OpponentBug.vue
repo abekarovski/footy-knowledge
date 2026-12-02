@@ -48,7 +48,7 @@ function pipKit(key: string): string {
     >
         <div class="kit-opp-plate">
             <span class="kit-opp-score t-number" data-testid="opponent-score">{{ total }}</span>
-            <span class="kit-opp-name t-display" data-testid="opponent-name">{{ name }}</span>
+            <span class="kit-opp-name t-display" data-testid="opponent-name" :title="name">{{ name }}</span>
             <span v-if="away" class="sr-only">, disconnected</span>
         </div>
         <div class="kit-opp-pips" role="group" aria-label="Opponent's rounds">

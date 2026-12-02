@@ -84,9 +84,12 @@ const KINDS: Record<ToastKind, { icon: IconName; word: string }> = {
         color: var(--toast-c);
     }
 
+    /* A message with a long name wraps inside the toast; min-width: 0 lets the text shrink below its longest word. */
     .ui-toast-text {
         flex: 1;
+        min-width: 0;
         margin: 0;
+        overflow-wrap: anywhere;
         font: 600 var(--fs-14) / 1.35 var(--font-text);
     }
 

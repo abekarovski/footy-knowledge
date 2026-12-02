@@ -9,6 +9,7 @@ import {
     kickOff,
     login,
     logout,
+    longName,
     newGoogleProfile,
     newPlayer,
     outOf,
@@ -40,6 +41,31 @@ test('a new player registers, lands on Home and kicks off a game right away', as
     await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
     await expect(currentRound(page, 'Longest Word')).toBeVisible();
     await expect(status(page)).toHaveText('Pick the letters');
+});
+
+test('the register name field takes 30 characters and no 31st', async ({ page }) => {
+    await page.goto('/register');
+    const input = page.getByLabel('Your name');
+    await expect(input).toHaveAttribute('maxlength', '30');
+
+    const typed = 'B'.repeat(30) + 'C';
+    await input.pressSequentially(typed);
+    await expect(input).toHaveValue(typed.slice(0, 30));
+});
+
+test('a player registers with a 30-character name: it shows on /account and in the score bar, cut there with its title', async ({ page }) => {
+    const name = longName();
+    expect(name).toHaveLength(30);
+    await register(page, { ...newPlayer(), name });
+
+    await page.goto('/account');
+    await expect(page.getByTestId('account-name')).toHaveText(name);
+
+    await page.goto('/');
+    await kickOff(page);
+    const bug = page.getByTestId('player-name');
+    await expect(bug).toHaveText(name);
+    await expect(bug).toHaveAttribute('title', name);
 });
 
 test('registration refuses a taken email and mismatched passwords', async ({ page }) => {
@@ -249,14 +275,14 @@ test('a returning Google player whose Google email changed signs in to the same 
     await expect(page.getByTestId('account-email')).toHaveText(profile.email);
 });
 
-test('a Google name longer than 20 characters is cut to 20 for the account', async ({ page }) => {
-    const longName = 'Bartholomew Montgomery-Fitzgerald';
-    await googleSignIn(page, newGoogleProfile({ name: longName }));
+test('a Google name longer than 30 characters is cut to 30 for the account', async ({ page }) => {
+    const googleName = 'Bartholomew Montgomery-Fitzgerald';
+    await googleSignIn(page, newGoogleProfile({ name: googleName }));
 
     await page.goto('/account');
     const shown = page.getByTestId('account-name');
-    await expect(shown).toHaveText(longName.slice(0, 20).trimEnd());
-    expect(((await shown.textContent()) ?? '').trim().length).toBeLessThanOrEqual(20);
+    await expect(shown).toHaveText(googleName.slice(0, 30).trimEnd());
+    expect(((await shown.textContent()) ?? '').trim().length).toBeLessThanOrEqual(30);
 });
 
 test('Google sign-in from /login?next=/account lands on Home, not on the page asked for', async ({ page }) => {

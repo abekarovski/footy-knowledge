@@ -54,7 +54,7 @@ async function submit(): Promise<void> {
                 v-model="name"
                 class="ap-input"
                 type="text"
-                maxlength="20"
+                maxlength="30"
                 autocomplete="nickname"
                 required
                 :aria-invalid="fields.name ? 'true' : undefined"

@@ -152,7 +152,7 @@ it('changes the name', function (string $name) {
         ->assertJsonPath('user.name', $name);
 
     expect($this->user->fresh()->name)->toBe($name);
-})->with(['one character' => 'S', 'twenty characters' => '12345678901234567890']);
+})->with(['one character' => 'S', 'thirty characters' => str_repeat('1234567890', 3)]);
 
 it('answers a name change with only id, name, email and has_password', function () {
     $response = $this->putJson('/api/account/name', ['name' => 'New Name'])->assertOk();
@@ -168,7 +168,15 @@ it('refuses an empty, blank or too long name and keeps the stored one', function
         ->assertJsonValidationErrors('name');
 
     expect($this->user->fresh()->name)->toBe('Sam Keeper');
-})->with(['empty' => '', 'blank' => '   ', '21 characters' => '123456789012345678901']);
+})->with(['empty' => '', 'blank' => '   ', '31 characters' => str_repeat('1234567890', 3).'1']);
+
+it('states the limit of 30 characters for a name of 31', function () {
+    $this->putJson('/api/account/name', ['name' => str_repeat('1234567890', 3).'1'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['name' => 'The name field must not be greater than 30 characters.']);
+
+    expect($this->user->fresh()->name)->toBe('Sam Keeper');
+});
 
 dataset('deleted player names', [
     'as stored' => 'Deleted player',

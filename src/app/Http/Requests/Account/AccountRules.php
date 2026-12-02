@@ -16,16 +16,19 @@ use Normalizer;
 /** The rules for a player's name, email and password: registration and the account page use the same ones. */
 final class AccountRules
 {
+    /** The most characters a player's name may have, counted in code points (Laravel's max uses mb_strlen). */
+    public const int NAME_MAX = 30;
+
     /**
-     * A deleted account reads User::DELETED_NAME, so no live account may take that name, in any letter case,
-     * spacing, invisible format characters or compatibility form (see comparableName()). Anything else, punctuation
-     * included, makes another name.
+     * At most NAME_MAX characters. A deleted account reads User::DELETED_NAME, so no live account may take that
+     * name, in any letter case, spacing, invisible format characters or compatibility form (see comparableName()).
+     * Anything else, punctuation included, makes another name.
      *
      * @return list<string|Closure>
      */
     public static function name(): array
     {
-        return ['required', 'string', 'max:20', function (string $attribute, mixed $value, Closure $fail): void {
+        return ['required', 'string', 'max:'.self::NAME_MAX, function (string $attribute, mixed $value, Closure $fail): void {
             $reserved = self::comparableName(User::DELETED_NAME);
             if (is_string($value) && in_array($reserved, [self::comparableName($value), self::comparableName($value, ' ')], true)) {
                 $fail('That name is reserved for deleted accounts.');
