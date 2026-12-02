@@ -181,6 +181,12 @@ test.describe('stage 5', () => {
             expect(held, 'entry chunks that hold the notifications store or the realtime module').toEqual([]);
         });
 
+        test('the friends store stays out of the entry closure', async () => {
+            // The store holds the badge count's API path; AppShell and pages/Friends, both lazy, are its only importers.
+            const held = entryClosure(manifest()).filter((file) => /friends\/requests\/count/.test(readFileSync(buildPath(file), 'utf8')));
+            expect(held, 'entry chunks that hold the friends store').toEqual([]);
+        });
+
         test('the versus store, the invite banner, the VS intro and the battle notice stay out of the entry closure', async () => {
             // The store holds the versus API paths and the 'versus.invite' event name; the kit parts hold their test ids.
             const held = entryClosure(manifest()).filter((file) =>

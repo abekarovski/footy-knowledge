@@ -1135,6 +1135,69 @@ export async function registerOnline(page: Page): Promise<{ player: Player; id: 
     return { player, id: await playerId(page) };
 }
 
+// --- the bell's ring (issue #50) -------------------------------------------------------------------------------
+
+/**
+ * Records every oscillator the page creates (`BaseAudioContext.prototype.createOscillator`) in `window.__oscillators`.
+ * fx/sound.ts `play()` sets `frequency.value` right after creating a node, so the frequency is read later. A context
+ * that is still suspended (no gesture yet) creates nodes too, so every played sound counts. No test hook in the
+ * bundle: this spies on the Web Audio calls themselves. Call before the page loads.
+ */
+export async function recordOscillators(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const w = window as unknown as { __oscillators: OscillatorNode[]; BaseAudioContext?: typeof BaseAudioContext };
+        w.__oscillators = [];
+        const Base = w.BaseAudioContext;
+        if (!Base) return;
+        const create = Base.prototype.createOscillator;
+        Base.prototype.createOscillator = function (this: BaseAudioContext): OscillatorNode {
+            const node = create.call(this);
+            w.__oscillators.push(node);
+            return node;
+        };
+    });
+}
+
+/** The first note of the chime, fx/sound.ts `SOUNDS.chime` (1319 Hz, then 1760 Hz); no other sound uses it. */
+const CHIME_HZ = 1319;
+
+/** How many chimes the page has played: its oscillators at the chime's first note (needs `recordOscillators`). */
+export function chimes(page: Page): Promise<number> {
+    return page.evaluate(
+        (hz) => (window as unknown as { __oscillators: OscillatorNode[] }).__oscillators.filter((o) => Math.round(o.frequency.value) === hz).length,
+        CHIME_HZ,
+    );
+}
+
+/** Turns the Sound setting on (`footy-sound`, stores/settings.ts) before the page's scripts run, on every load. */
+export async function soundOn(page: Page): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem('footy-sound', 'true'));
+}
+
+/**
+ * Records, every frame from the first paint on, the computed `transform` of the bell's icon (`bell-ring`, the first
+ * bell on the page) into `window.__bellTransforms` (the distinct values). Call before the page loads.
+ */
+export async function watchBellMotion(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const seen = new Set<string>();
+        (window as unknown as { __bellTransforms: Set<string> }).__bellTransforms = seen;
+        const sample = (): void => {
+            const icon = document.querySelector('[data-testid="bell-ring"]');
+            if (icon) seen.add(getComputedStyle(icon).transform);
+            requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+    });
+}
+
+/** Whether the bell's icon has moved since the page loaded: a recorded transform other than none or the identity. */
+export function bellMoved(page: Page): Promise<boolean> {
+    return page.evaluate(() =>
+        [...(window as unknown as { __bellTransforms: Set<string> }).__bellTransforms].some((t) => t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)'),
+    );
+}
+
 export interface ApiAnswer<T = Record<string, unknown>> {
     status: number;
     json: T;
@@ -1177,6 +1240,17 @@ export interface DuelAnswer {
     opponent: DuelSideState;
     result: { outcome: string; reason: string; winner_id: number | null; forfeited_by: number | null } | null;
     now: number;
+}
+
+/**
+ * Makes `a` and `b` friends through the API, sent from the test (no page navigates): `a` sends a request to `b`'s
+ * player id (201), `b` accepts it (200).
+ */
+export async function befriend(a: Contender, b: Contender): Promise<void> {
+    const sent = await apiCall<{ request: { id: number } }>(a.page, 'POST', '/friends/requests', { user_id: b.id });
+    expect(sent.status, `friend request from ${a.player.name} to ${b.player.name}`).toBe(201);
+    const accepted = await apiCall(b.page, 'POST', `/friends/requests/${sent.json.request.id}/accept`);
+    expect(accepted.status, `${b.player.name} accepts the request of ${a.player.name}`).toBe(200);
 }
 
 /** The battle with this id as the page's player may read it. */
