@@ -92,6 +92,15 @@ router.beforeEach(async (to) => {
     return Object.hasOwn(registry, String(to.params.key)) ? true : { name: 'games' };
 });
 
+// The server renders the title of the path it answered (App\Seo\SitePages), which is what crawlers read. It shows
+// while the player is on that path, also when they come back to it; a navigation, a redirect included, that lands
+// anywhere else shows the site name, as every page did before the server titles.
+const serverPath = window.location.pathname;
+const serverTitle = document.title;
+router.afterEach((to, _from, failure) => {
+    if (!failure) document.title = to.path === serverPath ? serverTitle : 'Footy Knowledge';
+});
+
 // Every navigation is a view transition (a no-op where the browser has none or the player wants less motion).
 installRouterViewTransitions(router);
 

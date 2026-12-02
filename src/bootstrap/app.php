@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\NoIndexOutsideProduction;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         // Sanctum SPA auth: requests from SANCTUM_STATEFUL_DOMAINS get the session and CSRF middleware.
         $middleware->statefulApi();
+        // Outside production every response carries X-Robots-Tag: noindex; first, so it also wraps the maintenance 503.
+        $middleware->prepend(NoIndexOutsideProduction::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
