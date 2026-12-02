@@ -172,9 +172,9 @@ docker compose restart reverb queue                                         # af
   to its account; an unknown `sub` with an unverified email creates nothing (`google_unverified`); an unknown `sub`
   whose email belongs to an account is refused (`google_email_taken`, also for a second Google account with that
   email): Google is never linked by email, the app does not verify emails, so anyone could have registered that
-  address; otherwise it creates the account (`GoogleName`: the Google name cut to whole graphemes of at most 20 code
-  points, the `max:20` of `AccountRules::name()`, else (empty, or not a string in Google's answer) the email local
-  part; `password` NULL). Refusals (`App\Enums\GoogleSignInRefusal`) and cancels go to
+  address; otherwise it creates the account (`GoogleName`: the Google name cut to whole graphemes of at most 30 code
+  points, `AccountRules::NAME_MAX` of `AccountRules::name()`, else (empty, or not a string in Google's answer) the
+  email local part; `password` NULL). Refusals (`App\Enums\GoogleSignInRefusal`) and cancels go to
   `/login?error=google_cancelled|google_failed|google_unverified|google_email_taken`; success always lands on `/` (a
   `next` is not carried) and sets the remember cookie. Only Google's `error=access_denied` is a cancel
   (`google_cancelled`, `link_cancelled`, `cancelled`); any other `error` value ends in the failed code of the mode
@@ -320,9 +320,9 @@ docker compose restart reverb queue                                         # af
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
   `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`), `Requests/Game/`,
   `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255), `Requests/Account/`
-  (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares; the name "Deleted player" is
-  refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in any letter case, 422 on
-  `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match`, `single` or `versus`, `max`
+  (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares (name at most 30 characters);
+  the name "Deleted player" is refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in
+  any letter case, 422 on `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match`, `single` or `versus`, `max`
   the sum of the rounds present; a play of a duel carries `versus`: the `DuelState` for its player), `Resources/PlayerResource` (another player: `id` and `name` only;
   every other player in a friends answer goes through it, never `UserResource`, which carries `email`),
   `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints (auth, answer `{user}` with `id`,
@@ -676,6 +676,8 @@ docker compose restart reverb queue                                         # af
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.
 - The name in the score bar is the account name, not an input.
+- Player names are up to 30 characters (code points, `AccountRules::NAME_MAX`); the original's name input has
+  `maxlength` 20. Where a name does not fit it ends in an ellipsis and carries the full name as `title`.
 - `/` is Home and the match is `/play`. Home's resume button is "Continue match" ("Kick off" without a game).
 - Dark only; there is no light theme.
 - The rule text shows in the round intro, the Rules sheet (below 1024 px) and the match side panel (from 1024 px),

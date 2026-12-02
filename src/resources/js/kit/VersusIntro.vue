@@ -58,9 +58,9 @@ onBeforeUnmount(() => {
         :style="{ '--vs-dur': `${duration}ms` }"
     >
         <div class="kit-vs-body">
-            <p class="kit-vs-name kit-vs-me t-display">{{ me }}</p>
+            <p class="kit-vs-name kit-vs-me t-display" :title="me">{{ me }}</p>
             <p class="kit-vs-mark t-display">VS</p>
-            <p class="kit-vs-name kit-vs-opp t-display">{{ opponent }}</p>
+            <p class="kit-vs-name kit-vs-opp t-display" :title="opponent">{{ opponent }}</p>
         </div>
     </div>
 </template>

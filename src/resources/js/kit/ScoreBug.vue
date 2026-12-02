@@ -33,7 +33,7 @@ defineExpose({ scoreRect });
 <template>
     <div class="kit-bug" :style="{ '--bug-kit': `var(${props.kit})` }">
         <div class="kit-bug-plate">
-            <span class="kit-bug-name t-display" data-testid="player-name">{{ name }}</span>
+            <span class="kit-bug-name t-display" data-testid="player-name" :title="name">{{ name }}</span>
             <span ref="score" class="kit-bug-score t-number" data-testid="score"
                 ><NumberRoll :value="total" class="kit-bug-total" /><span class="kit-bug-max"> / {{ max }}</span></span
             >

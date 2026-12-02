@@ -20,6 +20,7 @@ import {
     stubApi,
     tab,
     test,
+    type Stub,
     type Stubs,
 } from './support';
 
@@ -1074,16 +1075,22 @@ function minTarget(v: { width: number; height: number }): number {
     return v.height < 640 && v.width < 1024 ? 44 : 48;
 }
 
-/** /versus/play on the finished battle, Full Time tab: the result with both players' rounds. */
-async function openBattleResult(page: Page, extra: Stubs = {}): Promise<void> {
+/** The battle of fixtures/versus-current.json as openBattleResult finishes it. */
+interface ResultDuel {
+    status: string;
+    finished_at_ms: number | null;
+    me: { name: string; total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+    opponent: { name: string; total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
+    result: object | null;
+}
+
+/**
+ * /versus/play on the finished battle, Full Time tab: the result with both players' rounds. `tweak` changes the
+ * finished battle before it is served (names, the result).
+ */
+async function openBattleResult(page: Page, extra: Stubs = {}, tweak?: (duel: ResultDuel) => void): Promise<void> {
     const current = fixture<{ duel: Record<string, unknown> }>('versus-current.json');
-    const duel = structuredClone(current.duel) as {
-        status: string;
-        finished_at_ms: number | null;
-        me: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
-        opponent: { total: number; finished: boolean; rounds: Record<string, { score: number; completed: boolean }> };
-        result: object | null;
-    };
+    const duel = structuredClone(current.duel) as unknown as ResultDuel;
     const mine: Record<string, number> = { longest_word: 14, connections: 20, quickfire: 40, steps: 20, associations: 30 };
     for (const [key, score] of Object.entries(mine)) Object.assign(duel.me.rounds[key], { score, completed: true });
     duel.me.total = Object.values(mine).reduce((sum, n) => sum + n, 0);
@@ -1093,6 +1100,7 @@ async function openBattleResult(page: Page, extra: Stubs = {}): Promise<void> {
     duel.status = 'finished';
     duel.finished_at_ms = 1795875860000;
     duel.result = { outcome: 'win', reason: 'completed', winner_id: BATTLE.me, forfeited_by: null };
+    tweak?.(duel);
     const game = { ...fixture<object>('finished-game-played.json'), id: BATTLE.gameId, mode: 'versus', versus: duel };
     await stubApi(page, signedInStubs({ 'GET /api/versus/current/game': { json: game }, ...extra }));
     await page.addInitScript((id) => localStorage.setItem(`footy-vs-${id}`, 'true'), BATTLE.duelId);
@@ -1256,3 +1264,305 @@ for (const v of VERSUS_VIEWPORTS) {
         }
     });
 }
+
+// A 30-character player name (issue #61) on the stubbed API: every screen that shows names, with every name in the
+// fixtures replaced by one of 30 characters. "W" is the widest letter, so 30 of them in one word is the hardest case: it
+// cannot break at a space. Nothing overflows; a name that ends in an ellipsis carries the full name as its title, and
+// a name in running text (the confirm, the toast, the notification, the result headline) wraps inside its box.
+
+/** The signed-in player's name, and both players' in a battle. */
+const WIDE_NAME = 'W'.repeat(30);
+
+/** The other players' names: 30 characters each, distinct per row. */
+function wideName(n: number): string {
+    return `${'W'.repeat(29)}${n % 10}`;
+}
+
+const WIDE_NAMES: readonly string[] = [WIDE_NAME, ...Array.from({ length: 10 }, (_, n) => wideName(n))];
+
+/** The signedInStubs entries that carry a player name, with the names replaced by 30-character ones. `extra` wins. */
+function wideOverrides(extra: Stubs = {}): Stubs {
+    const me = fixture<{ user: { name: string } }>('me.json');
+    me.user.name = WIDE_NAME;
+    const board = (file: string) => {
+        const rows = fixture<{ data: { name: string; is_me: boolean }[] }>(file);
+        rows.data.forEach((row, n) => (row.name = row.is_me ? WIDE_NAME : wideName(n)));
+        return rows;
+    };
+    const friends = fixture<{ friends: { name: string }[] }>('friends.json');
+    friends.friends.forEach((friend, n) => (friend.name = wideName(n)));
+    const requests = fixture<{ incoming: { user: { name: string } }[]; outgoing: { user: { name: string } }[] }>('friend-requests.json');
+    [...requests.incoming, ...requests.outgoing].forEach((request, n) => (request.user.name = wideName(n + 5)));
+    return {
+        'GET /api/auth/me': { json: me },
+        'GET /api/leaderboard': { json: board('leaderboard.json') },
+        'GET /api/single-games/quickfire/leaderboard': { json: board('single-leaderboard.json') },
+        'GET /api/friends': { json: friends },
+        'GET /api/friends/requests': { json: requests },
+        ...extra,
+    };
+}
+
+/** The battle of fixtures/versus-current.json between two players named WIDE_NAME; `away` disconnects the opponent. */
+function wideDuel(away = false): Record<string, unknown> {
+    const duel = structuredClone(fixture<{ duel: { me: { name: string }; opponent: { name: string; away_until_ms: number | null } } }>('versus-current.json').duel);
+    duel.me.name = WIDE_NAME;
+    duel.opponent.name = WIDE_NAME;
+    if (away) duel.opponent.away_until_ms = Date.now() + 25_000;
+    return duel;
+}
+
+/** The openBattle stubs of a battle between two players named WIDE_NAME. */
+function wideBattle(away = false): Stubs {
+    return wideOverrides({
+        'GET /api/versus/current': () => ({ json: { invite: null, duel: wideDuel(away), now: Date.now(), heartbeat_ms: 3000 } }),
+        'GET /api/versus/current/game': () => ({ json: { ...fixture<object>('versus-game.json'), now: Date.now(), versus: wideDuel(away) } }),
+        [`GET /api/versus/duels/${BATTLE.duelId}`]: () => ({ json: { ...wideDuel(away), now: Date.now() } }),
+    });
+}
+
+/** A pending invite between two players named WIDE_NAME (`role` is the caller's side), as inviteStub without the names. */
+function wideInvite(role: 'challenger' | 'opponent'): (request: unknown) => Stub {
+    return () => {
+        const now = Date.now();
+        const other = { id: BATTLE.opponent, name: WIDE_NAME };
+        const me = { id: BATTLE.me, name: WIDE_NAME };
+        const challenger = role === 'challenger' ? me : other;
+        const opponent = role === 'challenger' ? other : me;
+        const invite = { id: 5, status: 'pending', role, challenger, opponent, expires_at_ms: now + 60_000, duel_id: null };
+        return { json: { invite, duel: null, now, heartbeat_ms: 3000 } };
+    };
+}
+
+/**
+ * Every visible element whose text is one of `names`, that ends in an ellipsis or is line-clamped, and that is cut (its
+ * content is wider or taller than its box), without the full name as its title; described for the failure message.
+ */
+async function cutNamesWithoutTitle(page: Page, names: readonly string[] = WIDE_NAMES): Promise<string[]> {
+    return page.evaluate((names) => {
+        const found: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+            const text = el.textContent?.trim() ?? '';
+            if (!names.includes(text)) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            const clamp = style.getPropertyValue('-webkit-line-clamp');
+            if (style.textOverflow !== 'ellipsis' && (clamp === '' || clamp === 'none')) continue;
+            if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) continue;
+            if (el.title === text) continue;
+            const owner = el.closest('[data-testid]')?.getAttribute('data-testid') ?? '';
+            found.push(`${el.tagName.toLowerCase()}.${el.className} in ${owner || 'the page'}: title "${el.title}"`);
+        }
+        return found;
+    }, names);
+}
+
+/** The text of `locator` wraps inside its box (nothing wider than the box) and the box is inside the viewport's width. */
+async function expectWraps(locator: Locator, v: { width: number; height: number }, what: string): Promise<void> {
+    await expect(locator, what).toBeVisible();
+    const fit = await locator.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(fit.scroll, `${what}: content width over the box`).toBeLessThanOrEqual(fit.client);
+    const box = await boxOf(locator, what);
+    const edges = outside(box, v.width, v.height).filter((edge) => edge.startsWith('left') || edge.startsWith('right'));
+    expect(edges, `${what} ${describeBox(box)} past the viewport's sides`).toEqual([]);
+}
+
+/** The name element carries the full name as its title and is cut (its text is wider than its box). */
+async function expectCutWithTitle(locator: Locator, what: string): Promise<void> {
+    await expect(locator, what).toHaveText(WIDE_NAME);
+    await expect(locator, `${what}: title`).toHaveAttribute('title', WIDE_NAME);
+    const fit = await locator.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(fit.scroll, `${what} is cut`).toBeGreaterThan(fit.client);
+}
+
+async function noDocumentScroll(page: Page, where: string): Promise<void> {
+    const metrics = await page.evaluate(() => ({ scrollHeight: document.documentElement.scrollHeight, inner: window.innerHeight }));
+    expect(metrics.scrollHeight, `document scrollHeight of ${where}`).toBeLessThanOrEqual(metrics.inner);
+}
+
+test.describe('a 30-character name', () => {
+    const SHELL: { name: string; path: string; ready: (page: Page) => Locator }[] = [
+        { name: 'Home', path: '/', ready: (page) => page.getByTestId('top-row').first() },
+        { name: 'Leaderboard', path: '/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
+        { name: 'Quickfire leaderboard', path: '/games/quickfire/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
+        { name: 'Account', path: '/account', ready: (page) => page.getByTestId('account-name') },
+        { name: 'Friends', path: '/friends', ready: (page) => page.getByRole('button', { name: 'Remove' }).first() },
+    ];
+
+    for (const v of VIEWPORTS) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const screen of SHELL) {
+                test(`${screen.name}: no overflow, every cut name has its title`, async ({ page }) => {
+                    await stubApi(page, signedInStubs(wideOverrides()));
+                    await page.goto(screen.path);
+                    await expect(screen.ready(page)).toBeVisible();
+                    await expect(page.getByTestId('loading')).toHaveCount(0);
+                    // The stubbed names are on screen (the Account page shows only the player's own).
+                    await expect(page.getByText(/^W{29}[W0-9]$/).first()).toBeVisible();
+                    await noOverflow(page, screen.name);
+                    expect(await cutNamesWithoutTitle(page), `cut names without a title on ${screen.name}`).toEqual([]);
+                    if (screen.path === '/account') await expectWraps(page.getByTestId('account-name'), v, 'the Profile card name');
+                });
+            }
+
+            test('Friends, Requests tab: no overflow, the names wrap', async ({ page }) => {
+                await stubApi(page, signedInStubs(wideOverrides()));
+                await page.goto('/friends');
+                await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+                await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+                await noOverflow(page, 'the Requests tab');
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title on the Requests tab').toEqual([]);
+                // The first match is the row's name; the buttons repeat it for assistive tech only.
+                for (const name of [wideName(5), wideName(6)]) await expectWraps(page.getByText(name, { exact: true }).first(), v, `request from ${name}`);
+            });
+
+            test('Friends: the Remove confirm and the toast after it wrap the name inside the screen', async ({ page }) => {
+                await stubApi(page, signedInStubs(wideOverrides({ 'DELETE /api/friends/12': { status: 204 } })));
+                await page.goto('/friends');
+                const friend = wideName(0);
+                await expectWraps(page.getByText(friend, { exact: true }).first(), v, 'the friend name');
+                await page.getByRole('button', { name: `Remove ${friend}` }).click();
+                const dialog = page.getByRole('dialog');
+                // The visible copy of the question; the dialog's heading holds it for assistive tech only (sr-only).
+                await expectWraps(dialog.locator('p').filter({ hasText: `Remove ${friend} from your friends?` }), v, 'the confirm question');
+                await noOverflow(page, 'the confirm');
+                await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+                const toast = page.getByText(`${friend} is no longer your friend.`);
+                await expectWraps(toast, v, 'the toast text');
+                const dismiss = await boxOf(page.getByRole('button', { name: 'Dismiss' }), 'Dismiss');
+                expect(outside(dismiss, v.width, v.height), `Dismiss ${describeBox(dismiss)} outside the viewport`).toEqual([]);
+                await noOverflow(page, 'the toast');
+            });
+
+            test('the notification list: a text with a 30-character name wraps', async ({ page }) => {
+                const text = `${WIDE_NAME} challenged you.`;
+                const item = { id: '0194f8a0-0000-7000-8000-000000000061', type: 'invite', text, data: {}, created_at: '2026-01-15T19:12:00+00:00', read_at: null };
+                await stubApi(
+                    page,
+                    signedInStubs(
+                        wideOverrides({
+                            'GET /api/notifications': { json: { data: [item], unread: 1 } },
+                            'POST /api/notifications/read': { json: { data: [{ ...item, read_at: '2026-01-15T19:30:00+00:00' }], unread: 0 } },
+                        }),
+                    ),
+                );
+                await page.goto('/');
+                await expect(page.getByTestId('top-row').first()).toBeVisible();
+                await page.getByRole('button', { name: 'Notifications' }).click();
+                const list = page.getByRole('dialog', { name: 'Notifications' });
+                await expect(list.getByTestId('notification')).toHaveCount(1);
+                const note = list.getByText(text, { exact: true });
+                await expect(note).toHaveText(text);
+                await expectWraps(note, v, 'the notification text');
+                await noOverflow(page, 'the notification list');
+            });
+        });
+    }
+
+    for (const v of VERSUS_VIEWPORTS) {
+        test.describe(`versus ${size(v)}`, () => {
+            test.use(viewport(v));
+            const phone = v.width === 360 && v.height === 640;
+
+            test('the match: the ScoreBug (and the side panel) fit, the page does not scroll, every cut name has its title', async ({ page }) => {
+                await stubApi(page, signedInStubs(wideOverrides()));
+                await page.goto('/play');
+                await expectGameLoaded(page);
+                await expect(page.getByTestId('player-name')).toHaveText(WIDE_NAME);
+                if (v.width >= 1024) await expect(page.getByTestId('side-leaderboard-row')).toHaveCount(5);
+                await noOverflow(page, 'the match');
+                await noDocumentScroll(page, 'the match');
+                const bug = await boxOf(page.getByTestId('player-name'), 'own name');
+                expect(outside(bug, v.width, v.height), `own name ${describeBox(bug)} outside the viewport`).toEqual([]);
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title in the match').toEqual([]);
+                if (phone) await expectCutWithTitle(page.getByTestId('player-name'), 'the own name');
+            });
+
+            test('a battle: both bugs fit apart, the page does not scroll, every cut name has its title', async ({ page }) => {
+                await openBattle(page, wideBattle());
+                await expect(page.getByTestId('opponent-name')).toHaveText(WIDE_NAME);
+                await noOverflow(page, 'a battle');
+                await noDocumentScroll(page, 'a battle');
+                const mine = await boxOf(page.getByTestId('player-name'), 'own name');
+                const theirs = await boxOf(page.getByTestId('opponent-bug'), 'opponent bug');
+                expect(outside(mine, v.width, v.height), `own name ${describeBox(mine)} outside the viewport`).toEqual([]);
+                expect(outside(theirs, v.width, v.height), `opponent bug ${describeBox(theirs)} outside the viewport`).toEqual([]);
+                const apart = mine.x + mine.width <= theirs.x + 0.5 || theirs.x + theirs.width <= mine.x + 0.5 || mine.y + mine.height <= theirs.y + 0.5 || theirs.y + theirs.height <= mine.y + 0.5;
+                expect(apart, `own name ${describeBox(mine)} and opponent bug ${describeBox(theirs)} overlap`).toBe(true);
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title in a battle').toEqual([]);
+                if (phone) {
+                    await expectCutWithTitle(page.getByTestId('player-name'), 'the own name');
+                    await expectCutWithTitle(page.getByTestId('opponent-name'), "the opponent's name");
+                }
+            });
+
+            test('the away notice: one line inside the viewport, the countdown shows, the name has its title', async ({ page }) => {
+                await openBattle(page, wideBattle(true));
+                const notice = page.getByTestId('versus-notice');
+                await expect(notice).toContainText(`${WIDE_NAME} disconnected`);
+                const name = notice.getByTestId('versus-notice-name');
+                await expect(name).toHaveAttribute('title', WIDE_NAME);
+                const box = await boxOf(notice, 'the notice');
+                expect(outside(box, v.width, v.height), `notice ${describeBox(box)} outside the viewport`).toEqual([]);
+                const time = await boxOf(notice.getByTestId('versus-notice-time'), 'the countdown');
+                expect(outside(time, v.width, v.height), `countdown ${describeBox(time)} outside the viewport`).toEqual([]);
+                expect(time.x + time.width, 'the countdown ends inside the notice').toBeLessThanOrEqual(box.x + box.width + 0.5);
+                const nameBox = await boxOf(name, 'the name');
+                expect(Math.abs(nameBox.y + nameBox.height / 2 - (time.y + time.height / 2)), 'the name and the countdown are on one line').toBeLessThanOrEqual(2);
+                await noOverflow(page, 'a battle with a notice');
+                await noDocumentScroll(page, 'a battle with a notice');
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title with the notice').toEqual([]);
+                if (phone) await expectCutWithTitle(name, 'the name in the notice');
+            });
+
+            test('the result: the headline and the reason wrap, every cut name has its title', async ({ page }) => {
+                await openBattleResult(page, wideOverrides(), (duel) => {
+                    duel.me.name = WIDE_NAME;
+                    duel.opponent.name = WIDE_NAME;
+                    duel.result = { outcome: 'win', reason: 'forfeit', winner_id: BATTLE.me, forfeited_by: BATTLE.opponent };
+                });
+                const result = page.getByTestId('versus-result');
+                await expect(result.getByTestId('versus-headline')).toHaveText(`${WIDE_NAME} wins.`);
+                await expect(result.getByTestId('versus-reason')).toHaveText(`${WIDE_NAME} forfeited.`);
+                await expectWraps(result.getByTestId('versus-headline'), v, 'the headline');
+                await expectWraps(result.getByTestId('versus-reason'), v, 'the reason');
+                await expect(result.getByTestId('versus-total-me')).toBeVisible();
+                await expect(result.getByTestId('versus-total-opponent')).toBeVisible();
+                await noOverflow(page, 'the result');
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title on the result').toEqual([]);
+            });
+
+            for (const [variant, role] of [
+                ['incoming', 'opponent'],
+                ['outgoing', 'challenger'],
+            ] as const) {
+                test(`the ${variant} invite banner on Home: inside the viewport, the countdown shows, the name has its title`, async ({ page }) => {
+                    await stubApi(page, signedInStubs(wideOverrides({ 'GET /api/versus/current': wideInvite(role) })));
+                    await page.goto('/');
+                    const banner = page.getByTestId('invite-banner');
+                    await expect(banner).toHaveAttribute('data-variant', variant);
+                    const box = await boxOf(banner, 'banner');
+                    expect(outside(box, v.width, v.height), `banner ${describeBox(box)} outside the viewport`).toEqual([]);
+                    const clock = await boxOf(banner.getByTestId('invite-countdown'), 'countdown');
+                    expect(clock.x + clock.width, 'the countdown ends inside the banner').toBeLessThanOrEqual(box.x + box.width + 0.5);
+                    await noOverflow(page, `the ${variant} banner`);
+                    expect(await cutNamesWithoutTitle(page), `cut names without a title with the ${variant} banner`).toEqual([]);
+                });
+            }
+
+            test('the battle history: no overflow, every cut name has its title', async ({ page }) => {
+                const row = { id: 31, opponent: { id: BATTLE.opponent, name: WIDE_NAME }, my_total: 154, opponent_total: 120, outcome: 'win', reason: 'completed', finished_at: '2026-11-28T14:24:20+00:00' };
+                await stubApi(page, signedInStubs(wideOverrides({ 'GET /api/me/versus': { json: { data: [row], current_page: 1, last_page: 1, total: 1 } } })));
+                await page.goto('/versus/history');
+                await expect(page.getByTestId('versus-row')).toHaveCount(1);
+                await expect(page.getByTestId('versus-row')).toContainText(WIDE_NAME);
+                await noOverflow(page, '/versus/history');
+                expect(await cutNamesWithoutTitle(page), 'cut names without a title on /versus/history').toEqual([]);
+            });
+        });
+    }
+});

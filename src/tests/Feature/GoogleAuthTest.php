@@ -487,20 +487,20 @@ it('counts the two Google routes apart from each other and from password login',
 
 // Name
 
-it('cuts a long Google name to 20 characters', function () {
-    googleAuthFake('sub-7', 'long@example.com', 'Abcdefghijklmnopqrstuvwxyz abcd');
+it('cuts a long Google name to 30 characters', function () {
+    googleAuthFake('sub-7', 'long@example.com', 'Abcdefghijklmnopqrstuvwxyz abcdefgh');
 
     googleAuthCallback()->assertRedirect('/');
 
-    expect(User::query()->sole()->name)->toBe('Abcdefghijklmnopqrst');
+    expect(User::query()->sole()->name)->toBe('Abcdefghijklmnopqrstuvwxyz abc');
 });
 
-it('falls back to the email local part, cut to 20, for an empty Google name', function (?string $name) {
-    googleAuthFake('sub-8', 'averyveryverylonglocalpart@example.com', $name);
+it('falls back to the email local part, cut to 30, for an empty Google name', function (?string $name) {
+    googleAuthFake('sub-8', 'averyveryverylonglocalpartindeed@example.com', $name);
 
     googleAuthCallback()->assertRedirect('/');
 
-    expect(User::query()->sole()->name)->toBe('averyveryverylongloc');
+    expect(User::query()->sole()->name)->toBe('averyveryverylonglocalpartinde');
 })->with(['empty' => '', 'blank' => '   ', 'missing' => null]);
 
 it('falls back to the email local part for a Google name that is not a string', function (mixed $name) {

@@ -51,10 +51,10 @@ const secondsLeft = computed(() => {
         <div class="kit-invite-head">
             <p class="kit-invite-text">
                 <template v-if="variant === 'incoming'">
-                    <b class="kit-invite-name">{{ name }}</b><span class="kit-invite-rest"> challenged you.</span>
+                    <b class="kit-invite-name" :title="name">{{ name }}</b><span class="kit-invite-rest"> challenged you.</span>
                 </template>
                 <template v-else>
-                    <span class="kit-invite-lead">Waiting for </span><b class="kit-invite-name">{{ name }}</b
+                    <span class="kit-invite-lead">Waiting for </span><b class="kit-invite-name" :title="name">{{ name }}</b
                     ><span class="kit-invite-rest">…</span>
                 </template>
             </p>

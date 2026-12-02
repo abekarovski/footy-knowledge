@@ -254,7 +254,7 @@ offs.push(
                 <ol class="side-rows">
                     <li v-for="row in top" :key="row.game_id" class="side-row" :data-me="row.is_me ? 'true' : 'false'" data-testid="side-leaderboard-row">
                         <span class="side-rank t-number">{{ row.rank }}</span>
-                        <span class="side-name">{{ row.name }}</span>
+                        <span class="side-name" :title="row.name">{{ row.name }}</span>
                         <span class="side-score t-number">{{ row.score }}</span>
                     </li>
                 </ol>
@@ -541,9 +541,16 @@ offs.push(
             padding: 16px 24px 8px;
         }
 
+        /* The banner column keeps the width of a notice without its name (VersusNotice); long names in the bugs give
+           way to it (min-width: 0, and the bugs are no wider than their columns). */
         .hud.is-versus {
-            grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+            grid-template-columns: auto auto minmax(auto, 1fr) auto auto auto;
             grid-template-areas: 'bug opp banner report forfeit bell';
+        }
+
+        .hud > .hud-bug,
+        .hud > .hud-opp {
+            min-width: 0;
         }
 
         .hud-banner {

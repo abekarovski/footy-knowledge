@@ -139,6 +139,12 @@ export function newPlayer(): Player {
     return { name: `E2E ${id.slice(-6)}`, email: `e2e-${id}@${E2E_DOMAIN}`, password: `pw-${id}-secret` };
 }
 
+/** A unique player name of exactly `length` characters (30, the longest name a player may have, by default). */
+export function longName(length = 30): string {
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(-6);
+    return `E2E ${id} `.padEnd(length, 'x').slice(0, length);
+}
+
 /** An API answer a test accepts on purpose (a stubbed failure): `method` any when left out. */
 export interface AllowedProblem {
     method?: string;
