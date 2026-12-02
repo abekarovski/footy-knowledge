@@ -258,3 +258,32 @@ it('runs no name query when no type names a user', function () {
         ->and($users)->toBeEmpty()
         ->and(Notification::payloads([]))->toBe([]);
 });
+
+it('forgets only that player\'s rows of that type whose data key holds the value, and broadcasts nothing', function () {
+    Queue::fake();
+    $a = User::factory()->create();
+    $b = User::factory()->create();
+    $match = $this->notifier->send($a, NotificationType::FriendRequest, ['request_id' => 5, 'user_id' => $b->id]);
+    $otherRequest = $this->notifier->send($a, NotificationType::FriendRequest, ['request_id' => 6, 'user_id' => $b->id]);
+    $otherType = $this->notifier->send($a, NotificationType::FriendAccepted, ['request_id' => 5, 'user_id' => $b->id]);
+    $test = $this->notifier->send($a, NotificationType::Test);
+    $otherPlayer = $this->notifier->send($b, NotificationType::FriendRequest, ['request_id' => 5, 'user_id' => $a->id]);
+    Queue::assertPushed(BroadcastEvent::class, 5);
+
+    expect($this->notifier->forget($a, NotificationType::FriendRequest, 'request_id', 5))->toBe(1)
+        ->and(Notification::query()->find($match->id))->toBeNull()
+        ->and(Notification::query()->pluck('id')->all())
+        ->toEqualCanonicalizing([$otherRequest->id, $otherType->id, $test->id, $otherPlayer->id])
+        // Nothing left to match; a value of another id deletes nothing.
+        ->and($this->notifier->forget($a, NotificationType::FriendRequest, 'request_id', 5))->toBe(0)
+        ->and($this->notifier->forget($a, NotificationType::FriendRequest, 'request_id', 7))->toBe(0);
+    Queue::assertPushed(BroadcastEvent::class, 5);
+});
+
+it('forgets a row whose stored int matches a string value', function () {
+    $a = User::factory()->create();
+    $this->notifier->send($a, NotificationType::FriendRequest, ['request_id' => 6, 'user_id' => 9]);
+
+    expect($this->notifier->forget($a, NotificationType::FriendRequest, 'request_id', '6'))->toBe(1)
+        ->and($a->notifications()->count())->toBe(0);
+});

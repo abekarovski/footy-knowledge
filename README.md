@@ -144,10 +144,11 @@ Screens:
 - Account (`/account`): the Profile card with name, email and the Player id (the number a friend sends a request
   to), name, email and password changes, Log out, the Sound switch (off by default), the Live connection row, log
   out other devices, delete the account.
-- Friends (`/friends`): two sub tabs. Friends lists each friend's name and player id with Remove (confirmed first).
+- Friends (`/friends`): two sub tabs. Friends lists each friend's name and player id with three icon buttons: Battle (challenges the friend, a refusal shows
+  under the row), Battle history (the battles against that friend) and Remove (red, confirmed first).
   Requests has the form "Email or player id" with "Send request", Incoming (Accept, Decline) and Outgoing (Cancel).
   Sending to a player who already asked you accepts their request. Another player's email is never shown.
-- Navigation: Home, Games, Leaderboard, My games, Account and Friends (Versus has no entry of its own: Home's Versus
+- Navigation: Home, Games, Leaderboard, My games, Friends and Account (Versus has no entry of its own: Home's Versus
   card leads to it); a bottom bar on phones (hidden during the
   match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
   once when the app loads or a page is refreshed, set from the Incoming list when the Friends page opens, and then

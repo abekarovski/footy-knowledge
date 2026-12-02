@@ -11,7 +11,7 @@ const devKit: RouteRecordRaw[] = document.querySelector('meta[name="dev-kit"]')
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Account and Friends, and the match
+        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Friends and Account, and the match
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
         // it: the shell starts the realtime connection and loads the friends count, which a guest cannot.

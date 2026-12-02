@@ -17,14 +17,14 @@ async function openConfirmOnMatch(page: Page) {
 }
 
 test.describe('the nav', () => {
-    test('has Home, Games, Leaderboard, My games, Account and Friends, and marks the page you are on', async ({ page }) => {
+    test('has Home, Games, Leaderboard, My games, Friends and Account, and marks the page you are on', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await page.goto('/leaderboard');
 
         const nav = page.getByTestId('app-nav');
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1);
         await expect(nav).toBeVisible();
-        await expect(nav.getByRole('link')).toHaveText(['Home', 'Games', 'Leaderboard', 'My games', 'Account', 'Friends']);
+        await expect(nav.getByRole('link')).toHaveText(['Home', 'Games', 'Leaderboard', 'My games', 'Friends', 'Account']);
         await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
         await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/leaderboard');
         await expect(nav.getByRole('link', { name: 'My games' })).toHaveAttribute('href', '/history');
@@ -121,6 +121,34 @@ test.describe('the nav', () => {
     });
 });
 
+test.describe('the nav order', () => {
+    for (const v of [
+        { width: 390, height: 844, where: 'the bottom bar' },
+        { width: 1280, height: 800, where: 'the rail' },
+    ]) {
+        test.describe(`${v.width}x${v.height}`, () => {
+            test.use({ viewport: { width: v.width, height: v.height }, hasTouch: v.width < 768 });
+
+            test(`${v.where}: Friends with its badge comes before Account, and Account is last`, async ({ page }) => {
+                const unexpected = await stubApi(page, signedInStubs({ 'GET /api/friends/requests/count': { json: { incoming: 3 } } }));
+                await page.goto('/leaderboard');
+
+                const nav = page.getByTestId('app-nav');
+                await expect(nav).toBeVisible();
+                await expect(friendsBadge(page)).toHaveText('3');
+                const links = nav.getByRole('link');
+                const names = ['Home', 'Games', 'Leaderboard', 'My games', 'Friends, 3 pending requests', 'Account'];
+                await expect(links).toHaveCount(names.length);
+                for (const [i, name] of names.entries()) {
+                    await expect(links.nth(i), `link ${i + 1}`).toHaveAccessibleName(name);
+                }
+                await expect(links.last()).toHaveAttribute('href', '/account');
+                expect(unexpected, 'API calls the test did not stub').toEqual([]);
+            });
+        });
+    }
+});
+
 test.describe('the Friends badge', () => {
     for (const v of [
         { width: 390, height: 844, where: 'the bottom bar' },
@@ -172,7 +200,7 @@ test.describe('the Friends badge', () => {
         await expect(friendsLink(page)).toHaveAccessibleName('Friends');
     });
 
-    test('the count is read once per load, not on every page change', async ({ page }) => {
+    test('the count is read on load and on the channel join, not on every page change', async ({ page }) => {
         let reads = 0;
         await stubApi(
             page,
@@ -185,13 +213,15 @@ test.describe('the Friends badge', () => {
         );
         await page.goto('/');
         await expect(friendsBadge(page)).toHaveText('2');
+        // Read on mount and on the first join of the channel (the fake socket); nothing in flight when /friends opens.
+        await expect.poll(() => reads, 'GET /api/friends/requests/count on mount and on the first join').toBe(2);
         await page.getByTestId('app-nav').getByRole('link', { name: 'Leaderboard' }).click();
         await expect(page.getByTestId('leaderboard-row').first()).toBeVisible();
         await friendsLink(page).click();
         await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toBeVisible();
         // Opening /friends sets the badge from the Incoming list it loads (fixtures/friend-requests.json: one request).
         await expect(friendsBadge(page)).toHaveText('1');
-        expect(reads).toBe(1);
+        expect(reads).toBe(2);
     });
 
     test.describe('a failed count read', () => {
