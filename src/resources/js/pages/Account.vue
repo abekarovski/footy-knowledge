@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage, status } from '../api';
+import InstallApp from '../components/InstallApp.vue';
 import LegalLinks from '../components/LegalLinks.vue';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
@@ -25,10 +26,10 @@ import AccountField from './account/AccountField.vue';
 // The Account page (/account, inside the app shell): the player's name, email and player id (a friend request goes to
 // the email or the id), forms to change the name, the email and the password, "Log out other devices", the Sound
 // switch, the Live connection row (the websocket's state and a "Test" button that sends the player a test
-// notification, which arrives in the bell over the websocket), Log out, Delete account and, last, the links to the
-// privacy policy and the terms (components/LegalLinks.vue). Every form: field errors
-// (the first 422 message of each field) under the field, a success toast, the submit button busy while saving, any
-// other failure as an error toast. The API is /api/account/* (stores/auth.ts).
+// notification, which arrives in the bell over the websocket), Install app (components/InstallApp.vue), Log out,
+// Delete account and, last, the links to the privacy policy and the terms (components/LegalLinks.vue). Every form:
+// field errors (the first 422 message of each field) under the field, a success toast, the submit button busy while
+// saving, any other failure as an error toast. The API is /api/account/* (stores/auth.ts).
 // An account without a password (made with Google) has no "Current password" field: the email, password and delete
 // forms link to "Confirm with Google" instead, the server's round trip that comes back as /account?google=<code>
 // (a toast, then the query is cleared), and the password form sets a first password. The Email form's link keeps
@@ -399,6 +400,8 @@ async function deleteAccount(): Promise<void> {
                 <BaseButton variant="secondary" @click="sendTest">Test</BaseButton>
             </div>
         </section>
+
+        <InstallApp block />
 
         <BaseButton variant="secondary" icon="LogOut" :busy="loggingOut" @click="logout">Log out</BaseButton>
 

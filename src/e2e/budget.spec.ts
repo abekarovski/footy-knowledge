@@ -188,6 +188,46 @@ test.describe('stage 5', () => {
             );
             expect(held, 'entry chunks that hold the versus store or its kit parts').toEqual([]);
         });
+        test('the service worker registration is a lazy chunk, never in the entry closure', async () => {
+            const m = manifest();
+            const register = 'resources/js/pwa/register.ts';
+            const held = entryClosure(m).filter((file) => /serviceWorker\.register|build\/sw\.js|offline\.html/.test(readFileSync(buildPath(file), 'utf8')));
+            expect(held, 'entry chunks that hold service worker registration code').toEqual([]);
+            expect(m[ENTRY].dynamicImports ?? [], 'the entry imports the registration dynamically').toContain(register);
+            expect(m[register], `manifest has ${register}`).toBeDefined();
+            expect(readFileSync(buildPath(m[register].file), 'utf8')).toContain('serviceWorker.register');
+        });
+
+        test('sw.js carries a 16-hex VERSION and precaches the offline screen and two built fonts', async () => {
+            const sw = readFileSync(buildPath('sw.js'), 'utf8');
+            expect(sw).toMatch(/const VERSION = '[0-9a-f]{16}';/);
+            expect(sw).toContain('`footy-app-${VERSION}`');
+            expect(sw, 'placeholders left in sw.js').not.toMatch(/__[A-Z0-9_]+__/);
+            const precache = JSON.parse(/const PRECACHE = (\[[^\]]*\]);/.exec(sw)?.[1] ?? 'null') as string[] | null;
+            expect(precache).not.toBeNull();
+            const fonts = fontFiles(manifest());
+            const font = (name: string): string | undefined => fonts.find((file) => file.startsWith(`assets/${name}-`) && /^-[\w-]{8}\.woff2$/.test(file.slice(`assets/${name}`.length)));
+            const f400 = font('barlow-latin-400-normal');
+            const f800 = font('barlow-condensed-latin-800-italic');
+            expect(f400, 'the built Barlow 400 latin font').toBeDefined();
+            expect(f800, 'the built Barlow Condensed 800 italic latin font').toBeDefined();
+            expect(precache).toEqual(['/build/offline.html', `/build/${f400}`, `/build/${f800}`]);
+        });
+
+        test('offline.html uses the tokens and the built fonts, with no colour value of its own', async () => {
+            const html = readFileSync(buildPath('offline.html'), 'utf8');
+            const tokens = readFileSync(fileURLToPath(new URL('../resources/css/tokens.css', import.meta.url)), 'utf8');
+            expect(html, 'offline.html inlines tokens.css').toContain(tokens);
+            expect(html, 'placeholders left in offline.html').not.toMatch(/__[A-Z0-9_]+__/);
+            expect(html).toContain('You are offline');
+            expect(html).toContain('Try again');
+            const own = html.replace(tokens, '');
+            expect(own.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [], 'hex colours outside tokens.css').toEqual([]);
+            for (const name of ['barlow-latin-400-normal', 'barlow-condensed-latin-800-italic']) {
+                const file = fontFiles(manifest()).find((f) => f.startsWith(`assets/${name}-`));
+                expect(own, name).toContain(`url('/build/${file}')`);
+            }
+        });
     });
 
     test.describe('browser', () => {

@@ -18,6 +18,7 @@ import {
     startSingle,
     status,
     stubApi,
+    stubInstallPrompt,
     tab,
     test,
     type Stubs,
@@ -283,6 +284,39 @@ test.describe('Friends cards', () => {
 
                 expect(problems, 'cards not as wide as the tablist').toEqual([]);
             });
+        });
+    }
+});
+
+// Install app (issue #63) on Home and Account, shown by a stubbed beforeinstallprompt: a real button of at least 48x48
+// that keeps the page inside the viewport.
+test.describe('Install app', () => {
+    for (const v of [
+        { width: 360, height: 640 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const screen of SCREENS.filter((s) => s.name === 'Home' || s.name === 'Account')) {
+                test(`${screen.name}: the button is at least 48x48, every target at least 44x44, no horizontal overflow`, async ({ page }) => {
+                    const install = await stubInstallPrompt(page);
+                    await openScreen(page, screen);
+                    await install.fire();
+                    const button = page.getByRole('button', { name: 'Install app' });
+                    await expect(button).toBeVisible();
+                    await button.scrollIntoViewIfNeeded();
+                    const box = await boxOf(button, 'Install app');
+                    expect(await button.evaluate((el) => el.tagName)).toBe('BUTTON');
+                    expect(box.width, `Install app ${describeBox(box)}: width`).toBeGreaterThanOrEqual(48);
+                    expect(box.height, `Install app ${describeBox(box)}: height`).toBeGreaterThanOrEqual(48);
+                    expect(box.x, `Install app ${describeBox(box)}: left edge`).toBeGreaterThanOrEqual(0);
+                    expect(box.x + box.width, `Install app ${describeBox(box)}: right edge`).toBeLessThanOrEqual(v.width);
+                    expect(await smallTargets(page), `targets under 44x44 on ${screen.name}`).toEqual([]);
+                    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                    expect(widths.scroll, `scrollWidth of ${screen.name}`).toBeLessThanOrEqual(widths.inner);
+                });
+            }
         });
     }
 });

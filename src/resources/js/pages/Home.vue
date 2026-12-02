@@ -7,6 +7,7 @@ import ConnectionsGlyph from '../components/games/connections/Glyph.vue';
 import LongestWordGlyph from '../components/games/longest-word/Glyph.vue';
 import QuickfireGlyph from '../components/games/quickfire/Glyph.vue';
 import StepByStepGlyph from '../components/games/step-by-step/Glyph.vue';
+import InstallApp from '../components/InstallApp.vue';
 import { useConfirm } from '../stores/confirm';
 import { GAMES, useGame } from '../stores/game';
 import { useVersus } from '../stores/versus';
@@ -230,6 +231,9 @@ onMounted(load);
                 </ol>
             </section>
         </template>
+
+        <!-- Outside the branches above: an API error does not hide it. -->
+        <InstallApp class="home-install" />
     </section>
 </template>
 
@@ -578,7 +582,8 @@ onMounted(load);
         }
 
         .home-skel,
-        .home-retry {
+        .home-retry,
+        .home-install {
             grid-column: 1 / -1;
         }
     }

@@ -1317,3 +1317,64 @@ export function inviteStub(role: 'challenger' | 'opponent', secondsLeft = 60): S
         };
     };
 }
+
+/** The user agent of Safari on an iPhone: the Install app button's iOS path (no `beforeinstallprompt` there). */
+export const IPHONE_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+
+/** The stand-in for Chromium's install event (see `stubInstallPrompt`). */
+export interface InstallPromptStub {
+    /** Dispatches a synthetic `beforeinstallprompt` on the page's window; resolves with whether the app called `preventDefault()`. */
+    fire(): Promise<boolean>;
+    /** How many times the page called `prompt()` on a fired event since it loaded. */
+    prompts(): Promise<number>;
+}
+
+/**
+ * Chromium's `beforeinstallprompt`, stubbed: `fire()` dispatches an event with a `prompt()` that counts its calls
+ * and a `userChoice` that resolves with `outcome`. Call before the page loads (an init script holds the counter).
+ */
+export async function stubInstallPrompt(page: Page, outcome: 'accepted' | 'dismissed' = 'accepted'): Promise<InstallPromptStub> {
+    await page.addInitScript(() => {
+        (window as unknown as { __installPrompts: number }).__installPrompts = 0;
+    });
+    return {
+        fire: () =>
+            page.evaluate((outcome) => {
+                const counter = window as unknown as { __installPrompts: number };
+                const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+                    prompt: () => {
+                        counter.__installPrompts++;
+                        return Promise.resolve();
+                    },
+                    userChoice: Promise.resolve({ outcome, platform: 'web' }),
+                });
+                window.dispatchEvent(event);
+                return event.defaultPrevented;
+            }, outcome),
+        prompts: () => page.evaluate(() => (window as unknown as { __installPrompts: number }).__installPrompts),
+    };
+}
+
+/**
+ * Emulates the app opened from the home screen: `display-mode` makes `matchMedia('(display-mode: standalone)')`
+ * match `on` (every other query still goes to the browser: the Sheet and fx read `prefers-reduced-motion`),
+ * `navigator` sets iOS Safari's `navigator.standalone` to `on`. Call before the page loads.
+ */
+export async function emulateStandalone(page: Page, via: 'display-mode' | 'navigator', on = true): Promise<void> {
+    await page.addInitScript(
+        ({ via, on }) => {
+            if (via === 'navigator') {
+                Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => on });
+                return;
+            }
+            const original = window.matchMedia.bind(window);
+            window.matchMedia = (query: string): MediaQueryList => {
+                const list = original(query);
+                if (query.replace(/\s+/g, '') !== '(display-mode:standalone)') return list;
+                return Object.defineProperty(list, 'matches', { configurable: true, get: () => on });
+            };
+        },
+        { via, on },
+    );
+}

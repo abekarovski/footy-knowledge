@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, expectHomeWithoutGame, kickOff, login, logout, register, test } from './support';
+import { activeWorker } from './sw-support';
 
 // Maintenance mode (issue #20): with Laravel's down file in place, every page is the 503 "coming soon" page (no app,
 // no login form), /api/* answers JSON 503, /up stays 200, and the bypass URL gives one browser the full app. The
@@ -145,5 +146,28 @@ test('the bypass URL gives this browser the full app; a browser without the cook
         expect((await other.cookies()).map((c) => c.name)).not.toContain('laravel_maintenance');
     } finally {
         await other.close();
+    }
+});
+
+test('with the service worker active, a navigation shows the 503 page, not the offline screen or a cached page', async ({ browser }) => {
+    // The config blocks service workers; this browser lets the worker (public/build/sw.js, issue #63) run. The bypass
+    // gives it the app, which registers the worker; without the cookie every navigation must reach the server's 503.
+    const context = await browser.newContext({ serviceWorkers: 'allow' });
+    try {
+        const page = await context.newPage();
+        expect((await page.goto(`/${SECRET}`))?.status()).toBe(200);
+        await expect(page.getByLabel('Email')).toBeVisible();
+        await activeWorker(page);
+        await context.clearCookies();
+
+        for (const path of ['/', '/account']) {
+            const response = await page.goto(path);
+            expect(response?.status(), path).toBe(503);
+            expect(response?.fromServiceWorker(), `${path} went through the worker`).toBe(true);
+            await expect(page.locator('body'), path).toContainText('coming soon');
+            await expect(page.getByText('You are offline'), path).toHaveCount(0);
+        }
+    } finally {
+        await context.close();
     }
 });
