@@ -16,6 +16,11 @@ export default defineConfig({
         baseURL: process.env.E2E_BASE_URL ?? 'https://local-footy-knowledge.com',
         // The local certificate is self-signed.
         ignoreHTTPSErrors: true,
+        // The app registers a service worker (issue #63). page.route does not see the requests a worker answers, so
+        // stubbed pages would stop being stubbed after a navigation: workers are blocked unless a spec allows them
+        // (offline.spec.ts with test.use, maintenance.spec.ts with browser.newContext). Contexts that fixtures make with
+        // browser.newContext get this option too.
+        serviceWorkers: 'block',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },

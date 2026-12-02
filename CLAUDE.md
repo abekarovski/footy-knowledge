@@ -477,6 +477,27 @@ docker compose restart reverb queue                                         # af
 - `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
   from `@fontsource` for the 503 page (the card tool `e2e/tools/og-card.ts` reads the second too); outside the Vite
   build, so not in the font budget.
+- Service worker (#63): `src/resources/sw/` holds the templates `sw.js` and `offline.html`. The `footy:service-worker`
+  build plugin in `src/vite.config.ts` (`apply: 'build'`, `generateBundle`) emits `public/build/offline.html`
+  (`__TOKENS__` replaced by `tokens.css`, the two fonts by their built `/build/assets/…` URLs) and `public/build/sw.js`
+  (`VERSION`: the first 16 hex of a sha256 over the sorted file names of the bundle, the rendered `offline.html` and
+  the `sw.js` template, so the same tree gives the same `VERSION` and any change to code, CSS, fonts or the offline
+  screen a new one; `PRECACHE`: `/build/offline.html`, the built `barlow-latin-400-normal` and
+  `barlow-condensed-latin-800-italic` woff2). URLs are written from the site root, not the build base (`ASSET_URL` on
+  the servers). The build fails on a missing font asset or a `__PLACEHOLDER__` left in either file. The worker:
+  install precaches `PRECACHE` into `footy-app-<VERSION>` and calls `skipWaiting()`; activate deletes every other
+  cache and claims the open pages. Fetch: never handles a non-GET request, another origin or a path under `/api`,
+  `/sanctum/`, `/broadcasting/`, `/up`, `/auth/` or `/app/` (Reverb); navigations go to the network first and get
+  `offline.html` only when `fetch()` rejects (no network), so every server answer (503, 500, redirect) passes through
+  and no cached HTML ever replaces one; the precached paths are served from the cache. It never writes to the cache
+  after install and holds no app code, game state or answers. Offline screen texts: "You are offline", "Check your
+  connection and try again.", "Try again" (reloads the page); standalone HTML like the 503 page, colours, sizes and
+  fonts from the tokens only.
+- `nginx/default.conf`: `location ~ ^/build/(sw\.js|offline\.html)$` serves the two files itself (`try_files $uri
+  =404`, so a missing build never falls through to the SPA; not through Laravel, so maintenance mode never blocks a
+  worker update) with `Cache-Control: no-cache` and `Service-Worker-Allowed: /` (the worker lives in `/build/`,
+  registered with scope `/`). `nginx.dockerfile` copies the config into the image: a change needs the nginx image
+  rebuilt (the deploy builds the images).
 - `deploy/maintenance.sh`: maintenance mode on, off or status per environment (`artisan down --secret`, the secret
   in the git-ignored `docker/env/maintenance.env` on the machine that runs the app; README "Maintenance mode").
 
@@ -502,6 +523,12 @@ docker compose restart reverb queue                                         # af
   makes the button ready again); imported only by
   Login, Register and Account, so it builds into its own
   lazy chunk).
+- `pwa/` (#63): `installPrompt.ts` (in the entry: `app.ts` calls `captureInstallPrompt()` at start, because Chromium
+  fires `beforeinstallprompt` once per page load, often before Home's or Account's chunk; it calls `preventDefault()`
+  and keeps the event in `installPrompt`; `appinstalled` clears it and sets `installed`) and `register.ts`
+  (`registerServiceWorker()`: `navigator.serviceWorker.register('/build/sw.js', { scope: '/', updateViaCache: 'none'
+  })`, a failure ignored; a lazy chunk, imported dynamically from `app.ts` on `window` `load`, only when
+  `import.meta.env.PROD` and `'serviceWorker' in navigator`: the dev server writes no `sw.js`).
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`,
   `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta `match` like `/play`),
@@ -514,10 +541,10 @@ docker compose restart reverb queue                                         # af
   `router.afterEach` in `router.ts` sets `document.title` to "Footy Knowledge" once a navigation lands on a path other
   than the one the server rendered (`window.location.pathname` at load) and back to the server's title (read at load)
   when a navigation lands on that path again.
-- `pages/`: `Home`, `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
+- `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it), `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
   `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
   is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
-  (the Profile card shows the Player id, `data-testid="account-id"`), `Friends` (sub tabs Friends and Requests;
+  (the Profile card shows the Player id, `data-testid="account-id"`; Install app, full width, right above Log out), `Friends` (sub tabs Friends and Requests;
   each friend row has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
   id, so the refusals are those of `/versus`, shown under that row as `data-testid="battle-error"`; the player stays on
   `/friends` and the shell's invite banner shows the outgoing invite), "Battle history with <name>" (goes to
@@ -567,7 +594,15 @@ docker compose restart reverb queue                                         # af
 - `components/`: `LegalPage` (brand link, h1, "Last updated" line, sections in the slot, `LegalLinks` at the foot) and
   `LegalLinks` (`<nav aria-label="Legal">`, Privacy policy and Terms of service, 48 px links; below the form on Log in
   and Register, last card "Privacy and terms" on Account). `/privacy` must match what the code stores and what
-  `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`.
+  `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`. Its device
+  paragraph names the service worker's copy of the offline screen with two font files (#63, "Last updated 1 December
+  2026"); a change to `PRECACHE` changes that text. `InstallApp` (#63, on Home and Account; prop `block`): a
+  `ui/BaseButton` "Install app" (`data-testid="install-app"`), hidden when the app runs standalone
+  (`matchMedia('(display-mode: standalone)')` or `navigator.standalone === true`) or was installed from this page,
+  shown with a captured `beforeinstallprompt` (a click calls its `prompt()` once; the event is spent, so the button
+  hides after an accept or a dismiss until the browser fires a new one), else on iOS (user agent `iPhone`, `iPad`,
+  `iPod`, or `Macintosh` with `maxTouchPoints > 1`) where a click opens a `ui/Sheet` "Install app" with "Tap Share,
+  then Add to Home Screen.", else hidden.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
   below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications, `Swords` is Battle, `Trash2` is Remove), `NumberRoll`, `ProgressRing`, `Chip`.
@@ -673,6 +708,12 @@ docker compose restart reverb queue                                         # af
   measured 68 642 B (limit 70 000 B, unchanged: the legal pages are lazy chunks).
   #39 (versus): CSS measured 14 865 B gzip -9 (`style-PPrM7YYU.css`); owner decision 2026-11-30: 20 000 B (`CSS_BUDGET` in
   `e2e/budget.spec.ts`); entry closure measured 68 986 B (limit 70 kB).
+  #63 (installable app): the entry closure measured 69 368 B gzip -9 on the #63 branch before the merge with #50, with
+  `pwa/installPrompt.ts` in it (68 986 B on main before; main's figure and the 70 kB limit above are unchanged; the
+  merged tree's entry has to be re-measured by `budget.spec.ts`). The service worker registration stays outside the entry: `budget.spec.ts` checks that no entry chunk
+  holds `serviceWorker.register`, `build/sw.js` or `offline.html`, that the entry imports `pwa/register.ts`
+  dynamically, that `sw.js` carries a 16-hex `VERSION` and exactly the three `PRECACHE` paths, and that
+  `offline.html` inlines `tokens.css` and the two built font URLs with no hex colour of its own.
 
 ### Browser tests (`src/e2e`)
 
@@ -700,7 +741,14 @@ docker compose restart reverb queue                                         # af
   `about:blank`). Versus, stubbed (layout, visual): `BATTLE` (duel 31, game 77, Sam Keeper 7 against Jo Striker 8),
   `battleStubs(extra)` (`GET /api/versus/current` from `fixtures/versus-current.json`, `/api/versus/current/game` from
   `fixtures/versus-game.json`, the battle's own read and the heartbeat, `now` the browser's) and
-  `inviteStub(role, secondsLeft)` (one pending invite, no battle). The bell's ring: `recordOscillators(page)` (an init
+  `inviteStub(role, secondsLeft)` (one pending invite, no battle). Install app (#63): `stubInstallPrompt(page,
+  outcome)` (call before the page loads; `fire()` dispatches a synthetic `beforeinstallprompt` with a counting
+  `prompt()` and a `userChoice` that resolves with `outcome`, returns whether the app called `preventDefault()`;
+  `prompts()` the count), `emulateStandalone(page, 'display-mode' | 'navigator', on)` (makes only
+  `matchMedia('(display-mode: standalone)')` match, or sets `navigator.standalone`), `IPHONE_UA` (iOS Safari's user
+  agent). `sw-support.ts` (#63, for specs that allow workers): `activeWorker(page)` (an activated worker controls the
+  page), `cacheEntries(page)` (cache name to its URL paths), `workerScript(request)` (`GET /build/sw.js`, 200),
+  `workerVersion(script)`, `workerPrecache(script)`. The bell's ring: `recordOscillators(page)` (an init
   script that records every `createOscillator` node), `chimes(page)` (the recorded oscillators at the chime's first
   note, 1319 Hz, `SOUNDS.chime` in `fx/sound.ts`), `soundOn(page)` (`footy-sound` set before the page loads),
   `watchBellMotion(page)` (records the computed `transform` of `bell-ring` every frame) and `bellMoved(page)`.
@@ -751,14 +799,28 @@ docker compose restart reverb queue                                         # af
   with the opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
   `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
   run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
-  removes `src/storage/framework/down` itself and stops when one already exists), `seo` (an unknown path and an
+  removes `src/storage/framework/down` itself and stops when one already exists; the last test lets the worker run in
+  its own context: the bypass loads the app and its worker, then without the cookie `/` and `/account` answer 503
+  through the worker with the 503 page, never the offline screen or a cached page), `install` (#63, stubbed, Home and
+  `/account`: the captured event shows Install app and a click prompts once; a dismiss and `appinstalled` hide it; no
+  event on a non-iOS browser shows nothing; on an iPhone the Sheet with "Tap Share, then Add to Home Screen." that
+  closes with Close; `display-mode` standalone and `navigator.standalone` hide it), `offline` (#63, real stack, workers
+  allowed: `sw.js` and `offline.html` served with `no-cache` and `Service-Worker-Allowed: /`; offline, `/` and
+  `/account` show the offline screen with the app's fonts and colours, back online Try again loads the page; `/api`,
+  `/broadcasting`, `/up` and app code never come from the worker, the cache holds only the three precached paths and
+  an offline `GET /api/me/stats` fails; activation deletes every other cache and keeps `footy-app-<VERSION>`), and the
+  Install app block of `layout` (48 px button, no overflow, Home and Account at 360x640 and 1280x800), and `seo` (an unknown path and an
   unknown game key answer 404 and the SPA lands on Home or Games, `/privacy` 200 for a guest, the tab title after
-  client-side navigation and a redirect, robots.txt and the
-  sitemap of the local stack through nginx, the share card a 1200 x 630 PNG). `tools/icons.ts` renders the icons and
-  `tools/og-card.ts` the share card (not tests).
+  client-side navigation and a redirect, robots.txt and the sitemap of the local stack through nginx, the share card a
+  1200 x 630 PNG).
+  `tools/icons.ts` renders the icons and `tools/og-card.ts` the share card (not tests).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
   `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
-  (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`).
+  (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`). `use.serviceWorkers: 'block'` for
+  every project and every `browser.newContext` (#63): `page.route` does not see the requests a worker answers, so a
+  stubbed page would stop being stubbed after a navigation. Only `offline.spec.ts` (`test.use({ serviceWorkers:
+  'allow' })`) and the worker test of `maintenance.spec.ts` (`browser.newContext({ serviceWorkers: 'allow' })`) let
+  the worker run.
 - `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`) and
   then `artisan e2e:prune` hard deletes the test accounts, including the ones soft deleted during the run. Local
   maintenance mode must be off before it runs.
@@ -813,6 +875,9 @@ docker compose restart reverb queue                                         # af
   Every live `notification.created` rings the bell: the icon shakes (not under reduced motion) and a chime plays only
   with Sound on and only once the player has acted on the page (a running audio context; before that it is skipped,
   not saved for later); items loaded with the list never ring.
+- The Install app button (Home, Account) and the offline screen of the service worker (#63) are new and add no rule.
+  The worker enables no offline play: answers are checked on the server and nothing about a round is stored on the
+  device.
 - Search and link previews (new, #65): the public pages (`/`, `/games/<key>`, `/privacy`, `/terms`) carry a
   server-rendered title, description, canonical, Open Graph and Twitter card; `/` is "Footy Knowledge – Football
   quiz" with "Footy Knowledge is a football quiz in five games: Longest Word, Connections, Quickfire, Step by Step and

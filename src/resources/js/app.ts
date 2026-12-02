@@ -4,6 +4,7 @@ import '../css/tokens.css';
 import '../css/base.css';
 import { api, status } from './api';
 import App from './App.vue';
+import { captureInstallPrompt } from './pwa/installPrompt';
 import router from './router';
 import { useAuth } from './stores/auth';
 
@@ -26,5 +27,15 @@ api.interceptors.response.use(undefined, (error) => {
     }
     return Promise.reject(error);
 });
+
+// Chrome fires beforeinstallprompt once per page load, often before Home's or Account's chunk has loaded: the event is
+// kept from the start for the Install app button.
+captureInstallPrompt();
+
+// The service worker (the offline screen, issue #63) is registered from a lazy chunk once the page has loaded, so the
+// registration stays out of the entry (budget.spec.ts). Only in a build: the dev server writes no public/build/sw.js.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => void import('./pwa/register').then((m) => m.registerServiceWorker()).catch(() => {}), { once: true });
+}
 
 app.mount('#app');
