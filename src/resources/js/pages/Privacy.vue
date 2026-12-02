@@ -7,7 +7,7 @@ import LegalPage from '../components/LegalPage.vue';
 </script>
 
 <template>
-    <LegalPage title="Privacy policy" updated="30 November 2026">
+    <LegalPage title="Privacy policy" updated="1 December 2026">
         <section aria-labelledby="privacy-stored">
             <h2 id="privacy-stored">What we store</h2>
             <ul>
@@ -43,7 +43,8 @@ import LegalPage from '../components/LegalPage.vue';
             <p>
                 Your browser also keeps a few settings that never leave your device: the sound setting, the last tab
                 you had open in a game, which game intros you have seen, and, for the length of one Google round trip,
-                the email you typed on the Account page.
+                the email you typed on the Account page, and a copy of the offline screen with two font files, so a
+                page opened without network shows it.
             </p>
         </section>
 

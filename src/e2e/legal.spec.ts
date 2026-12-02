@@ -6,8 +6,8 @@ import { expect, register, test } from './support';
 // and the privacy text Google's OAuth review reads. Real API; the phone-width checks are in layout.spec.ts.
 
 const PAGES = [
-    { path: '/privacy', link: 'Privacy policy' },
-    { path: '/terms', link: 'Terms of service' },
+    { path: '/privacy', link: 'Privacy policy', updated: '1 December 2026' },
+    { path: '/terms', link: 'Terms of service', updated: '30 November 2026' },
 ];
 
 /** The "Legal" navigation of the page (Log in, Register, Account, and the foot of the two legal pages). */
@@ -15,12 +15,12 @@ function legalNav(page: Page) {
     return page.getByRole('navigation', { name: 'Legal' });
 }
 
-for (const { path, link } of PAGES) {
+for (const { path, link, updated } of PAGES) {
     test(`a guest opening ${path} stays on it, not on the login page`, async ({ page }) => {
         await page.goto(path);
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await expect(page.getByRole('heading', { name: link, level: 1 })).toBeVisible();
-        await expect(page.getByText('Last updated 30 November 2026')).toBeVisible();
+        await expect(page.getByText(`Last updated ${updated}`)).toBeVisible();
     });
 
     test(`GET ${path} answers 200 with the SPA`, async ({ page }) => {
@@ -82,6 +82,7 @@ test('the privacy policy lists what is stored, the Google scopes, no selling and
     await expect(main).toContainText('only the openid, email and profile scopes');
     await expect(main).toContainText('Your data is not sold');
     await expect(main).toContainText('not shared with third parties for advertising');
+    await expect(main).toContainText('a copy of the offline screen with two font files, so a page opened without network shows it');
 
     const deletion = page.getByRole('region', { name: 'Deleting your account' });
     await expect(deletion).toContainText('/account');

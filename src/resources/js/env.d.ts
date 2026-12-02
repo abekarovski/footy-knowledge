@@ -18,3 +18,8 @@ declare module 'canvas-confetti' {
     function confetti(options?: Options): Promise<void> | null;
     export default confetti;
 }
+
+// iOS Safari only: true when the page runs from the home screen (components/InstallApp.vue).
+interface Navigator {
+    standalone?: boolean;
+}
