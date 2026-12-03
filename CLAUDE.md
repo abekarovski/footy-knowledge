@@ -78,6 +78,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # full suite on a detached worktree of that commit, the production gate
+bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
 bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker

@@ -5,7 +5,8 @@
 # _shared/github-project-config.json, a _shared/cleanup-issue.sh stub that logs its arguments and a
 # footy-deploy/scripts/full-suite.sh stub (the production gate): it logs its arguments to $STUB_LOG/suite.log, the
 # line count of gh.log at the call to $STUB_LOG/suite.at, and exits with the number in $STUB_LOG/suite.exit (default
-# 0). Nothing reaches GitHub or a server. $BATS_TEST_TMPDIR/t is an empty git repository, so the issue worktrees of the copy live under
+# 0). A footy-deploy/scripts/sync-skills.sh stub (the post-deploy step) logs "[<args>]" to $STUB_LOG/sync.log and
+# exits with the number in $STUB_LOG/sync.exit (default 0). Nothing reaches GitHub or a server. $BATS_TEST_TMPDIR/t is an empty git repository, so the issue worktrees of the copy live under
 # $BATS_TEST_TMPDIR/t-worktrees (WORKTREES), as cleanup-issue.sh derives them from the git common dir.
 #
 # The gh stub does not apply --jq: a rule for a --jq call prints what --jq would print. The gate's
@@ -38,6 +39,12 @@ setup() {
 printf '%s\n' "\$*" >> "$STUB_LOG/cleanup.log"
 echo "cleanup stub \$*"
 exit "\$(cat "$STUB_LOG/cleanup.exit" 2>/dev/null || echo 0)"
+EOF
+    cat > "$t/footy-deploy/scripts/sync-skills.sh" <<EOF
+#!/bin/bash
+printf '[%s]\n' "\$*" >> "$STUB_LOG/sync.log"
+echo "sync stub \$*"
+exit "\$(cat "$STUB_LOG/sync.exit" 2>/dev/null || echo 0)"
 EOF
     cat > "$t/footy-deploy/scripts/full-suite.sh" <<EOF
 #!/bin/bash
@@ -988,6 +995,75 @@ reopened_rule() { stub_when gh "api repos/$REPO/issues/35/timeline *" 0 "$(print
     assert_output_contains "DONE    "
     assert_output_contains "WARN    cleanup: "
     [ "$(cat "$STUB_LOG/cleanup.log")" = 35 ]
+}
+
+# --- After a verified deploy the skills on this machine are synced ------------------------------------------------
+
+@test "staging success: the skills are synced with the merge commit, after the cleanup" {
+    happy_path_rules
+    deploy staging 35
+    assert_success
+    [ "$(cat "$STUB_LOG/sync.log")" = "[$MERGE_SHA]" ]
+    [ "$(grep -nF "cleanup stub 35" <<<"$output" | cut -d: -f1)" -lt "$(grep -nF "sync stub" <<<"$output" | cut -d: -f1)" ]
+}
+
+@test "staging success: a failing skill sync warns and keeps exit 0" {
+    printf '1' > "$STUB_LOG/sync.exit"
+    happy_path_rules
+    deploy staging 35
+    assert_success
+    assert_output_contains "DONE    "
+    assert_output_contains "WARN    skills: sync-skills.sh exited 1; the deploy itself succeeded"
+}
+
+@test "staging failure: the skills are not synced" {
+    stub_when gh "run view 101 -R $REPO --json status,conclusion *" 0 "completed failure"
+    happy_path_rules
+    deploy staging 35
+    assert_failure 1
+    [ ! -e "$STUB_LOG/sync.log" ]
+}
+
+@test "production success: the skills are synced without a sha" {
+    happy_path_rules
+    deploy production --issue 35
+    assert_success
+    [ "$(cat "$STUB_LOG/sync.log")" = "[]" ]
+}
+
+@test "production success: a failing skill sync warns and keeps exit 0" {
+    printf '1' > "$STUB_LOG/sync.exit"
+    happy_path_rules
+    deploy production
+    assert_success
+    assert_output_contains "WARN    skills: sync-skills.sh exited 1; the deploy itself succeeded"
+}
+
+@test "production failure: the skills are not synced" {
+    stub_when gh "run view 301 -R $REPO --json status,conclusion *" 0 "completed failure"
+    happy_path_rules
+    deploy production
+    assert_failure 1
+    [ ! -e "$STUB_LOG/sync.log" ]
+}
+
+@test "production: main already released and succeeded: the skills are synced; not with --dry-run" {
+    stub_when gh "api repos/$REPO/commits/v0.1.0 *" 0 "$MAIN_SHA"
+    happy_path_rules
+    deploy production --dry-run
+    assert_success
+    [ ! -e "$STUB_LOG/sync.log" ]
+    deploy production
+    assert_success
+    assert_output_contains "NOTHING main is already released as v0.1.0"
+    [ "$(cat "$STUB_LOG/sync.log")" = "[]" ]
+}
+
+@test "production --dry-run: the skills are not synced" {
+    happy_path_rules
+    deploy production --dry-run
+    assert_success
+    [ ! -e "$STUB_LOG/sync.log" ]
 }
 
 # --- The cleanup never removes the worktree the caller works in --------------------------------------------------

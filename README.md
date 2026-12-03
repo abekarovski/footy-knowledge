@@ -288,6 +288,10 @@ latest release's patch + 1 (or `--tag`), follows the "Deploy to production" run 
 gh release create <tag> --generate-notes    # tags the latest main and deploys it to production
 ```
 
+After a verified staging or production deploy, `deploy.sh` runs `sync-skills.sh` on the developer machine: when the
+deploy changed `.claude/skills/` or `.claude/agents/`, it fast-forwards the main checkout to `origin/main` and runs
+`.claude/skills/install.sh` and `--check`.
+
 Rollback:
 
 ```bash
