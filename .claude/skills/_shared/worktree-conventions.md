@@ -6,7 +6,9 @@ Shared by every footy skill that needs its own checkout of a branch (`footy-work
 stack.** The main checkout carries the user's own uncommitted work and the main stack
 (compose project `footy-knowledge`, https://local-footy-knowledge.com) serves it. Each skill run
 gets its own git worktree and its own Docker stack, so several issues run in parallel without
-touching the main checkout or each other.
+touching the main checkout or each other. One exception: after a verified deploy,
+`footy-deploy/scripts/sync-skills.sh` fast-forwards the main checkout to `origin/main` and reinstalls the skills when
+the deploy changed them.
 
 ## Directory layout
 

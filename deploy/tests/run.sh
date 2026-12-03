@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # Runs the tests of deploy/, .github/workflows/, .claude/skills/_shared/issue-stack.sh,
-# .claude/skills/_shared/browser-walk.cjs and .claude/skills/footy-deploy/scripts/{deploy,full-suite}.sh in containers
-# (deploy/tests/compose.yml), from any checkout:
+# .claude/skills/_shared/browser-walk.cjs and .claude/skills/footy-deploy/scripts/{deploy,full-suite,sync-skills}.sh
+# in containers (deploy/tests/compose.yml), from any checkout:
 #
 #   bash deploy/tests/run.sh [file.bats ...]
 #
@@ -10,7 +10,8 @@
 #
 # What it runs, each without network, on the repository mounted read-only:
 #   1. shellcheck on deploy/*.sh, deploy/tests/*.sh, deploy/tests/helpers.bash,
-#      .claude/skills/_shared/issue-stack.sh and .claude/skills/footy-deploy/scripts/deploy.sh and full-suite.sh;
+#      .claude/skills/_shared/issue-stack.sh and .claude/skills/footy-deploy/scripts/deploy.sh, full-suite.sh and
+#      sync-skills.sh;
 #   2. bats, one check per .bats file;
 #   3. node --test deploy/tests/browser-walk.test.cjs (the walk driver without a browser);
 #   4. actionlint on .github/workflows/*.yml (with .github/actionlint.yaml), skipped when there are no workflows.
@@ -63,7 +64,8 @@ check() {
 shell_files=()
 for f in "$root"/deploy/*.sh "$root"/deploy/tests/*.sh "$root"/deploy/tests/helpers.bash \
     "$root"/.claude/skills/_shared/issue-stack.sh "$root"/.claude/skills/footy-deploy/scripts/deploy.sh \
-    "$root"/.claude/skills/footy-deploy/scripts/full-suite.sh; do
+    "$root"/.claude/skills/footy-deploy/scripts/full-suite.sh \
+    "$root"/.claude/skills/footy-deploy/scripts/sync-skills.sh; do
     [ -e "$f" ] && shell_files+=("${f#"$root/"}")
 done
 check "shellcheck (${#shell_files[@]} files)" "${compose[@]}" run --rm -T deploy-test shellcheck -x "${shell_files[@]}"

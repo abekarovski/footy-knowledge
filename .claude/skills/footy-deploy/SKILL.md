@@ -15,8 +15,9 @@ arguments, exit 0); its output also goes to `~/.local/state/claude-runs/footy-de
 argument errors (exit 2) included.
 
 The release gate is `full-suite.sh` in the same `scripts/` (header: `--help`): `deploy.sh production` calls it, never
-the issue skills. Tests: `bash deploy/tests/run.sh` shellchecks `deploy.sh` and `full-suite.sh` and runs
-`deploy/tests/footy-deploy.bats` and `deploy/tests/full-suite.bats`.
+the issue skills. The post-deploy step is `sync-skills.sh` there (step 2, "Skills on this machine"). Tests:
+`bash deploy/tests/run.sh` shellchecks the three scripts and runs `deploy/tests/footy-deploy.bats`,
+`deploy/tests/full-suite.bats` and `deploy/tests/sync-skills.bats`.
 
 ## Arguments
 
@@ -210,6 +211,30 @@ worktree and its stack, a left-over `qa-<id>` one, and the local branch. `no wor
 (uncommitted changes) or `KEPT` line and the `WARN    cleanup: ...` line go into the report as is; the deploy
 still counts (exit 0). Never force the cleanup.
 
+### Skills on this machine
+
+Post-deployment on this machine includes the skills. After a verified deploy `deploy.sh` runs `sync-skills.sh`
+(`staging`: after the cleanup, with the merge commit; `production`: after `DONE` or `NOTHING`). When the merge commit, or
+`origin/main` beyond the main checkout, changes `.claude/skills/` or `.claude/agents/`, it fast-forwards the main
+checkout to `origin/main` and runs `.claude/skills/install.sh` and `install.sh --check` there. It needs no question,
+and it is the one pull in the main checkout the skills make. A sync that found a change and did not finish leaves
+`.git/footy-sync-pending` in the main checkout, so the next run installs again. A
+`skills  note: the pull also changed N file(s) outside .claude/; ...` line goes into the report too: the pull moves all
+of main, and the local app stack is neither rebuilt nor migrated.
+
+Its last `skills  ` line goes into the report:
+
+- `skills  unchanged: nothing to pull or reinstall`
+- `skills  done: main at <sha12>, skills installed and checked; ...`: say that sessions already running keep the old
+  skill text until restarted, while the scripts they call changed at once.
+- `skills  FAIL: ...` with `WARN    skills: sync-skills.sh exited N; the deploy itself succeeded`: the main checkout is
+  not on `main`, cannot be fast-forwarded (diverged, local changes or ignored files in the way), a release suite or
+  another sync holds its lock, the fetch failed or `install.sh --check` failed. Never stash, check out, reset or merge
+  to get past it. Report the reason; once it is cleared, run
+  `bash <REPO_ROOT>/.claude/skills/footy-deploy/scripts/sync-skills.sh` (the marker makes it install).
+
+A failed, `PENDING` or unanswered deploy and `--dry-run` sync nothing.
+
 ## 3. Production (only with `--production`)
 
 ```bash
@@ -299,7 +324,7 @@ the skill again (it follows the release's run). Any other exit 1: stop and repor
 
 ## 4. Report
 
-A few lines: the PR and merge commit, the staging run URL and result, the cleanup result, and with `--production`
+A few lines: the PR and merge commit, the staging run URL and result, the cleanup result, the `skills  ` line, and with `--production`
 the suite result (`suite   pass <sha12>` and the log path), the release tag, the PRs it ships, the production run URL and result. A failure first, with its cause from the
 output and the choice in Rules: the printed `gh run rerun <run-id> -R abekarovski/footy-knowledge` line (the failed
 run's id) goes on the clipboard right after with

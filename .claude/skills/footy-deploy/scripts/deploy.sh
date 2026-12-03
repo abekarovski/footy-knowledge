@@ -55,6 +55,9 @@
 #       nothing released; the tag is free only on a 404. The staging run of main's head may take
 #       RUN_APPEAR_WAIT to show up. --dry-run never waits: not for a run to appear, nor for one to
 #       finish. --issue comments the result on that issue.
+#   After a verified deploy (staging after the cleanup, production after DONE or NOTHING) it runs sync-skills.sh next to this
+#   script (staging passes the merge commit): when the deploy shipped changed skills or agents, the main checkout is
+#   fast-forwarded to origin/main and they are reinstalled. A failure there is a WARN line; the deploy still counts.
 #   A deploy run (or the staging run production waits for) still going after 70 min is PENDING
 #   (exit 4), not a failure: nothing is commented, closed or cleaned up; run the skill again.
 #   No answer is a FAIL (exit 1) with no failure comment, no close and no cleanup, since the deploy
@@ -554,6 +557,15 @@ fence() {
   printf '\n%s\n%s\n%s\n' "$f" "$1" "$f"
 }
 
+# sync_skills [<sha>]: the post-deploy step on this machine. A failure only warns: the deploy is verified. The pipe
+# through cat waits for the script's own tee, as with cleanup-issue.sh.
+sync_skills() {
+  local rc
+  say
+  set +e; bash "$here/sync-skills.sh" "$@" | cat; rc=${PIPESTATUS[0]}; set -e
+  [ "$rc" = 0 ] || warn "skills: sync-skills.sh exited $rc; the deploy itself succeeded (see the lines above)"
+}
+
 # comment <issue> <file>: returns non-zero when the comment failed.
 comment() { gh issue comment "$1" -R "$REPO" --body-file "$2" >/dev/null && ok "commented on issue #$1"; }
 
@@ -706,6 +718,7 @@ case "$cmd" in
         set +e; bash "$here/../../_shared/cleanup-issue.sh" "$issue" | cat; crc=${PIPESTATUS[0]}; set -e
         [ "$crc" = 0 ] || warn "cleanup: cleanup-issue.sh $issue exited $crc; the deploy itself succeeded (see the lines above)"
       fi
+      sync_skills "$sha"
     else
       { if [ "$merged_now" = 1 ]; then printf 'Merged PR #%s' "$PR_NUMBER"; else printf 'PR #%s was already merged' "$PR_NUMBER"; fi
         printf '; the staging deploy failed: %s\n' "$RESULT"
@@ -753,7 +766,9 @@ case "$cmd" in
       case "$pconc" in
         "completed success")
            if [ -n "$tag" ] && [ "$tag" != "$latest" ]; then bad "main is already released as $latest; --tag $tag not used"; exit 1; fi
-           say "NOTHING main is already released as $latest; its production run https://github.com/$REPO/actions/runs/$prun succeeded"; exit 0 ;;
+           say "NOTHING main is already released as $latest; its production run https://github.com/$REPO/actions/runs/$prun succeeded"
+           [ "$dry" = 1 ] || sync_skills
+           exit 0 ;;
         completed*) bad "$latest is the latest release but its production run ended ${pconc#completed }: https://github.com/$REPO/actions/runs/$prun"; exit 1 ;;
         *) if [ -n "$tag" ] && [ "$tag" != "$latest" ]; then
              bad "main is already released as $latest (its run is still going); --tag $tag not used"; exit 1
@@ -859,6 +874,7 @@ case "$cmd" in
         comment "$issue" "$tmp/body" || warn "could not comment on issue #$issue; the deploy itself succeeded"
       fi
       say; say "DONE    $tag: $RESULT"
+      sync_skills
     else
       if [ -n "$issue" ]; then
         { printf 'Release %s: the production deploy failed: %s\n' "$tag" "$RESULT"
