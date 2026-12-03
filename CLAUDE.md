@@ -48,7 +48,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   `footy-deploy --production` (`full-suite.sh` on main's head); a failure releases nothing. Review runs no tests. The
   footy skills' coder agents run only their own tests and static checks. `footy-work-issue` and `footy-resume-issue` run
   unattended to staging: failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged
-  and deployed through `footy-deploy` (`.claude/skills/_shared/ship-to-staging.md`). The browser walk is done with the Chrome extension
+  and deployed through `footy-deploy` (`.claude/skills/_shared/ship-to-staging.md`). Issues are planned by
+  `footy-work-issue`, not when they are created: `.claude/skills/_shared/plan-status.py` says whether an issue's plan is
+  still current. Which agent and model does what: `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension
   (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
   (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover
   while the frontend still calls it.

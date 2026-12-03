@@ -33,7 +33,7 @@ Manual transitions:
 
 | Skill | Trigger | Target status |
 |---|---|---|
-| `footy-create-issue` | issue created and plan posted | `To Do` |
+| `footy-create-issue` | issue created | `To Do` |
 | `footy-work-issue` | worktree created, work is starting | `In progress` |
 | `footy-work-issue` | PR opened, inline review + QA both pass | `Ready for merge` |
 | `footy-work-issue` | still failing after 3 fix rounds, or the walk could not run (draft PR) | `On hold` |

@@ -5,10 +5,10 @@
 # Claude Code already loads .claude/skills/ and .claude/agents/ while it runs inside this checkout.
 # This script also links each skill folder into ~/.claude/skills/ and each footy-*.md agent into
 # ~/.claude/agents/, so /footy-work-issue, /footy-create-issue etc. work from any directory. Other
-# agents in .claude/agents/ (e.g. investigator) stay project-only: they load inside this checkout
-# and are never linked, so a generic name doesn't leak into every other project. The
-# skills always target abekarovski/footy-knowledge and find this checkout through the link,
-# whatever the current directory is.
+# agents in .claude/agents/ stay project-only: they load inside this checkout and are never
+# linked, so a generic name doesn't leak into every other project. The skills always target
+# abekarovski/footy-knowledge and find this checkout through the link, whatever the current
+# directory is.
 #
 # Links are symlinks, so a `git pull` here updates the installed skills with no reinstall.
 # It also checks that the GitHub CLI token has the `project` scope the skills need to move

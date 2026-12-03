@@ -1,17 +1,17 @@
 ---
 name: footy-refine-issue
-description: Updates an existing GitHub issue's description and implementation plan in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) from new input — use whenever the user wants to refine, revise, update, or change the scope/description/plan of an existing footy-knowledge GitHub issue by number, e.g. after descoping something, adding a requirement, or reacting to feedback. Not for North Plan Digital or Zoho Sprints tickets.
+description: Updates an existing GitHub issue's description in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) from new input and records the refinement as a comment; footy-work-issue plans from it when work starts. Use whenever the user wants to refine, revise, update, or change the scope or description of an existing footy-knowledge GitHub issue by number, e.g. after descoping something, adding a requirement, or reacting to feedback. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id> <what should change>
 ---
 
 # footy-refine-issue
 
-Revises an existing issue's **description** and **implementation plan** in
-`abekarovski/footy-knowledge` to reflect new input. For "the ticket needs to change", not for a
+Revises an existing issue's **description** in `abekarovski/footy-knowledge` to reflect new input.
+It writes no plan: `footy-work-issue` plans the issue when work starts. For "the ticket needs to change", not for a
 new ticket (`footy-create-issue` does that).
 
 **Never run `git checkout`/`switch`/`pull`/`stash`/`worktree` or `docker compose` as part of this
-skill.** It only reads and edits an issue through `gh`.
+skill.** It only reads, edits and comments on an issue through `gh`.
 
 ## 0. Locate the checkout
 
@@ -31,12 +31,8 @@ instructions. If it doesn't start with a number, stop and ask for the issue id.
 ## 2. Pull the current state
 
 ```
-gh issue view <issue-id> -R abekarovski/footy-knowledge --json number,title,body,comments,labels,url
+gh issue view <issue-id> -R abekarovski/footy-knowledge --json number,title,body,url
 ```
-
-Extract the title and body, and the most recent plan comment (headed "Context" / "Recommended
-approach" / "Critical files to modify" / "Tests" / "Verification", or "Revised Implementation
-Plan"). No plan comment: revise only the description and skip step 4.
 
 ## 3. Revise the description
 
@@ -52,20 +48,24 @@ must be the complete description):
 gh issue edit <issue-id> -R abekarovski/footy-knowledge --title "<title>" --body-file <file>
 ```
 
-## 4. Revise the plan (skip when step 2 found none)
+## 4. Record the refinement
 
-One Agent call, `subagent_type: "footy-planner"` (Opus, read only), with: the current plan in
-full, the revised description from step 3, the refinement instructions verbatim, `$REPO_ROOT`
-written out, and the instruction to re-check the plan's assumptions against the current code
-(it may have changed since) and return a complete revised plan in the same structure, not a diff.
+One comment, written to a scratchpad file, so the next plan is made from it. The first line is the
+marker, exactly:
 
-Post it as a **new** comment (the old one stays as history), headed
-`## Revised Implementation Plan (refinement: <one-line reason>)`:
+```
+<!-- footy-refine -->
+## Refinement: <one-line reason>
+```
+
+then the refinement instructions and any decision the user made, in full. Earlier plan comments stay;
+`plan-status.py` treats them as out of date after this.
+
 ```
 gh issue comment <issue-id> -R abekarovski/footy-knowledge --body-file <file>
 ```
 
 ## 5. Report, and leave the status alone
 
-Report what changed (description, plan or no plan to revise) and the issue URL. **Never move the
-status**: a ticket can be refined in any column.
+Report what changed in the description and the issue URL. **Never move the status**: a ticket can
+be refined in any column.

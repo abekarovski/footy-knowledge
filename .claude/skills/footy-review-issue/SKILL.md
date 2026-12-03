@@ -45,7 +45,7 @@ resolve against another repo). It posts its findings as inline PR comments. Then
 One Agent call, `subagent_type: "footy-reviewer"` (defined in
 `$REPO_ROOT/.claude/agents/footy-reviewer.md`), with the PR number and URL, the issue's title,
 body and latest plan comment (`gh issue view $ARGUMENTS -R abekarovski/footy-knowledge --json title,body,comments`),
-and `$REPO_ROOT` written out. Write its findings to a scratchpad file and post them:
+`$REPO_ROOT` written out and a scratchpad findings file for it to write. Post that file:
 ```
 gh pr comment <pr-number> -R abekarovski/footy-knowledge --body-file <file>
 ```
