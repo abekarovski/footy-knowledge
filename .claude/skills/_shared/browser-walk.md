@@ -307,8 +307,6 @@ Seven steps, seven PNGs on a pass: `01-…png` to `07-…png`.
 9. **Log.** Appends `<date -Is> walk tree=<hash> exit=<n> dir=<dir>` to
    `.stacks/footy-<port>/runs.log`, e.g.
    `2026-12-01T16:14:53+00:00 walk tree=e0a96be7… exit=0 dir=…/.stacks/footy-10046/walk/20261201-161447-YpME`.
-   Not a full run: it matches neither counter of `footy-work-issue` step 15 (` checks tree=`,
-   ` args= build=(built|skipped) `).
 10. **Result.** Prints `walk    screenshots: <dir>`, e.g.
     `walk    screenshots: /home/bekjar/PersonalProjects/footy-knowledge-worktrees/.stacks/footy-10046/walk/20261201-161447-YpME`,
     and exits with the exit code of the driver's `docker compose run` (the driver's own code, or

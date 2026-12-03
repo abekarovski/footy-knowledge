@@ -2,8 +2,10 @@
 #
 # .claude/skills/footy-deploy/scripts/deploy.sh against stubs (helpers.bash): gh answers every GitHub call, curl
 # answers /up, sleep returns at once. The script runs from a copy under $BATS_TEST_TMPDIR/t, next to a copy of
-# _shared/github-project-config.json and a _shared/cleanup-issue.sh stub that logs its arguments. Nothing reaches
-# GitHub or a server. $BATS_TEST_TMPDIR/t is an empty git repository, so the issue worktrees of the copy live under
+# _shared/github-project-config.json, a _shared/cleanup-issue.sh stub that logs its arguments and a
+# footy-deploy/scripts/full-suite.sh stub (the production gate): it logs its arguments to $STUB_LOG/suite.log, the
+# line count of gh.log at the call to $STUB_LOG/suite.at, and exits with the number in $STUB_LOG/suite.exit (default
+# 0). Nothing reaches GitHub or a server. $BATS_TEST_TMPDIR/t is an empty git repository, so the issue worktrees of the copy live under
 # $BATS_TEST_TMPDIR/t-worktrees (WORKTREES), as cleanup-issue.sh derives them from the git common dir.
 #
 # The gh stub does not apply --jq: a rule for a --jq call prints what --jq would print. The gate's
@@ -36,6 +38,13 @@ setup() {
 printf '%s\n' "\$*" >> "$STUB_LOG/cleanup.log"
 echo "cleanup stub \$*"
 exit "\$(cat "$STUB_LOG/cleanup.exit" 2>/dev/null || echo 0)"
+EOF
+    cat > "$t/footy-deploy/scripts/full-suite.sh" <<EOF
+#!/bin/bash
+printf '%s\n' "\$*" >> "$STUB_LOG/suite.log"
+{ wc -l < "$STUB_LOG/gh.log" 2>/dev/null || echo 0; } | tr -d ' ' > "$STUB_LOG/suite.at"
+echo "suite stub \$*"
+exit "\$(cat "$STUB_LOG/suite.exit" 2>/dev/null || echo 0)"
 EOF
     wrap_stub gh
     wrap_stub curl
@@ -2100,6 +2109,178 @@ release_call="release create v0.1.1 -R $REPO --target $MAIN_SHA --generate-notes
     refute_output_contains "published release"
     refute_log_contains gh "issue comment"
     refute_log_contains gh "deploy-on-production.yml"
+}
+
+# --- Production: the full suite -----------------------------------------------------------------------------------
+
+# suite_calls: what the full-suite.sh stub was called with, one line per call (empty when it never ran).
+suite_calls() { cat "$STUB_LOG/suite.log" 2>/dev/null || true; }
+refute_suite() { [ -z "$(suite_calls)" ] || { suite_calls >&2; false; }; }
+# first_line <text>: the number of the first gh.log line that contains <text>.
+first_line() { grep -nF -- "$1" "$STUB_LOG/gh.log" | head -n 1 | cut -d: -f1; }
+last_line() { grep -nF -- "$1" "$STUB_LOG/gh.log" | tail -n 1 | cut -d: -f1; }
+
+@test "production: the full suite runs once on main's head, between the checks and the release" {
+    happy_path_rules
+    deploy production --issue 35
+    assert_success
+    [ "$(suite_calls)" = "$MAIN_SHA" ]
+    at="$(cat "$STUB_LOG/suite.at")"
+    # Before the suite: the staging run check and the runner check.
+    [ "$(first_line "run view 201 -R $REPO")" -le "$at" ]
+    [ "$(first_line "actions/runners")" -le "$at" ]
+    # After it: the runner again, main's head again, the Ships listing, the release.
+    [ "$(grep -cF "actions/runners" "$STUB_LOG/gh.log")" = 2 ]
+    [ "$(last_line "actions/runners")" -gt "$at" ]
+    [ "$(last_line "api repos/$REPO/commits/main")" -gt "$at" ]
+    [ "$(first_line "compare/v0.1.0...$MAIN_SHA")" -gt "$at" ]
+    [ "$(first_line "release create")" -gt "$at" ]
+    assert_output_contains "DONE    v0.1.1: deployed ${MAIN_SHA:0:7} to production"
+    refute_output_contains "WARN"
+}
+
+@test "production: the full suite fails (exit 1): FAIL, nothing released, no comment, exit 1" {
+    printf '1' > "$STUB_LOG/suite.exit"
+    happy_path_rules
+    deploy production --issue 35
+    assert_failure 1
+    assert_output_contains "FAIL    full suite failed on ${MAIN_SHA:0:12}: nothing was released"
+    [ "$(suite_calls)" = "$MAIN_SHA" ]
+    refute_output_contains "FAILED"
+    refute_output_contains "Ships"
+    refute_log_contains gh "release create"
+    refute_log_contains gh "issue comment"
+    refute_log_contains gh "deploy-on-production.yml"
+    [ ! -e "$STUB_LOG/comment.1" ]
+}
+
+@test "production: the full suite cannot run (exit 2): FAIL, nothing released, exit 1" {
+    printf '2' > "$STUB_LOG/suite.exit"
+    happy_path_rules
+    deploy production
+    assert_failure 1
+    assert_output_contains "FAIL    full suite failed on ${MAIN_SHA:0:12}: nothing was released"
+    refute_log_contains gh "release create"
+    refute_log_contains gh "issue comment"
+}
+
+@test "production --dry-run: the full suite is announced, never run" {
+    happy_path_rules
+    deploy production --issue 35 --dry-run
+    assert_success
+    assert_output_contains "dry-run: would run the full suite on ${MAIN_SHA:0:12}"
+    assert_output_contains "dry-run: would publish release v0.1.1 at ${MAIN_SHA:0:7}"
+    refute_suite
+    refute_writes
+}
+
+@test "production: main already released and its run succeeded: the suite is not run" {
+    stub_when gh "api repos/$REPO/commits/v0.1.0 *" 0 "$MAIN_SHA"
+    happy_path_rules
+    deploy production
+    assert_success
+    assert_output_contains "NOTHING main is already released as v0.1.0"
+    refute_suite
+}
+
+@test "production: main already released and its run still going: followed, the suite is not run" {
+    stub_when gh "api repos/$REPO/commits/v0.1.0 *" 0 "$MAIN_SHA"
+    seq_first gh 2 "run view 301 -R $REPO --json status,conclusion *" 0 "in_progress "
+    happy_path_rules
+    deploy production --issue 35
+    assert_success
+    assert_output_contains "DONE    v0.1.0: deployed ${MAIN_SHA:0:7} to production"
+    refute_suite
+}
+
+@test "production: the staging run of main's head failed: the suite is not run" {
+    stub_when gh "run view 201 -R $REPO --json status,conclusion *" 0 "completed failure"
+    happy_path_rules
+    deploy production
+    assert_failure 1
+    refute_suite
+}
+
+@test "production: the production runner is offline before the suite: the suite is not run" {
+    stub_when gh "api repos/$REPO/actions/runners *production*" 0 offline
+    happy_path_rules
+    deploy production
+    assert_failure 1
+    assert_output_contains "FAIL    runner production is offline"
+    refute_suite
+}
+
+@test "production: the tag exists: the suite is not run" {
+    stub_when gh "api repos/$REPO/git/ref/tags/v0.1.1" 0 '{"ref":"refs/tags/v0.1.1"}'
+    happy_path_rules
+    deploy production
+    assert_failure 1
+    refute_suite
+}
+
+@test "production: the production runner went offline during the suite: FAIL, nothing released" {
+    seq_first gh 1 "api repos/$REPO/actions/runners *production*" 0 online
+    stub_when gh "api repos/$REPO/actions/runners *production*" 0 offline
+    happy_path_rules
+    deploy production --issue 35
+    assert_failure 1
+    [ "$(suite_calls)" = "$MAIN_SHA" ]
+    assert_output_contains "FAIL    runner production is offline"
+    refute_log_contains gh "release create"
+    refute_log_contains gh "issue comment"
+}
+
+@test "production: the tag was taken while the suite ran: FAIL, nothing released, no comment" {
+    seq_first gh 1 "api repos/$REPO/git/ref/tags/v0.1.1" 1 '{"message":"Not Found","status":"404"}gh: Not Found (HTTP 404)'
+    stub_when gh "api repos/$REPO/git/ref/tags/v0.1.1" 0 '{"ref":"refs/tags/v0.1.1"}'
+    happy_path_rules
+    deploy production --issue 35
+    assert_failure 1
+    [ "$(suite_calls)" = "$MAIN_SHA" ]
+    assert_output_contains "FAIL    tag v0.1.1 was taken while the suite ran: nothing was released"
+    refute_log_contains gh "release create"
+    refute_log_contains gh "issue comment"
+}
+
+@test "production: the tag cannot be read after the suite (not a 404): FAIL, nothing released" {
+    seq_first gh 1 "api repos/$REPO/git/ref/tags/v0.1.1" 1 '{"message":"Not Found","status":"404"}gh: Not Found (HTTP 404)'
+    stub_when gh "api repos/$REPO/git/ref/tags/v0.1.1" 1 "gh: Bad Gateway (HTTP 502)"
+    happy_path_rules
+    deploy production --issue 35
+    assert_failure 1
+    [ "$(suite_calls)" = "$MAIN_SHA" ]
+    assert_output_contains "FAIL    could not read tag v0.1.1 after the suite: nothing was released"
+    refute_output_contains "was taken"
+    refute_log_contains gh "release create"
+    refute_log_contains gh "issue comment"
+}
+
+@test "production: the tag is read twice, before and after the suite" {
+    happy_path_rules
+    deploy production
+    assert_success
+    [ "$(stub_calls gh | grep -cxF "api repos/$REPO/git/ref/tags/v0.1.1")" = 2 ]
+}
+
+@test "production: main moved during the suite: WARN, the tested commit is released" {
+    seq_first gh 1 "api repos/$REPO/commits/main *" 0 "$MAIN_SHA"
+    stub_when gh "api repos/$REPO/commits/main *" 0 "$NEWER_SHA"
+    happy_path_rules
+    deploy production
+    assert_success
+    assert_output_contains "WARN    main moved to ${NEWER_SHA:0:12} during the suite; releasing the tested ${MAIN_SHA:0:12}"
+    stub_calls gh | grep -qxF "$release_call"
+    refute_log_contains gh "--target $NEWER_SHA"
+    assert_output_contains "DONE    v0.1.1: deployed ${MAIN_SHA:0:7} to production"
+}
+
+@test "staging and check never run the full suite" {
+    happy_path_rules
+    deploy check 35
+    assert_success
+    deploy staging 35
+    assert_success
+    refute_suite
 }
 
 # --- Production: main is already the latest release ----------------------------------------------------------------

@@ -39,6 +39,9 @@ previous plan and what changed. Return the plan as Markdown text; the calling sk
   files, the pattern once plus a couple of examples.
 - **Tests (written first)**: the failing Pest tests (`src/tests/Feature`, `src/tests/Unit`) and
   Playwright specs (`src/e2e`) to add, following the existing ones.
-- **Verification**: the checks the work and QA runs use (`issue-stack.sh checks` = Pest, Pint,
-  Larastan, vue-tsc, Vite build; `issue-stack.sh e2e`) and the flow to walk in the browser.
+- **Verification**: the targeted Pest files and Playwright specs of the change, the static checks
+  for the changed file types (Pint on changed PHP; Larastan and vue-tsc by the Larastan and vue-tsc
+  rules of `Targeted runs` in `.claude/skills/_shared/worktree-conventions.md` in the checkout) and the flow
+  to walk in the browser. Never `issue-stack.sh checks`, and never `e2e` without spec files: the full suite runs only in
+  `footy-deploy --production`.
 - **Open questions** (only when there are any).

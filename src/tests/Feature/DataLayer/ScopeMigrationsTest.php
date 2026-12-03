@@ -39,6 +39,17 @@ it('rolls the twelve scope migrations back, restoring spells.club_id and honours
     $files = glob(database_path('migrations/2026_11_30_1*.php')) ?: [];
     sort($files);
     expect($files)->toHaveCount(12);
+    // Every later migration was written on top of the scope tables (matches, shootouts and team_names reference
+    // editions and team_kinds, spells and the provenance columns the renamed spells.team_id; a later migration may touch
+    // any of them). They roll back first and migrate again last, in the same order as the twelve, whatever their
+    // date: the files whose names sort after the last of the twelve.
+    $last = basename((string) end($files));
+    $later = array_values(array_filter(
+        glob(database_path('migrations/*.php')) ?: [],
+        fn (string $file) => strcmp(basename($file), $last) > 0,
+    ));
+    sort($later);
+    $files = [...$files, ...$later];
 
     /** @var array<string, object> $migrations */
     $migrations = [];

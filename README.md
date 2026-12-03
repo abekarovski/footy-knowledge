@@ -53,7 +53,9 @@ Google sign-in ("Continue with Google") is off until `GOOGLE_CLIENT_ID` and `GOO
 leave `GOOGLE_REDIRECT_URI` empty: the callback then follows `APP_URL`
 (`https://local-footy-knowledge.com/auth/google/callback`, the redirect URI registered for local in the Google Cloud
 console). Without both keys the button is hidden and `/auth/google/*` answers 404. The Playwright specs need both
-keys set (any non-empty values): they stub Google and never call it.
+keys set (any non-empty values): they stub Google and never call it. Issue stacks (`issue-stack.sh`) set them on the
+`php` service themselves (`e2e-client-id`, `e2e-client-secret`); `./e2e.sh` on the main stack needs them in `src/.env`.
+Pest ignores them: only the `php` service of an issue stack gets them.
 
 Google never links to an existing account by email. "Continue with Google" with the email of an existing account
 (password or another Google login) is refused: `/login` shows "An account with this email already exists. Log in
@@ -169,6 +171,11 @@ Screens:
   `src/storage/e2e/report/index.html`.
 - `./e2e.sh --update-snapshots --grep @visual`: regenerates the screenshot baselines
   (`src/e2e/visual.spec.ts-snapshots/`, chromium).
+- A change is done when its new and affected tests and the static checks for the files it changed pass, and, when it is
+  player-facing, the flow was walked in the browser. The full suite (Pest, Pint, Larastan, vue-tsc, the Vite build and
+  every Playwright spec) runs only before a production release, in `footy-deploy --production`
+  (`bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>` on main's head); a failure releases nothing. Review
+  runs no tests.
 
 ## Deploy
 
@@ -272,8 +279,10 @@ The normal path is the `/footy-deploy --production` skill, or the same script by
 bash .claude/skills/footy-deploy/scripts/deploy.sh production [--tag vX.Y.Z]    # releases main's head, verifies the deploy
 ```
 
-It releases only a main head that deployed to staging successfully, tags the latest release's patch + 1 (or `--tag`),
-follows the "Deploy to production" run and checks `https://footy-knowledge.com/up`. The fallback without it:
+It releases only a main head that deployed to staging successfully. `deploy.sh production` first runs the full suite
+(`full-suite.sh`) on main's head and publishes only when it passes; a failing suite releases nothing. It then tags the
+latest release's patch + 1 (or `--tag`), follows the "Deploy to production" run and checks
+`https://footy-knowledge.com/up`. The fallback without it:
 
 ```bash
 gh release create <tag> --generate-notes    # tags the latest main and deploys it to production

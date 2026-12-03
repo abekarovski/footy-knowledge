@@ -47,11 +47,10 @@ at the same time in the same worktree on other files.
     A run killed by the timeout is reported as a timeout, never as a spec failure.
   - Pint on your PHP files (paths without `src/`): `… run --rm -T --no-deps --entrypoint
     ./vendor/bin/pint artisan --test app/Foo.php`.
-  - Larastan when you changed a PHP file under `src/app/` or `src/database/`, or
-    `src/phpstan.neon`: `… run --rm -T --no-deps --entrypoint ./vendor/bin/phpstan artisan
-    analyse --memory-limit=1G --no-progress`.
-  - vue-tsc when you changed a `.ts` or `.vue` file under `src/resources/js/`,
-    `src/vite.config.ts` or `src/tsconfig.json`: `… run --rm -T --no-deps npm run typecheck`.
+  - Larastan and vue-tsc: when the Larastan and vue-tsc rules of `Targeted runs` in
+    `.claude/skills/_shared/worktree-conventions.md` (path from the worktree root) apply to the
+    files you changed, run the commands given there, through `bash <issue-stack.sh> compose
+    <worktree> <port>` (its `"$S" compose`).
   - Never `issue-stack.sh checks`, never `issue-stack.sh e2e` without a spec file, never
     `artisan test` without a test file or `--filter`, never `./e2e.sh`.
   - Never `npm run build` yourself. `issue-stack.sh e2e <spec>` builds under the stack's e2e
@@ -66,10 +65,8 @@ at the same time in the same worktree on other files.
     and the error lines), never fixed. A Pest failure your test didn't cause, such as "Base table
     or view not found" or missing rows, is most likely another part's run resetting the test
     database: rerun once, and when it fails again report it as that.
-  - Your part is done when your own tests and the static checks above pass. The full
-    `artisan test` and `./e2e.sh` of `CLAUDE.md` "A change is done when …" are the calling
-    skill's final gate (full `checks` and full `e2e` through `issue-stack.sh`), as the next
-    sentence of that rule says.
+  - Your part is done when your own tests and the static checks above pass. The full suite runs
+    only before a production deploy (`footy-deploy --production`).
 - **Mirror the existing code:** enums in `src/app/Enums`, game logic in `src/app/Game`, one
   controller per game in `src/app/Http/Controllers/Api`, form requests in `src/app/Http/Requests`,
   the existing Pest and Playwright patterns. Pint style, Larastan level 6, strict TypeScript.
