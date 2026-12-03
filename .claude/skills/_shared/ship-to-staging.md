@@ -13,7 +13,7 @@ The first implementation (work) or the first fix of the work order (resume) is n
 each time something fails after it and goes back to development:
 
 - the targeted loop, the code review or the browser walk of the verify step;
-- the QA agent or the review on the pushed PR (step 12 / 13);
+- the QA runners or the review on the pushed PR (step 12 / 13);
 - a red check on the PR at the deploy gate.
 
 One round: footy-coder agents fix every failure known at that moment, verbatim (test first for a bug or a missing
@@ -63,8 +63,8 @@ bash <S> up <WORKTREE> <port>
 
 - **Conflicts:** footy-coder agents resolve them (their prompt names the conflicted files and both sides' intent;
   they edit, they don't run git), then `git -C <WORKTREE> add <files>` and
-  `git -C <WORKTREE> commit --no-edit`. Run the targeted loop, then the code review with
-  `args: "<pr-url>"` after the push. Resolving conflicts is not a fix round; a failure of those checks starts one.
+  `git -C <WORKTREE> commit --no-edit`. Run the targeted loop, and after the push a
+  `footy-reviewer` on the PR (`footy-work-issue` step 12). Resolving conflicts is not a fix round; a failure of those checks starts one.
 - **Clean merge:** run the targeted loop only.
 
 The targeted loop lists the branch's files against the new merge base; add the tests the conflicted files affect.
