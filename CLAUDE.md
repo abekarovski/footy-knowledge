@@ -515,7 +515,30 @@ docker compose restart reverb queue                                         # af
   `og:image` `https://<host>/images/og-card.png` 1200 x 630, the Twitter card `summary_large_image`, and on `/` one
   `WebSite` JSON-LD script; on any other page `<meta name="robots" content="noindex">`), the `reverb-key` meta (the public app key; none
   without it) and `reverb-port` meta (from `REVERB_CLIENT_PORT`, when set; the secret is never rendered) and the
-  `dev-kit` meta, written only when `app()->isLocal()`. `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
+  `dev-kit` meta, written only when `app()->isLocal()`. The head starts, right after `<meta charset>`, with the
+  temporary #77 diagnostic reporter (an inline classic script; removed in step 3 (PR C) of #77 with its tests): on every
+  page load it sends snapshots at 3 s and 8 s, and at 17 s when the page had not mounted by 8 s, as `GET /__diag?r=<id>&s=<1|2|3>&v=<img|fetch>&i=<part>&n=<parts>&d=<base64url
+  JSON chunk>` (both transports without a `Referer`, so the page's query string stays out of the log; the image transport
+  only where `img.referrerPolicy` exists (Safari 14 and later), the fetch transport always; a mounted iOS page also
+  re-fetches each entry asset once from the cache at 3 s (it downloads what the cache lacks), reported at 8 s; a page not
+  mounted at 8 s, whatever it was at 3 s, re-fetches each asset three ways, reported at 17 s: per asset `force-cache` first
+  (4 s at most), then `no-store` and `no-store-q` together (4 s at most; their URLs differ), different assets in parallel,
+  so everything has settled by about 16 s and `probes.pending` lists what has not; each probe's `hop` comes from the resource
+  timing entry of its own fetch; the page's path, how far the page loaded, which of the site's own files and requests (same origin and
+  `static.cloudflareinsights.com` only) loaded and their timing, error messages with every query string and fragment
+  cut, the user agent, whether the app runs installed, the service worker and offline cache URLs, the names of cookies and
+  localStorage keys; URLs cut to origin plus path; the stylesheets and style preloads of the site's own origin only, a sheet
+  of another origin (an extension's, a third party's) only as the count `sheetsForeign`; a lone surrogate in a message becomes U+FFFD). It reads no cookie value, no storage value except its own `footy-diag-last` report, and no csrf token. The last
+  snapshot stays in localStorage `footy-diag-last` and goes out as `previous` of the next load's snapshot 1 only when it
+  was not delivered: a stored snapshot is marked `sent: true` once every request of its send got a 204 (nginx's; no
+  answer, a proxy's 502 or a load that ended first leave it unmarked), and the next load attaches no marked report; while a report is unsent
+  (a fetch of the next load's snapshot 1 got no answer or one other than 204) it stays in storage as `previous` of the newer stored report,
+  one level only, and goes out nested in the next snapshot 1 that gets through. A report is sent in at most 10 parts of
+  6000 characters (the base64url text): over that it drops the bulky parts first, and when that is not enough it sends
+  a minimal report (`truncated: true`, the id, snapshot, `mounted`, `marks`, `rtFull`, user agent, the first 5 errors and `assetCount`). The probes' own fetches carry no `Referer` either. The script raises the resource timing buffer to 1000 entries and reports `rtFull` (true when `resourcetimingbufferfull` fired, so entries were dropped). `/__diag` is only a sink: nginx
+  answers it (below), it never reaches Laravel, the data lands in the nginx access log. `src/tests/Feature/PageShellTest.php` covers the head (the reporter first after the charset and before every
+  `<link>`, no csrf token, cookie or storage value read, none on the 503 page).
+  `src/resources/views/errors/503.blade.php`: the maintenance page ("The quiz is in development
   and coming soon."), standalone HTML without `@vite`, a form or session helpers; it inlines `tokens.css` and loads
   the two fonts from `src/public/fonts/`. It renders every HTML 503; `/api/*` gets 503 JSON.
 - `src/public/fonts/`: byte copies of `barlow-latin-400-normal.woff2` and `barlow-condensed-latin-800-italic.woff2`
@@ -540,7 +563,8 @@ docker compose restart reverb queue                                         # af
 - `nginx/default.conf`: `location ~ ^/build/(sw\.js|offline\.html)$` serves the two files itself (`try_files $uri
   =404`, so a missing build never falls through to the SPA; not through Laravel, so maintenance mode never blocks a
   worker update) with `Cache-Control: no-cache` and `Service-Worker-Allowed: /` (the worker lives in `/build/`,
-  registered with scope `/`). `nginx.dockerfile` copies the config into the image: a change needs the nginx image
+  registered with scope `/`). `location = /__diag` (temporary, #77, removed in step 3 (PR C)) answers 204 with
+  `Cache-Control: no-store` and stores nothing; never Laravel. `nginx.dockerfile` copies the config into the image: a change needs the nginx image
   rebuilt (the deploy builds the images).
 - `deploy/maintenance.sh`: maintenance mode on, off or status per environment (`artisan down --secret`, the secret
   in the git-ignored `docker/env/maintenance.env` on the machine that runs the app; README "Maintenance mode").
@@ -639,8 +663,10 @@ docker compose restart reverb queue                                         # af
   `LegalLinks` (`<nav aria-label="Legal">`, Privacy policy and Terms of service, 48 px links; below the form on Log in
   and Register, last card "Privacy and terms" on Account). `/privacy` must match what the code stores and what
   `AccountDeleter::delete()` removes; the contact address is `mailto:aleks.bekjarovski@gmail.com`. Its device
-  paragraph names the service worker's copy of the offline screen with two font files (#63, "Last updated 1 December
-  2026"); a change to `PRECACHE` changes that text. `InstallApp` (#63, on Home and Account; prop `block`): a
+  paragraph names the service worker's copy of the offline screen with two font files (#63; "Last updated 2 December 2026"
+  since #77, which adds one sentence on the temporary diagnostic reporter: what goes to the server log (the page's path, which of the site's files and requests loaded and how long they took,
+  how each app file was delivered (cache status, age, request id, size, a short hash fingerprint), the addresses of the offline copies' files, the service worker's state, the stylesheets' addresses and rule counts, error messages, the user
+  agent, installed or not, online and visible, a random id per load, and the names of cookies, stored settings and offline copies), what stays on the device: the paragraph before it says the stored settings' contents never leave the device); a change to `PRECACHE` changes that text. `InstallApp` (#63, on Home and Account; prop `block`): a
   `ui/BaseButton` "Install app" (`data-testid="install-app"`), hidden when the app runs standalone
   (`matchMedia('(display-mode: standalone)')` or `navigator.standalone === true`) or was installed from this page,
   shown with a captured `beforeinstallprompt` (a click calls its `prompt()` once; the event is spent, so the button
@@ -853,7 +879,7 @@ docker compose restart reverb queue                                         # af
   `/account` show the offline screen with the app's fonts and colours, back online Try again loads the page; `/api`,
   `/broadcasting`, `/up` and app code never come from the worker, the cache holds only the three precached paths and
   an offline `GET /api/me/stats` fails; activation deletes every other cache and keeps `footy-app-<VERSION>`), and the
-  Install app block of `layout` (48 px button, no overflow, Home and Account at 360x640 and 1280x800), and `seo` (an unknown path and an
+  Install app block of `layout` (48 px button, no overflow, Home and Account at 360x640 and 1280x800), `diag` (#77, temporary, removed with the reporter in step 3 (PR C): the reporter's snapshots on `/__diag`), and `seo` (an unknown path and an
   unknown game key answer 404 and the SPA lands on Home or Games, `/privacy` 200 for a guest, the tab title after
   client-side navigation and a redirect, robots.txt and the sitemap of the local stack through nginx, the share card a
   1200 x 630 PNG).

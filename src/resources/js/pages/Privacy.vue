@@ -7,7 +7,7 @@ import LegalPage from '../components/LegalPage.vue';
 </script>
 
 <template>
-    <LegalPage title="Privacy policy" updated="1 December 2026">
+    <LegalPage title="Privacy policy" updated="2 December 2026">
         <section aria-labelledby="privacy-stored">
             <h2 id="privacy-stored">What we store</h2>
             <ul>
@@ -41,10 +41,24 @@ import LegalPage from '../components/LegalPage.vue';
                 </li>
             </ul>
             <p>
-                Your browser also keeps a few settings that never leave your device: the sound setting, the last tab
+                Your browser also keeps a few settings whose contents never leave your device: the sound setting, the last tab
                 you had open in a game, which game intros you have seen, and, for the length of one Google round trip,
                 the email you typed on the Account page, and a copy of the offline screen with two font files, so a
                 page opened without network shows it.
+            </p>
+            <p>
+                While we look into pages that stay blank on some phones, each page load also sends a short technical
+                report to our server log: the page's address (the path only, nothing after it), how far the page
+                loaded, which of the site's files and requests loaded and how long they took, the addresses of the
+                files in the site's offline copies and the state of its service worker, the addresses and rule counts
+                of its stylesheets, any error messages, your browser's user agent, whether the app is installed,
+                whether the browser is online and the tab visible, a random code that ties the parts of one report
+                together, and the names (never the contents) of the site's cookies, stored settings and offline
+                copies. On iPhone and iPad page loads, and on any page that has not started after a few seconds, the
+                page also fetches the app's files again to check them and reports how each was delivered (the cache
+                status, age and request id the host reports, its size and a short fingerprint made from the first
+                characters of a hash of its contents). Your browser keeps the most recent report, and each page load
+                replaces it; a report that could not be sent stays with it and goes out with the next page load.
             </p>
         </section>
 
@@ -69,8 +83,9 @@ import LegalPage from '../components/LegalPage.vue';
         <section aria-labelledby="privacy-sharing">
             <h2 id="privacy-sharing">Sharing</h2>
             <p>
-                Your data is not sold and not shared with third parties for advertising. The site shows no ads and
-                loads no external scripts.
+                Your data is not sold and not shared with third parties for advertising. The site shows no ads.
+                Cloudflare, which delivers the site, adds its Web Analytics script, which counts page views without
+                cookies.
             </p>
         </section>
 
