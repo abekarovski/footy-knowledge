@@ -20,7 +20,7 @@ To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(
                               |   ^
                               |   +--(footy-resume-issue starts)--+
                               |                                   |
-                              +--(review or QA fails)--> On hold -+
+                              +--(3 fix rounds fail)----> On hold -+
 ```
 
 Manual transitions:
@@ -36,11 +36,11 @@ Manual transitions:
 | `footy-create-issue` | issue created and plan posted | `To Do` |
 | `footy-work-issue` | worktree created, work is starting | `In progress` |
 | `footy-work-issue` | PR opened, inline review + QA both pass | `Ready for merge` |
-| `footy-work-issue` | PR opened, inline review or QA fails | `On hold` |
+| `footy-work-issue` | still failing after 3 fix rounds, or the walk could not run (draft PR) | `On hold` |
 | `footy-resume-issue` | existing branch picked back up | `In progress` |
 | `footy-resume-issue` | fix pushed, inline review + QA both pass | `Ready for merge` |
-| `footy-resume-issue` | fix pushed, inline review or QA fails again | `On hold` |
-| `footy-deploy` | PR merged and the staging deploy verified | `Done` (closes the issue when the PR did not; sets `Done`) |
+| `footy-resume-issue` | still failing after 3 fix rounds, or the walk could not run (draft PR) | `On hold` |
+| `footy-deploy` (also run by `footy-work-issue` and `footy-resume-issue` after `Ready for merge`) | PR merged and the staging deploy verified | `Done` (closes the issue when the PR did not; sets `Done`) |
 
 ## How a skill moves the status
 

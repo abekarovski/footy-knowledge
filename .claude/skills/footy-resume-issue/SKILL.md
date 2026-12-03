@@ -1,6 +1,6 @@
 ---
 name: footy-resume-issue
-description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted tests and static checks for the changed files and a code review of the fix (no full suite: it runs only before a production release), pushes to the existing PR and posts that review (review and targeted QA run again on the PR only when the code changed after the verification). Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
+description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted tests and static checks for the changed files and a code review of the fix (no full suite: it runs only before a production release), pushes to the existing PR and posts that review (review and targeted QA run again on the PR only when the code changed after the verification), sends every new failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging. Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 ---
 
@@ -10,6 +10,12 @@ Resumes issue `$ARGUMENTS` of `abekarovski/footy-knowledge` after `footy-work-is
 `footy-resume-issue`) put it `On hold` because review or QA failed. Not a fresh start: the branch,
 PR and probably the worktree and stack exist; the job is to fix exactly what was flagged. Steps in
 order; don't write the fix yourself (step 6).
+
+**Unattended to the end.** As `footy-work-issue`: invoking this skill is the go to fix, push, merge
+and deploy to staging (never production). Fix rounds (3 per run; fixing the work order is not one),
+giving up, merging main and the deploy are defined in
+`$REPO_ROOT/.claude/skills/_shared/ship-to-staging.md`: read it after step 0. The PR may be a draft
+(a run that gave up); it stays one until both checks pass.
 
 **Runs concurrently with other footy-* runs.** Same rules as `footy-work-issue`
 (`_shared/worktree-conventions.md`): never `git checkout`/`switch`/`pull`/`stash` in the main
@@ -44,7 +50,7 @@ gh issue view $ARGUMENTS -R abekarovski/footy-knowledge --json number,title,body
 ```
 
 Take the title, body and latest plan comment as in `footy-work-issue` step 1. Then the **most
-recent On hold comment** (posted by step 14/15 of the work or resume skill): that is the work
+recent On hold comment** (posted by "Give up" of `ship-to-staging.md` in an earlier work or resume run): that is the work
 order, fix exactly what it lists. Comments the user or a reviewer added after it are part of the
 work order too. When there is no such comment, rebuild the list from
 `gh pr view <n> -R abekarovski/footy-knowledge --json comments,reviews` and
@@ -90,6 +96,9 @@ delegated. Each prompt is self-contained:
   way for every new field and endpoint."
 
 ## 7. Verify the fix yourself
+
+Every failure in this step that goes back to a footy-coder agent starts a fix round (3 per run,
+`ship-to-staging.md`); with no round left, "Give up" there.
 
 The same order and commands as `footy-work-issue` step 6, on `<WORKTREE>`: `up`, then the
 targeted loop, then the code review of the local fix, the review of the work order and the walk,
@@ -178,7 +187,8 @@ fixed and why, referring to the work order. No `Co-Authored-By` or other attribu
 ## 10. Leave the app running
 
 `bash <S> up <WORKTREE> <port>` after the commit, check `curl -fsS http://localhost:<port>/up`,
-give the user `http://localhost:<port>`. Never push failing checks.
+give the user `http://localhost:<port>`. Never push failing checks (the one exception is "Give up",
+`ship-to-staging.md`).
 
 ## 11. Push to the existing branch — no new PR
 
@@ -227,23 +237,22 @@ Decide both verdicts yourself; unclear is a failure.
 As `footy-work-issue` step 13; without a QA agent the QA comment cites the step 7 targeted runs
 and `<verified-tree>`.
 
-## 15. Move the status by the combined outcome
+## 15. Act on the combined outcome
 
-- **Both passed:** `Ready for merge`.
-- **Either failed again:** `On hold`, with one issue comment listing exactly what still fails, for
-  the next run. Don't fix it again in this run; report to the user.
+- **Both passed:** when the PR is a draft, `gh pr ready <pr-number> -R abekarovski/footy-knowledge`.
+  Move the status to `Ready for merge`, then step 16.
+- **Either failed, a fix round left:** the status stays `In progress`. Send exactly what failed to
+  footy-coder agents (step 6), then steps 7 to 10 again (a new commit), step 11, and steps 13 to 15
+  again.
+- **Either failed, no round left:** "Give up" in `ship-to-staging.md` (draft PR, `On hold`, one
+  comment listing exactly what still fails, for the next run). The run ends there.
 
-## 16. Leave the worktree and stack; give the cleanup line
+## 16. Merge main in and deploy to staging
 
-As `footy-work-issue` step 15: path, URL, and the cleanup line on the clipboard:
+"Bring the branch up to date with main", then "Deploy to staging", both in `ship-to-staging.md`.
 
-```
-! bash <REPO_ROOT>/.claude/skills/_shared/cleanup-issue.sh <issue-id>
-```
+## 17. Report
 
-When the issue is `Ready for merge`, name the next step: `/footy-deploy <issue-id>`. It merges the
-PR, deploys to staging, verifies the deploy and runs the cleanup line itself. The cleanup line is
-for a merge by hand. Put the `/footy-deploy <issue-id>` line on the clipboard too, after the cleanup
-line, so the next step is what the clipboard holds at the end:
-`python3 -I ~/.claude/skills/clipboard/scripts/copy.py "/footy-deploy <issue-id>"` (on
-`not copied: <reason>`, say so in one line).
+"Final report" in `ship-to-staging.md`. When the run did not end with `DONE`: say first that the
+issue is not on staging and why, then the PR URL, the worktree path, `http://localhost:<port>` and
+the next command.
