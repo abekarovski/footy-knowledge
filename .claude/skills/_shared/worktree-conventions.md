@@ -193,9 +193,10 @@ websocket port is not a page: `up` prints it as `websocket ws://localhost:<port 
 
 ## Cleanup
 
-A `footy-work-issue`/`footy-resume-issue` worktree and its stack stay after the run: the user
-clicks through the change there, and `footy-resume-issue` reuses both. Remove them only when the
-user is done with the branch (PR merged), or right away when a run aborts before pushing anything.
+A `footy-work-issue`/`footy-resume-issue` run that reaches staging ends in `footy-deploy`, which
+removes the worktree and stack. A run that gave up or whose deploy failed keeps both: the user
+checks the change there, and `footy-resume-issue` reuses them. Remove them right away when a run
+aborts before pushing anything.
 `footy-qa-issue` removes its own `qa-<id>` worktree and stack when it finishes. `footy-deploy`
 runs `cleanup-issue.sh` after a verified staging deploy (never after a failed one or `--dry-run`), and
 skips it with a `WARN` when the PR it followed was merged before the issue was reopened (the
