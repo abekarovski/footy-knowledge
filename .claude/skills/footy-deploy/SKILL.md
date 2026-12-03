@@ -33,7 +33,9 @@ the issue skills. Tests: `bash deploy/tests/run.sh` shellchecks `deploy.sh` and 
 
 ## Rules
 
-- Invoking the skill is the go to merge and, with `--production`, to publish the release. Nothing else needs a
+- Invoking the skill is the go to merge and, with `--production`, to publish the release. `footy-work-issue` and
+  `footy-resume-issue` invoke it with the issue id only (`_shared/ship-to-staging.md`); invoking them is the go to
+  merge and deploy to staging. Nothing else needs a
   question except a `DECIDE` line or several PRs (step 1).
 - Merge and release only through `deploy.sh`: it merges with a merge commit at the head commit it checked
   (`--match-head-commit`), never `--admin`, never `--squash`. Never `gh pr merge`, `gh release create`,
