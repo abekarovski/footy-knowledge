@@ -12,7 +12,7 @@
 
 Reviewer checklist and source rules: [src/database/content/README.md](https://github.com/abekarovski/footy-knowledge/blob/main/src/database/content/README.md).
 
-- [ ] Every changed item has two independent sources, one of them tier 1 or tier 2, and the reviewer opened it
+- [ ] Every changed hand-written item has two independent sources, one of them tier 1 or tier 2, and the reviewer opened it (generated items: see "Generated items" in the pack README)
 - [ ] Quickfire: exactly one option is right
 - [ ] Aliases reviewed like answers; none is broad enough to accept someone else
 - [ ] Clues written fresh in English; nothing copied from Wikipedia or other sites

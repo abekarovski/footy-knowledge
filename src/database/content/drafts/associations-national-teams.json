@@ -1,0 +1,3321 @@
+[
+  {
+    "key": "nt-france-1998-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q1835",
+      "Q191139",
+      "Q193625",
+      "Q508711",
+      "Q142",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Cannes, then Bordeaux",
+          "Juventus",
+          "Real Madrid",
+          "Born 1972"
+        ],
+        "answer": "Q1835",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1835&oldid=2575167884",
+            "note": "Wikidata Q1835, revision 2575167884"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Toulouse",
+          "Monaco",
+          "Manchester United",
+          "Goalkeeper"
+        ],
+        "answer": "Q191139",
+        "extra_aliases": [
+          "Barthez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q191139&oldid=2557984316",
+            "note": "Wikidata Q191139, revision 2557984316"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Nantes",
+          "AC Milan",
+          "Chelsea",
+          "Centre-back"
+        ],
+        "answer": "Q193625",
+        "extra_aliases": [
+          "Desailly"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q193625&oldid=2572329385",
+            "note": "Wikidata Q193625, revision 2572329385"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Aviron Bayonnais",
+          "Juventus",
+          "Valencia",
+          "Born 1968"
+        ],
+        "answer": "Q508711",
+        "extra_aliases": [
+          "Deschamps"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q508711&oldid=2576415564",
+            "note": "Wikidata Q508711, revision 2576415564"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 1998 World Cup with France",
+      "accept": [
+        "1998 world cup winners",
+        "world cup winners 1998",
+        "won the 1998 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "france",
+          "french"
+        ],
+        [
+          "1998",
+          " 98 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q191139",
+        "kind": "person",
+        "name": "Fabien Barthez",
+        "aliases": []
+      },
+      {
+        "qid": "Q193625",
+        "kind": "person",
+        "name": "Marcel Desailly",
+        "aliases": []
+      },
+      {
+        "qid": "Q508711",
+        "kind": "person",
+        "name": "Didier Deschamps",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-west-germany-1974-champions",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q4457",
+      "Q43744",
+      "Q44458",
+      "Q152107",
+      "Q183",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Sweeper at Bayern",
+          "New York Cosmos",
+          "Hamburger SV",
+          "Born 1945"
+        ],
+        "answer": "Q4457",
+        "extra_aliases": [
+          "Beckenbauer"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q4457&oldid=2575319580",
+            "note": "Wikidata Q4457, revision 2575319580"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Nördlingen",
+          "Bayern Munich",
+          "Fort Lauderdale",
+          "Forward"
+        ],
+        "answer": "Q43744",
+        "extra_aliases": [
+          "Müller",
+          "Muller"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43744&oldid=2575396143",
+            "note": "Wikidata Q43744, revision 2575396143"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Eintracht Braunschweig",
+          "Real Madrid",
+          "Full-back",
+          "Born 1951"
+        ],
+        "answer": "Q44458",
+        "extra_aliases": [
+          "Breitner"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q44458&oldid=2574643175",
+            "note": "Wikidata Q44458, revision 2574643175"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Hannover 96",
+          "Mönchengladbach",
+          "Forward",
+          "Born 1945"
+        ],
+        "answer": "Q152107",
+        "extra_aliases": [
+          "Heynckes"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q152107&oldid=2575585057",
+            "note": "Wikidata Q152107, revision 2575585057"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 1974 World Cup with West Germany",
+      "accept": [
+        "1974 world cup winners",
+        "world cup winners 1974",
+        "won the 1974 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "german"
+        ],
+        [
+          "1974",
+          " 74 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q4457",
+        "kind": "person",
+        "name": "Franz Beckenbauer",
+        "aliases": []
+      },
+      {
+        "qid": "Q43744",
+        "kind": "person",
+        "name": "Gerd Müller",
+        "aliases": []
+      },
+      {
+        "qid": "Q44458",
+        "kind": "person",
+        "name": "Paul Breitner",
+        "aliases": []
+      },
+      {
+        "qid": "Q152107",
+        "kind": "person",
+        "name": "Jupp Heynckes",
+        "aliases": []
+      },
+      {
+        "qid": "Q183",
+        "kind": "nation",
+        "name": "Germany",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-brazil-1994-champions",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q178649",
+      "Q215890",
+      "Q204825",
+      "Q178683",
+      "Q155",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Vasco, PSV, Barcelona",
+          "Valencia",
+          "Adelaide United",
+          "Born 1966"
+        ],
+        "answer": "Q178649",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178649&oldid=2572319260",
+            "note": "Wikidata Q178649, revision 2572319260"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Pisa",
+          "Fiorentina",
+          "Stuttgart",
+          "Júbilo Iwata"
+        ],
+        "answer": "Q215890",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q215890&oldid=2575165894",
+            "note": "Wikidata Q215890, revision 2575165894"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Vitória",
+          "Flamengo",
+          "Deportivo La Coruña",
+          "Kashima Antlers"
+        ],
+        "answer": "Q204825",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q204825&oldid=2577096365",
+            "note": "Wikidata Q204825, revision 2577096365"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Real Zaragoza",
+          "Roma",
+          "AC Milan",
+          "Full-back"
+        ],
+        "answer": "Q178683",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178683&oldid=2576430189",
+            "note": "Wikidata Q178683, revision 2576430189"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 1994 World Cup with Brazil",
+      "accept": [
+        "1994 world cup winners",
+        "world cup winners 1994",
+        "won the 1994 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "brazil",
+          "brasil"
+        ],
+        [
+          "1994",
+          " 94 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q178649",
+        "kind": "person",
+        "name": "Romário",
+        "aliases": []
+      },
+      {
+        "qid": "Q215890",
+        "kind": "person",
+        "name": "Dunga",
+        "aliases": []
+      },
+      {
+        "qid": "Q204825",
+        "kind": "person",
+        "name": "Bebeto",
+        "aliases": []
+      },
+      {
+        "qid": "Q178683",
+        "kind": "person",
+        "name": "Cafu",
+        "aliases": []
+      },
+      {
+        "qid": "Q155",
+        "kind": "nation",
+        "name": "Brazil",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-brazil-2002-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q39444",
+      "Q483577",
+      "Q429039",
+      "Q178683",
+      "Q155",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Grêmio, then Paris",
+          "Barcelona",
+          "AC Milan",
+          "Querétaro"
+        ],
+        "answer": "Q39444",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q39444&oldid=2572685575",
+            "note": "Wikidata Q39444, revision 2572685575"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Mogi Mirim",
+          "Deportivo La Coruña",
+          "Olympiacos",
+          "Bunyodkor"
+        ],
+        "answer": "Q483577",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483577&oldid=2558225015",
+            "note": "Wikidata Q483577, revision 2558225015"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Inter, then Madrid",
+          "Fenerbahçe",
+          "Anzhi Makhachkala",
+          "Full-back"
+        ],
+        "answer": "Q429039",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q429039&oldid=2576838137",
+            "note": "Wikidata Q429039, revision 2576838137"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Juventude",
+          "Palmeiras",
+          "Roma",
+          "Born 1970"
+        ],
+        "answer": "Q178683",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178683&oldid=2576430189",
+            "note": "Wikidata Q178683, revision 2576430189"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2002 World Cup with Brazil",
+      "accept": [
+        "2002 world cup winners",
+        "world cup winners 2002",
+        "won the 2002 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "brazil",
+          "brasil"
+        ],
+        [
+          "2002",
+          " 02 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q39444",
+        "kind": "person",
+        "name": "Ronaldinho",
+        "aliases": []
+      },
+      {
+        "qid": "Q483577",
+        "kind": "person",
+        "name": "Rivaldo",
+        "aliases": []
+      },
+      {
+        "qid": "Q429039",
+        "kind": "person",
+        "name": "Roberto Carlos",
+        "aliases": []
+      },
+      {
+        "qid": "Q178683",
+        "kind": "person",
+        "name": "Cafu",
+        "aliases": []
+      },
+      {
+        "qid": "Q155",
+        "kind": "nation",
+        "name": "Brazil",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-italy-2006-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q43926",
+      "Q102027",
+      "Q624",
+      "Q116980",
+      "Q38",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Brescia, then Inter",
+          "AC Milan",
+          "Juventus",
+          "New York City"
+        ],
+        "answer": "Q43926",
+        "extra_aliases": [
+          "Pirlo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43926&oldid=2575296949",
+            "note": "Wikidata Q43926, revision 2575296949"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Napoli",
+          "Parma",
+          "Real Madrid",
+          "Shabab Al-Ahli Dubai"
+        ],
+        "answer": "Q102027",
+        "extra_aliases": [
+          "Cannavaro"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q102027&oldid=2576463359",
+            "note": "Wikidata Q102027, revision 2576463359"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Padova",
+          "Juventus",
+          "Sydney FC",
+          "Forward"
+        ],
+        "answer": "Q624",
+        "extra_aliases": [
+          "Del Piero"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q624&oldid=2576766785",
+            "note": "Wikidata Q624, revision 2576766785"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Perugia",
+          "Rangers",
+          "Salernitana",
+          "FC Sion"
+        ],
+        "answer": "Q116980",
+        "extra_aliases": [
+          "Gattuso"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q116980&oldid=2568983925",
+            "note": "Wikidata Q116980, revision 2568983925"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2006 World Cup with Italy",
+      "accept": [
+        "2006 world cup winners",
+        "world cup winners 2006",
+        "won the 2006 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "ital"
+        ],
+        [
+          "2006",
+          " 06 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q43926",
+        "kind": "person",
+        "name": "Andrea Pirlo",
+        "aliases": []
+      },
+      {
+        "qid": "Q102027",
+        "kind": "person",
+        "name": "Fabio Cannavaro",
+        "aliases": []
+      },
+      {
+        "qid": "Q624",
+        "kind": "person",
+        "name": "Alessandro Del Piero",
+        "aliases": []
+      },
+      {
+        "qid": "Q116980",
+        "kind": "person",
+        "name": "Gennaro Gattuso",
+        "aliases": []
+      },
+      {
+        "qid": "Q38",
+        "kind": "nation",
+        "name": "Italy",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-spain-2010-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q43729",
+      "Q11584",
+      "Q17158",
+      "Q83006",
+      "Q29",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Kobe after Barcelona",
+          "Emirates Club",
+          "Midfielder",
+          "Born 1984"
+        ],
+        "answer": "Q43729",
+        "extra_aliases": [
+          "Iniesta"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43729&oldid=2574340062",
+            "note": "Wikidata Q43729, revision 2574340062"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Real Madrid",
+          "Porto",
+          "Goalkeeper",
+          "Born 1981"
+        ],
+        "answer": "Q11584",
+        "extra_aliases": [
+          "Casillas"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q11584&oldid=2569092779",
+            "note": "Wikidata Q11584, revision 2569092779"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Barcelona",
+          "Centre-back",
+          "Born 1978",
+          "Shirt 5"
+        ],
+        "answer": "Q17158",
+        "extra_aliases": [
+          "Puyol"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q17158&oldid=2576765881",
+            "note": "Wikidata Q17158, revision 2576765881"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sporting Gijón",
+          "Real Zaragoza",
+          "Valencia",
+          "New York City"
+        ],
+        "answer": "Q83006",
+        "extra_aliases": [
+          "Villa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q83006&oldid=2557852060",
+            "note": "Wikidata Q83006, revision 2557852060"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2010 World Cup with Spain",
+      "accept": [
+        "2010 world cup winners",
+        "world cup winners 2010",
+        "won the 2010 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "spain",
+          "spanish"
+        ],
+        [
+          "2010",
+          " 10 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q43729",
+        "kind": "person",
+        "name": "Andrés Iniesta",
+        "aliases": []
+      },
+      {
+        "qid": "Q11584",
+        "kind": "person",
+        "name": "Iker Casillas",
+        "aliases": []
+      },
+      {
+        "qid": "Q17158",
+        "kind": "person",
+        "name": "Carles Puyol",
+        "aliases": []
+      },
+      {
+        "qid": "Q83006",
+        "kind": "person",
+        "name": "David Villa",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-germany-2014-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q43666",
+      "Q104454",
+      "Q43682",
+      "Q44298",
+      "Q183",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Bayern, then Vancouver",
+          "Born 1989",
+          "Forward",
+          "Shirt 13"
+        ],
+        "answer": "Q43666",
+        "extra_aliases": [
+          "Müller",
+          "Muller"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43666&oldid=2567968689",
+            "note": "Wikidata Q43666, revision 2567968689"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Borussia Dortmund",
+          "Bayern Munich",
+          "PSV Eindhoven",
+          "Eintracht Frankfurt"
+        ],
+        "answer": "Q104454",
+        "extra_aliases": [
+          "Götze",
+          "Goetze"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q104454&oldid=2571694381",
+            "note": "Wikidata Q104454, revision 2571694381"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Stuttgart on loan",
+          "Bayern Munich",
+          "Full-back",
+          "Born 1983"
+        ],
+        "answer": "Q43682",
+        "extra_aliases": [
+          "Lahm"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43682&oldid=2562675160",
+            "note": "Wikidata Q43682, revision 2562675160"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bayern Munich",
+          "Manchester United",
+          "Chicago Fire",
+          "Born 1984"
+        ],
+        "answer": "Q44298",
+        "extra_aliases": [
+          "Schweinsteiger"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q44298&oldid=2571660057",
+            "note": "Wikidata Q44298, revision 2571660057"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2014 World Cup with Germany",
+      "accept": [
+        "2014 world cup winners",
+        "world cup winners 2014",
+        "won the 2014 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "german"
+        ],
+        [
+          "2014",
+          " 14 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q43666",
+        "kind": "person",
+        "name": "Thomas Müller",
+        "aliases": []
+      },
+      {
+        "qid": "Q104454",
+        "kind": "person",
+        "name": "Mario Götze",
+        "aliases": []
+      },
+      {
+        "qid": "Q43682",
+        "kind": "person",
+        "name": "Philipp Lahm",
+        "aliases": []
+      },
+      {
+        "qid": "Q44298",
+        "kind": "person",
+        "name": "Bastian Schweinsteiger",
+        "aliases": []
+      },
+      {
+        "qid": "Q183",
+        "kind": "nation",
+        "name": "Germany",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-france-2018-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q21621995",
+      "Q16665941",
+      "Q13308",
+      "Q1921",
+      "Q142",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Monaco, then Paris",
+          "Real Madrid",
+          "Forward",
+          "Shirt 10"
+        ],
+        "answer": "Q21621995",
+        "extra_aliases": [
+          "Mbappé"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q21621995&oldid=2576124534",
+            "note": "Wikidata Q21621995, revision 2576124534"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Boulogne",
+          "Caen",
+          "Leicester City",
+          "Chelsea"
+        ],
+        "answer": "Q16665941",
+        "extra_aliases": [
+          "Kanté"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q16665941&oldid=2575789627",
+            "note": "Wikidata Q16665941, revision 2575789627"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Lyon",
+          "Barcelona",
+          "Lecce on loan",
+          "Lille"
+        ],
+        "answer": "Q13308",
+        "extra_aliases": [
+          "Umtiti"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q13308&oldid=2569145272",
+            "note": "Wikidata Q13308, revision 2569145272"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Troyes",
+          "Saint-Étienne",
+          "Juventus",
+          "Inter Miami"
+        ],
+        "answer": "Q1921",
+        "extra_aliases": [
+          "Matuidi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1921&oldid=2574337468",
+            "note": "Wikidata Q1921, revision 2574337468"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2018 World Cup with France",
+      "accept": [
+        "2018 world cup winners",
+        "world cup winners 2018",
+        "won the 2018 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "france",
+          "french"
+        ],
+        [
+          "2018",
+          " 18 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q21621995",
+        "kind": "person",
+        "name": "Kylian Mbappé",
+        "aliases": []
+      },
+      {
+        "qid": "Q16665941",
+        "kind": "person",
+        "name": "N'Golo Kanté",
+        "aliases": []
+      },
+      {
+        "qid": "Q13308",
+        "kind": "person",
+        "name": "Samuel Umtiti",
+        "aliases": []
+      },
+      {
+        "qid": "Q1921",
+        "kind": "person",
+        "name": "Blaise Matuidi",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-argentina-2022-champions",
+    "context": "Q19317",
+    "difficulty": 1,
+    "tags": [
+      "Q615",
+      "Q251683",
+      "Q59381180",
+      "Q96105248",
+      "Q414",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Barcelona, Paris, Miami",
+          "Born 1987",
+          "Forward",
+          "Shirt 10"
+        ],
+        "answer": "Q615",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q615&oldid=2576837974",
+            "note": "Wikidata Q615, revision 2576837974"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Rosario Central",
+          "Benfica",
+          "Manchester United",
+          "Juventus"
+        ],
+        "answer": "Q251683",
+        "extra_aliases": [
+          "Di María"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q251683&oldid=2575462520",
+            "note": "Wikidata Q251683, revision 2575462520"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "River Plate",
+          "Manchester City",
+          "Atlético Madrid",
+          "Born 2000"
+        ],
+        "answer": "Q59381180",
+        "extra_aliases": [
+          "Alvarez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q59381180&oldid=2575783103",
+            "note": "Wikidata Q59381180, revision 2575783103"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Defensa y Justicia",
+          "Benfica",
+          "Chelsea",
+          "Born 2001"
+        ],
+        "answer": "Q96105248",
+        "extra_aliases": [
+          "Fernández"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q96105248&oldid=2577014053",
+            "note": "Wikidata Q96105248, revision 2577014053"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2022 World Cup with Argentina",
+      "accept": [
+        "2022 world cup winners",
+        "world cup winners 2022",
+        "won the 2022 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "argentin"
+        ],
+        [
+          "2022",
+          " 22 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q251683",
+        "kind": "person",
+        "name": "Ángel Di María",
+        "aliases": []
+      },
+      {
+        "qid": "Q59381180",
+        "kind": "person",
+        "name": "Julián Alvarez",
+        "aliases": []
+      },
+      {
+        "qid": "Q96105248",
+        "kind": "person",
+        "name": "Enzo Fernández",
+        "aliases": []
+      },
+      {
+        "qid": "Q414",
+        "kind": "nation",
+        "name": "Argentina",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-spain-2026-champions",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q113704154",
+      "Q108111889",
+      "Q66606355",
+      "Q20994118",
+      "Q29",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Winger born in 2007",
+          "Barcelona",
+          "Shirt 19",
+          "Born 13 July"
+        ],
+        "answer": "Q113704154",
+        "extra_aliases": [
+          "Yamal"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q113704154&oldid=2576843027",
+            "note": "Wikidata Q113704154, revision 2576843027"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Barcelona",
+          "Midfielder",
+          "Born 2004",
+          "Shirt 9"
+        ],
+        "answer": "Q108111889",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q108111889&oldid=2575781468",
+            "note": "Wikidata Q108111889, revision 2575781468"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Tegueste",
+          "Las Palmas",
+          "Barcelona",
+          "Born 2002"
+        ],
+        "answer": "Q66606355",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q66606355&oldid=2575781727",
+            "note": "Wikidata Q66606355, revision 2575781727"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Villarreal",
+          "Manchester City",
+          "Defensive midfielder",
+          "Born 1996"
+        ],
+        "answer": "Q20994118",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q20994118&oldid=2575780597",
+            "note": "Wikidata Q20994118, revision 2575780597"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the 2026 World Cup with Spain",
+      "accept": [
+        "2026 world cup winners",
+        "world cup winners 2026",
+        "won the 2026 world cup"
+      ],
+      "keyword_groups": [
+        [
+          "spain",
+          "spanish"
+        ],
+        [
+          "2026",
+          " 26 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q113704154",
+        "kind": "person",
+        "name": "Lamine Yamal",
+        "aliases": []
+      },
+      {
+        "qid": "Q108111889",
+        "kind": "person",
+        "name": "Gavi",
+        "aliases": []
+      },
+      {
+        "qid": "Q20994118",
+        "kind": "person",
+        "name": "Rodri",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-italy-euro-2020-champions",
+    "context": "Q260858",
+    "difficulty": 2,
+    "tags": [
+      "Q80306",
+      "Q20830808",
+      "Q458101",
+      "Q26704703",
+      "Q38",
+      "Q260858"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Livorno and Los Angeles",
+          "Juventus",
+          "Centre-back",
+          "Born 1984"
+        ],
+        "answer": "Q80306",
+        "extra_aliases": [
+          "Chiellini"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q80306&oldid=2571955801",
+            "note": "Wikidata Q80306, revision 2571955801"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "AC Milan",
+          "Paris Saint-Germain",
+          "Manchester City",
+          "Goalkeeper"
+        ],
+        "answer": "Q20830808",
+        "extra_aliases": [
+          "Donnarumma"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q20830808&oldid=2569775703",
+            "note": "Wikidata Q20830808, revision 2569775703"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Pescara on loan",
+          "Torino",
+          "Lazio",
+          "Beşiktaş"
+        ],
+        "answer": "Q458101",
+        "extra_aliases": [
+          "Immobile"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q458101&oldid=2562675532",
+            "note": "Wikidata Q458101, revision 2562675532"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Fiorentina",
+          "Juventus",
+          "Liverpool",
+          "Born 1997"
+        ],
+        "answer": "Q26704703",
+        "extra_aliases": [
+          "Chiesa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q26704703&oldid=2556677993",
+            "note": "Wikidata Q26704703, revision 2556677993"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won Euro 2020 with Italy",
+      "accept": [
+        "euro 2020 winners",
+        "won euro 2020"
+      ],
+      "keyword_groups": [
+        [
+          "ital"
+        ],
+        [
+          "2020",
+          " 20 ",
+          "2021",
+          " 21 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q80306",
+        "kind": "person",
+        "name": "Giorgio Chiellini",
+        "aliases": []
+      },
+      {
+        "qid": "Q20830808",
+        "kind": "person",
+        "name": "Gianluigi Donnarumma",
+        "aliases": []
+      },
+      {
+        "qid": "Q458101",
+        "kind": "person",
+        "name": "Ciro Immobile",
+        "aliases": []
+      },
+      {
+        "qid": "Q26704703",
+        "kind": "person",
+        "name": "Federico Chiesa",
+        "aliases": []
+      },
+      {
+        "qid": "Q38",
+        "kind": "nation",
+        "name": "Italy",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-spain-euro-2024-champions",
+    "context": "Q260858",
+    "difficulty": 2,
+    "tags": [
+      "Q48770",
+      "Q127452",
+      "Q503137",
+      "Q19560313",
+      "Q29",
+      "Q260858"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Juventus, Chelsea, Como",
+          "Atlético Madrid",
+          "Galatasaray on loan",
+          "Forward"
+        ],
+        "answer": "Q48770",
+        "extra_aliases": [
+          "Morata"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q48770&oldid=2568986866",
+            "note": "Wikidata Q48770, revision 2568986866"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bayer Leverkusen",
+          "Real Madrid",
+          "Getafe",
+          "Full-back"
+        ],
+        "answer": "Q127452",
+        "extra_aliases": [
+          "Carvajal"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q127452&oldid=2569167145",
+            "note": "Wikidata Q127452, revision 2569167145"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Real Madrid",
+          "Al Qadsiah",
+          "Born 1990",
+          "Shirt 4"
+        ],
+        "answer": "Q503137",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q503137&oldid=2573897208",
+            "note": "Wikidata Q503137, revision 2573897208"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Dinamo Zagreb",
+          "RB Leipzig",
+          "Barcelona",
+          "Born 1998"
+        ],
+        "answer": "Q19560313",
+        "extra_aliases": [
+          "Olmo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q19560313&oldid=2576753461",
+            "note": "Wikidata Q19560313, revision 2576753461"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won Euro 2024 with Spain",
+      "accept": [
+        "euro 2024 winners",
+        "won euro 2024"
+      ],
+      "keyword_groups": [
+        [
+          "spain",
+          "spanish"
+        ],
+        [
+          "2024",
+          " 24 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q48770",
+        "kind": "person",
+        "name": "Álvaro Morata",
+        "aliases": []
+      },
+      {
+        "qid": "Q127452",
+        "kind": "person",
+        "name": "Dani Carvajal",
+        "aliases": []
+      },
+      {
+        "qid": "Q503137",
+        "kind": "person",
+        "name": "Nacho",
+        "aliases": []
+      },
+      {
+        "qid": "Q19560313",
+        "kind": "person",
+        "name": "Dani Olmo",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-netherlands-2010-runners-up",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q124086",
+      "Q43913",
+      "Q2339",
+      "Q294214",
+      "Q55",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Ajax, Madrid, Inter",
+          "Galatasaray",
+          "Nice",
+          "Al-Gharafa"
+        ],
+        "answer": "Q124086",
+        "extra_aliases": [
+          "Sneijder"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q124086&oldid=2571818592",
+            "note": "Wikidata Q124086, revision 2571818592"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Groningen",
+          "PSV Eindhoven",
+          "Chelsea",
+          "Bayern Munich"
+        ],
+        "answer": "Q43913",
+        "extra_aliases": [
+          "Robben"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43913&oldid=2575711966",
+            "note": "Wikidata Q43913, revision 2575711966"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Feyenoord",
+          "Arsenal",
+          "Manchester United",
+          "Fenerbahçe"
+        ],
+        "answer": "Q2339",
+        "extra_aliases": [
+          "van Persie"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q2339&oldid=2575710900",
+            "note": "Wikidata Q2339, revision 2575710900"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Utrecht",
+          "Liverpool",
+          "Fenerbahçe",
+          "Quick Boys"
+        ],
+        "answer": "Q294214",
+        "extra_aliases": [
+          "Kuyt"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q294214&oldid=2576343932",
+            "note": "Wikidata Q294214, revision 2576343932"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Lost the 2010 World Cup final with the Netherlands",
+      "accept": [
+        "2010 world cup runners up",
+        "lost the 2010 world cup final"
+      ],
+      "keyword_groups": [
+        [
+          "netherland",
+          "dutch",
+          "holland"
+        ],
+        [
+          "2010",
+          " 10 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q124086",
+        "kind": "person",
+        "name": "Wesley Sneijder",
+        "aliases": []
+      },
+      {
+        "qid": "Q43913",
+        "kind": "person",
+        "name": "Arjen Robben",
+        "aliases": []
+      },
+      {
+        "qid": "Q2339",
+        "kind": "person",
+        "name": "Robin van Persie",
+        "aliases": []
+      },
+      {
+        "qid": "Q294214",
+        "kind": "person",
+        "name": "Dirk Kuyt",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-croatia-2018-runners-up",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q483837",
+      "Q115453",
+      "Q187171",
+      "Q161054",
+      "Q224",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Zrinjski Mostar loan",
+          "Dinamo Zagreb",
+          "Tottenham",
+          "Real Madrid"
+        ],
+        "answer": "Q483837",
+        "extra_aliases": [
+          "Modrić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483837&oldid=2576018478",
+            "note": "Wikidata Q483837, revision 2576018478"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Basel",
+          "Schalke 04",
+          "Sevilla",
+          "Barcelona"
+        ],
+        "answer": "Q115453",
+        "extra_aliases": [
+          "Rakitić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q115453&oldid=2576042889",
+            "note": "Wikidata Q115453, revision 2576042889"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Wolfsburg",
+          "Atlético Madrid",
+          "Juventus",
+          "Al-Duhail"
+        ],
+        "answer": "Q187171",
+        "extra_aliases": [
+          "Mandžukić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q187171&oldid=2564943445",
+            "note": "Wikidata Q187171, revision 2564943445"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sochaux",
+          "Club Brugge",
+          "Inter Milan",
+          "PSV Eindhoven"
+        ],
+        "answer": "Q161054",
+        "extra_aliases": [
+          "Perišić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q161054&oldid=2576018376",
+            "note": "Wikidata Q161054, revision 2576018376"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Lost the 2018 World Cup final with Croatia",
+      "accept": [
+        "2018 world cup runners up",
+        "lost the 2018 world cup final"
+      ],
+      "keyword_groups": [
+        [
+          "croat"
+        ],
+        [
+          "2018",
+          " 18 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q115453",
+        "kind": "person",
+        "name": "Ivan Rakitić",
+        "aliases": []
+      },
+      {
+        "qid": "Q187171",
+        "kind": "person",
+        "name": "Mario Mandžukić",
+        "aliases": []
+      },
+      {
+        "qid": "Q161054",
+        "kind": "person",
+        "name": "Ivan Perišić",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-england-euro-2020-runners-up",
+    "context": "Q260858",
+    "difficulty": 2,
+    "tags": [
+      "Q59306386",
+      "Q22951255",
+      "Q30148558",
+      "Q13014035",
+      "Q21",
+      "Q260858"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Arsenal since 2018",
+          "Winger",
+          "Born 2001",
+          "Shirt 7"
+        ],
+        "answer": "Q59306386",
+        "extra_aliases": [
+          "Saka"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q59306386&oldid=2575785673",
+            "note": "Wikidata Q59306386, revision 2575785673"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Manchester United",
+          "Aston Villa on loan",
+          "Barcelona on loan",
+          "Born 1997"
+        ],
+        "answer": "Q22951255",
+        "extra_aliases": [
+          "Rashford"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q22951255&oldid=2575785863",
+            "note": "Wikidata Q22951255, revision 2575785863"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Borussia Dortmund",
+          "Manchester United",
+          "Chelsea on loan",
+          "Born 2000"
+        ],
+        "answer": "Q30148558",
+        "extra_aliases": [
+          "Sancho"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q30148558&oldid=2576454894",
+            "note": "Wikidata Q30148558, revision 2576454894"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sunderland",
+          "Preston on loan",
+          "Everton",
+          "Goalkeeper"
+        ],
+        "answer": "Q13014035",
+        "extra_aliases": [
+          "Pickford"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q13014035&oldid=2575786034",
+            "note": "Wikidata Q13014035, revision 2575786034"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Lost the Euro 2020 final with England",
+      "accept": [
+        "euro 2020 runners up",
+        "lost the euro 2020 final"
+      ],
+      "keyword_groups": [
+        [
+          "england",
+          "english"
+        ],
+        [
+          "2020",
+          " 20 ",
+          "2021",
+          " 21 "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q59306386",
+        "kind": "person",
+        "name": "Bukayo Saka",
+        "aliases": []
+      },
+      {
+        "qid": "Q22951255",
+        "kind": "person",
+        "name": "Marcus Rashford",
+        "aliases": []
+      },
+      {
+        "qid": "Q30148558",
+        "kind": "person",
+        "name": "Jadon Sancho",
+        "aliases": []
+      },
+      {
+        "qid": "Q13014035",
+        "kind": "person",
+        "name": "Jordan Pickford",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-world-cup-top-scorers-eusebio",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q162043",
+      "Q47778",
+      "Q189217",
+      "Q368441",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Maxaquene, then Benfica",
+          "Monterrey",
+          "Toronto Blizzard",
+          "Born 1942"
+        ],
+        "answer": "Q162043",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q162043&oldid=2575232010",
+            "note": "Wikidata Q162043, revision 2575232010"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Leicester City",
+          "Everton",
+          "Tottenham",
+          "Nagoya Grampus"
+        ],
+        "answer": "Q47778",
+        "extra_aliases": [
+          "Lineker"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q47778&oldid=2568935992",
+            "note": "Wikidata Q47778, revision 2568935992"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Osijek",
+          "Sevilla",
+          "West Ham",
+          "1860 Munich"
+        ],
+        "answer": "Q189217",
+        "extra_aliases": [
+          "Šuker"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q189217&oldid=2571965763",
+            "note": "Wikidata Q189217, revision 2571965763"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Banfield",
+          "Porto",
+          "Monaco",
+          "Real Madrid"
+        ],
+        "answer": "Q368441",
+        "extra_aliases": [
+          "Rodríguez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q368441&oldid=2575848469",
+            "note": "Wikidata Q368441, revision 2575848469"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Top scorers at a World Cup",
+      "accept": [
+        "world cup golden boot winners",
+        "world cup top scorers"
+      ],
+      "keyword_groups": [
+        [
+          "top scor",
+          "top goalscor",
+          "golden boot",
+          "golden shoe",
+          "leading scor",
+          "leading goalscor",
+          "most goals"
+        ],
+        [
+          "world cup",
+          " wc ",
+          "mundial"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q162043",
+        "kind": "person",
+        "name": "Eusébio",
+        "aliases": []
+      },
+      {
+        "qid": "Q47778",
+        "kind": "person",
+        "name": "Gary Lineker",
+        "aliases": []
+      },
+      {
+        "qid": "Q189217",
+        "kind": "person",
+        "name": "Davor Šuker",
+        "aliases": []
+      },
+      {
+        "qid": "Q368441",
+        "kind": "person",
+        "name": "James Rodríguez",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-world-cup-top-scorers-fontaine",
+    "context": "Q19317",
+    "difficulty": 3,
+    "tags": [
+      "Q192749",
+      "Q178628",
+      "Q295307",
+      "Q80471",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Casablanca, Nice, Reims",
+          "Born 1933",
+          "Forward",
+          "Shirt 17"
+        ],
+        "answer": "Q192749",
+        "extra_aliases": [
+          "Fontaine"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q192749&oldid=2567563310",
+            "note": "Wikidata Q192749, revision 2567563310"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Vicenza",
+          "Perugia on loan",
+          "Juventus",
+          "Hellas Verona"
+        ],
+        "answer": "Q178628",
+        "extra_aliases": [
+          "Rossi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178628&oldid=2573922592",
+            "note": "Wikidata Q178628, revision 2573922592"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Messina",
+          "Juventus",
+          "Inter Milan",
+          "Júbilo Iwata"
+        ],
+        "answer": "Q295307",
+        "extra_aliases": [
+          "Schillaci"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q295307&oldid=2551377907",
+            "note": "Wikidata Q295307, revision 2551377907"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Kaiserslautern",
+          "Werder Bremen",
+          "Bayern Munich",
+          "Lazio"
+        ],
+        "answer": "Q80471",
+        "extra_aliases": [
+          "Klose"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q80471&oldid=2562680075",
+            "note": "Wikidata Q80471, revision 2562680075"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Top scorers at a World Cup",
+      "accept": [
+        "world cup golden boot winners",
+        "world cup top scorers"
+      ],
+      "keyword_groups": [
+        [
+          "top scor",
+          "top goalscor",
+          "golden boot",
+          "golden shoe",
+          "leading scor",
+          "leading goalscor",
+          "most goals"
+        ],
+        [
+          "world cup",
+          " wc ",
+          "mundial"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q192749",
+        "kind": "person",
+        "name": "Just Fontaine",
+        "aliases": []
+      },
+      {
+        "qid": "Q178628",
+        "kind": "person",
+        "name": "Paolo Rossi",
+        "aliases": []
+      },
+      {
+        "qid": "Q295307",
+        "kind": "person",
+        "name": "Salvatore Schillaci",
+        "aliases": []
+      },
+      {
+        "qid": "Q80471",
+        "kind": "person",
+        "name": "Miroslav Klose",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-world-cup-final-scorers",
+    "context": "Q19317",
+    "difficulty": 3,
+    "tags": [
+      "Q180649",
+      "Q185081",
+      "Q159045",
+      "Q152871",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Valencia and Vienna",
+          "Rosario Central",
+          "River Plate",
+          "Hércules"
+        ],
+        "answer": "Q180649",
+        "extra_aliases": [
+          "Kempes"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q180649&oldid=2558176757",
+            "note": "Wikidata Q180649, revision 2558176757"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Trapani",
+          "Perugia",
+          "Everton",
+          "Inter Milan"
+        ],
+        "answer": "Q185081",
+        "extra_aliases": [
+          "Materazzi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q185081&oldid=2576765929",
+            "note": "Wikidata Q185081, revision 2576765929"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Saarbrücken",
+          "Kaiserslautern",
+          "Inter Milan",
+          "Real Zaragoza"
+        ],
+        "answer": "Q159045",
+        "extra_aliases": [
+          "Brehme"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q159045&oldid=2568889911",
+            "note": "Wikidata Q159045, revision 2568889911"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bayern Munich",
+          "Inter Milan",
+          "Servette",
+          "Born 1955"
+        ],
+        "answer": "Q152871",
+        "extra_aliases": [
+          "Rummenigge"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q152871&oldid=2574994695",
+            "note": "Wikidata Q152871, revision 2574994695"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Scored in a World Cup final",
+      "accept": [
+        "world cup final goalscorers",
+        "world cup final scorers"
+      ],
+      "keyword_groups": [
+        [
+          "scor",
+          "goal in",
+          "goals in"
+        ],
+        [
+          "final"
+        ],
+        [
+          "world cup",
+          " wc ",
+          "mundial"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q180649",
+        "kind": "person",
+        "name": "Mario Kempes",
+        "aliases": []
+      },
+      {
+        "qid": "Q185081",
+        "kind": "person",
+        "name": "Marco Materazzi",
+        "aliases": []
+      },
+      {
+        "qid": "Q159045",
+        "kind": "person",
+        "name": "Andreas Brehme",
+        "aliases": []
+      },
+      {
+        "qid": "Q152871",
+        "kind": "person",
+        "name": "Karl-Heinz Rummenigge",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-euro-final-scorers",
+    "context": "Q260858",
+    "difficulty": 3,
+    "tags": [
+      "Q4261",
+      "Q483629",
+      "Q183967",
+      "Q42731",
+      "Q260858"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Nancy, then St-Étienne",
+          "Juventus",
+          "Midfielder",
+          "Born 1955"
+        ],
+        "answer": "Q4261",
+        "extra_aliases": [
+          "Platini"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q4261&oldid=2573844316",
+            "note": "Wikidata Q4261, revision 2573844316"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Ajax",
+          "AC Milan",
+          "Forward",
+          "Born 1964"
+        ],
+        "answer": "Q483629",
+        "extra_aliases": [
+          "van Basten"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483629&oldid=2576241571",
+            "note": "Wikidata Q483629, revision 2576241571"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Platense",
+          "Monaco",
+          "Juventus",
+          "River Plate"
+        ],
+        "answer": "Q183967",
+        "extra_aliases": [
+          "Trezeguet"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q183967&oldid=2571969409",
+            "note": "Wikidata Q183967, revision 2571969409"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Atlético Madrid",
+          "Liverpool",
+          "Chelsea",
+          "Sagan Tosu"
+        ],
+        "answer": "Q42731",
+        "extra_aliases": [
+          "Torres"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q42731&oldid=2575262749",
+            "note": "Wikidata Q42731, revision 2575262749"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Scored in a European Championship final",
+      "accept": [
+        "euro final goalscorers",
+        "euro final scorers"
+      ],
+      "keyword_groups": [
+        [
+          "scor",
+          "goal in",
+          "goals in"
+        ],
+        [
+          "final"
+        ],
+        [
+          " euro ",
+          " euros ",
+          " euro 2",
+          "european championship"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q4261",
+        "kind": "person",
+        "name": "Michel Platini",
+        "aliases": []
+      },
+      {
+        "qid": "Q483629",
+        "kind": "person",
+        "name": "Marco van Basten",
+        "aliases": []
+      },
+      {
+        "qid": "Q183967",
+        "kind": "person",
+        "name": "David Trezeguet",
+        "aliases": []
+      },
+      {
+        "qid": "Q42731",
+        "kind": "person",
+        "name": "Fernando Torres",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-two-national-teams",
+    "difficulty": 2,
+    "tags": [
+      "Q482931",
+      "Q164546",
+      "Q459707",
+      "Q30007142"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Kispest-Honvéd",
+          "Real Madrid",
+          "Born 1927",
+          "Forward"
+        ],
+        "answer": "Q482931",
+        "extra_aliases": [
+          "Puskás"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q482931&oldid=2575256032",
+            "note": "Wikidata Q482931, revision 2575256032"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Huracán on loan",
+          "River Plate",
+          "Millonarios",
+          "Espanyol"
+        ],
+        "answer": "Q164546",
+        "extra_aliases": [
+          "Di Stéfano"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q164546&oldid=2571611953",
+            "note": "Wikidata Q164546, revision 2571611953"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Braga",
+          "Albacete on loan",
+          "Chelsea",
+          "Wolverhampton"
+        ],
+        "answer": "Q459707",
+        "extra_aliases": [
+          "Costa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q459707&oldid=2546170790",
+            "note": "Wikidata Q459707, revision 2546170790"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "West Ham",
+          "Arsenal",
+          "Defensive midfielder",
+          "Born 1999"
+        ],
+        "answer": "Q30007142",
+        "extra_aliases": [
+          "Rice"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q30007142&oldid=2575785461",
+            "note": "Wikidata Q30007142, revision 2575785461"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played for more than one senior national team",
+      "accept": [
+        "played for two countries",
+        "played for two national teams"
+      ],
+      "keyword_groups": [
+        [
+          "two countr",
+          "two nation",
+          "two different countr",
+          "two different nation",
+          "two senior national",
+          "2 countr",
+          "2 nation",
+          "2 different",
+          "two international team",
+          "2 national",
+          "two national",
+          "more than one countr",
+          "more than one nation",
+          "more than one senior national",
+          "more than one international",
+          "multiple countr",
+          "multiple nation",
+          "multiple international",
+          "switched countr",
+          "switched nation",
+          "switched international",
+          " dual international"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q482931",
+        "kind": "person",
+        "name": "Ferenc Puskás",
+        "aliases": []
+      },
+      {
+        "qid": "Q164546",
+        "kind": "person",
+        "name": "Alfredo Di Stéfano",
+        "aliases": []
+      },
+      {
+        "qid": "Q459707",
+        "kind": "person",
+        "name": "Diego Costa",
+        "aliases": []
+      },
+      {
+        "qid": "Q30007142",
+        "kind": "person",
+        "name": "Declan Rice",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-world-cup-winning-goalkeepers",
+    "context": "Q19317",
+    "difficulty": 2,
+    "tags": [
+      "Q180661",
+      "Q213879",
+      "Q1907",
+      "Q3275904",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Udinese, then Mantova",
+          "Napoli",
+          "Juventus",
+          "Born 1942"
+        ],
+        "answer": "Q180661",
+        "extra_aliases": [
+          "Zoff"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q180661&oldid=2575035372",
+            "note": "Wikidata Q180661, revision 2575035372"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Chesterfield",
+          "Leicester City",
+          "Stoke City",
+          "Fort Lauderdale"
+        ],
+        "answer": "Q213879",
+        "extra_aliases": [
+          "Banks"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q213879&oldid=2571821419",
+            "note": "Wikidata Q213879, revision 2571821419"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Nice",
+          "Lyon",
+          "Tottenham",
+          "Los Angeles FC"
+        ],
+        "answer": "Q1907",
+        "extra_aliases": [
+          "Lloris"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1907&oldid=2574638826",
+            "note": "Wikidata Q1907, revision 2574638826"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Oxford United on loan",
+          "Getafe on loan",
+          "Aston Villa",
+          "Chelsea"
+        ],
+        "answer": "Q3275904",
+        "extra_aliases": [
+          "Martínez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q3275904&oldid=2575782316",
+            "note": "Wikidata Q3275904, revision 2575782316"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Goalkeepers who won the World Cup",
+      "accept": [
+        "world cup winning goalkeepers",
+        "world cup winning keepers"
+      ],
+      "keyword_groups": [
+        [
+          "keeper",
+          "goalie"
+        ],
+        [
+          "world cup",
+          " wc ",
+          "world champion"
+        ],
+        [
+          "win",
+          "won",
+          "champion"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q180661",
+        "kind": "person",
+        "name": "Dino Zoff",
+        "aliases": []
+      },
+      {
+        "qid": "Q213879",
+        "kind": "person",
+        "name": "Gordon Banks",
+        "aliases": []
+      },
+      {
+        "qid": "Q1907",
+        "kind": "person",
+        "name": "Hugo Lloris",
+        "aliases": []
+      },
+      {
+        "qid": "Q3275904",
+        "kind": "person",
+        "name": "Emiliano Martínez",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-repeat-world-champions",
+    "context": "Q19317",
+    "difficulty": 3,
+    "tags": [
+      "Q12897",
+      "Q180642",
+      "Q311511",
+      "Q192131",
+      "Q19317"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Bauru and Santos",
+          "New York Cosmos",
+          "Born 1940",
+          "Shirt 10"
+        ],
+        "answer": "Q12897",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q12897&oldid=2573799725",
+            "note": "Wikidata Q12897, revision 2573799725"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Botafogo",
+          "Corinthians",
+          "Junior de Barranquilla",
+          "Born 1933"
+        ],
+        "answer": "Q180642",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q180642&oldid=2577095702",
+            "note": "Wikidata Q180642, revision 2577095702"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "America FC",
+          "Flamengo",
+          "Botafogo",
+          "Born 1931"
+        ],
+        "answer": "Q311511",
+        "extra_aliases": [
+          "Zagallo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q311511&oldid=2568154561",
+            "note": "Wikidata Q311511, revision 2568154561"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Inter Milan",
+          "AC Milan",
+          "Varese",
+          "Atalanta"
+        ],
+        "answer": "Q192131",
+        "extra_aliases": [
+          "Meazza"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q192131&oldid=2557897539",
+            "note": "Wikidata Q192131, revision 2557897539"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Won the World Cup more than once",
+      "accept": [
+        "two time world cup winners",
+        "won the world cup twice"
+      ],
+      "keyword_groups": [
+        [
+          "world cup",
+          " wc ",
+          "world champion",
+          "mundial"
+        ],
+        [
+          "twice",
+          "two time",
+          " 2 time",
+          "two world",
+          " 2 world",
+          "won two",
+          " won 2 ",
+          "more than once",
+          "multiple",
+          "back to back",
+          "double",
+          "consecutive",
+          " 2x "
+        ],
+        [
+          "win",
+          "won",
+          "champion"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q12897",
+        "kind": "person",
+        "name": "Pelé",
+        "aliases": []
+      },
+      {
+        "qid": "Q180642",
+        "kind": "person",
+        "name": "Garrincha",
+        "aliases": []
+      },
+      {
+        "qid": "Q311511",
+        "kind": "person",
+        "name": "Mário Zagallo",
+        "aliases": []
+      },
+      {
+        "qid": "Q192131",
+        "kind": "person",
+        "name": "Giuseppe Meazza",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-five-world-cup-squads",
+    "context": "Q19317",
+    "difficulty": 3,
+    "tags": [
+      "Q215522",
+      "Q186330",
+      "Q11571",
+      "Q68060",
+      "Q19317"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Club América, Ajaccio",
+          "Málaga",
+          "Standard Liège",
+          "Salernitana"
+        ],
+        "answer": "Q215522",
+        "extra_aliases": [
+          "Ochoa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q215522&oldid=2575841859",
+            "note": "Wikidata Q215522, revision 2575841859"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Atlas",
+          "Monaco",
+          "Barcelona",
+          "Red Bull New York"
+        ],
+        "answer": "Q186330",
+        "extra_aliases": [
+          "Márquez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q186330&oldid=2568842546",
+            "note": "Wikidata Q186330, revision 2568842546"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sporting CP",
+          "Manchester United",
+          "Juventus",
+          "Al-Nassr"
+        ],
+        "answer": "Q11571",
+        "extra_aliases": [
+          "Ronaldo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q11571&oldid=2576917219",
+            "note": "Wikidata Q11571, revision 2576917219"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Parma",
+          "Juventus",
+          "Paris Saint-Germain",
+          "Born 1978"
+        ],
+        "answer": "Q68060",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q68060&oldid=2575402763",
+            "note": "Wikidata Q68060, revision 2575402763"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Were in five or more World Cup squads",
+      "accept": [
+        "played at five world cups",
+        "five world cups"
+      ],
+      "keyword_groups": [
+        [
+          "world cup",
+          " wc ",
+          "mundial"
+        ],
+        [
+          "five",
+          " 5 ",
+          " six ",
+          " 6 ",
+          "5 or more",
+          "fifth"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q215522",
+        "kind": "person",
+        "name": "Guillermo Ochoa",
+        "aliases": []
+      },
+      {
+        "qid": "Q186330",
+        "kind": "person",
+        "name": "Rafael Márquez",
+        "aliases": []
+      },
+      {
+        "qid": "Q11571",
+        "kind": "person",
+        "name": "Cristiano Ronaldo",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-japan-internationals",
+    "difficulty": 2,
+    "tags": [
+      "Q202054",
+      "Q128725",
+      "Q154708",
+      "Q191138",
+      "Q17"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Venlo, then CSKA Moscow",
+          "AC Milan",
+          "Pachuca",
+          "Melbourne Victory"
+        ],
+        "answer": "Q202054",
+        "extra_aliases": [
+          "Honda"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q202054&oldid=2573049726",
+            "note": "Wikidata Q202054, revision 2573049726"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Perugia",
+          "Roma",
+          "Parma",
+          "Bolton on loan"
+        ],
+        "answer": "Q128725",
+        "extra_aliases": [
+          "Nakata"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q128725&oldid=2540436838",
+            "note": "Wikidata Q128725, revision 2540436838"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Cerezo Osaka",
+          "Borussia Dortmund",
+          "Manchester United",
+          "Beşiktaş on loan"
+        ],
+        "answer": "Q154708",
+        "extra_aliases": [
+          "Kagawa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q154708&oldid=2573263767",
+            "note": "Wikidata Q154708, revision 2573263767"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Reggina",
+          "Celtic",
+          "Espanyol",
+          "Yokohama F. Marinos"
+        ],
+        "answer": "Q191138",
+        "extra_aliases": [
+          "Nakamura"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q191138&oldid=2573206535",
+            "note": "Wikidata Q191138, revision 2573206535"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Japan internationals",
+      "accept": [
+        "japanese internationals",
+        "played for japan"
+      ],
+      "keyword_groups": [
+        [
+          "japan"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q202054",
+        "kind": "person",
+        "name": "Keisuke Honda",
+        "aliases": []
+      },
+      {
+        "qid": "Q128725",
+        "kind": "person",
+        "name": "Hidetoshi Nakata",
+        "aliases": []
+      },
+      {
+        "qid": "Q154708",
+        "kind": "person",
+        "name": "Shinji Kagawa",
+        "aliases": []
+      },
+      {
+        "qid": "Q191138",
+        "kind": "person",
+        "name": "Shunsuke Nakamura",
+        "aliases": []
+      },
+      {
+        "qid": "Q17",
+        "kind": "nation",
+        "name": "Japan",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "nt-uruguay-internationals",
+    "difficulty": 1,
+    "tags": [
+      "Q26517",
+      "Q261534",
+      "Q167790",
+      "Q214903",
+      "Q77"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Groningen to Miami",
+          "Ajax",
+          "Liverpool",
+          "Grêmio"
+        ],
+        "answer": "Q26517",
+        "extra_aliases": [
+          "Suárez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q26517&oldid=2563644460",
+            "note": "Wikidata Q26517, revision 2563644460"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Independiente",
+          "Villarreal",
+          "Mumbai City",
+          "Kitchee"
+        ],
+        "answer": "Q261534",
+        "extra_aliases": [
+          "Forlán"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q261534&oldid=2575164884",
+            "note": "Wikidata Q261534, revision 2575164884"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Danubio",
+          "Palermo",
+          "Napoli",
+          "Boca Juniors"
+        ],
+        "answer": "Q167790",
+        "extra_aliases": [
+          "Cavani"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q167790&oldid=2567560705",
+            "note": "Wikidata Q167790, revision 2567560705"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Cerro",
+          "Villarreal",
+          "Atlético Madrid",
+          "Cagliari"
+        ],
+        "answer": "Q214903",
+        "extra_aliases": [
+          "Godín"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q214903&oldid=2572059464",
+            "note": "Wikidata Q214903, revision 2572059464"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Uruguay internationals",
+      "accept": [
+        "uruguayan internationals",
+        "played for uruguay"
+      ],
+      "keyword_groups": [
+        [
+          "urugua"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q26517",
+        "kind": "person",
+        "name": "Luis Suárez",
+        "aliases": []
+      },
+      {
+        "qid": "Q261534",
+        "kind": "person",
+        "name": "Diego Forlán",
+        "aliases": []
+      },
+      {
+        "qid": "Q167790",
+        "kind": "person",
+        "name": "Edinson Cavani",
+        "aliases": []
+      },
+      {
+        "qid": "Q214903",
+        "kind": "person",
+        "name": "Diego Godín",
+        "aliases": []
+      },
+      {
+        "qid": "Q77",
+        "kind": "nation",
+        "name": "Uruguay",
+        "aliases": []
+      }
+    ]
+  }
+]

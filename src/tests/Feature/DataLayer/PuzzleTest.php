@@ -307,6 +307,15 @@ it('never serialises a puzzle solution, its context, difficulty or tags, or a ro
         ->and($round->toJson())->not->toContain('seed_word');
 });
 
+it('never serialises an Associations puzzle\'s difficulty or tags', function () {
+    $puzzle = makePuzzle(Game::Associations, [...validPuzzleData(Game::Associations), 'difficulty' => 3, 'tags' => ['Q990003']]);
+
+    expect($puzzle->difficulty)->toBe(3)
+        ->and($puzzle->tags)->toBe(['Q990003'])
+        ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('difficulty')->not->toHaveKey('tags')->toHaveKey('content')
+        ->and($puzzle->toJson())->not->toContain('Q990003')->not->toContain('"difficulty"');
+});
+
 it('freezes content and solution once a round uses the puzzle', function () {
     $used = makePuzzle(Game::Quickfire);
     $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::Quickfire, 'position' => 3]);
@@ -405,7 +414,7 @@ it('rebuilds the links when only the context of a played puzzle changes, without
 });
 
 /** A stored entity with this Wikidata QID. */
-function qidEntity(EntityKind $kind, string $name, string $qid): Entity
+function storedQidEntity(EntityKind $kind, string $name, string $qid): Entity
 {
     $entity = contextEntity($kind, $name);
     $entity->update(['wikidata_qid' => $qid]);
@@ -427,8 +436,8 @@ function taggedPuzzle(Entity $answer, array $attributes): Puzzle
 }
 
 it('links a tag row per QID of tags next to the answer, which has both rows', function () {
-    $ajax = qidEntity(EntityKind::Club, 'Ajax', 'Q81888');
-    $netherlands = qidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $netherlands = storedQidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
 
     $puzzle = taggedPuzzle($ajax, ['difficulty' => 1, 'tags' => ['Q81888', 'Q55']]);
 
@@ -440,8 +449,8 @@ it('links a tag row per QID of tags next to the answer, which has both rows', fu
 });
 
 it('rebuilds the tag rows when only the tags of a played puzzle change, without locking it', function () {
-    $ajax = qidEntity(EntityKind::Club, 'Ajax', 'Q81888');
-    $netherlands = qidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $netherlands = storedQidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
     $played = taggedPuzzle($ajax, ['tags' => ['Q81888']]);
     $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::StepByStep, 'position' => 4]);
     RoundPuzzle::query()->create(['round_id' => $round->id, 'puzzle_id' => $played->id, 'position' => 1]);
@@ -455,7 +464,7 @@ it('rebuilds the tag rows when only the tags of a played puzzle change, without 
 });
 
 it('refuses Step by Step tags that are not a list of different QIDs', function (mixed $tags) {
-    $ajax = qidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
 
     expect(fn () => taggedPuzzle($ajax, ['tags' => $tags]))->toThrow(ValidationException::class)
         ->and(Puzzle::query()->count())->toBe(0);
@@ -468,7 +477,7 @@ it('refuses Step by Step tags that are not a list of different QIDs', function (
 ]);
 
 it('never serialises a puzzle\'s difficulty, tags or entity links', function () {
-    $ajax = qidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
     $puzzle = taggedPuzzle($ajax, ['difficulty' => 2, 'tags' => ['Q81888']]);
 
     foreach ([$puzzle, $puzzle->fresh()?->load('entityLinks')] as $model) {

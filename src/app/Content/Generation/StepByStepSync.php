@@ -17,9 +17,9 @@ use LogicException;
 /**
  * Brings the generated Step by Step puzzles in line with a generated file without errors, idempotently, in one
  * transaction (a dry run rolls it back). A puzzle is matched by (game, source generated, label = key): a new or changed
- * item goes through ContentSync::puzzle() (a played puzzle's changed content or solution is a new row that supersedes
- * it), an unchanged one is not touched, and a puzzle whose key left the file is retired, never deleted. Pack puzzles,
- * other sources and other games are never touched.
+ * item goes through ContentSync::puzzleByKey() (a played puzzle's changed content or solution is a new row that
+ * supersedes it), an unchanged one is not touched, and a puzzle whose key left the file is retired, never deleted. Pack
+ * puzzles, other sources and other games are never touched.
  */
 final class StepByStepSync
 {
@@ -85,7 +85,7 @@ final class StepByStepSync
             $puzzle = $stored->get($item['key']);
             $report->add(self::SECTION, $puzzle !== null && $this->same($puzzle, $content, $solution, $item['difficulty'], $item['tags'])
                 ? SyncReport::UNCHANGED
-                : $this->sync->puzzle(Game::StepByStep, $item['key'], $content, $solution, null, null, $item['difficulty'], $item['tags'], source: PuzzleSource::Generated));
+                : $this->sync->puzzleByKey(Game::StepByStep, PuzzleSource::Generated, $item['key'], $content, $solution, null, null, $item['difficulty'], $item['tags']));
         }
 
         // Selected first, so an unchanged file sends no UPDATE at all.

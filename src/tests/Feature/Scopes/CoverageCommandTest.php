@@ -13,10 +13,10 @@ use App\Puzzles\ConnectionsSchema;
 use App\Scopes\ScopeResolver;
 use Illuminate\Support\Facades\Artisan;
 
-// scopes:coverage: published puzzles per scope and game, Quickfire's and Step by Step's per difficulty too, and every
-// combination below what one round of that game needs (Round::puzzlesNeeded()). Club scopes; a puzzle's only link is its
-// context, so the scope's club puts it inside (without a context it links nothing). puzzle_scopes is derived by
-// ScopeResolver, never written here.
+// scopes:coverage: published puzzles per scope and game, Quickfire's, Step by Step's and Associations' per difficulty
+// too, and every combination below what one round of that game needs (Round::puzzlesNeeded()). Club scopes; a puzzle's
+// only link is its context, so the scope's club puts it inside (without a context it links nothing). puzzle_scopes is
+// derived by ScopeResolver, never written here.
 
 function covScope(string $slug): Entity
 {
@@ -89,20 +89,24 @@ it('prints the published puzzles per scope and game, and every combination below
         'empty step_by_step: 0 published, minimum 1',
         'empty step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'empty associations: 0 published, minimum 1',
+        'empty associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'nine connections: 0 published, minimum 1',
         'nine quickfire: 9 published, minimum 10',
         'nine quickfire by difficulty: easy 0, medium 0, hard 0, unrated 9',
         'nine step_by_step: 0 published, minimum 1',
         'nine step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'nine associations: 0 published, minimum 1',
+        'nine associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'ten connections: 0 published, minimum 1',
         'ten quickfire: 10 published, minimum 10',
         'ten quickfire by difficulty: easy 0, medium 0, hard 0, unrated 10',
         'ten step_by_step: 0 published, minimum 1',
         'ten step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'ten associations: 0 published, minimum 1',
+        'ten associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 19',
         'all step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'Below the minimum:',
         '  empty connections: 0 of 1',
         '  empty quickfire: 0 of 10',
@@ -171,8 +175,10 @@ it('prints none below the minimum when every scope covers every game, never a Lo
         'covered step_by_step: 2 published, minimum 1',
         'covered step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 2',
         'covered associations: 1 published, minimum 1',
+        'covered associations by difficulty: easy 0, medium 0, hard 0, unrated 1',
         'all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 10',
         'all step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 2',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 1',
         'Below the minimum: none',
     ])."\n");
     $this->artisan('scopes:coverage')
@@ -200,8 +206,10 @@ it('counts the published Quickfire puzzles per difficulty for each scope and for
         'rated step_by_step: 0 published, minimum 1',
         'rated step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'rated associations: 0 published, minimum 1',
+        'rated associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'all quickfire by difficulty: easy 2, medium 1, hard 3, unrated 1',
         'all step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'Below the minimum:',
         '  rated quickfire: 5 of 10',
         '  rated step_by_step: 0 of 1',
@@ -214,6 +222,7 @@ it('says so when there is no scope', function () {
         ->expectsOutput('No scopes.')
         ->expectsOutput('all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 0')
         ->expectsOutput('all step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0')
+        ->expectsOutput('all associations by difficulty: easy 0, medium 0, hard 0, unrated 0')
         ->expectsOutput('Below the minimum: none')
         ->assertExitCode(0);
 });
@@ -251,4 +260,25 @@ it('counts the published Step by Step puzzles per difficulty, overall and for ea
             'empty step_by_step by difficulty: easy 0, medium 0, hard 0, unrated 0',
             'all step_by_step by difficulty: easy 8, medium 3, hard 4, unrated 1',
         ]);
+});
+
+it('counts the published Associations puzzles per difficulty for each scope and for all of them', function () {
+    $zeta = covScope('zeta');
+    $alpha = covScope('alpha');
+    covPuzzles(Game::Associations, $zeta, 1, difficulty: 3);
+    covPuzzles(Game::Associations, $alpha, 1, difficulty: 1);
+    covPuzzles(Game::Associations, $alpha, 2, difficulty: 2);
+    covPuzzles(Game::Associations, $alpha, 3, difficulty: 3);
+    covPuzzles(Game::Associations, $alpha, 4);
+    // Retired and draft puzzles never count; another game's difficulty is its own line.
+    covPuzzles(Game::Associations, $alpha, 2, PuzzleStatus::Retired, 1);
+    covPuzzles(Game::Associations, $alpha, 1, PuzzleStatus::Draft, 1);
+    covPuzzles(Game::Connections, $alpha, 1, difficulty: 2);
+    // In no scope: in the pool of an unscoped round only.
+    covPuzzles(Game::Associations, app(EntityWriter::class)->create(EntityKind::Club, 'Club of no scope'), 2, difficulty: 1);
+
+    $output = covRun();
+    expect($output)->toContain("alpha associations: 10 published, minimum 1\nalpha associations by difficulty: easy 1, medium 2, hard 3, unrated 4\n")
+        ->toContain("zeta associations: 1 published, minimum 1\nzeta associations by difficulty: easy 0, medium 0, hard 1, unrated 0\n")
+        ->toContain("all associations by difficulty: easy 3, medium 2, hard 4, unrated 4\n");
 });

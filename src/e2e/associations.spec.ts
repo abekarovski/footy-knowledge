@@ -1,12 +1,15 @@
-import type { Page } from '@playwright/test';
-import { DATA, expect, kickOff, register, status, tab, test, type Content } from './support';
+import type { Page, Response } from '@playwright/test';
+import { apiCall, associationsPuzzle, DATA, expect, guessAssociation, kickOff, register, startSingle, status, tab, test, type Content } from './support';
 
 // The Associations board of issue #13 (stage 4): A B over C D with the final in the middle, the guess input in the
 // dock (never between the tiles), "Worth now" as a badge on each column button, a solved column cascading its four
 // tiles, the checking state, tried guesses as chips and no overflow on a small phone. The old flows (open, guess,
-// give up) are covered by game.spec.ts and stay unchanged.
+// give up) are covered by game.spec.ts and stay unchanged. Issue #89 (the generated puzzles): a player column accepts
+// the family name, and no difficulty or tag of a puzzle reaches the browser.
 
 type Puzzle = Content['associations'][number];
+
+const LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 /** A fresh player on the Associations round. */
 async function openRound(page: Page): Promise<void> {
@@ -306,7 +309,7 @@ test.describe('with motion', () => {
         await page.evaluate(() => ((window as unknown as { __flips: unknown[] }).__flips.length = 0));
 
         await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
-        await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle.columns[0].answer);
+        await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle.columns[0].typed);
         await page.getByRole('button', { name: 'Guess', exact: true }).click();
         await expect(page.getByText(`Right, it’s ${puzzle.columns[0].answer}! +5.`)).toBeVisible();
 
@@ -323,5 +326,92 @@ test.describe('with motion', () => {
 
         const allowed = ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'];
         for (const f of flips) expect(f.keys.filter((k) => !allowed.includes(k)), `${f.id} keyframe keys`).toEqual([]);
+    });
+});
+
+/**
+ * A single play of Associations whose puzzle has a player column with a family name, with field A1 open. A puzzle
+ * without one (clubs or stadiums as answers, the hand-written two) is finished through the API and a new play is
+ * started, at most 20 times.
+ */
+async function openFamilyNamePuzzle(page: Page): Promise<{ puzzle: Puzzle; index: number; family: string }> {
+    const seen: string[] = [];
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const game = await startSingle(page, 'Associations');
+        const puzzle = await associationsPuzzle(page);
+        const index = puzzle.columns.findIndex((c) => c.family !== undefined);
+        if (index >= 0) return { puzzle, index, family: puzzle.columns[index].family! };
+        seen.push(puzzle.key);
+        expect((await apiCall(page, 'POST', `/games/${game.id}/finish`)).status, `finish of play ${game.id}`).toBe(200);
+        // The nav's Games entry is hidden on a play page below 1024 px.
+        await page.goto('/');
+    }
+    throw new Error(`no puzzle with a player's family name in 20 plays: ${seen.join(', ')}`);
+}
+
+test.describe('generated puzzles', () => {
+    test('a player column accepts the family name', async ({ page }) => {
+        test.setTimeout(180_000);
+        await register(page);
+        const { puzzle, index, family } = await openFamilyNamePuzzle(page);
+        const letter = LETTERS[index];
+        const column = puzzle.columns[index];
+        expect(family, 'the family name is shorter than the shown name').not.toBe(column.answer);
+
+        await guessAssociation(page, letter, family);
+        await expect(page.getByText(`Right, it’s ${column.answer}! +5.`)).toBeVisible();
+
+        // The round has 4 columns of 4 clues: the solved one shows its four, every other field opens.
+        for (const [k, l] of LETTERS.entries()) {
+            for (let i = 1; i <= 4; i++) {
+                const closed = page.getByRole('button', { name: `Open field ${l}${i}` });
+                if (k !== index && !(l === 'A' && i === 1)) await closed.click();
+                await expect(closed).toHaveCount(0);
+                await expect(page.getByTestId(`field-${l}${i}`)).toContainText(puzzle.columns[k].clues[i - 1]);
+            }
+        }
+    });
+
+    test('no difficulty or tag reaches the board', async ({ page }) => {
+        // Every API answer of the page from the first load on, read as it arrives.
+        const answers: Promise<{ call: string; body: string }>[] = [];
+        page.on('response', (r: Response) => {
+            const path = new URL(r.url()).pathname;
+            if (!path.startsWith('/api/') || r.status() === 204) return;
+            const call = `${r.request().method()} ${path} ${r.status()}`;
+            answers.push(r.text().then((body) => ({ call, body })));
+        });
+        await register(page);
+        const game = await startSingle(page, 'Associations');
+        const puzzle = await associationsPuzzle(page);
+        // The whole page, so the board and its status, dock and side panel too.
+        const clean = async (when: string) => expect(await page.locator('body').innerText(), when).not.toMatch(/difficulty/i);
+        await clean('with one field open');
+
+        await page.getByRole('button', { name: 'Open field B1' }).click();
+        await expect(page.getByRole('button', { name: 'Open field B1' })).toHaveCount(0);
+        await guessAssociation(page, 'B', 'Nobody At All');
+        await expect(page.getByText('“Nobody At All” is wrong.')).toBeVisible();
+        await guessAssociation(page, 'F', puzzle.final);
+        await expect(status(page)).toHaveText(/^Solved, \d+ points$/);
+        await expect(page.getByTestId('association-final')).toContainText(puzzle.final);
+        await clean('with the round solved');
+        await page.getByRole('button', { name: 'See your result' }).click();
+        await expect(page.getByTestId('final-score')).toBeVisible();
+        await clean('at Full Time');
+
+        const read = await Promise.all(answers);
+        const calls = read.map((a) => a.call);
+        for (const expected of [
+            'POST /api/single-games 201',
+            `POST /api/games/${game.id}/associations/open 200`,
+            `POST /api/games/${game.id}/associations/guess 200`,
+        ]) {
+            expect(calls, 'the API answers that were checked').toContain(expected);
+        }
+        for (const { call, body } of read) {
+            expect(body, call).not.toContain('"difficulty"');
+            expect(body, call).not.toContain('"tags"');
+        }
     });
 });

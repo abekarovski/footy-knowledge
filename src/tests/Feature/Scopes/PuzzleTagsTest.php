@@ -216,3 +216,29 @@ it('writes nothing to puzzle_entities on a second resolve', function () {
         ->and(DB::table('puzzle_entities')->orderBy('id')->get()->all())->toEqual($before)
         ->and(ptgScopesOf($puzzle))->toBe(['competition']);
 });
+
+it('puts an Associations puzzle into the scopes of its club and person tags, never by its nation or stadium tags', function () {
+    $club = ptgEntity(EntityKind::Club, 'Q990102');
+    $nation = ptgEntity(EntityKind::Nation, 'Q990103');
+    $stadium = ptgEntity(EntityKind::Stadium, 'Q990104');
+    ptgScope('club', ScopeKind::Club, $club);
+    ptgScope('nation', ScopeKind::Nation, $nation);
+    $answer = fn (string $text) => ['text' => $text, 'entity_id' => null];
+    $associations = fn (array $tags) => Puzzle::query()->create([
+        'game' => Game::Associations, 'source' => PuzzleSource::Generated, 'difficulty' => 3, 'tags' => $tags,
+        'content' => ['columns' => array_map(fn (string $k) => ['key' => $k, 'clues' => ["{$k}1", "{$k}2", "{$k}3", "{$k}4"]], ['A', 'B', 'C', 'D'])],
+        'solution' => [
+            'columns' => array_map(fn (string $k) => ['key' => $k, 'answer' => $answer("Answer $k"), 'extra_aliases' => []], ['A', 'B', 'C', 'D']),
+            'final' => ['text' => 'Tagged', 'accept' => [], 'keyword_groups' => []],
+        ],
+    ]);
+    $withClub = $associations(['Q990102', 'Q990103', 'Q990104']);
+    $withoutClub = $associations(['Q990103', 'Q990104']);
+
+    $this->artisan('scopes:resolve')->assertSuccessful();
+
+    expect(ptgLinks($withClub))->toBe(ptgTagRows($club, $nation, $stadium))
+        ->and(ptgLinks($withoutClub))->toBe(ptgTagRows($nation, $stadium))
+        ->and(ptgScopesOf($withClub))->toBe(['club'])
+        ->and(ptgScopesOf($withoutClub))->toBe([]);
+});

@@ -6,6 +6,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
+use App\Enums\Game;
 use App\Enums\PuzzleCategory;
 use App\Enums\ScopeKind;
 use App\Models\Entity;
@@ -17,11 +18,16 @@ use Carbon\CarbonImmutable;
 use JsonException;
 
 /**
- * The content pack (database/content, format in its README.md): seven JSON files (FILES) and the optional generated
- * Quickfire file (GENERATED), each one top-level array. load() reads them and checks everything in one pass, so
- * errors() lists every problem of the pack at once; warnings() are reported but don't stop a sync. drafts/ is never
- * read. checkDatabase() adds the errors that depend on what is stored; content:sync, ContentPackSeeder and
- * ContentSync::run() call it before a sync.
+ * The content pack (database/content, format in its README.md): seven JSON files (FILES), the optional generated
+ * Quickfire file (GENERATED) and the optional generated Associations file (GENERATED_FILES), each one top-level array.
+ * load() reads them and checks everything in one pass, so errors() lists every problem of the pack at once;
+ * warnings() are reported but don't stop a sync. drafts/ is never read. checkDatabase() adds the errors that depend on
+ * what is stored; content:sync, ContentPackSeeder, GeneratedContentSeeder (through ContentSync) and ContentSync::run()
+ * call it before a sync.
+ *
+ * A generated Associations item differs from a hand-written one: a column needs 1 source (a catalogue ref, not held to
+ * content.primary_domains) and carries the name of its answer, and its answers and tags are QIDs of the catalogue, not
+ * necessarily of entities.json. It has no context.
  */
 final class ContentPack
 {
@@ -29,6 +35,12 @@ final class ContentPack
 
     /** The Quickfire file content:generate-quickfire writes; a pack directory without it is valid. */
     public const string GENERATED = 'quickfire-generated';
+
+    /**
+     * The generated Associations files a command writes and their game; a pack may lack them. Unlike GENERATED they are
+     * synced after the catalogue (ContentSync::runGenerated()), because their answers and tags are catalogue entities.
+     */
+    public const array GENERATED_FILES = ['associations-generated' => Game::Associations];
 
     /** Alias types a pack may give; the name alias comes from the entity's name. */
     public const array ALIAS_TYPES = ['nickname', 'short', 'spelling', 'former'];
@@ -55,7 +67,7 @@ final class ContentPack
     /** Keys of the generated Step by Step puzzles (<kind>-q<QID number>), which no hand-written item may use. */
     private const string GENERATED_KEY = '/^(player|club|nation|stadium|competition)-q[1-9][0-9]*$/';
 
-    /** The difficulty of a Quickfire or Step by Step item: easy, medium, hard. */
+    /** The difficulty of a Quickfire, Step by Step or Associations item: easy, medium, hard. */
     private const array DIFFICULTIES = [1, 2, 3];
 
     /** Longest scope slug (scopes.slug). */
@@ -93,6 +105,9 @@ final class ContentPack
     /** @var array<string, true> files that are missing or not one top-level array, by name */
     private array $unreadable = [];
 
+    /** @var array<string, string> norm() of an Associations clue A1 => the item that has it, e.g. associations.json "key" */
+    private array $firstClues = [];
+
     private function __construct() {}
 
     public static function load(string $dir): self
@@ -104,12 +119,23 @@ final class ContentPack
         }
         $generated = "$dir/".self::GENERATED.'.json';
         $pack->files[self::GENERATED] = is_file($generated) ? $pack->read($generated, self::GENERATED) : [];
+        foreach (array_keys(self::GENERATED_FILES) as $name) {
+            $path = "$dir/$name.json";
+            if (is_file($path)) {
+                $pack->files[$name] = $pack->read($path, $name);
+            }
+        }
 
         $pack->checkEntities();
         $pack->checkQuickfire();
         $pack->checkConnections();
         $pack->checkStepByStep();
-        $pack->checkAssociations();
+        $pack->checkAssociationItems('associations', false);
+        foreach (array_keys(self::GENERATED_FILES) as $name) {
+            if ($pack->hasGenerated($name)) {
+                $pack->checkAssociationItems($name, true);
+            }
+        }
         $pack->checkWords();
         $pack->checkScopes();
         $pack->checkMinimums();
@@ -173,6 +199,22 @@ final class ContentPack
     public function associations(): array
     {
         return $this->items('associations');
+    }
+
+    /** Whether the pack has the generated file $file (a key of GENERATED_FILES). */
+    public function hasGenerated(string $file): bool
+    {
+        return isset(self::GENERATED_FILES[$file], $this->files[$file]);
+    }
+
+    /**
+     * The items of a generated file, none when the pack lacks it.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function generated(string $file): array
+    {
+        return $this->hasGenerated($file) ? $this->items($file) : [];
     }
 
     /**
@@ -475,8 +517,8 @@ final class ContentPack
     }
 
     /**
-     * The tags of a Quickfire or Step by Step item: Wikidata QIDs, checked for their format only. A tag may name an
-     * entity of the catalogue snapshot, which is never read here.
+     * The tags of a Quickfire, Step by Step or Associations item: Wikidata QIDs, checked for their format only. A tag
+     * may name an entity of the catalogue snapshot, which is never read here.
      */
     private function checkTags(string $file, string $label, mixed $tags): void
     {
@@ -598,43 +640,96 @@ final class ContentPack
         }
     }
 
-    private function checkAssociations(): void
+    /**
+     * The items of an Associations file, hand-written or generated: the class comment says how they differ. Clue A1
+     * (the first clue of column A) is unique across the files.
+     */
+    private function checkAssociationItems(string $file, bool $generated): void
     {
         $keys = AssociationsSchema::KEYS;
-        foreach ($this->puzzles('associations') as [$label, $item]) {
-            $this->checkContext('associations', $label, $item);
+        $handWritten = $generated ? array_flip(array_filter(array_column($this->items('associations'), 'key'), is_string(...))) : [];
+        // The generated facts_as_of is the catalogue's: its age is no reviewer's task.
+        $taken = [];
+        foreach ($this->puzzles($file, $taken, ! $generated) as [$label, $item]) {
+            if (! $generated) {
+                $this->checkContext($file, $label, $item);
+            } else {
+                if (array_key_exists('context', $item)) {
+                    $this->error($file, "$label: a generated item has no context");
+                }
+                if (is_string($item['key'] ?? null) && isset($handWritten[$item['key']])) {
+                    $this->error($file, "$label is also a key in associations.json");
+                }
+            }
+            $this->checkDifficulty($file, $label, $item['difficulty'] ?? null);
+            $this->checkTags($file, $label, $item['tags'] ?? null);
+            if (! $generated && is_array($item['tags'] ?? null)) {
+                // A hand-written item names pack entities only; a generated one names any entity of the catalogue.
+                foreach (array_values($item['tags']) as $i => $tag) {
+                    if (is_string($tag) && preg_match(self::QID, $tag) === 1) {
+                        $this->checkQidRef($file, $label, $tag, "$label tag ".($i + 1));
+                    }
+                }
+            }
+
             $columns = $item['columns'] ?? null;
             if (! is_array($columns) || ! array_is_list($columns) || count($columns) !== count($keys)) {
-                $this->error('associations', "$label needs exactly ".count($keys).' columns');
+                $this->error($file, "$label needs exactly ".count($keys).' columns');
             }
             foreach (is_array($columns) ? array_values($columns) : [] as $i => $column) {
                 $where = "$label column ".($keys[$i] ?? $i + 1);
                 if (! is_array($column)) {
-                    $this->error('associations', "$where is not an object");
+                    $this->error($file, "$where is not an object");
 
                     continue;
                 }
                 if (! $this->isTextList($column['clues'] ?? null, AssociationsSchema::CLUES)) {
-                    $this->error('associations', "$where needs exactly ".AssociationsSchema::CLUES.' clues');
+                    $this->error($file, "$where needs exactly ".AssociationsSchema::CLUES.' clues');
                 }
-                $this->checkQidRef('associations', $label, $column['answer'] ?? null, "$where answer");
-                $this->checkTextList('associations', "$where extra_aliases", $column['extra_aliases'] ?? []);
-                $this->checkSources('associations', $where, $column['sources'] ?? null);
+                if ($i === 0) {
+                    $this->checkFirstClue($file, $label, $column['clues'][0] ?? null);
+                }
+                $answer = $column['answer'] ?? null;
+                if (! $generated) {
+                    $this->checkQidRef($file, $label, $answer, "$where answer");
+                } else {
+                    if (! $this->isQid($answer)) {
+                        $this->error($file, "$where answer ".$this->show($answer).' is not a QID');
+                    }
+                    if (! $this->isText($column['name'] ?? null, 150)) {
+                        $this->error($file, "$where needs a name of at most 150 characters");
+                    }
+                }
+                $this->checkTextList($file, "$where extra_aliases", $column['extra_aliases'] ?? []);
+                $this->checkSources($file, $where, $column['sources'] ?? null, $generated ? 1 : 2, ! $generated);
             }
 
             $final = $item['final'] ?? null;
             if (! is_array($final) || ! $this->isText($final['text'] ?? null, 255)) {
-                $this->error('associations', "$label needs a final text of at most 255 characters");
+                $this->error($file, "$label needs a final text of at most 255 characters");
 
                 continue;
             }
-            $this->checkTextList('associations', "$label final accept", $final['accept'] ?? []);
+            $this->checkTextList($file, "$label final accept", $final['accept'] ?? []);
             $groups = $final['keyword_groups'] ?? [];
             if (! is_array($groups) || ! array_is_list($groups)
                 || array_filter($groups, fn (mixed $g) => ! is_array($g) || $g === [] || ! $this->isTextList($g)) !== []) {
-                $this->error('associations', "$label final keyword_groups must be a list of non-empty lists of text");
+                $this->error($file, "$label final keyword_groups must be a list of non-empty lists of text");
             }
         }
+    }
+
+    private function checkFirstClue(string $file, string $label, mixed $clue): void
+    {
+        if (! is_string($clue)) {
+            return;
+        }
+
+        $norm = TextNormalizer::norm($clue);
+        if (isset($this->firstClues[$norm])) {
+            $this->error($file, "$label clue A1 \"$clue\" is also clue A1 of {$this->firstClues[$norm]}");
+        }
+        $this->firstClues[$norm] ??= "$file.json $label";
     }
 
     private function checkWords(): void
@@ -742,12 +837,12 @@ final class ContentPack
 
     /**
      * The puzzle file's objects with a label for messages ("key", or item n when the key is unusable), after
-     * checking the key and facts_as_of.
+     * checking the key and facts_as_of; with $warnStale an old facts_as_of is a warning.
      *
      * @param  array<string, true>  $keys  the keys already taken, which those of the file are added to
      * @return list<array{string, array<string, mixed>}>
      */
-    private function puzzles(string $file, array &$keys = []): array
+    private function puzzles(string $file, array &$keys = [], bool $warnStale = true): array
     {
         $puzzles = [];
         $staleAfter = (int) config('content.stale_after_days');
@@ -775,7 +870,7 @@ final class ContentPack
                 $date = self::date($factsAsOf);
                 if ($date === null) {
                     $this->error($file, "$label facts_as_of ".$this->show($factsAsOf).' is not a YYYY-MM-DD date');
-                } elseif ($date->lt(CarbonImmutable::today()->subDays($staleAfter))) {
+                } elseif ($warnStale && $date->lt(CarbonImmutable::today()->subDays($staleAfter))) {
                     $this->warnings[] = "$file.json: $label facts_as_of {$date->format('Y-m-d')} is older than $staleAfter days";
                 }
             }
@@ -848,6 +943,14 @@ final class ContentPack
     }
 
     /**
+     * @phpstan-assert-if-true string $value
+     */
+    private function isQid(mixed $value): bool
+    {
+        return is_string($value) && preg_match(self::QID, $value) === 1;
+    }
+
+    /**
      * @phpstan-assert-if-true int $value
      */
     private function isYear(mixed $value): bool
@@ -855,11 +958,15 @@ final class ContentPack
         return is_int($value) && $value >= self::YEAR_MIN && $value <= self::YEAR_MAX;
     }
 
-    private function checkSources(string $file, string $where, mixed $sources): void
+    /**
+     * At least $min sources, each with an https url; with $primary, one of them on a domain of content.primary_domains
+     * when that list is not empty (a generated item cites the catalogue's sources, which are not held to it).
+     */
+    private function checkSources(string $file, string $where, mixed $sources, int $min = 2, bool $primary = true): void
     {
         $sources = is_array($sources) && array_is_list($sources) ? $sources : [];
-        if (count($sources) < 2) {
-            $this->error($file, "$where needs at least 2 sources, has ".count($sources));
+        if (count($sources) < $min) {
+            $this->error($file, "$where needs at least $min ".($min === 1 ? 'source' : 'sources').', has '.count($sources));
         }
 
         $hosts = [];
@@ -879,18 +986,18 @@ final class ContentPack
             $hosts[] = mb_strtolower($host);
         }
 
-        $primary = array_map(mb_strtolower(...), (array) config('content.primary_domains'));
-        if ($primary === [] || $hosts === []) {
+        $domains = $primary ? array_map(mb_strtolower(...), (array) config('content.primary_domains')) : [];
+        if ($domains === [] || $hosts === []) {
             return;
         }
         foreach ($hosts as $host) {
-            foreach ($primary as $domain) {
+            foreach ($domains as $domain) {
                 if ($host === $domain || str_ends_with($host, ".$domain")) {
                     return;
                 }
             }
         }
-        $this->error($file, "$where has no source on a primary domain (".implode(', ', $primary).')');
+        $this->error($file, "$where has no source on a primary domain (".implode(', ', $domains).')');
     }
 
     private function checkTextList(string $file, string $where, mixed $value): void
