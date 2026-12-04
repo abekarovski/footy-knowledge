@@ -16,7 +16,7 @@ const VIEWPORTS = [
 const visual = { tag: '@visual' };
 
 // Stubbed answers a test reads: a game part-way through (two rounds done) for Home.
-const MIDWAY = gameWithRoundsDone({ longest_word: 14, connections: 18 });
+const MIDWAY = gameWithRoundsDone({ longest_word: 14, connections: 12 });
 
 /** The frozen clock every screenshot starts from. */
 const FROZEN_AT = new Date('2026-01-15T20:00:00Z');
@@ -154,7 +154,7 @@ for (const v of VIEWPORTS) {
 
         test.describe('stage 3', () => {
             test('Full Time', async ({ page }) => {
-                // A finished game that was played (a score in every round, 118 of 194), opened on /play and then
+                // A finished game that was played (a score in every round, 118 of 190), opened on /play and then
                 // Full Time. Reduced motion (the project's) shows the end state at once; the clock is frozen.
                 const played = fixture<{ total: number; max: number }>('finished-game-played.json');
                 const unexpected = await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: played } }));
@@ -336,11 +336,11 @@ for (const v of VIEWPORTS) {
             });
 
             test('battle HUD', async ({ page }) => {
-                // The opponent has Longest Word and Connections done (34 points); the player has not started.
+                // The opponent has Longest Word and Connections done (30 points); the player has not started.
                 const unexpected = await stubApi(page, battle());
                 await capture(page, 'versus-battle', unexpected, '/versus/play', async () => {
                     await expect(page.getByRole('tab', { name: 'Longest Word', exact: true, selected: true })).toBeVisible();
-                    await expect(page.getByTestId('opponent-score')).toHaveText('34');
+                    await expect(page.getByTestId('opponent-score')).toHaveText('30');
                     await expect(page.getByTestId('opponent-round-connections')).toHaveAttribute('data-done', 'true');
                     await expect(page.getByTestId('hud-forfeit')).toBeVisible();
                 });

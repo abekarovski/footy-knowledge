@@ -5,17 +5,24 @@ namespace App\Game\Rounds;
 use App\Enums\Game;
 use App\Game\RoundActionException;
 use App\Models\PlayRound;
+use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Random\Randomizer;
 
 /**
- * Connections: one puzzle of 10 pairs, the right column shuffled. Pick a left item, then a right one: one try per
- * left item, 2 points a correct link. Finish ends the round and counts every unlinked item as missed.
+ * Connections: one puzzle of 8 pairs (10 in a round from before #86), the right column shuffled. Pick a left item,
+ * then a right one: one try per left item, 2 points a correct link. Finish ends the round and counts every unlinked
+ * item as missed. A stored round keeps the size it was made with: its pairs, remaining tries and maximum come from
+ * the round, never from the configured size.
  *
- * Left items are identified by their pair index (0-9). Right items get a random token per round, so neither
+ * A new round draws a category first, evenly (the puzzles without one are one group), then a puzzle in it.
+ *
+ * Left items are identified by their pair index (0-7). Right items get a random token per round, so neither
  * their ids nor their order give the pairing away.
  *
  * rounds.payload: right_order (pair indices in the order the right column shows them).
@@ -40,7 +47,12 @@ class ConnectionsRound extends Round
 
     public function prepare(?Scope $scope = null, ?RoundSet $previous = null): array
     {
-        $count = $this->count();
+        $avoid = $this->previousPuzzleIds($previous);
+        $ids = $this->pickPuzzles($this->puzzlesNeeded(), 'No published Connections puzzle: run the database seeder.', $scope, $avoid, $this->drawCategory($scope, $avoid));
+        // The size of the picked puzzle, not the configured one: between a deploy's code switch and its db:seed the
+        // puzzles published are still the ones of ten pairs.
+        $count = count(Puzzle::query()->findOrFail($ids[0])->solution['pairs']);
+
         $tokens = [];
         foreach (range(0, $count - 1) as $i) {
             $tokens[] = Str::random(12);
@@ -49,7 +61,7 @@ class ConnectionsRound extends Round
         return [
             'payload' => ['right_order' => (new Randomizer)->shuffleArray(range(0, $count - 1))],
             'secret' => ['tokens' => $tokens],
-            'puzzle_ids' => $this->pickPuzzles($this->puzzlesNeeded(), 'No published Connections puzzle: run the database seeder.', $scope, $this->previousPuzzleIds($previous)),
+            'puzzle_ids' => $ids,
             'state' => ['matches' => [], 'done' => false],
         ];
     }
@@ -77,7 +89,7 @@ class ConnectionsRound extends Round
         $matches[$left] = $ok;
         $this->update($round, [
             'matches' => $matches,
-            'done' => count($matches) >= $this->count(),
+            'done' => count($matches) >= $this->countOf($round),
         ]);
 
         $text = $this->pairs($round)[$right]['right']['text'];
@@ -118,7 +130,7 @@ class ConnectionsRound extends Round
             'title' => $this->puzzle($round)->content['title'],
             'left' => $left,
             'right' => $right,
-            'remaining' => $this->count() - count($matches),
+            'remaining' => $this->countOf($round) - count($matches),
             'done' => $done,
             'solution' => $done ? (object) $tokens : null,
         ];
@@ -131,7 +143,12 @@ class ConnectionsRound extends Round
 
     public function max(): int
     {
-        return $this->count() * $this->points('pair');
+        return config('game.connections.pairs') * $this->points('pair');
+    }
+
+    public function maxFor(PlayRound $round): int
+    {
+        return $this->countOf($round) * $this->points('pair');
     }
 
     public function isCompleted(PlayRound $round): bool
@@ -139,9 +156,40 @@ class ConnectionsRound extends Round
         return (bool) $round->state['done'];
     }
 
-    private function count(): int
+    /** The number of pairs of a stored round. */
+    private function countOf(PlayRound $round): int
     {
-        return config('game.connections.pairs');
+        return count($round->round->payload['right_order']);
+    }
+
+    /**
+     * One category of the published puzzles, drawn evenly, as the restriction of the puzzle pick; the puzzles without a
+     * category are one group. The categories are those left without the puzzles in $avoid, so one whose only puzzle is
+     * avoided drops out; when that leaves none, they are read from all puzzles. Null when there is no puzzle at all.
+     *
+     * @param  list<int>  $avoid
+     * @return (Closure(Builder<Puzzle>): mixed)|null
+     */
+    private function drawCategory(?Scope $scope, array $avoid): ?Closure
+    {
+        $categories = fn (array $without): array => $this->eligiblePuzzles($scope, $without)
+            ->toBase()
+            ->distinct()
+            ->pluck('category')
+            ->all();
+
+        $groups = $categories($avoid);
+        if ($groups === [] && $avoid !== []) {
+            $groups = $categories([]);
+        }
+        if ($groups === []) {
+            return null;
+        }
+        $group = $groups[(new Randomizer)->getInt(0, count($groups) - 1)];
+
+        return $group === null
+            ? fn (Builder $query) => $query->whereNull('category')
+            : fn (Builder $query) => $query->where('category', $group);
     }
 
     private function norm(string $text): string

@@ -21,7 +21,7 @@
                 },
                 "connections": {
                     "score": 0,
-                    "max": 20,
+                    "max": 16,
                     "completed": false
                 },
                 "quickfire": {
@@ -44,7 +44,7 @@
         "opponent": {
             "id": 8,
             "name": "Jo Striker",
-            "total": 34,
+            "total": 30,
             "finished": false,
             "away_until_ms": null,
             "rounds": {
@@ -54,8 +54,8 @@
                     "completed": true
                 },
                 "connections": {
-                    "score": 20,
-                    "max": 20,
+                    "score": 16,
+                    "max": 16,
                     "completed": true
                 },
                 "quickfire": {

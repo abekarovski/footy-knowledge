@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Game;
+use App\Enums\PuzzleCategory;
 use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
@@ -19,14 +20,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Hand-written or generated content for one game. content is what a player sees; solution, context_id (the
- * competition, edition, club or national team the puzzle is about), difficulty (1 easy to 3 hard) and tags (the
- * Wikidata QIDs of the entities it involves) never serialise. Every save validates content, solution, context_id,
- * difficulty and tags (App\Puzzles) and rebuilds puzzle_entities from the solution, the context and the tags. Once a
- * round uses the puzzle, content and solution are frozen: an edit is a new puzzle with supersedes_id, and the old one
- * is retired. The context, difficulty and tags are metadata and may change on a played puzzle.
+ * competition, edition, club or national team the puzzle is about), category (a Connections puzzle's kind),
+ * difficulty (1 easy to 3 hard; a Connections puzzle 1 to 5, see PuzzleSchema::maxDifficulty()) and tags (the
+ * Wikidata QIDs of the entities it involves) never serialise. Content and solution are validated against the game's
+ * schema (App\Puzzles) when a save changes them; difficulty, context_id, category and tags are validated on every
+ * save. puzzle_entities is rebuilt from the solution, the context and the tags. Once a round uses the puzzle, content
+ * and solution are frozen: an edit is a new puzzle with supersedes_id, and the old one is retired. The context, the
+ * category, the difficulty and the tags are metadata and may change on a played puzzle.
  *
  * @property int $id
  * @property Game $game
+ * @property PuzzleCategory|null $category
  * @property PuzzleStatus $status
  * @property int|null $difficulty
  * @property list<string>|null $tags
@@ -41,10 +45,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $published_at
  */
 #[Fillable([
-    'game', 'status', 'difficulty', 'tags', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
+    'game', 'category', 'status', 'difficulty', 'tags', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
     'supersedes_id', 'created_by', 'published_at',
 ])]
-#[Hidden(['solution', 'context_id', 'context', 'difficulty', 'tags'])]
+#[Hidden(['solution', 'context_id', 'context', 'category', 'difficulty', 'tags'])]
 class Puzzle extends Model
 {
     /** Same as the column defaults, so a new model matches its row. */
@@ -149,6 +153,7 @@ class Puzzle extends Model
     {
         return [
             'game' => Game::class,
+            'category' => PuzzleCategory::class,
             'status' => PuzzleStatus::class,
             'source' => PuzzleSource::class,
             'difficulty' => 'integer',

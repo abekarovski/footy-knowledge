@@ -8,6 +8,7 @@ use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
+use App\Enums\PuzzleCategory;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\ScopeKind;
@@ -32,10 +33,11 @@ use LogicException;
  * because their items name its entities. Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game,
  * source (seed or generated), label = key, compared case-sensitively), the current one being the newest row. A puzzle a
  * round used keeps its content and solution: a change to them is a new row that supersedes it, and it is retired. Its
- * context (puzzles.context_id), difficulty, tags and facts_as_of are metadata and change in place.
- * Puzzles and words that left the pack are retired or disabled, never deleted, each sync only those of its own source;
- * other sources are never touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can
- * disable it again.
+ * context (puzzles.context_id), difficulty, tags, facts_as_of and, on a Connections puzzle, its category are metadata
+ * and change in place.
+ * Puzzles and words that left the pack are retired or disabled, never deleted, each sync only those of its own game and
+ * source (the generated Connections puzzles are App\Content\Generation\ConnectionsGenerator's); other sources are
+ * never touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
  * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
  * pack's form: only seed and term words can seed a Longest Word board.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
@@ -201,7 +203,7 @@ class ContentSync
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
      */
     private function quickfire(array $item): array
     {
@@ -210,24 +212,27 @@ class ContentSync
 
         return [
             $item['key'], ['question' => $item['question'], 'options' => $item['options']], ['answer_index' => $index],
-            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), $item['difficulty'], $item['tags'],
+            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), $item['difficulty'], $item['tags'], null,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
      */
     private function connections(array $item): array
     {
         $pairs = array_map(fn (array $pair) => ['left' => $this->answers[$pair['left']], 'right' => $this->answers[$pair['right']]], $item['pairs']);
 
-        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), null, null];
+        return [
+            $item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null,
+            $this->context($item['context'] ?? null), null, null, PuzzleCategory::from($item['category']),
+        ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
      */
     private function stepByStep(array $item): array
     {
@@ -239,12 +244,13 @@ class ContentSync
             $this->context($item['context'] ?? null),
             null,
             null,
+            null,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
      */
     private function associations(array $item): array
     {
@@ -256,7 +262,7 @@ class ContentSync
      *
      * @param  array<string, mixed>  $item
      * @param  Closure(array<string, mixed>): array{text: string, entity_id: int}  $answer  the answer object of a column
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
      */
     private function associationsPuzzle(array $item, Closure $answer, ?string $factsAsOf, ?int $contextId): array
     {
@@ -273,7 +279,7 @@ class ContentSync
             'keyword_groups' => $item['final']['keyword_groups'] ?? [],
         ];
 
-        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $factsAsOf, $contextId, $item['difficulty'], $item['tags']];
+        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $factsAsOf, $contextId, $item['difficulty'], $item['tags'], null];
     }
 
     /**
@@ -323,14 +329,14 @@ class ContentSync
     }
 
     /**
-     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}>  $puzzles  key, content, solution, facts_as_of, context entity id, difficulty, tags
+     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}>  $puzzles  key, content, solution, facts_as_of, context entity id, difficulty, tags, category (Connections only)
      */
     private function puzzles(string $section, array $puzzles, SyncReport $report): void
     {
         $game = self::GAMES[$section];
-        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags]) {
+        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category]) {
             $current = $this->stored(Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key))[$key] ?? null;
-            $report->add($section, $this->puzzle($game, PuzzleSource::Seed, $key, $current, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags));
+            $report->add($section, $this->puzzle($game, PuzzleSource::Seed, $key, $current, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category));
         }
 
         $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('status', '!=', PuzzleStatus::Retired);
@@ -377,17 +383,18 @@ class ContentSync
     }
 
     /**
-     * Creates, updates or supersedes one puzzle of the source; returns the SyncReport action. Only content and solution are frozen
-     * on a played puzzle: facts_as_of, the context, the difficulty and the tags are updated in place.
+     * Creates, updates or supersedes one puzzle of the source; returns the SyncReport action. Only content and solution
+     * are frozen on a played puzzle: facts_as_of, the context, the difficulty, the tags and the category are updated in
+     * place.
      *
      * @param  Puzzle|null  $current  the newest stored puzzle of the source with this key, as stored() gives it
      * @param  array<string, mixed>  $content
      * @param  array<string, mixed>  $solution
      * @param  list<string>|null  $tags
      */
-    private function puzzle(Game $game, PuzzleSource $source, string $key, ?Puzzle $current, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags): string
+    private function puzzle(Game $game, PuzzleSource $source, string $key, ?Puzzle $current, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags, ?PuzzleCategory $category = null): string
     {
-        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId, 'difficulty' => $difficulty, 'tags' => $tags];
+        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId, 'difficulty' => $difficulty, 'tags' => $tags, 'category' => $category];
 
         if ($current === null) {
             $this->create($game, $source, $key, $content, $solution, $published);
@@ -397,7 +404,8 @@ class ContentSync
 
         $sameData = Puzzle::sameJson($current->content, $content) && Puzzle::sameJson($current->solution, $solution);
         if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf
-            && $current->context_id === $contextId && $current->difficulty === $difficulty && Puzzle::sameJson($current->tags, $tags)) {
+            && $current->context_id === $contextId && $current->difficulty === $difficulty && Puzzle::sameJson($current->tags, $tags)
+            && $current->category === $category) {
             return SyncReport::UNCHANGED;
         }
 

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
     boardLetters,
+    connectionsSet,
     DATA,
     expect,
     fixture,
@@ -171,7 +172,7 @@ test.describe('stage 3', () => {
             await quickfireOption(page, q.options[q.answer]).click();
 
             await expect.poll(() => read(page, '__flies')).toContain('+10');
-            await expect(page.getByTestId('score')).toHaveText(outOf(10, 194));
+            await expect(page.getByTestId('score')).toHaveText(outOf(10, 190));
         });
 
         test('points-fly shows "-5" after a wrong Quickfire answer', async ({ page }) => {
@@ -181,7 +182,7 @@ test.describe('stage 3', () => {
 
             // The sign is a hyphen-minus or the minus sign; either reads as "-5".
             await expect.poll(async () => (await read(page, '__flies')).some((t) => /^[-−]5$/.test(t))).toBe(true);
-            await expect(page.getByTestId('score')).toHaveText(outOf(-5, 194));
+            await expect(page.getByTestId('score')).toHaveText(outOf(-5, 190));
         });
 
         test('score ends at the new total after the flights', async ({ page }) => {
@@ -193,7 +194,7 @@ test.describe('stage 3', () => {
             await expect.poll(() => read(page, '__flies')).toContain('+10');
             // The chips remove themselves when their flight ends; the total stays.
             await expect(page.getByTestId('points-fly')).toHaveCount(0);
-            await expect(page.getByTestId('score')).toHaveText(outOf(10, 194));
+            await expect(page.getByTestId('score')).toHaveText(outOf(10, 190));
         });
     });
 
@@ -306,9 +307,7 @@ test.describe('stage 4', () => {
             await introGone(page);
             await tab(page, 'Connections');
             await introGone(page);
-            const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
-            const set = DATA.connections.find((s) => s.title === title);
-            expect(set, `Connections set "${title}"`).toBeTruthy();
+            const set = await connectionsSet(page);
 
             // Every frame from here on: the shaking tile's box (the lip is its ::before, as wide as the tile) and its
             // face's box, both with every transform applied.
@@ -329,8 +328,8 @@ test.describe('stage 4', () => {
             });
 
             const left = page.getByTestId('connections-left');
-            await left.getByRole('button').filter({ has: page.getByText(set!.pairs[1][0], { exact: true }) }).click();
-            await page.getByTestId('connections-right').getByRole('button').filter({ has: page.getByText(set!.pairs[2][1], { exact: true }) }).click();
+            await left.getByRole('button').filter({ has: page.getByText(set.pairs[1][0], { exact: true }) }).click();
+            await page.getByTestId('connections-right').getByRole('button').filter({ has: page.getByText(set.pairs[2][1], { exact: true }) }).click();
             await expect(left.getByTestId('connections-missed')).toHaveCount(1);
             await page.waitForTimeout(600);
 
@@ -368,16 +367,14 @@ test.describe('stage 4', () => {
             await onBoard(page, 'Connections');
             await tab(page, 'Connections');
             await introGone(page);
-            const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
-            const set = DATA.connections.find((s) => s.title === title);
-            expect(set, `Connections set "${title}"`).toBeTruthy();
+            const set = await connectionsSet(page);
             const pick = async (left: string, right: string): Promise<void> => {
                 await page.getByTestId('connections-left').getByRole('button').filter({ has: page.getByText(left, { exact: true }) }).click();
                 await page.getByTestId('connections-right').getByRole('button').filter({ has: page.getByText(right, { exact: true }) }).click();
             };
-            await pick(set!.pairs[0][0], set!.pairs[0][1]);
+            await pick(set.pairs[0][0], set.pairs[0][1]);
             await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(1);
-            await pick(set!.pairs[1][0], set!.pairs[2][1]);
+            await pick(set.pairs[1][0], set.pairs[2][1]);
             await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(1);
 
             // Quickfire: a right answer (points flight, the 2200 ms drain).
@@ -487,7 +484,7 @@ async function finishGame(page: Page, total: number, best: number | null, extra:
 
     await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Finish game' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 190));
     expect(unexpected, 'API calls the test did not stub').toEqual([]);
     return chunks;
 }
@@ -570,10 +567,10 @@ test.describe('stage 5', () => {
             });
 
             await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
-            await expect(page.getByTestId('final-score')).toHaveText(outOf(30, 194));
+            await expect(page.getByTestId('final-score')).toHaveText(outOf(30, 190));
             await page.waitForTimeout(CONFETTI_GRACE_MS);
             const scores = await page.evaluate(() => (window as unknown as { __scores: string[] }).__scores);
-            expect(scores, 'the final score texts after coming back').toEqual(['30 / 194']);
+            expect(scores, 'the final score texts after coming back').toEqual(['30 / 190']);
             expect(await canvases(page), 'canvases added after coming back').toBe(before);
         });
 

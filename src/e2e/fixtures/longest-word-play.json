@@ -2,7 +2,7 @@
     "id": 44,
     "status": "in_progress",
     "total": 0,
-    "max": 194,
+    "max": 190,
     "mode": "match",
     "finished_at": null,
     "now": 1795899077943,
@@ -38,7 +38,7 @@
         },
         "connections": {
             "score": 0,
-            "max": 20,
+            "max": 16,
             "completed": false,
             "view": {
                 "title": "Match the player to his country",
@@ -82,16 +82,6 @@
                         "id": 7,
                         "text": "Harry Kane",
                         "result": null
-                    },
-                    {
-                        "id": 8,
-                        "text": "Antoine Griezmann",
-                        "result": null
-                    },
-                    {
-                        "id": 9,
-                        "text": "Pedri",
-                        "result": null
                     }
                 ],
                 "right": [
@@ -121,18 +111,8 @@
                         "linked": null
                     },
                     {
-                        "id": "XaNKNojGlGJP",
-                        "text": "France",
-                        "linked": null
-                    },
-                    {
                         "id": "drPpJJl0XoFR",
                         "text": "England",
-                        "linked": null
-                    },
-                    {
-                        "id": "cv4bD2mY0Nlc",
-                        "text": "Spain",
                         "linked": null
                     },
                     {
@@ -146,7 +126,7 @@
                         "linked": null
                     }
                 ],
-                "remaining": 10,
+                "remaining": 8,
                 "done": false,
                 "solution": null
             }

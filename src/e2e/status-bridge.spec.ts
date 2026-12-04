@@ -11,7 +11,7 @@ const ROUNDS = ['Longest Word', 'Connections', 'Quickfire', 'Step by Step', 'Ass
 /** Connections, finished with nothing linked: the quickest round end (same steps as match.spec.ts). */
 async function finishConnections(page: Page): Promise<void> {
     await tab(page, 'Connections');
-    await expect(status(page)).toHaveText('10 left to link');
+    await expect(status(page)).toHaveText('8 left to link');
     await page.getByRole('button', { name: 'Finish' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
     await expect(status(page)).toHaveText('+0 points');
@@ -56,7 +56,7 @@ test.describe('status line and result plate: one head, one live region', () => {
         await finishConnections(page);
 
         await expect(page.getByTestId('status-head')).toHaveCount(1);
-        await expect(page.getByText('0 of 10 linked. Dashed lines show the ones you missed.')).toBeVisible();
+        await expect(page.getByText('0 of 8 linked. Dashed lines show the ones you missed.')).toBeVisible();
         const next = page.getByRole('button', { name: 'Next: Quickfire' });
         await expect(next).toHaveCount(1);
         await next.click();
@@ -106,7 +106,7 @@ test.describe('status line and result plate: in the dock of the match shell', ()
         await finishConnections(page);
         await expect(dock.getByTestId('round-result')).toBeVisible();
         await expect(dock.getByTestId('round-result').getByTestId('status-head')).toHaveText('+0 points');
-        await expect(dock.getByTestId('round-result').getByText('0 of 10 linked.')).toBeVisible();
+        await expect(dock.getByTestId('round-result').getByText('0 of 8 linked.')).toBeVisible();
         await expect(page.getByTestId('status-head')).toHaveCount(1);
         await expect(dock.getByRole('button', { name: 'Next: Quickfire' })).toBeVisible();
         await expect(stage.getByRole('button', { name: /^Next: / })).toHaveCount(0);

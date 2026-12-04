@@ -2,6 +2,7 @@
   {
     "key": "fixture-player-nation",
     "title": "Match the fixture player to his nation",
+    "category": "player_national_team",
     "pairs": [
       {
         "left": "Q900001",
@@ -103,32 +104,6 @@
           },
           {
             "url": "https://example.com/pair8/second",
-            "note": "fixture"
-          }
-        ]
-      },
-      {
-        "left": "Q900009",
-        "right": "Q800009",
-        "sources": [
-          {
-            "url": "https://example.org/pair9/first"
-          },
-          {
-            "url": "https://example.com/pair9/second",
-            "note": "fixture"
-          }
-        ]
-      },
-      {
-        "left": "Q900010",
-        "right": "Q800010",
-        "sources": [
-          {
-            "url": "https://example.org/pair10/first"
-          },
-          {
-            "url": "https://example.com/pair10/second",
             "note": "fixture"
           }
         ]

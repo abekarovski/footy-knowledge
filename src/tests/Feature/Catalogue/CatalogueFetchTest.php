@@ -27,8 +27,9 @@ require_once __DIR__.'/GithubFetchSupport.php';
  * query with the rows of sparql-people.json inside its sitelink range, every national-team lookup query with the
  * rows of sparql-national-teams.json for the nations it asks for, and every edition and members query with the
  * answer sparql-queries.json holds for exactly that query text; an id or query it has no recording for is answered
- * as missing (no rows) and listed in $this->unrecorded, which every run expects to stay empty. A sitelinks query is
- * answered with the count of sparql-people.json, else a number made from the QID, for every QID asked for.
+ * as missing (no rows) and listed in $this->unrecorded, which every run expects to stay empty. A sitelinks query
+ * (SitelinkCounts) is answered with the count of sparql-people.json, else a number made from the QID, for every QID
+ * asked for.
  */
 
 const FETCH_FIXTURES = __DIR__.'/../../Fixtures/catalogue/wikidata';
@@ -307,6 +308,15 @@ function fetchedFiles(string $dir): array
         ->sortKeys()->all();
 }
 
+/** @return list<array<string, mixed>> the candidates.jsonl of the run that started at the time every test is set to */
+function fetchedCandidates(): array
+{
+    return array_map(
+        fn (string $line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR),
+        array_values(array_filter(explode("\n", File::get(test()->runs.'/20261201-100000/wikidata/candidates.jsonl')), fn (string $line) => $line !== '')),
+    );
+}
+
 /** Runs catalogue:fetch, expects it to succeed with every request recorded, and returns its output. */
 function runCatalogueFetch(array $options = []): string
 {
@@ -383,6 +393,50 @@ it('writes the ten Wikidata files sorted, with every key in the fixed order', fu
                 ->and($spell['retrieved'])->toMatch('/^\d{4}-\d{2}-\d{2}$/');
         }
     }
+});
+
+it('writes the Wikidata sitelink count of every item as the last key, in the candidates right before names', function () {
+    fakeCatalogueWikidata(sitelinks: ['Q11571' => 321, 'Q7156' => 150, 'Q152286' => 12]);
+
+    runCatalogueFetch();
+
+    $special = ['Q11571' => 321, 'Q7156' => 150, 'Q152286' => 12];
+    foreach (array_keys(CatalogueSnapshot::FILES) as $kind) {
+        $rows = fetchedRows($kind);
+        expect($rows)->not->toBeEmpty();
+        foreach ($rows as $qid => $row) {
+            expect(array_key_last($row))->toBe('sitelinks')
+                ->and($row['sitelinks'])->toBe($special[$qid] ?? fakeSitelinks($qid));
+        }
+    }
+    $candidates = array_column(fetchedCandidates(), null, 'qid');
+    expect($candidates)->toHaveKey('Q152286')
+        ->and($candidates['Q152286']['sitelinks'])->toBe(12);
+    foreach ($candidates as $row) {
+        expect(array_slice(array_keys($row), -2))->toBe(['sitelinks', 'names']);
+    }
+});
+
+it('writes 0 sitelinks for an item the query does not return, and says so', function () {
+    fakeCatalogueWikidata(sitelinks: ['Q7156' => null]);
+
+    $output = runCatalogueFetch();
+
+    expect(fetchedRow('clubs', 'Q7156')['sitelinks'])->toBe(0)
+        ->and(fetchedRow('people', 'Q11571')['sitelinks'])->toBe(fakeSitelinks('Q11571'))
+        ->and($output)->toContain('Skipped sitelinks of Q7156: not returned, written as 0')
+        ->and(mb_substr_count($output, 'not returned, written as 0'))->toBe(1);
+});
+
+it('keeps the committed retrieved of an edition whose sitelinks alone differ', function () {
+    $edition = ['qid' => 'Q284163', 'competition' => 'Q19317', 'season' => '2022', 'start' => null, 'end' => null, 'winner' => null, 'teams' => [], 'ref' => 'Q284163$x'];
+    File::ensureDirectoryExists($this->out);
+    // Committed before the sitelinks key.
+    File::put("{$this->out}/editions.jsonl", json_encode([...$edition, 'retrieved' => '2026-12-01'])."\n");
+
+    (new SnapshotWriter)->write($this->out, ['editions' => [[...$edition, 'retrieved' => '2026-12-09', 'sitelinks' => 7]]]);
+
+    expect(fetchedRow('editions', 'Q284163'))->toMatchArray(['retrieved' => '2026-12-01', 'sitelinks' => 7]);
 });
 
 it('writes byte-identical files when run twice on the same answers', function () {
@@ -463,6 +517,13 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
             ->and($query)->toBe(CatalogueFetcher::membersQuery($m[1]));
     }
     expect(array_key_exists('Q10599', fetchedRows('people')))->toBe($withDyche);
+    // One query run for both outputs: every item written to an entity file, every candidate and every pack entity is
+    // asked once, LOOKUP_BATCH at a time, sorted by QID number.
+    $items = [...array_column(fetchedCandidates(), 'qid'), ...sitelinkTargets($this->out, FETCH_FIXTURES.'/pack')];
+    $items = array_values(array_unique($items));
+    usort($items, fn (string $a, string $b) => SnapshotWriter::number($a) <=> SnapshotWriter::number($b));
+    expect($counted)->toBe($items)
+        ->and(array_map(sitelinksAsked(...), $sitelinks))->toBe(array_chunk($items, CatalogueFetcher::LOOKUP_BATCH));
 })->with([
     'default threshold 30' => [[], ['FILTER(?sitelinks >= 30 && ?sitelinks < 40)', 'FILTER(?sitelinks >= 40 && ?sitelinks < 60)', 'FILTER(?sitelinks >= 60)'], true],
     '--min-sitelinks=40' => [['--min-sitelinks' => '40'], ['FILTER(?sitelinks >= 40 && ?sitelinks < 50)', 'FILTER(?sitelinks >= 50 && ?sitelinks < 70)', 'FILTER(?sitelinks >= 70)'], false],
@@ -482,7 +543,7 @@ it('keeps clubs and senior national teams, never youth, reserve or Olympic teams
     $nationalTeams = fetchedRows('national_teams');
     expect($nationalTeams)->toHaveKeys(['Q267245', 'Q47762'])
         ->not->toHaveKey('Q204238')->not->toHaveKey('Q922698')->not->toHaveKey('Q899189')->not->toHaveKey('Q7579547')
-        ->and($nationalTeams['Q267245'])->toBe(['qid' => 'Q267245', 'name' => 'Portugal men\'s national football team', 'nation' => 'Q45', 'gender' => 'men']);
+        ->and($nationalTeams['Q267245'])->toBe(['qid' => 'Q267245', 'name' => 'Portugal men\'s national football team', 'nation' => 'Q45', 'gender' => 'men', 'sitelinks' => fakeSitelinks('Q267245')]);
 
     expect(spellsOf('Q11571'))->toBe([
         ['club' => 'Q3434146', 'start' => '1992', 'end' => '1995', 'loan' => false],
@@ -938,6 +999,7 @@ it('fills club and stadium fields, with every home venue statement of FC Barcelo
             ['stadium' => 'Q29043488', 'from_year' => 2025, 'to_year' => 2025],
             ['stadium' => 'Q159848', 'from_year' => 2025, 'to_year' => null],
         ],
+        'sitelinks' => fakeSitelinks('Q7156'),
     ]);
     expect(fetchedRow('clubs', 'Q1543'))->toMatchArray(['name' => 'AC Milan', 'nation' => 'Q38', 'city' => 'Milan', 'founded_year' => 1899]);
 
@@ -949,6 +1011,7 @@ it('fills club and stadium fields, with every home venue statement of FC Barcelo
         'city' => 'La Maternitat i Sant Ramon',
         'capacity' => 105000,
         'opened_year' => 1957,
+        'sitelinks' => fakeSitelinks('Q159848'),
     ]);
     // The 1901-1905 ground has no English label.
     expect(fetchedRows('stadiums'))->not->toHaveKey('Q12305088');
@@ -1662,14 +1725,14 @@ it('records no backup it could not make, so the restore puts back only the files
 });
 
 it('writes under a random temporary suffix by default, and only the files it is given', function () {
-    $rows = ['nations' => [['qid' => 'Q21', 'name' => 'England', 'fifa_code' => 'ENG', 'confederation' => 'UEFA']], 'stadiums' => [], 'clubs' => [], 'people' => []];
+    $rows = ['nations' => [['qid' => 'Q21', 'name' => 'England', 'fifa_code' => 'ENG', 'confederation' => 'UEFA', 'sitelinks' => 5]], 'stadiums' => [], 'clubs' => [], 'people' => []];
 
     $written = (new SnapshotWriter)->write($this->out, $rows);
 
     expect(array_keys(fetchedFiles($this->out)))->toBe(['clubs.jsonl', 'nations.jsonl', 'people.jsonl', 'stadiums.jsonl'])
-        ->and($written['nations.jsonl'])->toBe(['rows' => 1, 'bytes' => mb_strlen('{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA"}'."\n")])
+        ->and($written['nations.jsonl'])->toBe(['rows' => 1, 'bytes' => mb_strlen('{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA","sitelinks":5}'."\n")])
         ->and($written['people.jsonl'])->toBe(['rows' => 0, 'bytes' => 0])
-        ->and(File::get("{$this->out}/nations.jsonl"))->toBe('{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA"}'."\n");
+        ->and(File::get("{$this->out}/nations.jsonl"))->toBe('{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA","sitelinks":5}'."\n");
 });
 
 it('prints one line, writes nothing and fails when Wikidata answers HTTP 500', function () {
@@ -2213,14 +2276,14 @@ it('writes the eight competitions with their type and nation, and Serie A under 
     runCatalogueFetch();
 
     expect(fetchedRows('competitions'))->toBe([
-        'Q9448' => ['qid' => 'Q9448', 'name' => 'Premier League', 'type' => 'league', 'nation' => 'Q21'],
-        'Q13394' => ['qid' => 'Q13394', 'name' => 'Ligue 1', 'type' => 'league', 'nation' => 'Q142'],
-        'Q15804' => ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38'],
-        'Q18756' => ['qid' => 'Q18756', 'name' => 'UEFA Champions League', 'type' => 'continental', 'nation' => null],
-        'Q19317' => ['qid' => 'Q19317', 'name' => 'FIFA World Cup', 'type' => 'international', 'nation' => null],
-        'Q82595' => ['qid' => 'Q82595', 'name' => 'Bundesliga', 'type' => 'league', 'nation' => 'Q183'],
-        'Q260858' => ['qid' => 'Q260858', 'name' => 'UEFA European Championship', 'type' => 'international', 'nation' => null],
-        'Q324867' => ['qid' => 'Q324867', 'name' => 'La Liga', 'type' => 'league', 'nation' => 'Q29'],
+        'Q9448' => ['qid' => 'Q9448', 'name' => 'Premier League', 'type' => 'league', 'nation' => 'Q21', 'sitelinks' => fakeSitelinks('Q9448')],
+        'Q13394' => ['qid' => 'Q13394', 'name' => 'Ligue 1', 'type' => 'league', 'nation' => 'Q142', 'sitelinks' => fakeSitelinks('Q13394')],
+        'Q15804' => ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38', 'sitelinks' => fakeSitelinks('Q15804')],
+        'Q18756' => ['qid' => 'Q18756', 'name' => 'UEFA Champions League', 'type' => 'continental', 'nation' => null, 'sitelinks' => fakeSitelinks('Q18756')],
+        'Q19317' => ['qid' => 'Q19317', 'name' => 'FIFA World Cup', 'type' => 'international', 'nation' => null, 'sitelinks' => fakeSitelinks('Q19317')],
+        'Q82595' => ['qid' => 'Q82595', 'name' => 'Bundesliga', 'type' => 'league', 'nation' => 'Q183', 'sitelinks' => fakeSitelinks('Q82595')],
+        'Q260858' => ['qid' => 'Q260858', 'name' => 'UEFA European Championship', 'type' => 'international', 'nation' => null, 'sitelinks' => fakeSitelinks('Q260858')],
+        'Q324867' => ['qid' => 'Q324867', 'name' => 'La Liga', 'type' => 'league', 'nation' => 'Q29', 'sitelinks' => fakeSitelinks('Q324867')],
     ])
         ->and(fetchFixtureEntities()['Q15804']['labels'])->toHaveKey('mul')->not->toHaveKey('en');
 });
@@ -2267,7 +2330,7 @@ it('keeps a spell at a senior national team and counts one at a youth team, whic
     $teams = collect(fetchedRow('people', 'Q10599')['spells'])->pluck('team')->all();
     expect($teams)->toContain('Q43310')->toContain('Q154408')->not->toContain('Q922698');
     $national = fetchedRows('national_teams');
-    expect($national['Q43310'])->toBe(['qid' => 'Q43310', 'name' => "Germany men's national association football team", 'nation' => 'Q183', 'gender' => 'men'])
+    expect($national['Q43310'])->toBe(['qid' => 'Q43310', 'name' => "Germany men's national association football team", 'nation' => 'Q183', 'gender' => 'men', 'sitelinks' => fakeSitelinks('Q43310')])
         ->and($national['Q154408']['gender'])->toBe('women')
         ->and($national['Q154408']['nation'])->toBe('Q183')
         ->and($national)->not->toHaveKey('Q922698');

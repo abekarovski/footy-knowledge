@@ -230,7 +230,7 @@ function generatedFileSeed(): void
             EntityKind::Edition => ['competition_id' => $competitions[$row['competition']], 'season' => $row['season']],
             default => [],
         };
-        $entity = $writer->syncCatalogue($kind, $qid, $row['name'] ?? "{$row['season']} {$row['competition']}", $attributes, false);
+        $entity = $writer->syncCatalogue($kind, $qid, $row['name'] ?? "{$row['season']} {$row['competition']}", $attributes, false, $row['sitelinks']);
         if ($kind === EntityKind::Competition) {
             $competitions[$qid] = $entity->id;
         }

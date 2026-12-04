@@ -703,14 +703,14 @@
 {"team":"Q995093","name":"Rīgas futbola skola","from":null,"to":"2023-05-15","ref":"Q995093$73d93ac9-49cd-1ff2-d0a0-b43fdd4b4edc","retrieved":"2026-12-01"}
 {"team":"Q995098","name":"Лакаматыў (Мінск)","from":"2001","to":"2008","ref":"Q995098$2f9d7b85-4432-b09a-bb9f-e9cc7b8ac744","retrieved":"2026-12-01"}
 {"team":"Q995098","name":"СКВІЧ (Мінск)","from":"2009","to":"2014","ref":"Q995098$6507809e-4876-6d6a-f7bd-15d09e15fd1a","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Nationale de Saint-Mandé","from":"1896","to":"1903","ref":"Q1022931$978CA407-64F4-4372-BC15-12973B285F94","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Football Club de Paris","from":"1903","to":"1905","ref":"Q1022931$6DAB4BD6-E3AF-4813-819A-2508304E27E8","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Cercle Athlétique de Paris","from":"1905","to":"1922","ref":"Q1022931$4547C34D-8705-4BD9-95AC-6121BC7A9BE9","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Cercle athlétique de Paris – Gallia","from":"1922","to":"1923","ref":"Q1022931$707503EB-4FCA-46AF-8A93-C906215BA39A","retrieved":"2026-12-01"}
+{"team":"Q1022931","name":"Nationale de Saint-Mandé","from":"1892","to":"1899","ref":"Q1022931$978CA407-64F4-4372-BC15-12973B285F94","retrieved":"2026-12-04"}
+{"team":"Q1022931","name":"Football Club de Paris","from":"1899","to":"1906","ref":"Q1022931$6DAB4BD6-E3AF-4813-819A-2508304E27E8","retrieved":"2026-12-04"}
+{"team":"Q1022931","name":"Cercle Athlétique de Paris","from":"1906","to":"1922","ref":"Q1022931$4547C34D-8705-4BD9-95AC-6121BC7A9BE9","retrieved":"2026-12-04"}
+{"team":"Q1022931","name":"Cercle Athlétique de Paris–Gallia","from":"1922","to":"1923","ref":"Q1022931$707503EB-4FCA-46AF-8A93-C906215BA39A","retrieved":"2026-12-04"}
 {"team":"Q1022931","name":"Cercle Athlétique de Paris","from":"1923","to":"1942","ref":"Q1022931$d68e5721-49e2-691d-4296-31dc56eb5af8","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Stade français – CA Paris","from":"1942","to":"1944","ref":"Q1022931$B2E3EA7B-33ED-46E3-87C7-9729718184AB","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Cercle athlétique de Paris","from":"1944","to":"1964","ref":"Q1022931$A3B2D1F0-9997-4130-927E-277901B105BA","retrieved":"2026-12-01"}
-{"team":"Q1022931","name":"Cercle Athlétique de Paris-Charenton","from":"1964","to":null,"ref":"Q1022931$77125B0A-0217-476B-965F-43ED8392605C","retrieved":"2026-12-01"}
+{"team":"Q1022931","name":"Stade Français–Cercle Athlétique de Paris","from":"1942","to":"1944","ref":"Q1022931$54c82904-4445-d9bb-f6e6-d06695d5c176","retrieved":"2026-12-04"}
+{"team":"Q1022931","name":"Cercle Athlétique de Paris","from":"1944","to":"1964","ref":"Q1022931$b24e645e-49d3-9814-2a35-f5396604d1ae","retrieved":"2026-12-04"}
+{"team":"Q1022931","name":"Cercle Athlétique de Paris–Charenton","from":"1964","to":null,"ref":"Q1022931$520a2dfd-44f1-43bb-aca3-2b56fa80dbb5","retrieved":"2026-12-04"}
 {"team":"Q1024190","name":"Club olympique Roubaix-Tourcoing","from":"1945-07-26","to":"1970-06-10","ref":"Q1024190$40c86ecc-4659-ecb8-58d8-76514b3034f2","retrieved":"2026-12-01"}
 {"team":"Q1024190","name":"Excelsior Athlétic Club de Roubaix","from":"1970-06-11","to":"1977-08-28","ref":"Q1024190$6c00d083-4103-6219-7c41-794d181d4ea1","retrieved":"2026-12-01"}
 {"team":"Q1024190","name":"Roubaix Football","from":"1977-08-29","to":"1990-07-10","ref":"Q1024190$01ef63d7-4e6b-97fb-2f00-b703199d6158","retrieved":"2026-12-01"}

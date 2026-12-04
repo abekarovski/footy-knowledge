@@ -2,7 +2,7 @@
     "id": 43,
     "status": "finished",
     "total": 118,
-    "max": 194,
+    "max": 190,
     "mode": "match",
     "finished_at": "2026-11-28T14:24:20+00:00",
     "now": 1795875860413,
@@ -38,7 +38,7 @@
         },
         "connections": {
             "score": 16,
-            "max": 20,
+            "max": 16,
             "completed": true,
             "view": {
                 "title": "Match the stadium to its club",
@@ -82,16 +82,6 @@
                         "id": 7,
                         "text": "Parc des Princes",
                         "result": "ok"
-                    },
-                    {
-                        "id": 8,
-                        "text": "Emirates Stadium",
-                        "result": "miss"
-                    },
-                    {
-                        "id": 9,
-                        "text": "Rajko Mitić Stadium",
-                        "result": "miss"
                     }
                 ],
                 "right": [
@@ -104,11 +94,6 @@
                         "id": "UdBYAuC3S3uF",
                         "text": "Bayern Munich",
                         "linked": 5
-                    },
-                    {
-                        "id": "4qgiTNOhi6ea",
-                        "text": "Red Star Belgrade",
-                        "linked": null
                     },
                     {
                         "id": "4TdcIinFIGFv",
@@ -139,14 +124,9 @@
                         "id": "4J7YyP6FQT89",
                         "text": "Borussia Dortmund",
                         "linked": 4
-                    },
-                    {
-                        "id": "eq4MEpWkSFO3",
-                        "text": "Arsenal",
-                        "linked": null
                     }
                 ],
-                "remaining": 2,
+                "remaining": 0,
                 "done": true,
                 "solution": {
                     "0": "4TdcIinFIGFv",
@@ -156,9 +136,7 @@
                     "4": "4J7YyP6FQT89",
                     "5": "UdBYAuC3S3uF",
                     "6": "wtfLgiAjI7KH",
-                    "7": "zbgF2oZWWr0L",
-                    "8": "eq4MEpWkSFO3",
-                    "9": "4qgiTNOhi6ea"
+                    "7": "zbgF2oZWWr0L"
                 }
             }
         },

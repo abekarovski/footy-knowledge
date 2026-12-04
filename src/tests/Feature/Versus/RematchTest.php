@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\Game;
+use App\Enums\PuzzleCategory;
+use App\Enums\PuzzleStatus;
 use App\Game\Support\Dictionary;
 use App\Models\Duel;
 use App\Models\DuelInvite;
+use App\Models\Puzzle;
 use App\Models\Round;
 use App\Models\User;
 use App\Versus\VersusService;
@@ -42,6 +45,34 @@ it('starts the Rematch on new puzzles where it can and on a full set where it ca
         ->and($second->round_set_id)->not->toBe($first->round_set_id)
         ->and(DuelInvite::query()->findOrFail($id)->rematch_of_duel_id)->toBe($first->id)
         ->and(puzzleIdsOf($second, $this->b, Game::Quickfire))->toBe($quick);
+});
+
+it('leaves out a category whose only Connections puzzle is the previous battle\'s', function () {
+    $puzzles = Puzzle::query()->where('game', Game::Connections)->orderBy('id')->get();
+    expect($puzzles)->toHaveCount(2);
+    $puzzles[0]->update(['category' => PuzzleCategory::ClubStadium]);
+    $puzzles[1]->update(['category' => PuzzleCategory::PlayerNationalTeam]);
+
+    $duel = startDuel($this->a, $this->b);
+    $this->versus->forfeit($this->a);
+    for ($i = 0; $i < 6; $i++) {
+        $before = puzzleIdsOf($duel, $this->a, Game::Connections);
+        $duel = $this->versus->accept($this->versus->challenge($this->a, (string) $this->b->id, $duel), $this->b);
+        $this->versus->forfeit($this->a);
+        expect(puzzleIdsOf($duel, $this->a, Game::Connections))->toHaveCount(1)->not->toBe($before);
+    }
+});
+
+it('repeats the previous Connections puzzle when there is no other one', function () {
+    [$only, $other] = Puzzle::query()->where('game', Game::Connections)->orderBy('id')->get()->all();
+    $only->update(['category' => PuzzleCategory::ClubStadium]);
+    $other->update(['status' => PuzzleStatus::Retired]);
+
+    $first = startDuel($this->a, $this->b);
+    $this->versus->forfeit($this->a);
+    $second = $this->versus->accept($this->versus->challenge($this->a, (string) $this->b->id, $first), $this->b);
+
+    expect(puzzleIdsOf($second, $this->a, Game::Connections))->toBe([$only->id]);
 });
 
 it('draws another Longest Word seed word when the lexicon has one', function () {

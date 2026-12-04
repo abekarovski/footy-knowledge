@@ -16,7 +16,7 @@ All files are UTF-8 JSON, 2-space indent, one top-level array. `content:sync` re
 | `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
 | `quickfire.json` | a hand-written question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `difficulty`, `tags`, `sources` |
 | `quickfire-generated.json` | a generated question with the same fields, written only by a command ([Generated Quickfire items](#generated-quickfire-items)) |
-| `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `connections.json` | a set: `key`, `context`, `title`, `category`, 8 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
 | `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
 | `associations.json` | a puzzle: `key`, `context`, `difficulty`, `tags`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
 | `associations-generated.json` | a generated Associations puzzle: `key`, `difficulty`, `tags`, 4 `columns` (`answer`, `name`, `clues`, `extra_aliases`, `sources`), `final`, `facts_as_of` (see "Generated items") |
@@ -71,8 +71,10 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 - Quickfire `tags` (required): a non-empty list of QIDs, none twice. The sync checks their format only, because it
   does not read the catalogue; `LivePackTest` checks that every live tag is in `entities.json` or in a snapshot
   entity file.
-- Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
-  the column keys A to D follow the order in the file.
+- Connections: exactly 8 pairs and a `category` (one of the six generator categories: `club_stadium`, `club_city`,
+  `club_founded`, `player_national_team`, `player_club`, `winner_year`).
+- Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues; the column keys A to D follow the
+  order in the file.
 - Associations `difficulty` is required: the integer 1 (easy), 2 (medium) or 3 (hard). In `associations.json` the
   reviewer sets it. Quickfire has its own (see above); the other games' files carry none.
 - Associations `tags` is required: a non-empty list of QIDs, none listed twice, naming the entities the puzzle
@@ -98,11 +100,12 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 
 - New key: a published puzzle is created (`puzzles.source` `seed` for a hand-written file and for
   `quickfire-generated.json`, `generated` for `associations-generated.json`).
-- Only `facts_as_of`, `context`, `difficulty` or `tags` changed: the row is updated in place, also on a played
-  puzzle.
+- Only `facts_as_of`, `context`, `difficulty`, `tags` or (Connections) `category` changed: the row is updated in place,
+  also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
-- Key removed: the puzzle is retired, never deleted (each file retires only the puzzles of its own source; an absent
+- Key removed: the puzzle is retired, never deleted (each file retires only the puzzles of its own game and source, so
+  never a generated Connections puzzle, which `content:generate-connections` owns; an absent
   `associations-generated.json` retires nothing). Word removed: disabled, row kept. A disabled word of another source
   that the pack lists becomes a seed word, and so does an `entity` word, enabled or not (see below).
 - A generated item that names a QID not stored in the database is reported as `skipped`; its existing puzzle, if any,

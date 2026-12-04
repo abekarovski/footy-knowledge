@@ -67,6 +67,7 @@ function withPerson(string $qid, string $name, ?string $nation = null, string $t
         $lines[] = [
             'qid' => $qid, 'name' => $name, 'born' => null, 'nation' => $nation, 'position' => null,
             'spells' => [['team' => $team, 'start' => null, 'end' => null, 'loan' => false, 'league_apps' => null, 'league_goals' => null, 'ref' => "$qid\$fixture-spell-1", 'retrieved' => '2026-12-01']],
+            'sitelinks' => 40,
         ];
         usort($lines, fn (array $a, array $b) => (int) mb_substr($a['qid'], 1) <=> (int) mb_substr($b['qid'], 1));
 

@@ -8,6 +8,7 @@ use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
 use App\Enums\LexiconSource;
+use App\Enums\PuzzleCategory;
 use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
@@ -171,6 +172,89 @@ it('reports only unchanged rows and writes nothing on a second run with the same
             'words: 3 unchanged',
             'scopes: nothing',
         ]);
+});
+
+it('stores the category of a pack Connections puzzle, and none on the other games', function () {
+    syncFixturePack();
+
+    expect(seededPuzzle(Game::Connections, 'fixture-player-nation')->category)->toBe(PuzzleCategory::PlayerNationalTeam)
+        ->and(Puzzle::query()->where('game', '!=', Game::Connections)->whereNotNull('category')->count())->toBe(0);
+});
+
+it('updates a changed category of a played puzzle in place and writes nothing when it is equal', function () {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Connections, 'fixture-player-nation');
+    playPuzzle($played);
+    $change = ['connections' => fn (array $items) => [[...$items[0], 'category' => 'player_club']]];
+
+    $report = syncFixturePack($change);
+
+    $current = seededPuzzle(Game::Connections, 'fixture-player-nation');
+    expect($current->id)->toBe($played->id)
+        ->and($current->category)->toBe(PuzzleCategory::PlayerClub)
+        ->and($current->status)->toBe(PuzzleStatus::Published)
+        ->and(Puzzle::query()->where('game', Game::Connections)->count())->toBe(1)
+        ->and($report->count('connections', SyncReport::UPDATED))->toBe(1);
+
+    $again = null;
+    $writes = contentWrites(function () use (&$again, $change) {
+        $again = syncFixturePack($change);
+    });
+
+    expect($writes)->toBe([])
+        ->and($again->count('connections', SyncReport::UNCHANGED))->toBe(1);
+});
+
+it('gives a stored Connections puzzle without a category its category in place', function () {
+    syncFixturePack();
+    $puzzle = seededPuzzle(Game::Connections, 'fixture-player-nation');
+    DB::table('puzzles')->where('id', $puzzle->id)->update(['category' => null]);
+
+    $report = syncFixturePack();
+
+    expect(seededPuzzle(Game::Connections, 'fixture-player-nation')->id)->toBe($puzzle->id)
+        ->and($puzzle->fresh()?->category)->toBe(PuzzleCategory::PlayerNationalTeam)
+        ->and($report->count('connections', SyncReport::UPDATED))->toBe(1);
+});
+
+it('supersedes a played Connections puzzle of ten pairs from before the change and keeps its pairs', function () {
+    syncFixturePack();
+    $old = seededPuzzle(Game::Connections, 'fixture-player-nation');
+    $pairs = $old->solution['pairs'];
+    foreach ([9, 10] as $n) {
+        $pairs[] = [
+            'left' => ['text' => "Fixture Player $n", 'entity_id' => entityId(sprintf('Q9000%02d', $n))],
+            'right' => ['text' => "Fixture Nation $n", 'entity_id' => entityId(sprintf('Q8000%02d', $n))],
+        ];
+    }
+    // Stored as before the change: ten pairs and no category. Saved quietly, today's schema refuses ten.
+    $old->fill(['solution' => ['pairs' => $pairs], 'category' => null])->saveQuietly();
+    playPuzzle($old);
+
+    $report = syncFixturePack();
+
+    $new = seededPuzzle(Game::Connections, 'fixture-player-nation');
+    expect($new->id)->not->toBe($old->id)
+        ->and($new->supersedes_id)->toBe($old->id)
+        ->and($new->status)->toBe(PuzzleStatus::Published)
+        ->and($new->category)->toBe(PuzzleCategory::PlayerNationalTeam)
+        ->and($new->solution['pairs'])->toHaveCount(8)
+        ->and($old->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($old->fresh()?->solution['pairs'])->toHaveCount(10)
+        ->and($old->fresh()?->roundPuzzles()->count())->toBe(1)
+        ->and($report->count('connections', SyncReport::SUPERSEDED))->toBe(1);
+});
+
+it('publishes the two hand-written Connections puzzles of the live pack with eight pairs and their category', function () {
+    app(ContentSync::class)->run(ContentPack::load(config('content.path')));
+
+    $puzzles = Puzzle::query()->where('game', Game::Connections)->where('status', PuzzleStatus::Published)->orderBy('label')->get()
+        ->map(fn (Puzzle $p) => [$p->label, $p->category, $p->content['title'], count($p->solution['pairs'])])->all();
+
+    expect($puzzles)->toBe([
+        ['player-national-team-1', PuzzleCategory::PlayerNationalTeam, PuzzleCategory::PlayerNationalTeam->title(), 8],
+        ['stadium-club-1', PuzzleCategory::ClubStadium, PuzzleCategory::ClubStadium->title(), 8],
+    ]);
 });
 
 it('updates facts_as_of of a played puzzle in place', function () {

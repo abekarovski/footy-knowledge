@@ -1,7 +1,8 @@
 <?php
 
-// The content pack (database/content), the catalogue snapshot (database/catalogue) and the Wikidata requests of
-// content:sync --check-qids, content:draft-* and catalogue:fetch.
+// The content pack (database/content), the catalogue snapshot (database/catalogue), the Wikidata requests of
+// content:sync --check-qids, content:draft-* and catalogue:fetch, and the generated Associations and Connections
+// puzzles.
 return [
     'path' => database_path('content'),
     'drafts_path' => database_path('content/drafts'),
@@ -31,6 +32,33 @@ return [
         'per_anchor' => [
             'club' => 3, 'nation-players' => 3, 'nation-clubs' => 3, 'nation-stadiums' => 3, 'winners' => 6,
             'squad' => 3, 'born' => 2, 'two-clubs' => 1, 'founded' => 2, 'shirt' => 2,
+        ],
+    ],
+    // The Connections puzzles generated from the catalogue tables (App\Content\Generation).
+    'connections' => [
+        // The Wikidata sitelinks a player or a club needs to be asked about.
+        'min_sitelinks' => 30,
+        // The puzzles to make of every category, the winners one aside,
+        'per_category' => 100,
+        // and of every competition with enough distinct winners.
+        'per_competition' => 15,
+        // The sitelinks the 4th least known pair of a puzzle needs for difficulty 1, 2, 3 and 4; below the last, 5.
+        'difficulty' => [100, 70, 50, 35],
+        // Catalogue facts known to be wrong, by Wikidata QID: no generated puzzle rests on them. Only the fact is left
+        // out, the entities stay in every other pair.
+        'excluded' => [
+            // Titles: an edition and the winner the catalogue gives it.
+            'honours' => [
+                // 1992-93 Ligue 1, Olympique de Marseille: the title was stripped and not awarded.
+                // https://en.wikipedia.org/wiki/1992%E2%80%9393_French_Division_1
+                ['edition' => 'Q1231072', 'winner' => 'Q132885'],
+            ],
+            // Founding years: club => the wrong year. Once the catalogue gives another year, it is used.
+            'founded_years' => [
+                // Torino FC: 2005 is the re-registration, the club was founded in 1906.
+                // https://en.wikipedia.org/wiki/Torino_FC
+                'Q2768' => 2005,
+            ],
         ],
     ],
 ];

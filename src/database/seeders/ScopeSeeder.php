@@ -7,7 +7,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Derives scope_entities and puzzle_scopes (App\Scopes\ScopeResolver): the same idempotent resolution as
- * scopes:resolve, run by db:seed after ContentPackSeeder, CatalogueSeeder and GeneratedContentSeeder on every deploy.
+ * scopes:resolve, run by db:seed after ContentPackSeeder, CatalogueSeeder, GeneratedContentSeeder and
+ * ConnectionsGeneratorSeeder on every deploy.
  */
 class ScopeSeeder extends Seeder
 {

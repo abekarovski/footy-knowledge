@@ -43,24 +43,24 @@ test.describe('with no game in progress', () => {
 
 test.describe('with a game in progress', () => {
     test('"Continue match" shows the rounds done and the score', async ({ page }) => {
-        // Longest Word and Connections are done: 14 + 18 points.
-        await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: gameWithRoundsDone({ longest_word: 14, connections: 18 }) } }));
+        // Longest Word and Connections are done: 14 + 12 points.
+        await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: gameWithRoundsDone({ longest_word: 14, connections: 12 }) } }));
         await openHome(page);
 
         const resume = page.getByRole('link', { name: 'Continue match' });
         await expect(resume).toBeVisible();
         await expect(resume).toHaveAttribute('href', '/play');
         await expect(page.getByTestId('home-rounds-done')).toHaveText(/^\s*2 of 5 rounds\s*$/);
-        await expect(page.getByTestId('home-score')).toHaveText(outOf(32, 194));
+        await expect(page.getByTestId('home-score')).toHaveText(outOf(26, 190));
         await expect(page.getByRole('link', { name: 'Kick off' })).toHaveCount(0);
     });
 
-    test('a game with no round done shows 0 of 5 rounds and 0 / 194', async ({ page }) => {
+    test('a game with no round done shows 0 of 5 rounds and 0 / 190', async ({ page }) => {
         await stubApi(page, signedInStubs());
         await openHome(page);
 
         await expect(page.getByTestId('home-rounds-done')).toHaveText(/^\s*0 of 5 rounds\s*$/);
-        await expect(page.getByTestId('home-score')).toHaveText(outOf(0, 194));
+        await expect(page.getByTestId('home-score')).toHaveText(outOf(0, 190));
     });
 
     test('"New game" opens the confirm; Cancel keeps the game, "Start over" starts a new one at /play', async ({ page }) => {

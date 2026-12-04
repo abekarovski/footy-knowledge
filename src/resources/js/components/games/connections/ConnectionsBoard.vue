@@ -10,11 +10,11 @@ import type { ConnectionsView, RoundBase } from '../../../types';
 import BaseButton from '../../../ui/BaseButton.vue';
 import { nextLabel, nextRound } from '../registry';
 
-// The Connections board: two columns of ten, the left items on the left and their matches on the right. Pick an
-// item on the left, then its match on the right (one try per item, 2 points a link). A right pick draws a line in the
-// pair's colour from the left item to the right one; a wrong pick shakes the left item and marks it missed; when the
-// round ends the lines of the missed pairs are drawn dashed. Only the board is in the stage: the status line, the
-// result plate, Finish and "Next: …" are teleported into the dock.
+// The Connections board: two columns of eight (ten in a round from before #86), the left items on the left and their
+// matches on the right. Pick an item on the left, then its match on the right (one try per item, 2 points a link). A
+// right pick draws a line in the pair's colour from the left item to the right one; a wrong pick shakes the left item
+// and marks it missed; when the round ends the lines of the missed pairs are drawn dashed. Only the board is in the
+// stage: the status line, the result plate, Finish and "Next: …" are teleported into the dock.
 //
 // The lines are SVG paths measured from the tiles' boxes. A line is revealed by a mask: a rectangle that grows from
 // the left edge with transform scaleX only (no stroke-dashoffset). Under reduced motion the line fades in instead.
@@ -199,7 +199,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 </script>
 
 <template>
-    <div class="cn" :style="{ '--cn-rows': pairCount }">
+    <div class="cn" :class="{ 'cn--long': pairCount > 8 }" :style="{ '--cn-rows': pairCount }">
         <p class="cn-title t-display" data-testid="connections-title">{{ view.title }}</p>
         <div ref="wrap" class="cn-wrap">
             <div class="cn-cols">
@@ -302,9 +302,9 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 
 <style scoped>
 @layer game {
-    /* The board is as tall as the stage (100cqh of the stage container) and ten rows share that height (lead decision
-       23: tight gaps first, then rows from 48 down to 44 px); below 44 px a row, the board grows and the stage scrolls
-       (only on screens 640 px high or less). */
+    /* The board is as tall as the stage (100cqh of the stage container) and eight rows of at least 48 px share that
+       height (lead decision 23: tight gaps first); where they do not fit, the board grows and the stage scrolls (only
+       on screens 640 px high or less). */
     .cn {
         display: flex;
         flex-direction: column;
@@ -333,7 +333,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 
     .cn-col {
         display: grid;
-        grid-template-rows: repeat(var(--cn-rows, 10), minmax(44px, 1fr));
+        grid-template-rows: repeat(var(--cn-rows, 8), minmax(48px, 1fr));
         gap: 4px;
     }
 
@@ -348,10 +348,19 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
     .cn-item {
         --tile-fs: var(--fs-14);
 
+        min-height: 48px;
+    }
+
+    /* A round of ten from before #86 keeps rows of 44 px, so it fits as it did. */
+    .cn--long .cn-col {
+        grid-template-rows: repeat(var(--cn-rows), minmax(44px, 1fr));
+    }
+
+    .cn--long .cn-item {
         min-height: 44px;
     }
 
-    /* Two lines of a name fit a 44 px row. */
+    /* Two lines of a name fit a 48 px row. */
     .cn-item :deep(.kit-tile-card) {
         padding: 2px 8px;
     }
