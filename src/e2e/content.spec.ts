@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-import { bestWord, boardLetters, containsPhrase, DATA, expect, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test } from './support';
+import { bestWord, boardLetters, containsPhrase, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test } from './support';
 
 // What a player sees comes from the content pack (database/content) that db:seed syncs, and nothing from the
-// prototype puzzles the sync retired.
+// prototype puzzles the sync retired. The one exception is Longest Word's computer word, which may be a name derived
+// from the catalogue snapshot.
 
 async function texts(locator: Locator): Promise<string[]> {
     return (await locator.allTextContents()).map((t) => t.trim());
@@ -42,15 +43,16 @@ test('a registered player plays all five games on pack content only', async ({ p
     await kickOff(page);
     const board = page.getByTestId('board');
 
-    // Longest Word: the player's word and the computer's word are pack words.
-    const word = bestWord(await boardLetters(page));
+    // Longest Word: the player's word is a pack word; the computer's is the pack's best or a longer catalogue name.
+    const letters = await boardLetters(page);
+    const word = bestWord(letters);
     expect(word.length).toBeGreaterThanOrEqual(7);
     await page.getByLabel('Your word').fill(word);
     await page.getByRole('button', { name: 'Lock in' }).click();
     await expect(status(page)).toHaveText(`+${word.length * 2} points`);
-    const words = [...(await texts(page.getByTestId('your-word'))), ...(await texts(page.getByTestId('computer-word')))];
-    expect(words).toHaveLength(2);
-    for (const w of words) expect(DATA.words, `Longest Word "${w}"`).toContain(w);
+    await expect(page.getByTestId('your-word')).toHaveText(word);
+    expect(DATA.words, `Longest Word "${word}"`).toContain(word);
+    await expectComputerWord(page, letters);
     await expectNoRetiredText(page, 'Longest Word');
 
     // Connections: the title and all 20 items are one pack set.

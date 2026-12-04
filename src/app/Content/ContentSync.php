@@ -31,6 +31,8 @@ use LogicException;
  * are metadata and change in place.
  * Seeded puzzles and words that left the pack are retired or disabled, never deleted; other sources are never
  * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
+ * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
+ * pack's form: only seed and term words can seed a Longest Word board.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
  */
 class ContentSync
@@ -357,6 +359,9 @@ class ContentSync
             if ($row === null) {
                 LexiconWord::query()->create(['word' => $word, 'display' => $word, 'length' => mb_strlen($word), 'source' => LexiconSource::Seed, 'enabled' => true]);
                 $report->add('words', SyncReport::CREATED);
+            } elseif ($row->source === LexiconSource::Entity) {
+                $report->add('words', $row->enabled ? SyncReport::UPDATED : SyncReport::ENABLED);
+                $row->update(['display' => $word, 'source' => LexiconSource::Seed, 'entity_id' => null, 'enabled' => true]);
             } elseif (! $row->enabled) {
                 $row->update(['enabled' => true, 'source' => LexiconSource::Seed]);
                 $report->add('words', SyncReport::ENABLED);

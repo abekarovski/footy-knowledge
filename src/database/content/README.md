@@ -86,7 +86,7 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another
-  source that the pack lists becomes a seed word.
+  source that the pack lists becomes a seed word, and so does an `entity` word, enabled or not (see below).
 - Scopes are matched by `slug`: a new slug creates a scope, a changed name, kind, anchor or year updates it in
   place. A scope removed from `scopes.json` is kept in the database (a game may reference it).
 
@@ -213,6 +213,17 @@ The popularity entity is the less linked of the two teams (result, shootout; a t
 the answer (winner, participant) or the scorer (scorer). The counts come from `src/database/catalogue/sitelinks.jsonl`. The year 2026 is fixed in the code
 (`REFERENCE_YEAR`), so a rerun gives the same file; raising it is a deliberate regeneration.
 
+### Longest Word: words that are not in `words.json`
+
+`words.json` is not the whole football list. The names of footballers, clubs and nations (family names such as
+DELPIERO and one-word names such as BRAZIL or LIVERPOOL) are derived from the catalogue snapshot into `lexicon_words`
+with source `entity` (`App\Lexicon\EntityLexicon`, rules in the project's `CLAUDE.md`), after every `content:sync`,
+`catalogue:sync` and `db:seed`, and by `lexicon:derive`. Don't add such a name to `words.json` only to have it
+accepted. They are accepted answers and can be the computer's word, but never seed a board: add a name here when a
+board should be drawn from it. The row then becomes a seed word; removed again, it goes back to being an `entity`
+word when the catalogue derives it, and is disabled when not. For a person, club or nation of `entities.json` the
+derivation takes the pack's name and aliases, so a new one-word alias of a notable entity is accepted too.
+
 ## Sources
 
 Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2). The one
@@ -280,6 +291,7 @@ docker compose run --rm artisan content:sync --dry-run                # validate
 docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare entities with Wikidata
 docker compose run --rm artisan content:sync                          # write the changes
 docker compose run --rm artisan content:generate-quickfire            # local only: rewrite quickfire-generated.json
+docker compose run --rm artisan lexicon:derive --dry-run              # report the entity words that would change
 docker compose run --rm artisan db:seed --force                       # what a deploy runs (includes the sync)
 ```
 
