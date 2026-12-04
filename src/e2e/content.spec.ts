@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { bestWord, boardLetters, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test } from './support';
+import { bestWord, boardLetters, containsPhrase, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test } from './support';
 
 // What a player sees comes from the content pack (database/content) that db:seed syncs, and nothing from the
 // prototype puzzles the sync retired. The one exception is Longest Word's computer word, which may be a name derived
@@ -25,19 +25,15 @@ function expectFromPack(shown: string[], what: string): void {
     for (const text of shown) expect(PACK_TEXTS.has(text), `${what} "${text}" is in the pack`).toBe(true);
 }
 
-function escape(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** No prototype text that the pack dropped is anywhere on the page (as a whole word or phrase). */
 async function expectNoRetiredText(page: Page, where: string): Promise<void> {
     const body = await page.locator('body').innerText();
-    const found = RETIRED_TEXTS.filter((t) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(t)}($|[^\\p{L}\\p{N}])`, 'u').test(body));
+    const found = RETIRED_TEXTS.filter((t) => containsPhrase(body, t));
     expect(found, `retired prototype texts on ${where}`).toEqual([]);
 }
 
 test('the retired prototype texts include the ones the pack rewrote or replaced', () => {
-    expect(RETIRED_TEXTS).toEqual(expect.arrayContaining(['Na slepo', 'Ignorant', 'Trans', 'Kylian Mbappé']));
+    expect(RETIRED_TEXTS).toEqual(expect.arrayContaining(['Na slepo', 'Ignorant', 'Trans']));
     for (const text of RETIRED_TEXTS) expect(PACK_TEXTS.has(text), text).toBe(false);
 });
 

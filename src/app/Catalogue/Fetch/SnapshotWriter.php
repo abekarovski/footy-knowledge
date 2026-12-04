@@ -21,6 +21,9 @@ use Throwable;
  *
  * `retrieved` of a fact the committed file already holds, equal in every key but `retrieved`, is kept as committed
  * (carryRetrieved()), so a fetch over unchanged sources rewrites no byte.
+ *
+ * sitelinks.jsonl is written like any other file but is no file of CatalogueSnapshot: catalogue:sync neither loads nor
+ * fingerprints it.
  */
 final class SnapshotWriter
 {
@@ -34,6 +37,7 @@ final class SnapshotWriter
         'editions' => ['qid', 'competition', 'season', 'start', 'end', 'winner', 'teams', 'ref', 'retrieved'],
         'team_names' => ['team', 'name', 'from', 'to', 'ref', 'retrieved'],
         'names' => ['qid', 'names'],
+        'sitelinks' => ['qid', 'sitelinks'],
         'openfootball/matches' => ['competition', 'season', 'round', 'date', 'home', 'away', 'score', 'ht', 'et', 'pens', 'ref', 'retrieved'],
         'openfootball/goals' => ['match', 'team', 'scorer', 'scorer_name', 'minute', 'stoppage', 'penalty', 'own_goal', 'ref', 'retrieved'],
         'openfootball/squads' => ['competition', 'season', 'team', 'person', 'name', 'shirt', 'born', 'ref', 'retrieved'],
@@ -49,7 +53,7 @@ final class SnapshotWriter
      * passes the whole file, so it is on no source.
      */
     public const array SOURCES = [
-        'wikidata' => ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names'],
+        'wikidata' => ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names', 'sitelinks'],
         'openfootball' => ['openfootball/matches', 'openfootball/goals', 'openfootball/squads'],
         'martj42' => ['martj42/matches', 'martj42/goals', 'martj42/shootouts', 'martj42/team_names'],
     ];
@@ -68,6 +72,7 @@ final class SnapshotWriter
         'competitions' => ['qid' => 'qid'],
         'editions' => ['qid' => 'qid'],
         'names' => ['qid' => 'qid'],
+        'sitelinks' => ['qid' => 'qid'],
         'team_names' => ['team' => 'qid', 'from' => 'str', 'to' => 'str', 'name' => 'str', 'ref' => 'nat'],
         'openfootball/matches' => ['date' => 'str', 'ref' => 'nat'],
         'openfootball/goals' => ['match' => 'nat', 'ref' => 'nat'],

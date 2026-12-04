@@ -27,7 +27,8 @@ use LogicException;
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
  * back), run again from the start after a deadlock (ATTEMPTS). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
  * case-sensitively), the current one being the newest row. A puzzle a round used keeps its content and solution: a change to them is a
- * new row that supersedes it, and it is retired. Its context (puzzles.context_id) is metadata and changes in place.
+ * new row that supersedes it, and it is retired. Its context (puzzles.context_id), difficulty, tags and facts_as_of
+ * are metadata and change in place.
  * Seeded puzzles and words that left the pack are retired or disabled, never deleted; other sources are never
  * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
  * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
@@ -149,7 +150,7 @@ class ContentSync
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
      */
     private function quickfire(array $item): array
     {
@@ -158,24 +159,24 @@ class ContentSync
 
         return [
             $item['key'], ['question' => $item['question'], 'options' => $item['options']], ['answer_index' => $index],
-            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null),
+            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), $item['difficulty'], $item['tags'],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
      */
     private function connections(array $item): array
     {
         $pairs = array_map(fn (array $pair) => ['left' => $this->answers[$pair['left']], 'right' => $this->answers[$pair['right']]], $item['pairs']);
 
-        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
+        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), null, null];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
      */
     private function stepByStep(array $item): array
     {
@@ -185,12 +186,14 @@ class ContentSync
             ['answer' => $this->answers[$item['answer']], 'extra_aliases' => $item['extra_aliases'] ?? []],
             $item['facts_as_of'] ?? null,
             $this->context($item['context'] ?? null),
+            null,
+            null,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}
      */
     private function associations(array $item): array
     {
@@ -207,28 +210,29 @@ class ContentSync
             'keyword_groups' => $item['final']['keyword_groups'] ?? [],
         ];
 
-        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
+        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), null, null];
     }
 
     /**
-     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}>  $puzzles  key, content, solution, facts_as_of, context entity id
+     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>}>  $puzzles  key, content, solution, facts_as_of, context entity id, difficulty, tags
      */
     private function puzzles(string $section, array $puzzles, SyncReport $report): void
     {
         $game = self::GAMES[$section];
-        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId]) {
-            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId));
+        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags]) {
+            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags));
         }
 
         // Labels are compared in PHP: MySQL's collation would match the key "ajax" to the label "Ajax". Selected
         // first, so an unchanged pack sends no UPDATE at all.
-        $keys = array_column($puzzles, 0);
+        // Looked up by array key (exact, case-sensitive): Quickfire has thousands of items.
+        $keys = array_flip(array_column($puzzles, 0));
         $retired = Puzzle::query()
             ->where('game', $game)
             ->where('source', PuzzleSource::Seed)
             ->where('status', '!=', PuzzleStatus::Retired)
             ->pluck('label', 'id')
-            ->reject(fn (?string $label) => $label !== null && in_array($label, $keys, true))
+            ->reject(fn (?string $label) => $label !== null && isset($keys[$label]))
             ->keys()->all();
         if ($retired !== []) {
             Puzzle::query()->whereKey($retired)->update(['status' => PuzzleStatus::Retired]);
@@ -238,12 +242,13 @@ class ContentSync
 
     /**
      * Creates, updates or supersedes one puzzle; returns the SyncReport action. Only content and solution are frozen
-     * on a played puzzle: facts_as_of and the context are updated in place.
+     * on a played puzzle: facts_as_of, the context, the difficulty and the tags are updated in place.
      *
      * @param  array<string, mixed>  $content
      * @param  array<string, mixed>  $solution
+     * @param  list<string>|null  $tags
      */
-    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId): string
+    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags): string
     {
         // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
         // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
@@ -251,7 +256,7 @@ class ContentSync
         $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key)
             ->orderByDesc('id')->lockForUpdate()->get()
             ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
-        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId];
+        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId, 'difficulty' => $difficulty, 'tags' => $tags];
 
         if ($current === null) {
             $this->create($game, $key, $content, $solution, $published);
@@ -261,7 +266,7 @@ class ContentSync
 
         $sameData = Puzzle::sameJson($current->content, $content) && Puzzle::sameJson($current->solution, $solution);
         if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf
-            && $current->context_id === $contextId) {
+            && $current->context_id === $contextId && $current->difficulty === $difficulty && Puzzle::sameJson($current->tags, $tags)) {
             return SyncReport::UNCHANGED;
         }
 

@@ -3,8 +3,9 @@
 namespace App\Enums;
 
 /**
- * Role of an entity in a puzzle (puzzle_entities, derived from the solution and the puzzle's context_id). context is
- * the competition, edition, club or national team the puzzle is about.
+ * Role of an entity in a puzzle (puzzle_entities, derived from the solution, the puzzle's context_id and its tags).
+ * context is the competition, edition, club or national team the puzzle is about; tag is an entity it involves
+ * (puzzles.tags).
  */
 enum PuzzleEntityRole: string
 {
@@ -14,4 +15,5 @@ enum PuzzleEntityRole: string
     case Left = 'left';
     case Right = 'right';
     case Context = 'context';
+    case Tag = 'tag';
 }
