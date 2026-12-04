@@ -261,6 +261,33 @@ it('never sends a puzzle\'s context', function () {
     }
 });
 
+it('never sends a Step by Step puzzle\'s difficulty or tags', function () {
+    seedContent();
+    app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q990002', 'Qzx Tag Club', [], []);
+    $puzzles = Puzzle::query()->where('game', Game::StepByStep)->get();
+    $puzzles->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => ['Q990002']]));
+    expect(Puzzle::query()->where('game', Game::StepByStep)->whereNotNull('tags')->where('difficulty', 3)->count())
+        ->toBe($puzzles->count())->toBeGreaterThan(0)
+        ->and(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBe($puzzles->count());
+
+    $game = startGame();
+    $id = $game['id'];
+    $answer = mb_strtolower(puzzleOf($id, Game::StepByStep)->solution['answer']['text']);
+    $opened = play($id, 'steps/next')->assertOk()->json();
+    $current = test()->getJson('/api/games/current')->assertOk()->json();
+
+    foreach ([$game, $opened, $current] as $body) {
+        $all = (string) json_encode($body, JSON_UNESCAPED_UNICODE);
+        // Answers can be visible text of another round, so the answer is looked for in the Step by Step round and
+        // the fields outside rounds.
+        $steps = mb_strtolower((string) json_encode([array_diff_key($body, ['rounds' => true]), $body['rounds']['steps']], JSON_UNESCAPED_UNICODE));
+
+        expect($all)->not->toContain('"difficulty"')->not->toContain('"tags"')->not->toContain('Qzx Tag Club')->not->toContain('Q990002')
+            ->and($steps)->not->toContain($answer);
+    }
+    expect($opened['rounds']['steps']['view']['clues'])->toHaveCount(2);
+});
+
 it('never sends a Quickfire puzzle\'s difficulty or tags', function () {
     seedContent();
     app(EntityWriter::class)->syncByQid(EntityKind::Competition, 'Q990001', 'Qzx Tag Trophy', [], ['type' => CompetitionType::Cup]);

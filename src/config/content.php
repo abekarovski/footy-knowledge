@@ -1,8 +1,8 @@
 <?php
 
 // The content pack (database/content), the catalogue snapshot (database/catalogue), the Wikidata requests of
-// content:sync --check-qids, content:draft-* and catalogue:fetch, and the generated Associations and Connections
-// puzzles.
+// content:sync --check-qids, content:draft-* and catalogue:fetch, and the generated Associations, Connections and Step
+// by Step puzzles.
 return [
     'path' => database_path('content'),
     'drafts_path' => database_path('content/drafts'),
@@ -60,5 +60,14 @@ return [
                 'Q2768' => 2005,
             ],
         ],
+    ],
+    // The directory of the generated Step by Step puzzles (step-by-step-generated.json): content:generate-step-by-step
+    // writes the file, db:seed syncs it.
+    'generated_path' => database_path('content'),
+    // The generated Step by Step puzzles, by kind of answer, in Wikidata sitelinks (popularity, entities.sitelinks): an
+    // answer below min_sitelinks gets no puzzle; its difficulty is 1 (easy) plus the number of tiers it is below.
+    'step_by_step' => [
+        'min_sitelinks' => ['player' => 50, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80],
+        'tiers' => ['player' => [100, 70], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [60, 45], 'competition' => [100, 80]],
     ],
 ];

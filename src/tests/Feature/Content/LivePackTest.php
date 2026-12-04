@@ -209,8 +209,8 @@ it('keeps the generated key prefix out of the hand-written Quickfire items and a
         ->and(array_keys(array_filter($questions, fn (int $times) => $times > 1)))->toBe([]);
 });
 
-it('tags the Quickfire items, hand-written and generated, only with entities of the pack or the catalogue snapshot', function () {
-    $missing = array_fill_keys(array_merge(...array_column(livePackItems('quickfire'), 'tags')), true);
+it('tags the Quickfire items, hand-written and generated, and the hand-written Step by Step items only with entities of the pack or the catalogue snapshot', function (string $section) {
+    $missing = array_fill_keys(array_merge(...array_column(livePackItems($section), 'tags')), true);
     expect($missing)->not->toBeEmpty();
     foreach (livePackFile('entities') as $entity) {
         unset($missing[$entity['qid']]);
@@ -222,7 +222,7 @@ it('tags the Quickfire items, hand-written and generated, only with entities of 
     }
 
     expect(array_keys($missing))->toBe([]);
-});
+})->with(['quickfire', 'step_by_step']);
 
 it('passes content:sync --dry-run with both Quickfire files and writes nothing', function () {
     $this->artisan('content:sync', ['--dry-run' => true])

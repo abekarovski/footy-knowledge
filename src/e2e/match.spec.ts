@@ -13,6 +13,7 @@ import {
     register,
     signedInStubs,
     status,
+    stepGuess,
     stepPuzzle,
     stubApi,
     tab,
@@ -196,7 +197,7 @@ test.describe('stage 3', () => {
 
         // Step by Step: right on step 1.
         const puzzle = await stepPuzzle(page);
-        await page.getByLabel('Your guess').fill(puzzle.answer);
+        await page.getByLabel('Your guess').fill(stepGuess(puzzle));
         await page.getByRole('button', { name: 'Guess' }).click();
         await expect(dock.getByTestId('status-head')).toHaveText('+20 points');
         await dock.getByRole('button', { name: 'Next: Associations' }).click();

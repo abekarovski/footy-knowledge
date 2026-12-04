@@ -19,6 +19,7 @@ import {
     quickfireQuestion,
     register,
     status,
+    stepGuess,
     stepPuzzle,
     tab,
     test,
@@ -57,7 +58,7 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
 
     await page.getByRole('button', { name: 'Next: Step by Step' }).click();
     const steps = await stepPuzzle(page);
-    await page.getByLabel('Your guess').fill(steps.answer);
+    await page.getByLabel('Your guess').fill(stepGuess(steps));
     await page.getByRole('button', { name: 'Guess' }).click();
     await expect(status(page)).toHaveText('+20 points');
     await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);

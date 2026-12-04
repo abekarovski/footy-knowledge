@@ -803,3 +803,84 @@ it('warns about a QID that Wikidata redirects, with the target QID, and checks t
     Http::assertSent(fn (Request $request) => str_contains($request->url(), 'sparql') && str_contains((string) $request['query'], '(wd:Q123 wd:Q5)')
         && ! str_contains((string) $request['query'], 'wd:Q900002'));
 });
+
+/**
+ * The pack's errors for the valid fixture with $change applied to its one Step by Step item.
+ *
+ * @param  callable(array<string, mixed>): array<string, mixed>  $change
+ * @return list<string>
+ */
+function stepItemErrors(callable $change): array
+{
+    return packErrors(['step_by_step' => function (array $puzzles) use ($change) {
+        $puzzles[0] = $change($puzzles[0]);
+
+        return $puzzles;
+    }]);
+}
+
+it('fails on a Step by Step item without a difficulty', function (Closure $change) {
+    expect(stepItemErrors($change))->toBe(['step_by_step.json: "fixture-club" needs a difficulty']);
+})->with([
+    'missing' => [fn (array $item) => array_diff_key($item, ['difficulty' => true])],
+    'null' => [fn (array $item) => [...$item, 'difficulty' => null]],
+]);
+
+it('fails on a Step by Step difficulty outside 1 to 3', function (mixed $difficulty) {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'difficulty' => $difficulty]))
+        ->toBe(['step_by_step.json: "fixture-club" difficulty must be 1, 2 or 3']);
+})->with([
+    'zero' => [0],
+    'four' => [4],
+    'a text' => ['1'],
+    'a fraction' => [1.5],
+    'a boolean' => [true],
+]);
+
+it('accepts a Step by Step difficulty of 1, 2 or 3', function (int $difficulty) {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'difficulty' => $difficulty]))->toBe([]);
+})->with([1, 2, 3]);
+
+it('fails on a Step by Step item without tags', function (Closure $change) {
+    expect(stepItemErrors($change))->toBe(['step_by_step.json: "fixture-club" needs tags']);
+})->with([
+    'missing' => [fn (array $item) => array_diff_key($item, ['tags' => true])],
+    'null' => [fn (array $item) => [...$item, 'tags' => null]],
+    'empty' => [fn (array $item) => [...$item, 'tags' => []]],
+    'a text' => [fn (array $item) => [...$item, 'tags' => 'Q700001']],
+    'an object' => [fn (array $item) => [...$item, 'tags' => ['answer' => 'Q700001']]],
+]);
+
+it('fails on a Step by Step tag that is not a QID, a tag list without the answer and a repeated tag', function (array $tags, array $errors) {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'tags' => $tags]))->toBe($errors);
+})->with([
+    'a name' => [['Q700001', 'Fixture Club'], ['step_by_step.json: "fixture-club" tag "Fixture Club" is not a QID']],
+    'not a text' => [['Q700001', 5], ['step_by_step.json: "fixture-club" tag 5 is not a QID']],
+    'an empty text' => [['', 'Q700001'], ['step_by_step.json: "fixture-club" tag "" is not a QID']],
+    'without the answer' => [['Q800001'], ['step_by_step.json: "fixture-club" tags must include the answer "Q700001"']],
+    'a tag twice' => [['Q700001', 'Q800001', 'Q800001'], ['step_by_step.json: "fixture-club" has the tag "Q800001" twice']],
+]);
+
+it('accepts a Step by Step tag that is not in entities.json, such as a catalogue entity', function () {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'tags' => ['Q700001', 'Q123456789']]))->toBe([]);
+});
+
+it('fails on two Step by Step clues that are the same after normalising, and names the first pair', function () {
+    $errors = stepItemErrors(function (array $item) {
+        $item['steps'][4]['text'] = 'FIXTURE   clue 2!';
+        $item['steps'][6]['text'] = 'Fixture clue 3';
+
+        return $item;
+    });
+
+    expect($errors)->toBe(['step_by_step.json: "fixture-club" steps 2 and 5 are the same after normalising']);
+});
+
+it('fails on a hand-written Step by Step key reserved for generated puzzles', function (string $key) {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'key' => $key]))
+        ->toBe(["step_by_step.json: \"$key\" uses a key reserved for generated puzzles"]);
+})->with(['player-q1', 'club-q700001', 'nation-q142', 'stadium-q12', 'competition-q9']);
+
+it('takes a Step by Step key that only looks like a generated one', function (string $key) {
+    expect(stepItemErrors(fn (array $item) => [...$item, 'key' => $key]))->toBe([]);
+})->with(['club-q0', 'club-qatar', 'edition-q1', 'player-q1-brother', 'the-player-q1']);

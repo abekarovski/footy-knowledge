@@ -222,11 +222,13 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
     }
 
     /* Seven cards share the height left by the head and the answer slot. Lead decision 23: tight gaps, and the cards
-       go down to 44 px where 48 do not fit; below that the stage scrolls (only on screens 640 px high or less). */
+       go down to 44 px where 48 do not fit; below that the stage scrolls (only on screens 640 px high or less). Each
+       row is as tall as its own clue needs (two lines fit in 44 px, a third makes only that card taller), and what is
+       left over is shared out. */
     .steps-ladder {
         display: grid;
         flex: 1 1 auto;
-        grid-auto-rows: minmax(44px, 1fr);
+        grid-auto-rows: minmax(44px, auto);
         gap: 4px;
         margin: 0;
         padding: 0;
@@ -241,7 +243,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 4px 12px;
+        padding: 0 12px;
         border: 2px solid var(--card-edge);
         border-radius: var(--r-tile);
         background: var(--card-face);
@@ -351,6 +353,18 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
         color: var(--answer-c);
         font-size: var(--fs-28);
         overflow-wrap: anywhere;
+    }
+
+    /* A stage too low for the head, seven 44 px cards and the answer slot at the gaps above (428 px: a battle's taller
+       HUD on a phone 844 px high): the gaps close up. */
+    @container stage (max-height: 427.98px) {
+        .steps-board {
+            gap: 4px;
+        }
+
+        .steps-ladder {
+            gap: 3px;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,11 @@
 <?php
 
 use App\Enums\Game;
+use App\Enums\PuzzleStatus;
+use App\Game\Rounds\StepsRound;
 use App\Models\Guess;
+use App\Models\Play;
+use App\Models\Puzzle;
 
 beforeEach(function () {
     seedContent();
@@ -44,8 +48,8 @@ it('scores a right guess by its step and reveals the answer', function () {
 
 it('accepts every alias of the answer entity', function () {
     // Every new game must draw this puzzle.
-    App\Models\Puzzle::query()->where('game', Game::StepByStep)->whereKeyNot($this->puzzle->id)
-        ->update(['status' => App\Enums\PuzzleStatus::Retired]);
+    Puzzle::query()->where('game', Game::StepByStep)->whereKeyNot($this->puzzle->id)
+        ->update(['status' => PuzzleStatus::Retired]);
     expect($this->aliases)->not->toBeEmpty();
     foreach ($this->aliases as $alias) {
         $game = startGame();
@@ -57,7 +61,7 @@ it('accepts the puzzle\'s extra aliases', function () {
     $solution = $this->puzzle->solution;
     $solution['extra_aliases'] = ['The Bald Genius'];
     // The round already uses the puzzle, so the edit is a new puzzle; this test writes the row directly.
-    App\Models\Puzzle::query()->whereKey($this->puzzle->id)->update(['solution' => json_encode($solution)]);
+    Puzzle::query()->whereKey($this->puzzle->id)->update(['solution' => json_encode($solution)]);
 
     expect(st(play($this->id, 'steps/guess', ['guess' => 'the bald genius'])->json())['score'])->toBe(20);
 });
@@ -98,4 +102,19 @@ it('refuses an empty guess', function () {
     play($this->id, 'steps/guess', ['guess' => '   '])->assertUnprocessable();
     play($this->id, 'steps/guess', ['guess' => '!!!'])->assertUnprocessable()->assertJsonPath('message', 'Type a guess.');
     expect(Guess::query()->count())->toBe(0);
+});
+
+it('picks another puzzle than the previous round set\'s when one is published, else the same one', function () {
+    // The round set of the game started above holds $this->puzzle; the content has one more Step by Step puzzle.
+    $previous = Play::query()->findOrFail($this->id)->roundSet;
+    $others = Puzzle::query()->where('game', Game::StepByStep)->where('status', PuzzleStatus::Published)
+        ->whereKeyNot($this->puzzle->id)->pluck('id')->all();
+    expect($others)->toHaveCount(1);
+
+    foreach (range(1, 20) as $attempt) {
+        expect(app(StepsRound::class)->prepare(null, $previous)['puzzle_ids'])->toBe($others);
+    }
+
+    Puzzle::query()->whereKey($others)->update(['status' => PuzzleStatus::Retired]);
+    expect(app(StepsRound::class)->prepare(null, $previous)['puzzle_ids'])->toBe([$this->puzzle->id]);
 });

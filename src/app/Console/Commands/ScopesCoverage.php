@@ -15,20 +15,20 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A report: the published puzzles of each scope (puzzle_scopes) per game, for every game whose round uses puzzles
- * (Round::puzzlesNeeded() > 0, so never Longest Word), with Quickfire's and Associations' also per difficulty
- * (unrated: none set), for each scope and then for all of them, the pool of an unscoped round; last every scope and
- * game below what one round needs. Scopes by slug, games in play order. Always exits SUCCESS: a scope below the minimum is a content gap, not a
- * failure.
+ * (Round::puzzlesNeeded() > 0, so never Longest Word), with those of a game whose puzzles carry a difficulty (Quickfire,
+ * Step by Step, Associations) also per difficulty (unrated: none set), for each scope and then for all of them, the
+ * pool of an unscoped round; last every scope and game below what one round needs. Scopes by slug, games in play order.
+ * Always exits SUCCESS: a scope below the minimum is a content gap, not a failure.
  */
 #[Signature('scopes:coverage')]
-#[Description('Count the published puzzles per scope and game (Quickfire and Associations per difficulty too), and list the ones below what one round needs')]
+#[Description('Count the published puzzles per scope and game (Quickfire, Step by Step and Associations per difficulty too), and list the ones below what one round needs')]
 class ScopesCoverage extends Command
 {
-    /** The games whose puzzles carry a difficulty. */
-    private const RATED = [Game::Quickfire, Game::Associations];
-
     /** puzzles.difficulty by the name the report gives it. */
     private const DIFFICULTIES = ['easy' => 1, 'medium' => 2, 'hard' => 3];
+
+    /** The games whose puzzles carry a difficulty, in play order. */
+    private const RATED = [Game::Quickfire, Game::StepByStep, Game::Associations];
 
     public function handle(): int
     {

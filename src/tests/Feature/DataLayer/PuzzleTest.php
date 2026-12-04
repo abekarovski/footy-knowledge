@@ -412,3 +412,77 @@ it('rebuilds the links when only the context of a played puzzle changes, without
     expect(linksOf($played))->toBe([])
         ->and($played->fresh()?->roundPuzzles()->count())->toBe(1);
 });
+
+/** A stored entity with this Wikidata QID. */
+function storedQidEntity(EntityKind $kind, string $name, string $qid): Entity
+{
+    $entity = contextEntity($kind, $name);
+    $entity->update(['wikidata_qid' => $qid]);
+
+    return $entity;
+}
+
+/**
+ * A valid Step by Step puzzle whose answer is $answer, with $attributes.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function taggedPuzzle(Entity $answer, array $attributes): Puzzle
+{
+    $data = validPuzzleData(Game::StepByStep);
+    $data['solution']['answer']['entity_id'] = $answer->id;
+
+    return makePuzzle(Game::StepByStep, [...$data, ...$attributes]);
+}
+
+it('links a tag row per QID of tags next to the answer, which has both rows', function () {
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $netherlands = storedQidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
+
+    $puzzle = taggedPuzzle($ajax, ['difficulty' => 1, 'tags' => ['Q81888', 'Q55']]);
+
+    expect($puzzle->fresh()?->tags)->toBe(['Q81888', 'Q55'])
+        ->and($puzzle->fresh()?->difficulty)->toBe(1)
+        ->and(linksOf($puzzle))->toBe([
+            [$ajax->id, PuzzleEntityRole::Answer], [$ajax->id, PuzzleEntityRole::Tag], [$netherlands->id, PuzzleEntityRole::Tag],
+        ]);
+});
+
+it('rebuilds the tag rows when only the tags of a played puzzle change, without locking it', function () {
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $netherlands = storedQidEntity(EntityKind::Nation, 'Netherlands', 'Q55');
+    $played = taggedPuzzle($ajax, ['tags' => ['Q81888']]);
+    $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::StepByStep, 'position' => 4]);
+    RoundPuzzle::query()->create(['round_id' => $round->id, 'puzzle_id' => $played->id, 'position' => 1]);
+
+    $played->fresh()?->update(['tags' => ['Q55']]);
+    expect(linksOf($played))->toBe([[$ajax->id, PuzzleEntityRole::Answer], [$netherlands->id, PuzzleEntityRole::Tag]]);
+
+    $played->fresh()?->update(['tags' => null]);
+    expect(linksOf($played))->toBe([[$ajax->id, PuzzleEntityRole::Answer]])
+        ->and($played->fresh()?->roundPuzzles()->count())->toBe(1);
+});
+
+it('refuses Step by Step tags that are not a list of different QIDs', function (mixed $tags) {
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+
+    expect(fn () => taggedPuzzle($ajax, ['tags' => $tags]))->toThrow(ValidationException::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+})->with([
+    'a duplicate' => [['Q81888', 'Q81888']],
+    'an entity id' => [['Q81888', 5]],
+    'a null' => [['Q81888', null]],
+    'an object' => [['answer' => 'Q81888']],
+    'a text' => ['Q81888'],
+]);
+
+it('never serialises a puzzle\'s difficulty, tags or entity links', function () {
+    $ajax = storedQidEntity(EntityKind::Club, 'Ajax', 'Q81888');
+    $puzzle = taggedPuzzle($ajax, ['difficulty' => 2, 'tags' => ['Q81888']]);
+
+    foreach ([$puzzle, $puzzle->fresh()?->load('entityLinks')] as $model) {
+        expect($model?->toArray())->not->toHaveKey('solution')->not->toHaveKey('difficulty')->not->toHaveKey('tags')
+            ->not->toHaveKey('entity_links')->toHaveKey('content')
+            ->and($model?->toJson())->not->toContain('difficulty')->not->toContain('"tag');
+    }
+});

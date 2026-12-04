@@ -36,8 +36,9 @@ use LogicException;
  * context (puzzles.context_id), difficulty, tags, facts_as_of and, on a Connections puzzle, its category are metadata
  * and change in place.
  * Puzzles and words that left the pack are retired or disabled, never deleted, each sync only those of its own game and
- * source (the generated Connections puzzles are App\Content\Generation\ConnectionsGenerator's); other sources are
- * never touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
+ * source (the generated Connections puzzles are App\Content\Generation\ConnectionsGenerator's, the generated Step by
+ * Step ones App\Content\Generation\StepByStepSync's, which writes them through puzzleByKey()); other sources are never
+ * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
  * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
  * pack's form: only seed and term words can seed a Longest Word board.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
@@ -109,6 +110,21 @@ class ContentSync
                 }
             }
         });
+    }
+
+    /**
+     * Creates, updates or supersedes the puzzle of $source labelled $key, whose newest row it reads and locks itself;
+     * returns the SyncReport action (puzzle()). Run it inside a transaction; it needs nothing run() sets up.
+     *
+     * @param  array<string, mixed>  $content
+     * @param  array<string, mixed>  $solution
+     * @param  list<string>|null  $tags
+     */
+    public function puzzleByKey(Game $game, PuzzleSource $source, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags, ?PuzzleCategory $category = null): string
+    {
+        $current = $this->stored(Puzzle::query()->where('game', $game)->where('source', $source)->where('label', $key))[$key] ?? null;
+
+        return $this->puzzle($game, $source, $key, $current, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category);
     }
 
     /**
@@ -232,7 +248,7 @@ class ContentSync
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, int, list<string>, ?PuzzleCategory}
      */
     private function stepByStep(array $item): array
     {
@@ -242,8 +258,8 @@ class ContentSync
             ['answer' => $this->answers[$item['answer']], 'extra_aliases' => $item['extra_aliases'] ?? []],
             $item['facts_as_of'] ?? null,
             $this->context($item['context'] ?? null),
-            null,
-            null,
+            $item['difficulty'],
+            $item['tags'],
             null,
         ];
     }
@@ -335,8 +351,7 @@ class ContentSync
     {
         $game = self::GAMES[$section];
         foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category]) {
-            $current = $this->stored(Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key))[$key] ?? null;
-            $report->add($section, $this->puzzle($game, PuzzleSource::Seed, $key, $current, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category));
+            $report->add($section, $this->puzzleByKey($game, PuzzleSource::Seed, $key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category));
         }
 
         $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('status', '!=', PuzzleStatus::Retired);

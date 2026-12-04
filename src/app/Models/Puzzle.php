@@ -48,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'game', 'category', 'status', 'difficulty', 'tags', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
     'supersedes_id', 'created_by', 'published_at',
 ])]
-#[Hidden(['solution', 'context_id', 'context', 'category', 'difficulty', 'tags'])]
+#[Hidden(['solution', 'context_id', 'context', 'category', 'difficulty', 'tags', 'entityLinks'])]
 class Puzzle extends Model
 {
     /** Same as the column defaults, so a new model matches its row. */

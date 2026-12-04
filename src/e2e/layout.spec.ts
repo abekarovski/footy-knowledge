@@ -23,6 +23,7 @@ import {
     tab,
     test,
     type Content,
+    type StepPuzzle,
     type Stub,
     type Stubs,
 } from './support';
@@ -1156,6 +1157,113 @@ async function scriptedRound(page: Page, step: (where: string) => Promise<void>)
         }
     }
 }
+
+/** The characters of all seven clues of a puzzle, and of its longest one. */
+const clueTotal = (puzzle: StepPuzzle): number => puzzle.steps.reduce((sum, clue) => sum + clue.length, 0);
+const clueLongest = (puzzle: StepPuzzle): number => Math.max(...puzzle.steps.map((clue) => clue.length));
+
+/** The generated puzzle that scores highest. */
+function worstGenerated(score: (puzzle: StepPuzzle) => number): StepPuzzle {
+    return DATA.steps.filter((puzzle) => puzzle.generated).reduce((worst, puzzle) => (score(puzzle) > score(worst) ? puzzle : worst));
+}
+
+/**
+ * A stubbed Step by Step round of `puzzle` on step 7 with all seven clues open, on /play or, in a battle (its HUD is
+ * taller), on /versus/play. During play it is the board at its tallest: a guess tried on an earlier step (its chip in
+ * the dock or the side panel) and the guess input still there. `solved`: the round is over, won on step 7.
+ */
+async function openStepSeven(page: Page, puzzle: StepPuzzle, { battle = false, solved = false } = {}): Promise<void> {
+    const game = fixture<{ id: number; rounds: { steps: { view: Record<string, unknown> } } }>(battle ? 'versus-game.json' : 'current-game.json');
+    Object.assign(game.rounds.steps.view, { step: 7, worth: 8, clues: puzzle.steps, tried: ['Nobody At All'], guessed_this_step: false });
+    if (solved) Object.assign(game.rounds.steps.view, { done: true, win: true, points: 8, answer: puzzle.answer });
+    const current = { json: { ...game, now: Date.now() } };
+    await stubApi(page, battle ? battleStubs({ 'GET /api/versus/current/game': current }) : signedInStubs({ 'GET /api/games/current': current }));
+    await page.addInitScript(
+        ({ id, duel }) => {
+            localStorage.setItem('footy-tab', 'steps');
+            localStorage.setItem(`footy-vs-${duel}`, 'true');
+            localStorage.setItem(`footy-intro-${id}`, JSON.stringify(['longest_word', 'connections', 'quickfire', 'steps', 'associations']));
+        },
+        { id: game.id, duel: BATTLE.duelId },
+    );
+    await page.goto(battle ? '/versus/play' : '/play');
+    // A battle opens on its first round.
+    if (battle) await tab(page, 'Step by Step');
+    await expect(page.getByTestId('clue')).toHaveText(puzzle.steps);
+    if (solved) {
+        await expect(page.getByTestId('steps-answer')).toHaveText(puzzle.answer);
+    } else {
+        await expect(page.getByTestId('dock').getByLabel('Your guess')).toBeVisible();
+        await expect(page.getByTestId('tried')).toHaveText(['Nobody At All']);
+    }
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await settle(page);
+}
+
+/**
+ * Puts the clues (and, once the round is over, the answer) of each puzzle in turn into the board on screen, all seven
+ * cards open, and lists the puzzles for which the stage scrolls or a clue does not fit inside its card.
+ */
+async function puzzlesThatDoNotFit(page: Page, puzzles: StepPuzzle[]): Promise<string[]> {
+    return page.getByTestId('stage').evaluate(
+        (stage, list) => {
+            const clues = [...stage.querySelectorAll<HTMLElement>('[data-testid="clue"]')];
+            const answer = stage.querySelector<HTMLElement>('[data-testid="steps-answer"]');
+            const found: string[] = [];
+            for (const puzzle of list) {
+                clues.forEach((clue, i) => (clue.textContent = puzzle.steps[i]));
+                if (answer) answer.textContent = puzzle.answer;
+                const over = stage.scrollHeight - stage.clientHeight;
+                if (over > 1) found.push(`${puzzle.key}: the stage scrolls by ${over} px`);
+                for (const [i, clue] of clues.entries()) {
+                    const text = clue.getBoundingClientRect();
+                    const card = clue.parentElement!.getBoundingClientRect();
+                    if (text.top < card.top - 0.5 || text.bottom > card.bottom + 0.5) found.push(`${puzzle.key}: clue ${i + 1} runs out of its card`);
+                }
+            }
+            return found;
+        },
+        puzzles.map(({ key, steps, answer }) => ({ key, steps, answer })),
+    );
+}
+
+// Generated Step by Step clues (#88) are longer than the hand-written ones: they wrap to two lines on a phone and to
+// three beside the side panel at 1024 px. From 844 px of height on a phone, and at the larger sizes, the board still
+// fits the stage with all seven open, in a match and in a battle.
+test.describe('Step by Step with long clues', () => {
+    for (const v of [
+        { width: 390, height: 844 },
+        { width: 768, height: 1024 },
+        { width: 1024, height: 844 },
+        { width: 1280, height: 800 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            for (const [what, score] of [
+                ['the most clue text', clueTotal],
+                ['the longest clue', clueLongest],
+            ] as const) {
+                test(`step 7 of the generated puzzle with ${what}: the board fits the stage`, async ({ page }) => {
+                    const puzzle = worstGenerated(score);
+                    await openStepSeven(page, puzzle);
+                    expect(await fitProblems(page, v, puzzle.key), `${puzzle.key} does not fit at ${size(v)}`).toEqual([]);
+                });
+            }
+
+            for (const [what, options] of [
+                ['step 7 of a match', {}],
+                ['step 7 of a battle', { battle: true }],
+                ['a round solved on step 7', { solved: true }],
+            ] as const) {
+                test(`${what}, every published puzzle: the stage does not scroll and every clue stays in its card`, async ({ page }) => {
+                    await openStepSeven(page, worstGenerated(clueTotal), options);
+                    expect(await puzzlesThatDoNotFit(page, DATA.steps), `puzzles that do not fit at ${size(v)}`).toEqual([]);
+                });
+            }
+        });
+    }
+});
 
 // The notifications bell (issue #37): at the top right of every signed-in screen and in the match HUD, at least 48x48,
 // over no other control. The shell screens run on the stubbed API, the matches on the real one.

@@ -18,11 +18,13 @@ use Illuminate\Support\Str;
  * and syncs it into the database: the hand-written files, then the generated ones the pack has (their entities are
  * the catalogue's, so an item the database lacks one of is skipped). A pack with errors is refused with every error
  * listed, on a dry run too; warnings are printed and the sync goes on. db:seed runs the same syncs (ContentPackSeeder,
- * GeneratedContentSeeder after the catalogue) on every deploy. A Wikidata failure of --check-qids after the client's
- * retries (a WikidataException) ends the command with one error line, before anything is written; any other exception
- * is a bug and propagates with its stack trace. After a sync that is not a dry run, it resolves the scopes
- * (App\Scopes\ScopeResolver) and derives the entity words of Longest Word (App\Lexicon\EntityLexicon) from the
- * catalogue snapshot (config content.catalogue_path), and prints their report lines too.
+ * GeneratedContentSeeder after the catalogue) on every deploy. The generated Step by Step puzzles (config
+ * content.generated_path) are not synced here, only by db:seed (StepByStepGeneratedSeeder). A Wikidata failure of
+ * --check-qids after the client's retries (a WikidataException) ends the command with one error line, before anything
+ * is written; any other exception is a bug and propagates with its stack trace. After a sync that is not a dry run, it
+ * resolves the scopes (App\Scopes\ScopeResolver) and derives the entity words of Longest Word
+ * (App\Lexicon\EntityLexicon) from the catalogue snapshot (config content.catalogue_path), and prints their report
+ * lines too.
  */
 #[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); the User-Agent contact is CONTENT_CONTACT_EMAIL, else the repo URL}')]
 #[Description('Validate the content pack and sync it into the database')]

@@ -25,7 +25,14 @@ interface PackConnections {
 interface PackSteps {
     key: string;
     answer: string;
+    extra_aliases: string[];
+    tags: string[];
     steps: { text: string }[];
+}
+/** An item of step-by-step-generated.json (`artisan content:generate-step-by-step`). */
+interface GeneratedSteps extends PackSteps {
+    kind: StepKind;
+    name: string;
 }
 interface PackAssociations {
     key: string;
@@ -37,6 +44,26 @@ interface PackGeneratedAssociations {
     key: string;
     columns: { clues: string[]; name: string; extra_aliases: string[] }[];
     final: { text: string };
+}
+
+/** The kinds of answer a generated Step by Step puzzle has. */
+export type StepKind = 'player' | 'club' | 'nation' | 'stadium' | 'competition';
+
+/** A Step by Step puzzle db:seed publishes: hand-written in the pack, or generated from the catalogue. */
+export interface StepPuzzle {
+    key: string;
+    /** The answer's QID. */
+    entity: string;
+    /** The answer as the board shows it once the round is over. */
+    answer: string;
+    /** The puzzle's extra aliases: spellings accepted besides the entity's own. */
+    aliases: string[];
+    /** The QIDs of the entities the puzzle involves. */
+    tags: string[];
+    steps: string[];
+    generated: boolean;
+    /** Null on a hand-written puzzle. */
+    kind: StepKind | null;
 }
 
 /**
@@ -54,14 +81,14 @@ export interface AssociationsColumn {
 const PEOPLE_KINDS = ['club-', 'nation-players-', 'born-', 'two-clubs-', 'squad-', 'shirt-'];
 
 /**
- * The content db:seed syncs (the pack in database/content, the generated Quickfire questions and Associations puzzles
- * included), with QIDs resolved to entity names.
+ * The content db:seed syncs (the pack in database/content, the generated Quickfire questions, Associations puzzles
+ * and Step by Step puzzles included), with QIDs resolved to names.
  */
 export interface Content {
     words: string[];
     quickfire: { key: string; question: string; options: string[]; answer: number; difficulty: number; tags: string[] }[];
     connections: { key: string; title: string; pairs: [string, string][] }[];
-    steps: { key: string; answer: string; steps: string[] }[];
+    steps: StepPuzzle[];
     associations: { key: string; columns: AssociationsColumn[]; final: string }[];
 }
 
@@ -93,6 +120,10 @@ function norm(value: string): string {
         .replace(/['’‘`´]/g, '')
         .replace(/[^a-z0-9]+/g, ' ')
         .trim();
+}
+
+function stepItem(s: PackSteps, answer: string, kind: StepKind | null): StepPuzzle {
+    return { key: s.key, entity: s.answer, answer, aliases: s.extra_aliases, tags: s.tags, steps: s.steps.map((x) => x.text), generated: kind !== null, kind };
 }
 
 /**
@@ -143,7 +174,10 @@ function loadContent(): Content {
             title: c.title,
             pairs: c.pairs.map((p): [string, string] => [name(p.left), name(p.right)]),
         })),
-        steps: readPack<PackSteps>('step_by_step').map((s) => ({ key: s.key, answer: name(s.answer), steps: s.steps.map((x) => x.text) })),
+        steps: [
+            ...readPack<PackSteps>('step_by_step').map((s) => stepItem(s, name(s.answer), null)),
+            ...readPack<GeneratedSteps>('step-by-step-generated').map((s) => stepItem(s, s.name, s.kind)),
+        ],
         associations: [
             ...readPack<PackAssociations>('associations').map((a) => ({
                 key: a.key,
@@ -157,14 +191,25 @@ function loadContent(): Content {
 
 export const DATA: Content = loadContent();
 
-/** Every text the pack can put on a round page: questions, options, titles, names, steps, clues, finals, words. */
-export const PACK_TEXTS: ReadonlySet<string> = new Set([
+function stepTexts(generated: boolean): string[] {
+    return DATA.steps.filter((s) => s.generated === generated).flatMap((s) => [s.answer, ...s.steps]);
+}
+
+/**
+ * Every text the pack can put on a round page apart from the generated Step by Step puzzles: questions (the generated
+ * Quickfire ones too), options, titles, names, steps, clues and finals (of the generated Associations puzzles too),
+ * words.
+ */
+export const CORE_TEXTS: ReadonlySet<string> = new Set([
     ...DATA.words,
     ...DATA.quickfire.flatMap((q) => [q.question, ...q.options]),
     ...DATA.connections.flatMap((c) => [c.title, ...c.pairs.flat()]),
-    ...DATA.steps.flatMap((s) => [s.answer, ...s.steps]),
+    ...stepTexts(false),
     ...DATA.associations.flatMap((a) => [a.final, ...a.columns.flatMap((c) => [c.answer, ...c.clues])]),
 ]);
+
+/** CORE_TEXTS and the steps and answers of the generated Step by Step puzzles: everything db:seed can put on a round page. */
+export const PACK_TEXTS: ReadonlySet<string> = new Set([...CORE_TEXTS, ...stepTexts(true)]);
 
 /** The prototype content (database/seeders/data/prototype.json): Pest's fixture, no longer published by db:seed. */
 interface Prototype {
@@ -184,8 +229,10 @@ export function containsPhrase(text: string, phrase: string): boolean {
 }
 
 /**
- * Prototype texts the pack dropped (rewritten or replaced): none of them may reach a round page. A text that stands in
- * a pack text as a word or phrase (a name in a longer question or clue) can't be told apart on a page and is left out.
+ * Prototype texts the pack dropped (rewritten or replaced): none of them may reach a round page, other than as a part
+ * of a text of the Step by Step puzzle on it (a generated puzzle may name the same player or club). A text that stands
+ * in one of CORE_TEXTS as a word or phrase (a name in a longer question or clue) can't be told apart on a page and is
+ * left out. The generated Step by Step puzzles take nothing off the list.
  */
 export const RETIRED_TEXTS: readonly string[] = (() => {
     const p = readJson<Prototype>('../database/seeders/data/prototype.json');
@@ -196,7 +243,7 @@ export const RETIRED_TEXTS: readonly string[] = (() => {
         ...p.korak.flatMap((k) => [k.a, ...k.steps]),
         ...p.asoc.flatMap((a) => [a.conn, ...a.cols.flatMap((c) => c.slice(0, 5) as string[])]),
     ];
-    const pack = [...PACK_TEXTS].join('\n');
+    const pack = [...CORE_TEXTS].join('\n');
     return [...new Set(texts)].filter((t) => !containsPhrase(pack, t));
 })();
 
@@ -814,12 +861,48 @@ export function quickfireOption(page: Page, text: string) {
     return page.getByTestId('options').getByRole('button', { name: text, exact: true });
 }
 
-/** Step by Step: the seeded puzzle on screen (matched by its first clue). */
-export async function stepPuzzle(page: Page): Promise<Content['steps'][number]> {
+/** Step by Step: the seeded puzzle on screen, matched by its first clue (no two puzzles share one). */
+export async function stepPuzzle(page: Page): Promise<StepPuzzle> {
     const first = (await page.getByTestId('clue').first().textContent())?.trim();
     const puzzle = DATA.steps.find((p) => p.steps[0] === first);
     expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
     return puzzle!;
+}
+
+/**
+ * A spelling of the answer the server takes as a guess: the answer itself, or, when it has more words than a guess may
+ * have (AnswerMatcher::isName takes at most 4, as some stadiums' full names), the first extra alias that has not.
+ */
+export function stepGuess(puzzle: StepPuzzle): string {
+    const found = [puzzle.answer, ...puzzle.aliases].find((s) => norm(s).split(' ').length <= 4);
+    if (found === undefined) throw new Error(`Step by Step "${puzzle.key}": no spelling of "${puzzle.answer}" has 4 words or fewer`);
+    return found;
+}
+
+let entityNames: Map<string, string> | undefined;
+
+/** Names by QID as the server stores them: the pack's for a pack entity, else the catalogue snapshot's (no people). */
+function storedNames(): Map<string, string> {
+    if (entityNames === undefined) {
+        const snapshot = ['nations', 'national_teams', 'competitions', 'clubs', 'stadiums'].flatMap((file) =>
+            readFileSync(fileURLToPath(new URL(`../database/catalogue/${file}.jsonl`, import.meta.url)), 'utf8')
+                .split('\n')
+                .filter((line) => line !== '')
+                .map((line) => JSON.parse(line) as PackEntity),
+        );
+        entityNames = new Map([...snapshot, ...readPack<PackEntity>('entities')].map((e) => [e.qid, e.name]));
+    }
+    return entityNames;
+}
+
+/** Step by Step: the names of the entities a puzzle is tagged with, its answer among them. */
+export function stepTagNames(puzzle: StepPuzzle): string[] {
+    return puzzle.tags.map((qid) => {
+        if (qid === puzzle.entity) return puzzle.answer;
+        const found = storedNames().get(qid);
+        if (found === undefined) throw new Error(`Step by Step "${puzzle.key}": no name for the tag ${qid}`);
+        return found;
+    });
 }
 
 /** The titles a Connections board can carry (App\Enums\PuzzleCategory): one per category, a winners one per competition. */
@@ -901,7 +984,7 @@ export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][n
 /** Step by Step: guesses the answer on the first step (20 points). */
 export async function playSteps(page: Page): Promise<number> {
     const steps = await stepPuzzle(page);
-    await page.getByLabel('Your guess').fill(steps.answer);
+    await page.getByLabel('Your guess').fill(stepGuess(steps));
     await page.getByRole('button', { name: 'Guess' }).click();
     await expect(status(page)).toHaveText('+20 points');
     await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
@@ -953,11 +1036,7 @@ export async function playPerfectGame(page: Page): Promise<number> {
     await expect(page.getByText('10 of 10 right.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Next: Step by Step' }).click();
-    const steps = await stepPuzzle(page);
-    await page.getByLabel('Your guess').fill(steps.answer);
-    await page.getByRole('button', { name: 'Guess' }).click();
-    await expect(status(page)).toHaveText('+20 points');
-    await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
+    await playSteps(page);
 
     await page.getByRole('button', { name: 'Next: Associations' }).click();
     const assoc = await associationsPuzzle(page);

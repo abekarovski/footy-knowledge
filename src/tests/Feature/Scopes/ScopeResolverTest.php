@@ -128,6 +128,37 @@ function srQuickfire(?Entity $context): Puzzle
     ]);
 }
 
+/**
+ * The entities' Wikidata QIDs, as puzzles.tags holds them; an entity without one is given one.
+ *
+ * @return list<string>
+ */
+function srQids(Entity ...$entities): array
+{
+    return array_map(function (Entity $entity): string {
+        if ($entity->wikidata_qid === null) {
+            $entity->update(['wikidata_qid' => "Q98{$entity->id}"]);
+        }
+
+        return (string) $entity->wikidata_qid;
+    }, array_values($entities));
+}
+
+/**
+ * A Step by Step puzzle about $answer, tagged with exactly $tags.
+ *
+ * @param  list<Entity>  $tags
+ */
+function srSteps(Entity $answer, array $tags, ?Entity $context = null): Puzzle
+{
+    return Puzzle::query()->create([
+        'game' => Game::StepByStep, 'source' => PuzzleSource::Authored, 'context_id' => $context?->id,
+        'content' => ['steps' => array_map(fn (int $i) => "Step $i", range(1, 7))],
+        'solution' => ['answer' => ['text' => $answer->name, 'entity_id' => $answer->id], 'extra_aliases' => []],
+        'tags' => srQids(...$tags),
+    ]);
+}
+
 /** @return list<int> */
 function srScopesOf(Puzzle $puzzle): array
 {
@@ -510,4 +541,141 @@ describe('puzzle_scopes', function () {
         expect(srScopesOf($puzzle))->toBe([]);
     });
 
+});
+
+describe('puzzle_scopes of tagged puzzles', function () {
+    it('puts a puzzle into every scope that holds one of its person, club or national team tags', function () {
+        $l = srLeague();
+        $team = srNationalTeam($l['nation']);
+        $nationScope = srScope(ScopeKind::Nation, $l['nation']);
+        $elsewhere = srScope(ScopeKind::Club, $l['other']);
+        $byPerson = srSteps($l['in'], [$l['in']]);
+        $byClub = srSteps($l['club'], [$l['club']]);
+        $byTeam = srSteps($team, [$team]);
+        $both = srSteps($l['in'], [$l['in'], $l['out']]);
+
+        srResolve();
+
+        expect(srScopesOf($byPerson))->toBe([$l['scope']->id])
+            ->and(srScopesOf($byClub))->toBe([$l['scope']->id])
+            ->and(srScopesOf($byTeam))->toBe([$nationScope->id])
+            ->and(srScopesOf($both))->toBe([$l['scope']->id, $elsewhere->id]);
+    });
+
+    it('lets only the tags decide: an answer inside the scope without a tag inside it is not enough', function () {
+        $l = srLeague();
+        $puzzle = srSteps($l['in'], [$l['out']]);
+
+        srResolve();
+
+        expect(srScopesOf($puzzle))->toBe([]);
+    });
+
+    it('puts a competition tag only into that competition\'s own competition scope', function () {
+        $l = srLeague();
+        $era = srScope(ScopeKind::Era, $l['competition'], 1992);
+        $clubScope = srScope(ScopeKind::Club, $l['club']);
+        $team = srNationalTeam($l['nation']);
+        srEditionTeam($l['edition'], $team);
+        $nationScope = srScope(ScopeKind::Nation, $l['nation']);
+        $other = srScope(ScopeKind::Competition, srCompetition('Serie A'));
+        $puzzle = srSteps($l['competition'], [$l['competition']]);
+
+        srResolve();
+
+        foreach ([$era, $clubScope, $nationScope] as $scope) {
+            expect(srMembers($scope))->toContain($l['competition']->id);
+        }
+        expect(srMembers($other))->not->toContain($l['competition']->id)
+            ->and(srScopesOf($puzzle))->toBe([$l['scope']->id]);
+    });
+
+    it('never decides by a nation, stadium or edition tag', function () {
+        $l = srLeague();
+        $nationScope = srScope(ScopeKind::Nation, $l['nation']);
+        $undecided = srSteps($l['nation'], [$l['nation'], $l['stadium'], $l['edition']]);
+        $decided = srSteps($l['stadium'], [$l['stadium'], $l['nation'], $l['in']]);
+
+        srResolve();
+
+        expect(srMembers($nationScope))->toContain($l['nation']->id)
+            ->and(srMembers($l['scope']))->toContain($l['edition']->id)
+            ->and(srScopesOf($undecided))->toBe([])
+            ->and(srScopesOf($decided))->toBe([$l['scope']->id]);
+    });
+
+    it('keeps a tagged puzzle out of every scope its context is outside of', function () {
+        $l = srLeague();
+        $elsewhere = srScope(ScopeKind::Club, $l['other']);
+        $without = srSteps($l['in'], [$l['in'], $l['out']]);
+        $inLeague = srSteps($l['in'], [$l['in'], $l['out']], $l['edition']);
+        $inNeither = srSteps($l['in'], [$l['in'], $l['out']], srCompetition('Serie A'));
+        $contextAlone = srSteps($l['nation'], [$l['nation']], $l['competition']);
+
+        srResolve();
+
+        expect(srScopesOf($without))->toBe([$l['scope']->id, $elsewhere->id])
+            ->and(srScopesOf($inLeague))->toBe([$l['scope']->id])
+            ->and(srScopesOf($inNeither))->toBe([])
+            ->and(srScopesOf($contextAlone))->toBe([]);
+    });
+
+    it('keeps a tagged puzzle of another game to the rule over every link', function () {
+        $l = srLeague();
+        $steps = srSteps($l['in'], [$l['in'], $l['out']]);
+        $oneOutside = srQuickfire(null);
+        $oneOutside->update(['tags' => srQids($l['in'], $l['out'])]);
+        $inside = srQuickfire(null);
+        $inside->update(['tags' => srQids($l['in'], $l['competition'])]);
+
+        srResolve();
+
+        expect(srScopesOf($steps))->toBe([$l['scope']->id])
+            ->and(srScopesOf($oneOutside))->toBe([])
+            ->and(srScopesOf($inside))->toBe([$l['scope']->id]);
+
+        // The save of one puzzle gives the same rows.
+        $oneOutside->update(['tags' => srQids($l['in'])]);
+        expect(srScopesOf($oneOutside))->toBe([$l['scope']->id]);
+        $oneOutside->update(['tags' => srQids($l['in'], $l['out'])]);
+        expect(srScopesOf($oneOutside))->toBe([]);
+    });
+
+    it('resolves tagged and untagged puzzles side by side, each by its own rule', function () {
+        $l = srLeague();
+        $tagged = srSteps($l['in'], [$l['in'], $l['out']]);
+        $oneOutside = srPuzzle([$l['in'], $l['out']]);
+        $inside = srPuzzle([$l['in'], $l['nation']], $l['competition']);
+
+        $report = srResolve();
+
+        expect(srScopesOf($tagged))->toBe([$l['scope']->id])
+            ->and(srScopesOf($oneOutside))->toBe([])
+            ->and(srScopesOf($inside))->toBe([$l['scope']->id])
+            ->and($report->lines())->toBe(['scope_entities: 4 created', 'puzzle_scopes: 2 created']);
+    });
+
+    it('resolves a saved tagged puzzle\'s own rows as a full run does', function () {
+        $l = srLeague();
+        $era = srScope(ScopeKind::Era, $l['competition'], 1992);
+        srResolve();
+
+        $person = srSteps($l['in'], [$l['in'], $l['out']]);
+        $competition = srSteps($l['competition'], [$l['competition']]);
+        $nation = srSteps($l['nation'], [$l['nation'], $l['stadium'], $l['edition']]);
+        $outside = srSteps($l['in'], [$l['in']], srCompetition('Serie A'));
+
+        expect(srScopesOf($person))->toBe([$l['scope']->id, $era->id])
+            ->and(srScopesOf($competition))->toBe([$l['scope']->id])
+            ->and(srScopesOf($nation))->toBe([])
+            ->and(srScopesOf($outside))->toBe([])
+            ->and(srResolve()->lines())->toBe(['scope_entities: 8 unchanged', 'puzzle_scopes: 3 unchanged']);
+
+        $person->update(['tags' => srQids($l['out'])]);
+        expect(srScopesOf($person))->toBe([]);
+
+        $competition->update(['tags' => srQids($l['competition'], $l['in'])]);
+        expect(srScopesOf($competition))->toBe([$l['scope']->id, $era->id])
+            ->and(srResolve()->changed())->toBeFalse();
+    });
 });

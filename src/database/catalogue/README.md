@@ -474,7 +474,8 @@ A skip does not resolve scopes: `content:sync` resolves them after a content cha
 
 - `sitelinks` goes to `entities.sitelinks` for every entity of the seven entity files, pack entities included; a
   changed count alone updates the entity. An entity that is in no snapshot file keeps what it has (null when it never
-  had a count).
+  had a count). The generated Connections and Step by Step puzzles take an entity's popularity from this column, not
+  from `sitelinks.jsonl`.
 - Editions are entities (`EntityKind::Edition`), named "<season> <competition name>" (the pack's name for a pack
   competition); `honours` get the season winner and `edition_teams` the teams of the edition: a team is in an edition
   when Wikidata lists it (P1923), plays one of its openfootball matches or is in its openfootball squads. A complete
