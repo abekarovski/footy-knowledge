@@ -25,6 +25,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   Exempt: migrations that backfill or reshape existing rows; they use the query builder (e.g.
   `src/database/migrations/2026_11_29_100000_add_years_to_spells_table.php` backfills `spells` with `DB::table()`).
   `scope_entities` and `puzzle_scopes` are derived by `App\Scopes\ScopeResolver`, never written by hand.
+  `lexicon_words` rows of source `entity` are derived by `App\Lexicon\EntityLexicon`, never written by hand.
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
   `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
@@ -56,10 +57,13 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   unattended to staging: failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged
   and deployed through `footy-deploy` (`.claude/skills/_shared/ship-to-staging.md`). Issues are planned by
   `footy-work-issue`, not when they are created: `.claude/skills/_shared/plan-status.py` says whether an issue's plan is
-  still current. Which agent and model does what: `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension
-  (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
-  (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover
-  while the frontend still calls it.
+  still current. The planner (`footy-planner`, Fable 5.2, high effort) plans only and has 30 minutes of planning time,
+  enforced by `.claude/skills/_shared/agent-clock.py`; a `footy-work-issue` run keeps a session tick that continues it
+  after a usage limit reset (its 'The resume tick'). Which agent and model does what:
+  `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension (`claude-in-chrome` tools) or,
+  where its tools are absent or don't connect, with the headless Playwright fallback (`issue-stack.sh walk`,
+  `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover while the frontend still
+  calls it.
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
@@ -82,7 +86,8 @@ docker compose run --rm artisan catalogue:sync --dry-run                    # va
 docker compose run --rm artisan catalogue:sync --force                      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch --source=wikidata --sitelinks-only   # local only: refresh only the sitelinks of the committed entity files
 docker compose run --rm artisan catalogue:fetch --source=wikidata           # local only: rewrite a source's files; then --source=openfootball, then --source=martj42
-docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, generated puzzles, scopes (idempotent)
+docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, entity words, generated puzzles, scopes (idempotent)
+docker compose run --rm artisan lexicon:derive                              # derive the entity words of Longest Word (--dry-run, --path=)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
 docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game, gaps, Step by Step per difficulty
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
@@ -91,7 +96,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # full suite on a detached worktree of that commit, the production gate
 bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
-bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk and footy-deploy scripts
+bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
@@ -175,7 +180,8 @@ docker compose restart reverb queue                                         # af
   `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in
   `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run), `ContentSync` (one
-  transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client:
+  transaction: create, update, supersede, retire puzzles; enable, disable words; an `entity` word the pack lists
+  becomes a `seed` word with `display` = the word and no `entity_id`), `SyncReport`, `Wikidata/` (client:
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
   `content:draft-people|winners|results` in `src/app/Console/Commands/`.
@@ -205,6 +211,28 @@ docker compose restart reverb queue                                         # af
   Step puzzles per easy, medium, hard and none, for `all` and each scope by slug.
   `scopes:coverage` prints the published puzzles per scope and game and the combinations
   below what one round needs (a report, always exits 0).
+- `src/app/Lexicon/`: the name words of Longest Word, derived from the catalogue snapshot (#85). `NameWords` (pure,
+  both through `TextNormalizer::lexiconWord()`, so 2 to 12 letters A-Z: `oneWords()`, the names of one word after
+  `norm()`; `family()`, a person's family name: quoted nicknames removed and cut at `(` or `,`; trailing Jr, Sr,
+  Junior, Filho, II, III, IV dropped; two tokens of a China (`Q148`) name, or of a Korea (`Q884`, `Q423`) name with a
+  hyphen in the second, give the first; cut before a conjunction `i`, `y`, `e`; the last token with every surname
+  particle directly before it, never the first token (DELPIERO, VANDIJK, DEBRUYNE; the list: `NameWords::PARTICLES`);
+  over 12 letters with particles, the last token alone (NISTELROOY)). `EntityLexicon::derive($cataloguePath,
+  $dryRun)`: reads the snapshot line by line without validating it (a missing required file throws before anything is
+  written) and writes `lexicon_words` in one transaction, only what differs. Notable: the clubs of `clubs.jsonl` that
+  are a team of an edition or of an openfootball match or squad (the eight competitions), the people with a spell at
+  one of them or at a national team, every nation. An entity's words: its names of one word (name, pack aliases,
+  `names.jsonl`) and a person's family name, the name being the pack's for a pack entity. A word without a row is
+  inserted as `entity`; `display` is the name of the producer with the lowest QID number (60 characters), `entity_id`
+  the entity of the only producer, else null; an `entity` row is updated, disabled when no longer derived (row kept)
+  and enabled again; a disabled `seed` row that derives becomes an `entity` row; no other row is touched. Run by
+  `lexicon:derive`, `LexiconSeeder`, and by `catalogue:sync` (not when skipped) and `content:sync` after a sync that
+  is not a dry run. Report section `entity_words`, notes with the counts. It is outside `SyncFingerprint`. Measured
+  on the committed snapshot (2026-12-04): 79 841 people (357 without a family word), 447 clubs, 288 nations, 43 732
+  words, 38 of them in `words.json`, 43 694 entity words, 10 722 with several producers; `lexicon:derive` takes
+  4.8 s on the 101 seed words (peak 83 MB) and 2.5 s unchanged (no write), and `db:seed` with a full catalogue sync
+  before it peaks at 232 MB of the 512 MB limit. A pending `word_suggestions` row for a derived word stays
+  `pending`; the word counts because its row is enabled.
 - `src/app/Game/`: the game API. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
   stores a match as a `RoundSet` (kind solo, `scope_id`) with one `Play`; `startSingle()`/`currentSingle()` do the
   same for a single play of one game (kind single, one round at position 1, no scope). A player has one match and one
@@ -506,16 +534,19 @@ docker compose restart reverb queue                                         # af
   `national_teams`, `competitions`, `editions`, `team_names`, `names` `.jsonl`, `team-name-links.json`), `openfootball/`
   and `martj42/` (`matches`, `goals`, `shootouts`, `squads`, `team_names` `.jsonl` as each source has them),
   `review.jsonl` (names and facts a person must look at), `identity-overrides.jsonl` (hand-reviewed), `README.md`.
-- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ScopeSeeder` (run by `db:seed`: the
-  `content:sync` and `catalogue:sync` syncs (the catalogue one skipped when unchanged), then `ScopeResolver::resolve()`, always), `PrototypeContentSeeder`
+- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `LexiconSeeder`, then `ScopeSeeder` (run by `db:seed`: the
+  `content:sync` and `catalogue:sync` syncs (the catalogue one skipped when unchanged), then
+  `EntityLexicon::derive()` and `ScopeResolver::resolve()`, both always), `PrototypeContentSeeder`
   (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`). `db:seed` also runs `StepByStepGeneratedSeeder`, after
-  `CatalogueSeeder` and before `ScopeSeeder`: it syncs the generated Step by Step file (`StepByStepSync`) and stops the
+  `LexiconSeeder` and before `ScopeSeeder`: it syncs the generated Step by Step file (`StepByStepSync`) and stops the
   seed, before any of its puzzles is written, on a file or database error.
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, points
   `content.generated_path` at `tests/Fixtures/generated/empty` (no test syncs the committed generated file) and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
-  the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`.
+  the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`. `lexicon/` is
+  `snapshot/valid` plus four people with a spell at Arsenal, one whose only club played in no competition and a
+  `names.jsonl` line (`tests/Feature/Lexicon/EntityLexiconTest.php`).
 - `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
@@ -833,7 +864,11 @@ docker compose restart reverb queue                                         # af
 
 ### Browser tests (`src/e2e`)
 
-- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`,
+- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/` (Longest Word
+  also accepts names derived from the catalogue (#85), which the specs do not read: `bestWord(letters)` is the longest
+  pack word, `expectComputerWord(page, letters)` expects that word or a longer one the board makes as the computer's,
+  `nonWord(letters)` is all 12 letters in alphabetical order, a word of neither; a shorter pick of board letters can be
+  a name),
   `register`/`kickOff`/`login`/`logout`, Google without Google (`stubGoogle`: the app's redirect fetched with
   `route.fetch({ maxRedirects: 0 })`, a stub consent page on `accounts.google.com` whose "Continue" sends
   `code=e2e:<base64url profile>` to the real callback; a hand-built `GoogleProfile` needs a `sub` that starts with
@@ -886,7 +921,9 @@ docker compose restart reverb queue                                         # af
   problem), `home`, `pages`, `shell` (the nav order: Friends with its badge before Account, which is last, in the bar and the
   rail), `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
+  `quickfire`, `step-by-step`, `associations`; `longest-word` on the real stack also locks in a catalogue surname the
+  board makes ("Football word", 2 points a letter) and a non-word ("Not in the football list"): its fixed `SURNAMES`
+  list, none in `words.json`, has one for every pack word that can seed a board, checked by a test), `single-game` (each game on its own from the Games tab to Full Time,
   match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
   accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the badge rises live
   on a request; each friend row has exactly the three icon buttons, Remove's icon is red), `friends-versus` (the Battle
@@ -967,6 +1004,11 @@ docker compose restart reverb queue                                         # af
 - Opening Full Time finishes the game; with rounds still open the player confirms first. A finished game is read only.
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.
+- Longest Word (#85): footballer, club and nation words derived from the catalogue (`lexicon_words` source `entity`,
+  `App\Lexicon\EntityLexicon`) are accepted as "Football word", score 2 points a letter and can be the computer's
+  word; among equally long words the others come first. They never seed a board: the 7 to 10 letter seed word is drawn
+  from `seed` and `term` words only (`Dictionary::seedWords()`). `Dictionary::has()` asks for the one word when the
+  list is not loaded. Rule text, letters, time and scoring are unchanged.
 - The name in the score bar is the account name, not an input.
 - Player names are up to 30 characters (code points, `AccountRules::NAME_MAX`); the original's name input has
   `maxlength` 20. Where a name does not fit it ends in an ellipsis and carries the full name as `title`.

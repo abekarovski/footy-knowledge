@@ -40,8 +40,9 @@ Only when the 3 rounds are used up and something still fails, or the walk could 
    fails (review findings with `file:line`, the failing tests or checks with their errors, a walk that could not run
    and why) and that 3 fix rounds were used, when they were. That comment is the work order of the next
    `footy-resume-issue`.
-3. Leave the worktree and stack. Report: what still fails, the draft PR URL, the worktree path,
-   `http://localhost:<port>`, and the line `/footy-resume-issue <issue-id>`, put on the clipboard with
+3. A run with a resume tick (`footy-work-issue`) first ends it: 'End of run' in its SKILL.md. Leave the worktree and
+   stack. Report: what still fails, the draft PR URL, the worktree path, `http://localhost:<port>`, and the line
+   `/footy-resume-issue <issue-id>`, put on the clipboard with
    `python3 -I ~/.claude/skills/clipboard/scripts/copy.py "/footy-resume-issue <issue-id>"` (on
    `not copied: <reason>`, say so in one line).
 
@@ -88,7 +89,13 @@ the targeted totals, and check again that the branch is up to date.
      `DECIDE` line: footy-deploy's own handling (report, or its question). Never rerun a failed deploy or open a
      second PR on your own. The report says the issue is **not** on staging.
 
+   An outcome that ends the run without `DONE` (the same `PENDING` or unanswered `FAIL` again, `FAILED`, the staging
+   runner offline, a failed board or `gh` read, a `DECIDE` the owner answers with stop): a run with a resume tick
+   (`footy-work-issue`) first ends it, before the report: 'End of run' in its SKILL.md.
+
 ## Final report
+
+A run with a resume tick (`footy-work-issue`) first ends it: 'End of run' in its SKILL.md.
 
 Only after `DONE`. Short:
 

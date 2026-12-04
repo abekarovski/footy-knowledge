@@ -743,7 +743,7 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `StepByStepGeneratedSeeder` (the generated Step by
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then the entity words of Longest Word, then `StepByStepGeneratedSeeder` (the generated Step by
 Step file, printed as `step_by_step_generated`), then `ScopeSeeder` (the scope resolution, below); a pack, snapshot or
 generated file with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
 catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's

@@ -479,7 +479,7 @@ export async function tab(page: Page, name: string): Promise<void> {
     await expect(currentRound(page, name)).toBeVisible();
 }
 
-/** The longest pack word the letters make (what the server's computer word is). */
+/** The longest pack word the letters make: the server's computer word is this one or a longer one of the catalogue. */
 export function bestWord(letters: string[]): string {
     let best = '';
     for (const word of DATA.words) {
@@ -488,7 +488,24 @@ export function bestWord(letters: string[]): string {
     return best;
 }
 
-function canMake(word: string, letters: string[]): boolean {
+/**
+ * The computer's word of a finished Longest Word round on these letters. It is the longest word of the lexicon: the
+ * pack's best word, which wins a tie, or a longer name derived from the catalogue that the board makes.
+ */
+export async function expectComputerWord(page: Page, letters: string[]): Promise<void> {
+    const pack = bestWord(letters);
+    const shown = page.getByTestId('computer-word');
+    await expect(shown).toHaveText(/^[A-Z]{7,12}$/);
+    const word = ((await shown.textContent()) ?? '').trim();
+    if (word.length <= pack.length) {
+        expect(word, `the computer's word on ${letters.join('')}`).toBe(pack);
+    } else {
+        expect(canMake(word, letters), `the board ${letters.join('')} makes the computer's word ${word}`).toBe(true);
+    }
+}
+
+/** The word uses only letters on the board, each at most as often as it is there. */
+export function canMake(word: string, letters: string[]): boolean {
     const left = [...letters];
     for (const ch of word) {
         const i = left.indexOf(ch);
@@ -496,6 +513,14 @@ function canMake(word: string, letters: string[]): boolean {
         left.splice(i, 1);
     }
     return true;
+}
+
+/**
+ * All the board's letters in alphabetical order: board letters that form no word, of the pack or derived from the
+ * catalogue (Longest Word's "Not in the football list"). Shorter picks can be a name: dozens of two-letter ones are.
+ */
+export function nonWord(letters: string[]): string {
+    return [...letters].sort().join('');
 }
 
 function escapeRegExp(text: string): string {
@@ -735,7 +760,7 @@ export async function boardLetters(page: Page): Promise<string[]> {
     return page.getByRole('button', { name: /^Letter [A-Z]$/ }).evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
 }
 
-/** Longest Word: stops the letters, locks in the longest seeded word and returns its points (2 a letter). */
+/** Longest Word: stops the letters, locks in the longest pack word and returns its points (2 a letter). */
 export async function playLongestWord(page: Page): Promise<number> {
     const word = bestWord(await boardLetters(page));
     expect(word.length).toBeGreaterThanOrEqual(7);
