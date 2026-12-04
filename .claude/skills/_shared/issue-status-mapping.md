@@ -23,6 +23,8 @@ To Do --(work starts)--> In progress --(review + QA pass)--> Ready for merge --(
                               +--(3 fix rounds fail)----> On hold -+
 ```
 
+Not drawn: `In progress --(planning did not finish)--> To Do` (`footy-work-issue` step 4a).
+
 Manual transitions:
 - `Ready for merge -> Done`: a merge by hand. The PR body's `Closes #<id>` closes the issue, but the
   board's built-in workflows ("Item closed", "Pull request merged", "Auto-close issue") are disabled:
@@ -35,6 +37,7 @@ Manual transitions:
 |---|---|---|
 | `footy-create-issue` | issue created | `To Do` |
 | `footy-work-issue` | worktree created, work is starting | `In progress` |
+| `footy-work-issue` | planning did not finish within the 30-minute limit (worktree and stack removed) | `To Do` |
 | `footy-work-issue` | PR opened, inline review + QA both pass | `Ready for merge` |
 | `footy-work-issue` | still failing after 3 fix rounds, or the walk could not run (draft PR) | `On hold` |
 | `footy-resume-issue` | existing branch picked back up | `In progress` |

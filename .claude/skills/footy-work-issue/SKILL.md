@@ -1,6 +1,6 @@
 ---
 name: footy-work-issue
-description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, has the footy-planner agent (Opus, max effort) write the implementation and work plan unless the issue's plan is still current, dispatches as many parallel footy-coder agents (Sonnet) as the plan allows to write the tests first and then the code, verifies with targeted tests and static checks for the changed files (run by Haiku agents), an Opus code review of the local change and a browser walk (no full suite: it runs only before a production release), then commits, opens a PR and posts that review on it (review and targeted QA run again on the PR only when the code changed after the verification), sends every failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
+description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, has the footy-planner agent (Fable 5.2, high effort, at most 30 minutes of planning time) write the implementation and work plan unless the issue's plan is still current, dispatches as many parallel footy-coder agents (Sonnet) as the plan allows to write the tests first and then the code, verifies with targeted tests and static checks for the changed files (run by Haiku agents), an Opus code review of the local change and a browser walk (no full suite: it runs only before a production release), then commits, opens a PR and posts that review on it (review and targeted QA run again on the PR only when the code changed after the verification), sends every failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging; keeps a recurring session tick that continues the run in the same session after a usage limit reset. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 model: claude-sonnet-5-5
 ---
@@ -21,7 +21,9 @@ model says so in one line and carries on.
 to staging (never production). Don't stop at an open PR and don't ask for permission on the way.
 The only questions are open plan questions (step 4a) and the ones `footy-deploy` itself asks. Fix
 rounds (3 per run), giving up, merging main and the deploy are defined in
-`$REPO_ROOT/.claude/skills/_shared/ship-to-staging.md`: read it after step 0.
+`$REPO_ROOT/.claude/skills/_shared/ship-to-staging.md`: read it after step 0. The session stays open
+until the run ends: the run's resume tick (step 1a) lives only in it and continues a run that the
+usage limit stopped ("The resume tick").
 
 **Runs concurrently with other footy-* runs.** Read
 `$REPO_ROOT/.claude/skills/_shared/worktree-conventions.md` after step 0. The core rules: never
@@ -60,6 +62,20 @@ Check there is no PR yet: `gh pr list -R abekarovski/footy-knowledge --search "h
 (results whose `headRefName` starts with `$ARGUMENTS-`). An open one means the issue was already
 worked: stop and point to `footy-resume-issue`.
 
+## 1a. Schedule the resume tick
+
+Only after step 1's stops, so a closed issue or an existing PR creates no tick. Load `CronCreate`,
+`CronList` and `CronDelete` with ToolSearch. With `CronCreate`, create one job: `recurring: true`,
+cron `7,22,37,52 * * * *`, and this prompt with the issue id, `<F>` and `<REPO_ROOT>` written out:
+
+```
+footy-work-issue tick for issue #<issue-id> (run files: <F>). Follow "The resume tick" in <REPO_ROOT>/.claude/skills/footy-work-issue/SKILL.md for this issue only, in this order. The run has ended: delete this job. A question to the user is open: answer "tick #<issue-id>: busy (waiting for an answer)", nothing else. Before calling the run busy, do rule 3 of "On a tick" (agent-clock.py status) for each agent with no result yet: state limit or error is not running; continue it through SendMessage, never a new agent for the same work. Busy only if an agent rule 3 leaves alone or a background command of this run still runs: answer "tick #<issue-id>: busy", start nothing. Run stopped part-way (usage limit, error) and nothing runs: continue from the step where it stopped.
+```
+
+Note the job id as `<tick-id>` and say it in one line (`tick <tick-id> for #<issue-id>`). The session
+must stay open: the job lives only in it. What a tick does and when the job is deleted: "The resume
+tick".
+
 ## 2. Derive the branch name
 
 `<issue-id>-<kebab-case-title>`: lowercase, only `a-z0-9-`, repeated hyphens collapsed, the slug
@@ -79,7 +95,8 @@ Run `up` with Bash `run_in_background: true` and go on with steps 4 and 4a while
 Before step 5 check that it ended with `up      footy-<port>: http://localhost:<port>`. If it
 failed (port held by another process, build error), stop and report; remove the worktree (nothing
 of value is in it yet): `bash <S> down …` then `git -C <REPO_ROOT> worktree remove <WORKTREES_DIR>/<branch>` and
-`git -C <REPO_ROOT> branch -D <branch>`.
+`git -C <REPO_ROOT> branch -D <branch>`. This ends the run: "End of run" ("The resume tick") before
+the report.
 
 ## 4. Mark the issue In progress
 
@@ -92,18 +109,47 @@ for the `footy-work-issue` "work is starting" row (`In progress`). Read the ids 
 By the first line of step 1's `plan-status.py`:
 
 - **`current`:** reuse `<F>/plan.md`. No planner.
-- **`none` or `stale`:** one Agent call, `subagent_type: "footy-planner"` (Opus, max effort), with:
+- **`none` or `stale`:** one Agent call, `subagent_type: "footy-planner"` (Fable 5.2, high effort; a
+  hook ends its research after 30 minutes of planning time, usage limit waits not counted), with:
   the paths of `<F>/issue.md` and `<F>/followups.md`, and for `stale` the old `<F>/plan.md` and the
   `reason` lines; the worktree; the plan file to write, `<F>/plan-new.md`; and the base commit,
-  `git -C <worktree> rev-parse origin/main`. When it is done, post the file and use it as the plan:
-  ```
-  gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body-file <F>/plan-new.md
-  mv <F>/plan-new.md <F>/plan.md
-  ```
-  Open questions in its report: ask them with `AskUserQuestion` (its recommendation first), post the
-  answers as one issue comment headed `Owner decisions on the plan's open questions:` and append
-  them to `<F>/followups.md`. An answer other than the recommendation: SendMessage the planner to
-  rewrite `<F>/plan.md`, and post that as a new comment.
+  `git -C <worktree> rev-parse origin/main`. A planner that the usage limit or an error cut off is
+  not done: "The resume tick" continues it. When it is done:
+  1. Read its planning time:
+     ```
+     python3 -I <REPO_ROOT>/.claude/skills/_shared/agent-clock.py status --scratchpad <scratchpad> <planner agent id>
+     ```
+     Note its `clock=` value for the report (`clock=-`: the report says the limit was not enforced
+     in this run).
+  2. `<F>/plan-new.md` exists and its first line starts with `<!-- footy-plan base=`: it is the
+     plan, also when the planner hit the limit (`Planning limit reached: yes` in its report); the
+     final report then says "planning hit the 30-minute limit". Post the file and use it as the plan:
+     ```
+     gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body-file <F>/plan-new.md
+     mv <F>/plan-new.md <F>/plan.md
+     ```
+  3. Otherwise **planning did not finish**. No second planner and no SendMessage to finish it
+     (30 minutes per issue). The run stops:
+     - `gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body "Planning did not finish within the 30-minute limit; no plan was posted. <the planner's report, at most 10 lines>"`;
+     - move the status back to `To Do`: "How a skill moves the status" in
+       `issue-status-mapping.md`, the `footy-work-issue` "planning did not finish" row;
+     - once step 3's `up` has ended, remove the stack and the worktree, as on step 3's failure path
+       (nothing of value is in it): `bash <S> down <WORKTREES_DIR>/<branch> <port>`,
+       `git -C <REPO_ROOT> worktree remove <WORKTREES_DIR>/<branch>`,
+       `git -C <REPO_ROOT> branch -D <branch>`;
+     - "End of run" ("The resume tick"), then report: planning did not finish, the planner's
+       report, `<F>` (a partial `plan-new.md` stays there), and that the issue needs a smaller scope
+       or a refinement before the next run.
+
+  Open questions in the report of a planner whose plan was posted (rule 2): ask them with
+  `AskUserQuestion` (its recommendation first), post the answers as one issue comment headed
+  `Owner decisions on the plan's open questions:` and append them to `<F>/followups.md`. An answer
+  other than the recommendation: SendMessage the planner to write the whole rewritten plan to the
+  new file `<F>/plan-new.md` (it can't overwrite `<F>/plan.md`, which it never wrote or read). A
+  complete new plan (the marker line first, and its report doesn't call it incomplete): post it as a
+  new comment and move it to `<F>/plan.md`, with rule 2's two commands. Otherwise (limit reached,
+  writes refused) the run doesn't stop: the posted plan stands, and the owner's answers in
+  `<F>/followups.md` override it.
 
 For a reused plan with open questions that `followups.md` doesn't answer, ask them the same way.
 
@@ -296,7 +342,7 @@ code that passed.
   `[<issue-id>] <what was fixed>`), `git -C <worktree> push origin <branch>` (no second PR; steps
   10 and 11 are done), and steps 12 to 14 again.
 - **Either failed, no round left:** "Give up" in `ship-to-staging.md` (draft PR, `On hold`, the
-  work order comment). The run ends there.
+  work order comment), with "End of run" ("The resume tick") before its report. The run ends there.
 
 ## 15. Merge main in and deploy to staging
 
@@ -306,6 +352,56 @@ code that passed.
 
 ## 16. Report
 
-"Final report" in `ship-to-staging.md`. When the run did not end with `DONE`: say first that the
+"End of run" ("The resume tick") first, then "Final report" in `ship-to-staging.md`. A run that
+continued after a usage limit says so in it (when it stopped, when the tick continued it, which
+agents were continued). When the run did not end with `DONE`: say first that the
 issue is not on staging and why, then the PR URL, the worktree path, `http://localhost:<port>` and
 the next command.
+
+## The resume tick
+
+A run that the usage limit or an error stopped part-way is continued in the same session by the
+recurring job of step 1a. Two runs in one session each have a job that names their own issue; a tick
+acts only on its issue.
+
+### On a tick
+
+A tick is a turn that starts with `footy-work-issue tick for issue #<issue-id>`. `<F>` is in its
+prompt and `<scratchpad>` is the parent of `<F>`. Take these in order. A tick never repeats a step,
+never starts an agent or command that already ran or is running, and never asks the user anything.
+
+1. The run of that issue has ended in this session (deployed, gave up, stopped, or the user stopped
+   it by hand, an interrupt included): `CronDelete <tick-id>` (the id not at hand: "End of run"),
+   one line, nothing else.
+2. A question of this run to the user is open: answer `tick #<issue-id>: busy (waiting for an answer)`
+   and do nothing else.
+3. Check this run's agents whose result has not come back (a cut-off or error notice is not a
+   result), always before answering busy: one in state `limit` or `error` is not running. None
+   without a result: go on with 4. Otherwise, with their ids:
+   ```
+   python3 -I <REPO_ROOT>/.claude/skills/_shared/agent-clock.py status --scratchpad <scratchpad> <agent ids>
+   ```
+   For each: `limit` or `error`: SendMessage to that agent, exactly
+   ```
+   The usage limit has reset. Continue from where you stopped and finish your task; report as before.
+   ```
+   (once per tick and agent; never a new Agent call for its work). `active`: leave it alone.
+   `agents  unknown`: an agent whose result has been missing for over 30 minutes gets the same
+   SendMessage; a younger one is left alone.
+4. A background command of this run has not exited: leave it. One that exited while the run was
+   stopped: read its output and go on with the step that waits for it.
+5. Nothing is in flight and the run has not ended: the run itself was cut off. Continue with the
+   step it stopped in, from the first action of that step that has no result yet (what already has
+   one is not run again).
+6. After 3 and 4, with something still running and nothing to continue: `tick #<issue-id>: busy`.
+
+### End of run
+
+Every path that ends the run: `CronDelete <tick-id>`, then `CronList` to check the job is gone,
+before the last report. `<tick-id>` not at hand (lost in a compaction): take it from `CronList`, the
+job whose prompt starts with `footy-work-issue tick for issue #<issue-id> (`. The paths: step 3
+(stack failed), step 4a "planning did not finish", "Give up", every outcome of "Deploy to staging"
+that ends the run (`DONE`, a repeated `PENDING`, `FAILED`, runner offline, a failed read, a `DECIDE`
+the owner answers with stop), step 16, and the owner telling the run to stop. A run that continued
+after a usage limit says so in its final report (when it stopped, when the tick continued it, which
+agents were continued).
