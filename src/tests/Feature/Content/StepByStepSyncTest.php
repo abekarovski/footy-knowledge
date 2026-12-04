@@ -378,7 +378,7 @@ it('db:seed syncs the generated puzzles after the pack and the catalogue, before
     preg_match_all('/Database\\\\Seeders\\\\(\w+) \.+ RUNNING/', $output, $seeders);
 
     expect($exit)->toBe(0)
-        ->and($seeders[1])->toBe(['ContentPackSeeder', 'CatalogueSeeder', 'StepByStepGeneratedSeeder', 'ScopeSeeder'])
+        ->and($seeders[1])->toBe(['ContentPackSeeder', 'CatalogueSeeder', 'LexiconSeeder', 'StepByStepGeneratedSeeder', 'ScopeSeeder'])
         ->and($output)->toContain('step_by_step_generated: 1 created')
         ->and(sbsSyncPuzzle('player-q990302')->status)->toBe(PuzzleStatus::Published);
 });
