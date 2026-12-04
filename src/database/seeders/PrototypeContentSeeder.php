@@ -13,6 +13,7 @@ use App\Models\ClubStadium;
 use App\Models\Entity;
 use App\Models\LexiconWord;
 use App\Models\Puzzle;
+use App\Puzzles\ConnectionsSchema;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -89,8 +90,9 @@ class PrototypeContentSeeder extends Seeder
             throw new RuntimeException("Connections set $index is \"{$set['title']}\", expected \"$title\".");
         }
 
+        // The prototype's sets have ten pairs; a round has ConnectionsSchema::PAIRS (#86), so the first ones are kept.
         $pairs = [];
-        foreach ($set['pairs'] as [$leftText, $rightText]) {
+        foreach (array_slice($set['pairs'], 0, ConnectionsSchema::PAIRS) as [$leftText, $rightText]) {
             $right = $this->writer->findOrCreate($rightKind, $rightText);
             $left = $this->writer->findOrCreate($leftKind, $leftText, $leftKind === EntityKind::Person ? ['nation_id' => $right->id] : []);
             if ($leftKind === EntityKind::Stadium) {

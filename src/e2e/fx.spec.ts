@@ -192,7 +192,7 @@ test.describe('no AudioContext before a sound plays', () => {
 
         // Off (the default): a point is scored and no context is made.
         await answerOne(page);
-        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*190\s*$/);
         expect(await audioContexts(page), 'a point with the switch off').toBe(0);
 
         // On: the next point makes exactly one context, and a second event reuses it.
@@ -200,10 +200,10 @@ test.describe('no AudioContext before a sound plays', () => {
         await page.reload();
         await tab(page, 'Quickfire');
         await answerOne(page);
-        await expect(page.getByTestId('score')).toHaveText(/^\s*20\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*20\s*\/\s*190\s*$/);
         expect(await audioContexts(page), 'after one event with the switch on').toBe(1);
         await answerOne(page);
-        await expect(page.getByTestId('score')).toHaveText(/^\s*30\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*30\s*\/\s*190\s*$/);
         expect(await audioContexts(page), 'after a second event').toBe(1);
     });
 });
@@ -263,11 +263,11 @@ test.describe('where the browser has no AudioContext or no vibration', () => {
 
         // fx/haptics.ts patterns: right [20], wrong [40, 60, 40], round [30, 50, 30, 50, 60], final [60 x6, 200].
         await answerOne(page);
-        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*190\s*$/);
         expect(await vibrations(), 'a right answer').toEqual([[20]]);
 
         await answerOne(page);
-        await expect(page.getByTestId('score')).toHaveText(/^\s*5\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*5\s*\/\s*190\s*$/);
         expect(await vibrations(), 'a wrong answer').toEqual([[20], [40, 60, 40]]);
 
         // Score unchanged, round completed: only the round pattern.
@@ -288,6 +288,6 @@ test.describe('where the browser has no AudioContext or no vibration', () => {
         expect(await page.evaluate(() => 'vibrate' in navigator)).toBe(false);
         await answerOne(page);
         // The page-error check of the test fixture fails the test on an uncaught error.
-        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*194\s*$/);
+        await expect(page.getByTestId('score')).toHaveText(/^\s*10\s*\/\s*190\s*$/);
     });
 });

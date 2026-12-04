@@ -6,13 +6,14 @@ use App\Game\Rounds\Rounds;
 use App\Models\ContentReport;
 use App\Models\Play;
 use App\Models\User;
+use App\Puzzles\ConnectionsSchema;
 
 /** The five round keys with the Game each plays and its maximum. */
 function singleGames(): array
 {
     return [
         'longest_word' => ['longest_word', Game::LongestWord, 24],
-        'connections' => ['connections', Game::Connections, 20],
+        'connections' => ['connections', Game::Connections, 16],
         'quickfire' => ['quickfire', Game::Quickfire, 100],
         'steps' => ['steps', Game::StepByStep, 20],
         'associations' => ['associations', Game::Associations, 30],
@@ -36,7 +37,7 @@ function singlePlayRight(int $playId, Game $game): array
             return play($playId, 'longest-word/submit', ['word' => 'STRIKER'])->assertOk()->json();
         case Game::Connections:
             $tokens = array_values(playRoundOf($playId, Game::Connections)->round->secret['tokens']);
-            foreach (range(0, 9) as $i) {
+            foreach (range(0, ConnectionsSchema::PAIRS - 1) as $i) {
                 $json = play($playId, 'connections/match', ['left_id' => $i, 'right_id' => $tokens[$i]])->assertOk()->json();
             }
 
@@ -169,7 +170,7 @@ it('starts a single play of every game with that game\'s maximum', function (str
 it('marks a five-game match with mode match', function () {
     $game = startGame();
 
-    expect($game['mode'])->toBe('match')->and($game['max'])->toBe(194);
+    expect($game['mode'])->toBe('match')->and($game['max'])->toBe(190);
     $this->getJson('/api/games/current')->assertOk()->assertJsonPath('mode', 'match');
 });
 

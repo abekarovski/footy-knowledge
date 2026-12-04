@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
-import { DATA, expect, kickOff, register, status, tab, test, type Content } from './support';
+import { connectionsSet, expect, expectGameLoaded, fixture, kickOff, register, signedInStubs, status, stubApi, tab, test, type Content } from './support';
 
-// The Connections board of issue #13 (stage 4): two columns of ten, a right pick draws a line in the pair's colour
+// The Connections board of issue #13 (stage 4): two columns of eight, a right pick draws a line in the pair's colour
 // (a transform-scaled mask), a wrong pick shakes and is refused with the existing text, missed lines are dashed at
 // the end, a tapped tile is aria-busy while the server checks it, and the status and the result live in the dock
 // (the stage holds nothing but the board). The rules and texts are the original's (game.spec.ts covers the flow).
@@ -21,12 +21,7 @@ async function openConnections(page: Page): Promise<Set_> {
     await register(page);
     await kickOff(page);
     await tab(page, 'Connections');
-    const title = page.getByTestId('connections-title');
-    await expect(title).toBeVisible();
-    const text = (await title.textContent())?.trim();
-    const set = DATA.connections.find((s) => s.title === text);
-    expect(set, `Connections set "${text}"`).toBeTruthy();
-    return set!;
+    return connectionsSet(page);
 }
 
 function item(page: Page, side: 'left' | 'right', text: string): Locator {
@@ -72,12 +67,12 @@ function animations(page: Page): Promise<Anim[]> {
 const ALLOWED_KEYS = ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'];
 
 test.describe('the board', () => {
-    test('shows two columns of ten and keeps the pressed semantics of the left items', async ({ page }) => {
+    test('shows two columns of eight and keeps the pressed semantics of the left items', async ({ page }) => {
         const set = await openConnections(page);
         const left = page.getByTestId('connections-left');
         const right = page.getByTestId('connections-right');
-        await expect(left.getByRole('button')).toHaveCount(10);
-        await expect(right.getByRole('button')).toHaveCount(10);
+        await expect(left.getByRole('button')).toHaveCount(8);
+        await expect(right.getByRole('button')).toHaveCount(8);
         await expect(page.getByTestId('board').getByTestId('connections-title')).toHaveText(set.title);
 
         const first = item(page, 'left', set.pairs[0][0]);
@@ -143,12 +138,12 @@ test.describe('the board', () => {
 
         const dock = page.getByTestId('dock');
         await expect(dock.getByTestId('status-head')).toHaveText('+2 points');
-        await expect(dock).toContainText('1 of 10 linked. Dashed lines show the ones you missed.');
+        await expect(dock).toContainText('1 of 8 linked. Dashed lines show the ones you missed.');
         await expect(dock.getByRole('button', { name: 'Next: Quickfire' })).toBeVisible();
 
         const lines = page.getByTestId('connections-line');
-        await expect(lines).toHaveCount(10);
-        await expect(page.getByTestId('connections-line').and(page.locator('[data-kind="missed"]'))).toHaveCount(9);
+        await expect(lines).toHaveCount(8);
+        await expect(page.getByTestId('connections-line').and(page.locator('[data-kind="missed"]'))).toHaveCount(7);
         const dashes = await lines.evaluateAll((els) =>
             els.map((el) => ({ kind: el.getAttribute('data-kind'), left: el.getAttribute('data-left'), dash: getComputedStyle(el).strokeDasharray })),
         );
@@ -156,9 +151,9 @@ test.describe('the board', () => {
             if (d.kind === 'missed') expect(d.dash, `missed line of item ${d.left} is dashed`).not.toBe('none');
             else expect(d.dash, 'the linked line is solid').toBe('none');
         }
-        await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(9);
+        await expect(page.getByTestId('connections-left').getByTestId('connections-missed')).toHaveCount(7);
         await expect(page.getByTestId('connections-left').getByRole('button')).toHaveCount(0);
-        await expect(page.getByTestId('connections-right').getByRole('button')).toHaveCount(9);
+        await expect(page.getByTestId('connections-right').getByRole('button')).toHaveCount(7);
         await expect(page.getByTestId('connections-right').getByRole('button').first()).toBeDisabled();
         expect(id).toBeGreaterThanOrEqual(0);
     });
@@ -170,7 +165,7 @@ test.describe('the dock and the stage', () => {
         const stage = page.getByTestId('stage');
         const dock = page.getByTestId('dock');
 
-        await expect(dock.getByTestId('status-head')).toHaveText('10 left to link');
+        await expect(dock.getByTestId('status-head')).toHaveText('8 left to link');
         await expect(dock).toContainText('Tap any item on the left, then its match on the right.');
         await expect(dock.getByRole('button', { name: 'Finish' })).toBeVisible();
         await expect(stage.getByTestId('status-head')).toHaveCount(0);
@@ -193,13 +188,29 @@ test.describe('the dock and the stage', () => {
             await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
         }
         const dock = page.getByTestId('dock');
-        await expect(dock.getByTestId('status-head')).toHaveText('+20 points');
-        await expect(dock).toContainText('10 of 10 linked.');
-        await expect(page.getByTestId('connections-line')).toHaveCount(10);
+        await expect(dock.getByTestId('status-head')).toHaveText('+16 points');
+        await expect(dock).toContainText('8 of 8 linked.');
+        await expect(page.getByTestId('connections-line')).toHaveCount(8);
         await expect(page.getByTestId('stage').getByTestId('status-head')).toHaveCount(0);
         await dock.getByRole('button', { name: 'Next: Quickfire' }).click();
         await expect(page.getByRole('tab', { name: 'Quickfire', exact: true, selected: true })).toBeVisible();
         await expect(status(page)).toHaveCount(1);
+    });
+});
+
+test.describe('a round of ten from before the change', () => {
+    test('a finished one still shows its ten pairs and how many were linked', async ({ page }) => {
+        const unexpected = await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: fixture('finished-game-legacy-connections.json') } }));
+        await page.goto('/play');
+        await expectGameLoaded(page);
+        await tab(page, 'Connections');
+        for (const side of ['left', 'right'] as const) {
+            await expect(page.getByTestId(`connections-${side}`).locator('.cn-text')).toHaveCount(10);
+        }
+        await expect(page.getByTestId('dock')).toContainText('8 of 10 linked. Dashed lines show the ones you missed.');
+        await expect(page.getByTestId('dock').getByTestId('status-head')).toHaveText('+16 points');
+        await expect(page.getByTestId('connections-line')).toHaveCount(10);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
     });
 });
 
@@ -253,9 +264,9 @@ test.describe('motion on', () => {
         await openConnections(page);
         await page.getByTestId('dock').getByRole('button', { name: 'Finish' }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
-        await expect(page.getByTestId('connections-line')).toHaveCount(10);
+        await expect(page.getByTestId('connections-line')).toHaveCount(8);
         await expect(page.getByTestId('connections-line').first()).toHaveAttribute('data-kind', 'missed');
-        await expect.poll(async () => (await animations(page)).filter((a) => a.name.startsWith('connections-draw')).length).toBeGreaterThanOrEqual(10);
+        await expect.poll(async () => (await animations(page)).filter((a) => a.name.startsWith('connections-draw')).length).toBeGreaterThanOrEqual(8);
         for (const anim of await animations(page)) {
             expect(anim.keys.filter((k) => !ALLOWED_KEYS.includes(k)), `keyframes of ${anim.name}`).toEqual([]);
         }
@@ -287,13 +298,13 @@ test.describe('360x640', () => {
         const board = (await page.getByTestId('board').boundingBox())!;
         for (const side of ['left', 'right'] as const) {
             const tiles = page.getByTestId(`connections-${side}`).locator('> *');
-            await expect(tiles).toHaveCount(10);
-            for (let i = 0; i < 10; i++) {
+            await expect(tiles).toHaveCount(8);
+            for (let i = 0; i < 8; i++) {
                 const box = (await tiles.nth(i).boundingBox())!;
                 expect(box.x, `${side} ${i} left edge`).toBeGreaterThanOrEqual(board.x - 1);
                 expect(box.x + box.width, `${side} ${i} right edge`).toBeLessThanOrEqual(board.x + board.width + 1);
                 expect(box.x + box.width, `${side} ${i} inside the viewport`).toBeLessThanOrEqual(metrics.inner);
-                expect(box.height, `${side} ${i} height`).toBeGreaterThanOrEqual(44);
+                expect(box.height, `${side} ${i} height`).toBeGreaterThanOrEqual(48);
             }
         }
         // The columns are side by side and do not overlap.

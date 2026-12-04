@@ -513,3 +513,21 @@ it('stores the precision of an edition and of a person through the child columns
     expect([$born?->born_on, $born?->born_year, $born?->born_month, $born?->born_precision])->toBe([null, 1987, null, 'year'])
         ->and([$started?->started_on, $started?->started_year, $started?->started_precision])->toBe([null, 2099, 'year']);
 });
+
+it('syncCatalogue stores the sitelinks, with keepName too, and a write that gives none leaves them', function () {
+    $stored = fn (Entity $entity) => Entity::query()->findOrFail($entity->id)->sitelinks;
+
+    $club = factsWriter()->syncCatalogue(EntityKind::Club, 'Q9617', 'Arsenal F.C.', [], false, 12);
+    expect($stored($club))->toBe(12);
+
+    // Neither the pack sync (syncByQid) nor a call without a count clears it.
+    factsWriter()->syncByQid(EntityKind::Club, 'Q9617', 'Arsenal', []);
+    factsWriter()->syncCatalogue(EntityKind::Club, 'Q9617', 'Arsenal', [], true);
+    expect($stored($club))->toBe(12);
+
+    factsWriter()->syncCatalogue(EntityKind::Club, 'Q9617', 'Arsenal F.C.', [], true, 0);
+    expect($stored($club))->toBe(0)
+        ->and(factsWrites(fn () => factsWriter()->syncCatalogue(EntityKind::Club, 'Q9617', 'Arsenal', [], true, 0)))->toBe([]);
+
+    expect($stored(factsWriter()->syncCatalogue(EntityKind::Club, 'Q9616', 'Chelsea F.C.', [], false)))->toBeNull();
+});

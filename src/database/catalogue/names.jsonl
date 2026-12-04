@@ -2925,7 +2925,7 @@
 {"qid":"Q188997","names":["Wojciech Szczęsny","Wojciech Tomasz Szczęsny","Wojciech Tomasz Szczesny","Wojciech Szczesny En el Barça"]}
 {"qid":"Q189008","names":["Konstantin Zyryanov","Konstantin ZYRIANOV"]}
 {"qid":"Q189012","names":["Alex Song","Alexandre Dimitri Song Billong","Alexandre Song"]}
-{"qid":"Q189018","names":["Montenegro men's national football team","Montenegro national football team","Montenegro","Republic of Montenegro"]}
+{"qid":"Q189018","names":["Montenegro men's national football team","Montenegro national football team","Montenegro","Republic of Montenegro","Cernogoria"]}
 {"qid":"Q189170","names":["Jagiellonia Białystok"]}
 {"qid":"Q189184","names":["Rafael Pereira da Silva","Rafael","Rafael da Silva"]}
 {"qid":"Q189198","names":["Iceland men's national football team","Iceland men's national soccer team","Iceland national soccer team","Iceland soccer team","Iceland football team","Iceland national association football team","Iceland men's national association football team","Iceland","Republic of Iceland","Ysland","Isl.","Icelandic republic"]}
@@ -2962,7 +2962,7 @@
 {"qid":"Q191136","names":["James Milner","James Philip Milner"]}
 {"qid":"Q191138","names":["Shunsuke Nakamura"]}
 {"qid":"Q191139","names":["Fabien Barthez","Fabien Alain Barthez"]}
-{"qid":"Q191142","names":["Moldova men's national football team","Moldova national football team","Moldova","Republic of Moldova","Moldavia","Republica Moldova"]}
+{"qid":"Q191142","names":["Moldova men's national football team","Moldova national football team","Moldova","Republic of Moldova"]}
 {"qid":"Q191151","names":["Alberto Aquilani"]}
 {"qid":"Q191162","names":["Emile Heskey","Emile William Ivanhoe Heskey"]}
 {"qid":"Q191264","names":["AZ Alkmaar","Alkmaar Zaanstreek","AZ","AZ '67","The Cheese Farmers"]}
@@ -19758,7 +19758,7 @@
 {"qid":"Q1130537","names":["Hapoel Petah Tikva F.C."]}
 {"qid":"Q1130570","names":["Bnei Sakhnin F.C.","Ihud Bnei Sakhnin F.C.","Bnei Sakhnin","Hapoel Bnei Sakhnin"]}
 {"qid":"Q1130817","names":["Andrea Giallombardo"]}
-{"qid":"Q1130849","names":["Liverpool F.C.","Liverpool","LiverpoolFC","LiverpoolF.C.","L.F.C."]}
+{"qid":"Q1130849","names":["Liverpool F.C.","Liverpool","LiverpoolFC","LiverpoolF.C.","L.F.C.","The Kop","The Reds"]}
 {"qid":"Q1130870","names":["A.S.D. Mestrina 1929","A.C. Mestre"]}
 {"qid":"Q1130961","names":["Hamarkameratene","HamKam"]}
 {"qid":"Q1131109","names":["Maidenhead United F.C.","Maidenhead United Football Club","Maidenhead United FC","Maidenhead United","Maidenhead","The Magpies","United","MUFC"]}
@@ -28763,7 +28763,7 @@
 {"qid":"Q2041834","names":["Ousseynou Dione"]}
 {"qid":"Q2041933","names":["Chester F.C.","Chester Football Club","Chester FC","Chester","The Blues","CFC"]}
 {"qid":"Q2042231","names":["Ove Eklund"]}
-{"qid":"Q2042274","names":["Dušan Petković"]}
+{"qid":"Q2042274","names":["Dušan Petković","Dusan Petkovic"]}
 {"qid":"Q2042460","names":["FC Olympik Kharkiv"]}
 {"qid":"Q2042537","names":["Frédéric Peiremans","Frederic Peiremans"]}
 {"qid":"Q2042563","names":["Zakari Lambo","Jacques Andre Zakari Lambo"]}
@@ -43116,7 +43116,7 @@
 {"qid":"Q3763237","names":["Gianluca Gaudenzi","Gian Luca Gaudenzi"]}
 {"qid":"Q3763238","names":["Gianluca Grassadonia","Gian Luca Grassadonia"]}
 {"qid":"Q3763247","names":["Gianluca Hervatin"]}
-{"qid":"Q3763250","names":["Gianluca Lamacchi"]}
+{"qid":"Q3763250","names":["Gianluca Lamacchi","Gian Luca Lamacchi"]}
 {"qid":"Q3763252","names":["Gianluca Leoni","Gian Luca Leoni"]}
 {"qid":"Q3763268","names":["Gianluca Musumeci","Gian Luca Musumeci"]}
 {"qid":"Q3763272","names":["Gianluca Nicco","Gian Luca Nicco"]}
@@ -43668,7 +43668,7 @@
 {"qid":"Q3773322","names":["Gonzalo Díaz Beitia","Gonzalo Diaz Beitia","Gonzalo Beitia"]}
 {"qid":"Q3773444","names":["Goran Bogdanović"]}
 {"qid":"Q3773474","names":["Gordan Irović","Gordan Irovic"]}
-{"qid":"Q3773475","names":["Gordan Petrić"]}
+{"qid":"Q3773475","names":["Gordan Petrić","Gordan Petric"]}
 {"qid":"Q3773622","names":["Gosweiller III","Ernst Gossweiler"]}
 {"qid":"Q3773904","names":["Oscar Coll"]}
 {"qid":"Q3774215","names":["Graham Atkinson"]}
@@ -52177,7 +52177,6 @@
 {"qid":"Q5189675","names":["Croydon Kings"]}
 {"qid":"Q5190062","names":["Crumlin United"]}
 {"qid":"Q5190306","names":["Cruz Azul Reserves"]}
-{"qid":"Q5191184","names":["Crystal Dunn","Crystal Alyssia Dunn","Crystal Dunn Soubrier","Crystal Alyssia Dunn Soubrier"]}
 {"qid":"Q5191310","names":["Crystal Palace F.C. (Women)","Crystal Palace Ladies Football Club","Crystal Palace L.F.C.","Crystal Palace F.C. Women","Crystal Palace FC Women","Crystal Palace Women"]}
 {"qid":"Q5193058","names":["Cullompton Rangers F.C."]}
 {"qid":"Q5193427","names":["Cultural y Deportiva Leonesa B"]}
@@ -68014,6 +68013,7 @@
 {"qid":"Q10336522","names":["Neves FC"]}
 {"qid":"Q10336682","names":["Niccolò Manfredini","Nicolò Manfredini","Niccolo Manfredini"]}
 {"qid":"Q10337411","names":["Norman Smith"]}
+{"qid":"Q10343876","names":["Palmeiras Futebol Clube (Franca)"]}
 {"qid":"Q10346582","names":["Paulo Fonseca","Paulo Alexandre Rodrigues Fonseca"]}
 {"qid":"Q10361143","names":["Ricardo Xavier","Ricardo Gomes Xavier"]}
 {"qid":"Q10363521","names":["Gary Phillips","Gary Christopher Phillips"]}
@@ -68994,7 +68994,7 @@
 {"qid":"Q10514479","names":["Mike Everitt"]}
 {"qid":"Q10514509","names":["Miloš Nedić"]}
 {"qid":"Q10514539","names":["Ralf Schaffeld"]}
-{"qid":"Q10514547","names":["Alen Petrović"]}
+{"qid":"Q10514547","names":["Alen Petrović","Alen Petrovic"]}
 {"qid":"Q10514548","names":["Mike Busch"]}
 {"qid":"Q10514566","names":["Josef Čapek","Josef Capek"]}
 {"qid":"Q10514581","names":["Jordan Clark","Jordan Charles Clark"]}
@@ -71623,7 +71623,6 @@
 {"qid":"Q15830921","names":["Aderlan Leandro de Jesus Santos"]}
 {"qid":"Q15830923","names":["Adriano Louzada","Adriano Louzada e Silva"]}
 {"qid":"Q15830952","names":["Cleber Janderson Pereira Reis"]}
-{"qid":"Q15830959","names":["Debinha","Débora Cristiane de Oliveira"]}
 {"qid":"Q15830968","names":["Diego Carlos","Diego Carlos Santos Silva"]}
 {"qid":"Q15830998","names":["Ewandro Costa","Ewandro Felipe de Lima Costa","Ewandro"]}
 {"qid":"Q15831013","names":["Filipe Augusto"]}
@@ -73423,7 +73422,6 @@
 {"qid":"Q16239632","names":["George Gane"]}
 {"qid":"Q16239645","names":["Petar Mamić"]}
 {"qid":"Q16239659","names":["Oli McBurnie","Oliver Robert McBurnie"]}
-{"qid":"Q16239695","names":["Zećira Mušović","Zecira Musovic"]}
 {"qid":"Q16239743","names":["Ben Purrington"]}
 {"qid":"Q16239746","names":["Boris Radunović"]}
 {"qid":"Q16239759","names":["Louis Reed","Louis Samuel Reed"]}
@@ -74985,7 +74983,6 @@
 {"qid":"Q16841184","names":["Indiana Blast"]}
 {"qid":"Q16841282","names":["Jackson Beckham da Silva","Jackson Beckham Diego Socrates da Silva de Jesus"]}
 {"qid":"Q16841700","names":["IRB Sougueur"]}
-{"qid":"Q16841707","names":["Jessie Fleming"]}
 {"qid":"Q16841748","names":["Irthlingborough Town F.C."]}
 {"qid":"Q16841795","names":["Islington Corinthians F.C."]}
 {"qid":"Q16842120","names":["Jacksonville Armada FC","Jacksonville Armada","Jacksonville Armada Football Club"]}
@@ -75662,7 +75659,7 @@
 {"qid":"Q17354597","names":["FF Nîmes Métropole Gard"]}
 {"qid":"Q17361762","names":["Zsolt Pataki"]}
 {"qid":"Q17361774","names":["Zoran Spisljak","Zoran Spišljak"]}
-{"qid":"Q17362867","names":["Francesc Tena i Guimerà"]}
+{"qid":"Q17362867","names":["Francesc Tena i Guimerà","Francisco Tena Guimerà"]}
 {"qid":"Q17364178","names":["Aarón Escandell"]}
 {"qid":"Q17364333","names":["Elohor Godswill","Godswill Ekpolo","Elohor Godswill Ekpoho","Elohor Godswill Ekpolo"]}
 {"qid":"Q17364451","names":["Fabrice Ondoa","Joseph Fabrice Ondoa Ebogo"]}
@@ -77630,7 +77627,6 @@
 {"qid":"Q19061001","names":["Alain Thiry"]}
 {"qid":"Q19113933","names":["Jakub Hromada"]}
 {"qid":"Q19116103","names":["Andrcu Onana","Andre Onana","André Onana Onana","Andre Onana Onana"]}
-{"qid":"Q19117038","names":["Jill Roord","Jill Jamie Roord","Roord, Jill"]}
 {"qid":"Q19119388","names":["Enrico Colombo"]}
 {"qid":"Q19201325","names":["Felix Götze","Götze, Felix","Felix Gotze","Felix Goetze"]}
 {"qid":"Q19206088","names":["Diego Markic","Diego Fernando Markic"]}
@@ -78715,6 +78711,7 @@
 {"qid":"Q20101855","names":["Miquel Soler i València"]}
 {"qid":"Q20102171","names":["Mattia Cerruti"]}
 {"qid":"Q20102268","names":["Miquel Xirau i Borrell"]}
+{"qid":"Q20103365","names":["CE Sallent"]}
 {"qid":"Q20104581","names":["Futbol Club Lleida"]}
 {"qid":"Q20104960","names":["CA Poble Nou"]}
 {"qid":"Q20105052","names":["Iluro SC"]}
@@ -89439,7 +89436,7 @@
 {"qid":"Q77290134","names":["Karim El-Khebir"]}
 {"qid":"Q77297895","names":["Andrea Armellini"]}
 {"qid":"Q77396623","names":["Telesforo Álvarez"]}
-{"qid":"Q77405841","names":["Enric Montells i Gatell"]}
+{"qid":"Q77405841","names":["Enric Montells i Gatell","Enrique Montells"]}
 {"qid":"Q77418510","names":["Walter Edwards"]}
 {"qid":"Q77424002","names":["Johnny Grogan","John Grogan"]}
 {"qid":"Q77424059","names":["Charlie Croft","Charles Croft"]}
@@ -89920,7 +89917,6 @@
 {"qid":"Q88094684","names":["Matías Cóccaro","Matías Fernando Cóccaro Ferreira"]}
 {"qid":"Q88130791","names":["Carlos Alcaraz","Carlos Jonás Alcaraz","Charly Alcaraz"]}
 {"qid":"Q88158110","names":["Len Jackson"]}
-{"qid":"Q88165496","names":["Josep Maria Canals i Carbó","Josep Maria Canals"]}
 {"qid":"Q88205991","names":["Gilles Emptoz-Lacote","Gilles Emptoz-Lacôte"]}
 {"qid":"Q88390487","names":["Ivan Konjević"]}
 {"qid":"Q88467252","names":["Valentina Maceri"]}
@@ -90647,7 +90643,6 @@
 {"qid":"Q104784108","names":["Chadi Riad"]}
 {"qid":"Q104784711","names":["Fábio Carvalho","Fábio Leandro Freitas Gouveia Carvalho","Fabio Carvalho","Fábio Carvalho (footballer, born 2002)"]}
 {"qid":"Q104787898","names":["Antonio de la Merced"]}
-{"qid":"Q104804155","names":["Kansas City Current","KC NWSL","Kansas City NWSL","KC Current"]}
 {"qid":"Q104814097","names":["Reda Khadra","Reda Jousef Khadra"]}
 {"qid":"Q104831699","names":["Miriam Schwermer","Miriam Schweinefuß"]}
 {"qid":"Q104834055","names":["Mamadou Diallo","Mamadou Lamarana Diallo"]}
@@ -91177,7 +91172,7 @@
 {"qid":"Q110126837","names":["Ángel López"]}
 {"qid":"Q110155226","names":["Álvaro Roncal"]}
 {"qid":"Q110157458","names":["Petar Ratkov"]}
-{"qid":"Q110160871","names":["Ramón Sosa","Cerro de Ita"]}
+{"qid":"Q110160871","names":["Ramón Sosa"]}
 {"qid":"Q110164175","names":["Juanlu Sánchez","Juanlu Sánchez Velasco"]}
 {"qid":"Q110211916","names":["El Chadaille Bitshiabu","El Chadaille Bitshiabu Katshibuyi-Ndenga Ngana"]}
 {"qid":"Q110220404","names":["Marc Pubill"]}
@@ -92522,6 +92517,7 @@
 {"qid":"Q130326412","names":["Sociedade Recreativa Deportiva Esteiro"]}
 {"qid":"Q130333868","names":["Alessandro Silvestro"]}
 {"qid":"Q130336267","names":["Club Santiago"]}
+{"qid":"Q130337999","names":["Caleb Yirenkyi","Caleb Marfo Yirenkyi"]}
 {"qid":"Q130343785","names":["AD Durpanel-San Blas"]}
 {"qid":"Q130344360","names":["UD Almenara","Unión Deportiva Almenara"]}
 {"qid":"Q130344905","names":["Markel Ruiz"]}

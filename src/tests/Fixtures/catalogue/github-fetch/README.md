@@ -23,3 +23,6 @@ read from the live API on 2026-12-02 (`wbgetentities`, labels, aliases and P569/
 - `identity-overrides.jsonl`: empty (the source's "USA" resolves through the team's alias "USA men's national soccer
   team" without its team phrase; every 2022 name resolves).
 - The other files (`people`, `clubs`, `competitions`) are the wc2022 ones; no `stadiums.jsonl` (not read).
+- Every line of `nations`, `clubs`, `people`, `national_teams`, `competitions` and `editions` ends with the
+  `sitelinks` key, and `candidates.jsonl` has it right before `names`. The value is 40 on every line, a made-up count
+  that no recording holds; the wc2022 files do not have the key.

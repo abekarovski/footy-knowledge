@@ -13,6 +13,7 @@ use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
+use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 
@@ -52,6 +53,15 @@ abstract class Round
     abstract public function max(): int;
 
     abstract public function isCompleted(PlayRound $round): bool;
+
+    /**
+     * The maximum of a stored round. It differs from max(), the maximum of a new one, where a round keeps the size it
+     * was made with (a Connections round of ten pairs from before #86).
+     */
+    public function maxFor(PlayRound $round): int
+    {
+        return $this->max();
+    }
 
     /**
      * Whether the round leaves nothing more for the player to do, so the play may finish on its own. A completed
@@ -127,18 +137,27 @@ abstract class Round
 
     /**
      * Ids of $count different eligible puzzles, in random order. Puzzles in $avoid are left out; when that leaves
-     * fewer than $count, the pick is made again from all of them, a fresh random pick.
+     * fewer than $count, the pick is made again from all of them, a fresh random pick. $narrow restricts both picks
+     * further (Connections: the drawn category).
      *
      * @param  list<int>  $avoid
+     * @param  (Closure(EloquentBuilder<Puzzle>): mixed)|null  $narrow
      * @return list<int>
      */
-    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = []): array
+    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = [], ?Closure $narrow = null): array
     {
-        $pick = fn (array $without): array => $this->eligiblePuzzles($scope, $without)
-            ->inRandomOrder()
-            ->limit($count)
-            ->pluck('id')
-            ->all();
+        $pick = function (array $without) use ($count, $scope, $narrow): array {
+            $query = $this->eligiblePuzzles($scope, $without);
+            if ($narrow !== null) {
+                $narrow($query);
+            }
+
+            return $query
+                ->inRandomOrder()
+                ->limit($count)
+                ->pluck('id')
+                ->all();
+        };
 
         $ids = $pick($avoid);
         if (count($ids) !== $count && $avoid !== []) {

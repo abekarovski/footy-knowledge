@@ -18,9 +18,8 @@ class LeaderboardController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $max = Rounds::maxTotal();
         $rows = Play::query()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'playRounds.round:id,game,payload'])
             ->whereNotNull('finished_at')
             ->matches()
             ->orderByDesc('total_score')
@@ -34,7 +33,7 @@ class LeaderboardController extends Controller
                 'game_id' => $play->id,
                 'name' => $play->user->name,
                 'score' => $play->total_score,
-                'max' => $max,
+                'max' => Rounds::maxOf($play),
                 'finished_at' => $play->finished_at?->toIso8601String(),
                 'is_me' => $play->user_id === $user->id,
             ]);

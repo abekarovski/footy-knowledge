@@ -15,7 +15,7 @@ it never reads `drafts/`.
 | `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
 | `quickfire.json` | a hand-written question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `difficulty`, `tags`, `sources` |
 | `quickfire-generated.json` | a generated question with the same fields, written only by a command ([Generated Quickfire items](#generated-quickfire-items)) |
-| `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `connections.json` | a set: `key`, `context`, `title`, `category`, 8 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
 | `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
 | `associations.json` | a puzzle: `key`, `context`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
 | `words.json` | a Longest Word word, e.g. `"GOAL"` |
@@ -67,8 +67,10 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 - Quickfire `tags` (required): a non-empty list of QIDs, none twice. The sync checks their format only, because it
   does not read the catalogue; `LivePackTest` checks that every live tag is in `entities.json` or in a snapshot
   entity file.
-- Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
-  the column keys A to D follow the order in the file.
+- Connections: exactly 8 pairs and a `category` (one of the six generator categories: `club_stadium`, `club_city`,
+  `club_founded`, `player_national_team`, `player_club`, `winner_year`).
+- Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues; the column keys A to D follow the
+  order in the file.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`, counted over both
@@ -81,8 +83,8 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 ### What a change does in the database
 
 - New key: a published puzzle is created.
-- Only `facts_as_of`, `context`, `difficulty` or `tags` changed: the row is updated in place, also on a played
-  puzzle.
+- Only `facts_as_of`, `context`, `difficulty`, `tags` or (Connections) `category` changed: the row is updated in place,
+  also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another

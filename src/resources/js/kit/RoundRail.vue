@@ -154,7 +154,7 @@ function onKeydown(event: KeyboardEvent, index: number): void {
         padding: 4px 2px 6px;
     }
 
-    /* The gaps and the name's size leave room for the longest name next to a three-digit pip and "/ 194" in the
+    /* The gaps and the name's size leave room for the longest name next to a three-digit pip and "/ 190" in the
        264 px round list column. */
     .kit-rail--list .kit-rail-tab {
         justify-content: flex-start;

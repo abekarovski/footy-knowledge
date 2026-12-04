@@ -40,7 +40,7 @@ const ROUNDS: { title: string; token: string; score: number | null }[] = [
 
 /** The demo ScoreBug's start: the done rounds' scores. */
 const START_TOTAL = 18 + 14 + 35;
-const MAX = 194;
+const MAX = 190;
 
 /** Keyframe keys an animation may carry: the bookkeeping ones plus transform and opacity. */
 const ALLOWED_KEYS = ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'];
@@ -322,7 +322,7 @@ test('the status line and the result plate speak politely; right and wrong carry
 
     const plate = section.getByTestId('kit-result-plate');
     await expect(plate.getByTestId('status-head')).toHaveText('Round over');
-    await expect(plate.getByTestId('result-points')).toHaveText(/14\s*of\s*20/);
+    await expect(plate.getByTestId('result-points')).toHaveText(/14\s*of\s*16/);
     await expect(plate.getByRole('button', { name: 'Next: Quickfire' })).toBeVisible();
 });
 
