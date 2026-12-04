@@ -18,6 +18,7 @@ import {
     kickOff,
     login,
     logout,
+    playQuickfire,
     playSteps,
     registerOnline,
     routerPush,
@@ -402,6 +403,24 @@ test('the scoreboard: A scores and B sees A\'s total and finished round live, on
             await expect(p.page.getByTestId('score')).toBeVisible();
         }
     }
+});
+
+test('both players of a battle get the same 10 Quickfire questions in the same order', async ({ page, newPlayerPage }) => {
+    test.setTimeout(180_000);
+    const a = await firstPlayer(page);
+    const b = await newPlayerPage();
+    await startBattle(a, b);
+
+    // Each answers the round at their own pace, at the same time; skipping leaves the totals alone.
+    const [mine, theirs] = await Promise.all(
+        [a, b].map(async (p) => {
+            await tab(p.page, 'Quickfire');
+            return playQuickfire(p.page, () => null);
+        }),
+    );
+    expect(mine).toHaveLength(10);
+    expect(new Set(mine).size).toBe(10);
+    expect(theirs).toEqual(mine);
 });
 
 test('Forfeit asks first: Cancel changes nothing, Confirm ends the battle at once as a loss for A with "<A> forfeited."', async ({ page, newPlayerPage }) => {

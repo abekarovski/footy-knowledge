@@ -50,7 +50,8 @@ URL, the keys equal the cases of `App\Enums\FactSource`); `catalogue:fetch --sou
 One JSON object per line (JSON Lines, UTF-8, `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE`), every key present
 in exactly this order (`null` when unknown), each line ending in `\n`. An empty file is a valid empty kind.
 `nations`, `stadiums`, `clubs` and `people` are required; every other file is optional (a snapshot without it loads
-and syncs as before; a file that is there but empty empties its section). `CatalogueSnapshot::load()` checks all of
+and syncs as before; a file that is there but empty empties its section). `sitelinks.jsonl` is the exception: it is
+no part of the sync (below). `CatalogueSnapshot::load()` checks all of
 them in one pass and lists every error at once.
 
 Wikidata (written by `catalogue:fetch --source=wikidata`):
@@ -67,6 +68,7 @@ Wikidata (written by `catalogue:fetch --source=wikidata`):
 | `team_names.jsonl` | `team`, `name`, `from`, `to`, `ref`, `retrieved` |
 | `names.jsonl` | `qid`, `names` (list) |
 | `team-name-links.json` | a JSON list (hand-reviewed, read by the fetch) of `{"state", "team", "name"}` |
+| `sitelinks.jsonl` | `qid`, `sitelinks` (whole number, 0 or more): see below |
 
 openfootball (`openfootball/`, written by `--source=openfootball`):
 
@@ -118,7 +120,7 @@ Not committed: the raw data of every run, under `src/storage/app/catalogue-runs/
 - **`retrieved`** is the day the fact was fetched. A fetch that writes a fact equal to the committed one (same key and
   values apart from `retrieved`) keeps the committed `retrieved`, so a fetch over unchanged sources rewrites no byte.
 - **Sorting.** QID-keyed files (`nations`, `stadiums`, `clubs`, `national_teams`, `competitions`, `editions`, `people`,
-  `names`) by the QID's number (`Q2` before `Q10`), a QID in one entity file only; the others by their natural key,
+  `names`, `sitelinks`) by the QID's number (`Q2` before `Q10`), a QID in one entity file only; the others by their natural key,
   the date first, then the `ref` (`SnapshotWriter::SORT`). A person's `spells` by start year (nulls last), start, end,
   team QID number, loan, apps, goals, ref; a club's `stadiums` by from_year, to_year, stadium QID number; an edition's
   `teams` by team QID number. The same rows always give the same bytes (`LiveCatalogueTest` checks the committed
@@ -166,6 +168,15 @@ Not committed: the raw data of every run, under `src/storage/app/catalogue-runs/
   one pasted from a page, is left out). The row of a men's national team that is the only men's senior team of its
   nation also carries the nation's label and English aliases ("Republic of Malta", "Malta"). Resolution only:
   `entity_aliases` and answer matching are unchanged.
+- `sitelinks.jsonl`: the popularity signal of the generated Quickfire difficulty: the number of Wikimedia pages an item
+  is linked to (`wikibase:sitelinks` of the query service, Wikidata structured data, CC0), one line per item of the
+  seven entity files and of the content pack's `entities.json`. An item Wikidata gives no count (merged or deleted
+  since the entity files were written) has no line; the fetch counts those in its report. `catalogue:sync` neither
+  loads nor fingerprints the file (it is no file of `CatalogueSnapshot`), so a new count alone syncs nothing. Counts
+  drift as Wikipedia pages come and go: a later fetch rewrites most lines. The persons the openfootball and martj42
+  fetches add to `people.jsonl` after a Wikidata run get their count from the next Wikidata run or
+  `--sitelinks-only`. Committed from a `--sitelinks-only` run of 2026-12-04: 98,802 lines,
+  3,299,777 bytes, no item without a count, 989 queries in 52 minutes.
 - `people.jsonl` holds the 30-sitelink set, every person of the content pack, every person with a P54 at a club of a
   kept league edition (`Competitions::ALL[...]['members']`: the five leagues; not the Champions League), and the
   national team player candidates that a committed `openfootball/` or `martj42/` file references (`scorer`, `person`).
@@ -502,8 +513,9 @@ Locally only (`catalogue:fetch` refuses outside `APP_ENV` `local`, for every sou
 order, each reading what the one before wrote:
 
 ```bash
-docker compose run --rm artisan catalogue:fetch --source=wikidata     # nations, stadiums, clubs, people, national teams, competitions, editions, team names, names
+docker compose run --rm artisan catalogue:fetch --source=wikidata     # nations, stadiums, clubs, people, national teams, competitions, editions, team names, names, sitelinks
 docker compose run --rm artisan catalogue:fetch --resume=<run directory>   # only after a wikidata run failed: continues it (below)
+docker compose run --rm artisan catalogue:fetch --source=wikidata --sitelinks-only   # sitelinks.jsonl alone, for the committed entity files
 docker compose run --rm artisan catalogue:fetch --source=openfootball # openfootball/ matches, goals, squads; review.jsonl lines of openfootball
 docker compose run --rm artisan catalogue:fetch --source=martj42     # martj42/ matches, goals, shootouts, team names; review.jsonl lines of martj42
 docker compose run --rm artisan catalogue:sync --dry-run              # check the files against the database, write nothing
@@ -548,6 +560,10 @@ answers as test fixtures) belong to the Wikidata fetch.
    The raw data goes to `src/storage/app/catalogue-runs/<Ymd-His>/wikidata/`; delete a run directory you will not
    continue (the GitHub fetches read the newest `candidates.jsonl` by directory name, so a continued old run
    is the newest only when no later run finished).
+   **`--source=wikidata --sitelinks-only`** writes `sitelinks.jsonl` alone and no other file: it reads the QIDs of the
+   committed entity files in `--path` and of the pack's `entities.json` and asks the query service for their counts, 100
+   items a query. Its answers are saved to a run directory like any Wikidata run; continue a failed one with
+   `--sitelinks-only --resume=<run directory>` (the failure line prints the command). It takes no `--record`.
 2. Read the report: skipped items and why, the P31 classes of teams it could not classify, the national teams that are
    no senior team and the spells left out for them, the editions left out and the rule each fails (listed as "Skipped
    edition": a season item whose P31 is not an edition class, with no P1923 and no P1346, or with no P580/P582/P585, so

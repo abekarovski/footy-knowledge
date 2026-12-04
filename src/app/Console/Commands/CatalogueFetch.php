@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\FetchRun;
 use App\Catalogue\Fetch\Github\GithubSourceFetcher;
@@ -9,6 +10,7 @@ use App\Catalogue\Fetch\Github\Martj42Fetcher;
 use App\Catalogue\Fetch\Github\OpenfootballFetcher;
 use App\Catalogue\Fetch\ItemStore;
 use App\Catalogue\Fetch\SnapshotWriter;
+use App\Catalogue\JsonLines;
 use App\Content\Wikidata\RawAnswers;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -46,11 +48,16 @@ use RuntimeException;
  * missing requests go to Wikidata, and the snapshot is the one a run without a failure would have written. --record=<dir>
  * writes the trimmed answers of the run as test fixtures (tests/Fixtures/catalogue/wikidata): entities.json and
  * sparql-queries.json.
+ *
+ * --sitelinks-only (with --source=wikidata) fetches only the sitelink counts: of every item of the committed entity
+ * files in --path (CatalogueSnapshot::FILES) and of the content pack's entities.json, and writes only sitelinks.jsonl.
+ * Its answers are saved to a run directory too, so --resume continues it (give --sitelinks-only again).
  */
 #[Signature('catalogue:fetch
     {--source=wikidata : The source to fetch: wikidata, openfootball or martj42}
     {--min-sitelinks=30 : Only footballers with at least this many Wikidata sitelinks}
     {--path= : Directory to write the .jsonl files to (default: config content.catalogue_path)}
+    {--sitelinks-only : Fetch only the sitelink counts of the committed entity files and the pack, write only sitelinks.jsonl (--source=wikidata)}
     {--record= : Directory to write the trimmed answers of the run to, as test fixtures}
     {--resume= : Continue the run in this directory (a failed run prints it): its saved answers are reused, only the missing requests are made}')]
 #[Description('Fetch the catalogue snapshot (database/catalogue) from an allowed source; local only')]
@@ -157,6 +164,17 @@ class CatalogueFetch extends Command
 
             return self::FAILURE;
         }
+        $sitelinksOnly = (bool) $this->option('sitelinks-only');
+        if ($sitelinksOnly && $source !== 'wikidata') {
+            $this->error('--sitelinks-only is an option of --source=wikidata only.');
+
+            return self::FAILURE;
+        }
+        if ($sitelinksOnly && (string) $this->option('record') !== '') {
+            $this->error('--record records a whole fetch, not a --sitelinks-only run.');
+
+            return self::FAILURE;
+        }
         if ($source !== 'wikidata') {
             if ((string) $this->option('resume') !== '') {
                 $this->error('--resume continues a --source=wikidata run only.');
@@ -183,10 +201,21 @@ class CatalogueFetch extends Command
             if ($resume !== '') {
                 $runDir = self::resumeDir($resume);
             }
+            $counted = $sitelinksOnly ? self::committedQids($path, (string) config('content.path')) : [];
             $run = new FetchRun($runDir, $resume !== '', fn (string $line) => $this->line($line));
             $this->line($resume !== ''
                 ? "Resuming {$runDir}: {$run->answers->count()} saved answers are reused, only missing requests go to Wikidata."
                 : "Run directory {$runDir}: every answer is saved there as it arrives; continue a failed run with --resume={$runDir}");
+            if ($sitelinksOnly) {
+                $rows = $fetcher->fetchSitelinks($counted, $run);
+                $run->say('writing sitelinks.jsonl');
+                $written = $writer->write($path, ['sitelinks' => $rows]);
+                $this->newLine();
+                $this->sitelinksMissing(count($counted) - count($rows));
+                $this->summary($written, $path, $runDir);
+
+                return self::SUCCESS;
+            }
             $result = $fetcher->fetch((int) $min, (string) config('content.path'), $path, $run);
             $run->say('writing the raw run and the snapshot');
             self::writeRun($runDir, $result['raw']);
@@ -200,7 +229,8 @@ class CatalogueFetch extends Command
             // A run that fails after many minutes keeps every answer it had fetched.
             if ($run !== null && $run->answers->count() > 0) {
                 $this->line("Raw answers gathered before the failure: {$runDir}");
-                $this->line("Continue it with: php artisan catalogue:fetch --resume={$runDir}".($min !== '30' ? " --min-sitelinks={$min}" : '').($this->option('path') ? ' --path='.$this->option('path') : ''));
+                $this->line('Continue it with: php artisan catalogue:fetch'.($sitelinksOnly ? ' --sitelinks-only' : '')." --resume={$runDir}"
+                    .(! $sitelinksOnly && $min !== '30' ? " --min-sitelinks={$min}" : '').($this->option('path') ? ' --path='.$this->option('path') : ''));
             }
 
             return self::FAILURE;
@@ -235,12 +265,59 @@ class CatalogueFetch extends Command
         $this->info(count($report['editions']).' items of the competitions\' editions left out (listed above as "Skipped edition").');
         $this->info("{$report['candidates']} national team player candidates in the run's candidates.jsonl; only the ones a committed openfootball or martj42 file references are in people.jsonl.");
         $this->info('league_apps and league_goals (P1350, P1351) are league only on a club spell (the league\'s totals); on a national team spell they are the caps and international goals.');
+        $this->sitelinksMissing($report['sitelinks_missing']);
         $this->newLine();
+        $this->summary($written, $path, $runDir);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * The items of a --sitelinks-only fetch: the QIDs of the committed entity files of $path (CatalogueSnapshot::FILES,
+     * the ones that are there) and of the content pack's entities.json, each once.
+     *
+     * @return list<string>
+     *
+     * @throws RuntimeException when the entity files hold no item or the pack's entities.json is unreadable
+     * @throws JsonException on a line that is not JSON
+     */
+    private static function committedQids(string $path, string $packDir): array
+    {
+        $qids = [];
+        foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+            $name = mb_rtrim($path, '/')."/{$file}.jsonl";
+            if (! is_file($name)) {
+                continue;
+            }
+            foreach (JsonLines::read($name) as $row) {
+                $qid = $row['qid'] ?? null;
+                if (is_string($qid) && preg_match('/^Q[1-9]\d*$/', $qid) === 1) {
+                    $qids[$qid] = true;
+                }
+            }
+        }
+        if ($qids === []) {
+            throw new RuntimeException("no entity in the catalogue files of {$path}: run catalogue:fetch --source=wikidata first.");
+        }
+
+        return array_keys($qids + CatalogueFetcher::packEntities($packDir));
+    }
+
+    private function sitelinksMissing(int $count): void
+    {
+        $this->info($count.' '.Str::plural('item', $count).' got no sitelink count from Wikidata: no row in sitelinks.jsonl.');
+    }
+
+    /**
+     * The end of a successful run: a table with the row count and byte size of every written file, where it all went.
+     *
+     * @param  array<string, array{rows: int, bytes: int}>  $written
+     */
+    private function summary(array $written, string $path, string $runDir): void
+    {
         $this->table(['File', 'Rows', 'Bytes'], array_map(fn (string $file, array $size) => [$file, $size['rows'], $size['bytes']], array_keys($written), array_values($written)));
         $this->info('Written to '.$path.'; raw data of the run in '.$runDir);
         $this->line(sprintf('Peak memory: %d MB', intdiv(memory_get_peak_usage(true), 1024 * 1024)));
-
-        return self::SUCCESS;
     }
 
     /**
@@ -286,9 +363,7 @@ class CatalogueFetch extends Command
         }
 
         $this->newLine();
-        $this->table(['File', 'Rows', 'Bytes'], array_map(fn (string $file, array $size) => [$file, $size['rows'], $size['bytes']], array_keys($written), array_values($written)));
-        $this->info('Written to '.$path.'; raw data of the run in '.$runDir);
-        $this->line(sprintf('Peak memory: %d MB', intdiv(memory_get_peak_usage(true), 1024 * 1024)));
+        $this->summary($written, $path, $runDir);
 
         return self::SUCCESS;
     }

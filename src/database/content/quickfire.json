@@ -11,6 +11,12 @@
     ],
     "answer": "Argentina",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317",
+      "Q79800",
+      "Q284163"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=2022_FIFA_World_Cup&oldid=1387980553"
@@ -33,6 +39,11 @@
     ],
     "answer": "Lionel Messi",
     "facts_as_of": "2026-11-28",
+    "difficulty": 1,
+    "tags": [
+      "Q615",
+      "Q166177"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=Ballon_d%27Or&oldid=1388488065",
@@ -60,6 +71,11 @@
     ],
     "answer": "Real Madrid",
     "facts_as_of": "2026-11-28",
+    "difficulty": 1,
+    "tags": [
+      "Q8682",
+      "Q18756"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=List_of_European_Cup_and_UEFA_Champions_League_finals&oldid=1387776343",
@@ -83,6 +99,12 @@
     ],
     "answer": "Brazil",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q155",
+      "Q19317",
+      "Q79859"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=2014_FIFA_World_Cup&oldid=1387828866"
@@ -104,6 +126,10 @@
     ],
     "answer": "Juventus",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q1422"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=Juventus_FC&oldid=1388329766",
@@ -127,6 +153,12 @@
     ],
     "answer": "Portugal",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q189571",
+      "Q260858",
+      "Q267245"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Euro_2016&oldid=1388477063"
@@ -148,6 +180,12 @@
     ],
     "answer": "Tottenham",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q8682",
+      "Q18741",
+      "Q483837"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=Luka_Modri%C4%87&oldid=1388226686",
@@ -171,6 +209,12 @@
     ],
     "answer": "Uruguay",
     "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q48432",
+      "Q134916"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=1930_FIFA_World_Cup&oldid=1379114380"
@@ -192,6 +236,12 @@
     ],
     "answer": "Borussia Dortmund",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q41420",
+      "Q50602",
+      "Q28967995"
+    ],
     "sources": [
       {
         "url": "https://en.wikipedia.org/w/index.php?title=Erling_Haaland&oldid=1388358698"
@@ -203,23 +253,3187 @@
     ]
   },
   {
-    "key": "players-per-team-at-kick-off",
-    "question": "How many players does each team have on the pitch at kick-off?",
+    "key": "trivia-clubs-anfield-first-tenants",
+    "context": null,
+    "question": "Which club played its home games at Anfield before Liverpool FC was formed?",
     "options": [
-      "10",
-      "11",
-      "12",
-      "9"
+      "Tranmere Rovers",
+      "Bootle",
+      "Preston North End",
+      "Everton"
     ],
-    "answer": "11",
+    "answer": "Everton",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q45671",
+      "Q5794",
+      "Q1130849"
+    ],
     "sources": [
       {
-        "url": "https://en.wikipedia.org/w/index.php?title=Laws_of_the_Game_(association_football)&oldid=1383832831"
+        "url": "https://en.wikipedia.org/w/index.php?title=Anfield&oldid=1389490443",
+        "note": "home of Everton until their move to Goodison Park"
       },
       {
-        "url": "https://www.theifab.com/laws/latest/the-players/",
-        "note": "IFAB Law 3: a maximum of eleven players per team"
+        "url": "https://www.evertonfc.com/club/history/our-former-homes",
+        "note": "Everton: former homes, including Anfield"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-basque-players",
+    "context": null,
+    "question": "Which Spanish club only fields players who were born in the Basque Country or learned their football there?",
+    "options": [
+      "Valencia",
+      "Sevilla",
+      "Celta Vigo",
+      "Athletic Club"
+    ],
+    "answer": "Athletic Club",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 1,
+    "tags": [
+      "Q8687"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Athletic_Bilbao&oldid=1388535250",
+        "note": "official policy: players native to or trained in the greater Basque Country"
+      },
+      {
+        "url": "https://sanmames.athletic-club.eus/en/blog/athletic-club-philosophy/",
+        "note": "Athletic Club: the club’s Basque player philosophy"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-billy-goat-mascot",
+    "context": null,
+    "question": "Which German club has a live billy goat called Hennes as its mascot?",
+    "options": [
+      "Eintracht Frankfurt",
+      "Werder Bremen",
+      "1. FC Köln",
+      "VfL Bochum"
+    ],
+    "answer": "1. FC Köln",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 2,
+    "tags": [
+      "Q104770"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1._FC_K%C3%B6ln&oldid=1387958503",
+        "note": "mascot: a male goat named Hennes"
+      },
+      {
+        "url": "https://fc.de/en/club/about-the-club/hennes-the-mascot-of-1-fc-koeln",
+        "note": "1. FC Köln: Hennes, the club mascot"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-boca-colours",
+    "context": null,
+    "question": "The story goes that Boca Juniors took their blue and yellow from the flag of a ship from which country?",
+    "options": [
+      "Norway",
+      "Greece",
+      "Sweden",
+      "Italy"
+    ],
+    "answer": "Sweden",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q170703",
+      "Q34"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Boca_Juniors&oldid=1389481203",
+        "note": "colours taken from the flag of a Swedish ship in the port of La Boca"
+      },
+      {
+        "url": "https://www.bocajuniors.com.ar/identidad",
+        "note": "Boca Juniors: identity, blue and gold from a Swedish ship"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-bramall-lane",
+    "context": null,
+    "question": "Which club plays its home matches at Bramall Lane?",
+    "options": [
+      "Sheffield Wednesday",
+      "Sheffield United",
+      "Rotherham United",
+      "Barnsley"
+    ],
+    "answer": "Sheffield United",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 2,
+    "tags": [
+      "Q897533",
+      "Q19607"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Bramall_Lane&oldid=1387379016",
+        "note": "owner and home club Sheffield United"
+      },
+      {
+        "url": "https://www.premierleague.com/en/news/693325",
+        "note": "Premier League: Bramall Lane stadium information"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-chairboys",
+    "context": null,
+    "question": "Which English club’s nickname, “The Chairboys”, comes from the local furniture trade?",
+    "options": [
+      "Burton Albion",
+      "Wycombe Wanderers",
+      "Crewe Alexandra",
+      "Mansfield Town"
+    ],
+    "answer": "Wycombe Wanderers",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q48953"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Wycombe_Wanderers_F.C.&oldid=1388345376",
+        "note": "nickname The Chairboys; founded by young furniture trade workers"
+      },
+      {
+        "url": "https://www.wwfc.com/news/2013/january/club-history/",
+        "note": "Wycombe Wanderers: club history, furniture workers and the Chairboys"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-colchoneros",
+    "context": null,
+    "question": "Which Spanish club’s players and fans are called “Colchoneros” (mattress makers)?",
+    "options": [
+      "Sevilla",
+      "Atlético Madrid",
+      "Real Betis",
+      "Rayo Vallecano"
+    ],
+    "answer": "Atlético Madrid",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q8701"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Atl%C3%A9tico_Madrid&oldid=1389001536",
+        "note": "nickname Colchoneros"
+      },
+      {
+        "url": "https://laliga.com/en-GB/news/why-are-the-players-from-atletico-called-colchoneros",
+        "note": "LaLiga: why Atlético players are called Colchoneros"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-derby-della-lanterna",
+    "context": null,
+    "question": "Which two clubs contest the “Derby della Lanterna”?",
+    "options": [
+      "Verona and Chievo",
+      "Bari and Lecce",
+      "Catania and Palermo",
+      "Genoa and Sampdoria"
+    ],
+    "answer": "Genoa and Sampdoria",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q2074",
+      "Q1457"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Derby_della_Lanterna&oldid=1388164502",
+        "note": "local derby of Genoa CFC and Sampdoria"
+      },
+      {
+        "url": "https://www.sampdoria.it/en/news-en-2/team-en-2/2020/11/11/coppa-italia-derby-della-lanterna-kick-off-time-confirmed/",
+        "note": "Sampdoria: Derby della Lanterna against Genoa"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-foals",
+    "context": null,
+    "question": "Which German club is nicknamed “Die Fohlen” (the Foals)?",
+    "options": [
+      "Werder Bremen",
+      "VfB Stuttgart",
+      "Hannover 96",
+      "Borussia Mönchengladbach"
+    ],
+    "answer": "Borussia Mönchengladbach",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q101959"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Borussia_M%C3%B6nchengladbach&oldid=1388287939",
+        "note": "nickname Die Fohlen"
+      },
+      {
+        "url": "https://bundesliga.com/en/bundesliga/news/clubs-with-animal-names-germany-eagles-wolves-goats-foals-lions-25000",
+        "note": "Bundesliga: clubs with animal nicknames, the Foals"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-hatters",
+    "context": null,
+    "question": "Which club is nicknamed “The Hatters” after its town’s hat-making trade?",
+    "options": [
+      "Luton Town",
+      "Northampton Town",
+      "Watford",
+      "Reading"
+    ],
+    "answer": "Luton Town",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q18520"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Luton_Town_F.C.&oldid=1388324204",
+        "note": "nickname The Hatters"
+      },
+      {
+        "url": "https://www.lutontown.co.uk/news/2016/february/luton-town-and-the-hat-trade/",
+        "note": "Luton Town: the club and the hat trade"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-juventus-stripes",
+    "context": null,
+    "question": "From which English club did Juventus get their black and white striped shirts?",
+    "options": [
+      "Notts County",
+      "Newcastle United",
+      "Grimsby Town",
+      "West Bromwich Albion"
+    ],
+    "answer": "Notts County",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q1422",
+      "Q19598"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Juventus_FC&oldid=1389019796",
+        "note": "black and white stripes inspired by Notts County"
+      },
+      {
+        "url": "https://www.juventus.com/en/news/articles/black-and-white-brothers-unite-in-the-name-of-tom-savage",
+        "note": "Juventus: Tom Savage brought the Notts County colours to Turin"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-leeds-all-white",
+    "context": null,
+    "question": "Don Revie switched Leeds United to an all-white kit in the style of which club?",
+    "options": [
+      "Benfica",
+      "Real Madrid",
+      "Ajax",
+      "Inter"
+    ],
+    "answer": "Real Madrid",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q1128631",
+      "Q8682"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Leeds_United_F.C.&oldid=1388421227",
+        "note": "Revie changed the kit to all white in the style of Real Madrid"
+      },
+      {
+        "url": "https://www.leedsunited.com/en/news/don-revie-always-remembered-never-forgotten",
+        "note": "Leeds United: Revie brought in the all-white strip"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-madonnina",
+    "context": null,
+    "question": "Which two clubs meet in the “Derby della Madonnina”?",
+    "options": [
+      "Roma and Lazio",
+      "Juventus and Torino",
+      "AC Milan and Inter",
+      "Napoli and Salernitana"
+    ],
+    "answer": "AC Milan and Inter",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q1543",
+      "Q631"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Derby_della_Madonnina&oldid=1383196802",
+        "note": "AC Milan v Inter, named after the Madonnina statue on Milan Cathedral"
+      },
+      {
+        "url": "https://www.inter.it/en/news/inter-ac-milan-origins-heroes-records-guide-derby",
+        "note": "Inter: the Derby della Madonnina against AC Milan"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-magpies",
+    "context": null,
+    "question": "Which of these clubs is nicknamed “The Magpies”?",
+    "options": [
+      "Sunderland",
+      "Leeds United",
+      "Newcastle United",
+      "Aston Villa"
+    ],
+    "answer": "Newcastle United",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q18716"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Newcastle_United_F.C.&oldid=1388187309",
+        "note": "nickname: The Magpies"
+      },
+      {
+        "url": "https://www.newcastleunited.com/en/club-crest",
+        "note": "Newcastle United: the club crest and the magpie nickname"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-maine-road",
+    "context": null,
+    "question": "Which club’s home ground was Maine Road from 1923 to 2003?",
+    "options": [
+      "Manchester City",
+      "Stockport County",
+      "Oldham Athletic",
+      "Bury"
+    ],
+    "answer": "Manchester City",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q50602"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Maine_Road&oldid=1382745141",
+        "note": "operator Manchester City 1923–2003"
+      },
+      {
+        "url": "https://www.mancity.com/features/maine-road-eras/",
+        "note": "Manchester City: the Maine Road years"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-mes-que-un-club",
+    "context": null,
+    "question": "Which club’s motto is “Més que un club” (“More than a club”)?",
+    "options": [
+      "Valencia",
+      "Barcelona",
+      "Espanyol",
+      "Girona"
+    ],
+    "answer": "Barcelona",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q7156"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FC_Barcelona&oldid=1388972622",
+        "note": "motto Més que un club"
+      },
+      {
+        "url": "https://www.fcbarcelona.com/en/news/723765/50-years-of-more-than-a-club",
+        "note": "FC Barcelona: 50 years of “More than a club”"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-old-firm",
+    "context": null,
+    "question": "Which two clubs contest the “Old Firm” derby?",
+    "options": [
+      "Hearts and Hibernian",
+      "Celtic and Rangers",
+      "Dundee and Dundee United",
+      "Aberdeen and Motherwell"
+    ],
+    "answer": "Celtic and Rangers",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19593",
+      "Q19597"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Old_Firm&oldid=1386011529",
+        "note": "Old Firm: Celtic v Rangers, the Glasgow derby"
+      },
+      {
+        "url": "https://www.uefa.com/news-media/news/0254-0d7cf9257437-8ab2d9025c76-1000--two-goal-samaras-sinks-rangers-in-old-firm-derby/",
+        "note": "UEFA report on a Celtic v Rangers “Old Firm derby”"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-pink-and-black",
+    "context": null,
+    "question": "Which Italian club’s traditional colours are pink and black?",
+    "options": [
+      "Parma",
+      "Palermo",
+      "Lecce",
+      "Salernitana"
+    ],
+    "answer": "Palermo",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q2674"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Palermo_FC&oldid=1387958547",
+        "note": "nickname I Rosanero; pink and black since 1907"
+      },
+      {
+        "url": "https://www.legab.it/news/buon-compleanno-palermo-football-club",
+        "note": "Lega B: Palermo and the origin of the pink and black colours"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-revierderby",
+    "context": null,
+    "question": "Which club is Borussia Dortmund’s great rival in the best-known “Revierderby”?",
+    "options": [
+      "Schalke 04",
+      "Bayer Leverkusen",
+      "1. FC Köln",
+      "Fortuna Düsseldorf"
+    ],
+    "answer": "Schalke 04",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q41420",
+      "Q32494"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Revierderby&oldid=1384956269",
+        "note": "Revierderby: Borussia Dortmund v FC Schalke 04"
+      },
+      {
+        "url": "https://www.bundesliga.com/en/bundesliga/news/revierderby-history-borussia-dortmund-schalke-3943",
+        "note": "Bundesliga: the Dortmund v Schalke Revierderby explained"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-rossoneri",
+    "context": null,
+    "question": "Which Italian club is nicknamed the “Rossoneri” (the red and blacks)?",
+    "options": [
+      "AC Milan",
+      "Roma",
+      "Torino",
+      "Fiorentina"
+    ],
+    "answer": "AC Milan",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q1543"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=AC_Milan&oldid=1389112488",
+        "note": "nickname I Rossoneri"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuropaleague/news/0242-0e98529dc0c9-089c76498349-1000--uefa-europa-league-sides-nicknames-a-to-k/",
+        "note": "UEFA: club nicknames, AC Milan as the Rossoneri"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-saddlers",
+    "context": null,
+    "question": "Which English club is nicknamed “The Saddlers”?",
+    "options": [
+      "Northampton Town",
+      "Port Vale",
+      "Walsall",
+      "Shrewsbury Town"
+    ],
+    "answer": "Walsall",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19644"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Walsall_F.C.&oldid=1388750294",
+        "note": "nickname The Saddlers"
+      },
+      {
+        "url": "https://www.saddlers.co.uk/news/2026/july/29/2026-27-third-kit-revealed/",
+        "note": "Walsall FC: third kit carrying “The Saddlers”"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-stretford-end",
+    "context": null,
+    "question": "At which English ground would you find the “Stretford End”?",
+    "options": [
+      "Anfield",
+      "Elland Road",
+      "Old Trafford",
+      "Villa Park"
+    ],
+    "answer": "Old Trafford",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 1,
+    "tags": [
+      "Q83457"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Old_Trafford&oldid=1381919688",
+        "note": "the Stretford End, now the West Stand"
+      },
+      {
+        "url": "https://www.manutd.com/en/news/a-new-way-to-experience-old-trafford-stretford-end-arising",
+        "note": "Manchester United: Stretford End at Old Trafford"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-superclasico",
+    "context": null,
+    "question": "In Argentina’s “Superclásico”, which club is River Plate’s opponent?",
+    "options": [
+      "Independiente",
+      "Racing Club",
+      "San Lorenzo",
+      "Boca Juniors"
+    ],
+    "answer": "Boca Juniors",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q15799",
+      "Q170703"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Supercl%C3%A1sico&oldid=1389400750",
+        "note": "rivalry between River Plate and Boca Juniors"
+      },
+      {
+        "url": "https://inside.fifa.com/tournaments/mens/clubworldcup/uae2018/news/boca-river-and-a-long-running-libertadores-rivalry",
+        "note": "FIFA: Boca, River and the Superclásico rivalry"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-superga",
+    "context": null,
+    "question": "Which Italian club lost its team in the Superga air disaster of 1949?",
+    "options": [
+      "Juventus",
+      "Bologna",
+      "Torino",
+      "Fiorentina"
+    ],
+    "answer": "Torino",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q2768"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Superga_air_disaster&oldid=1360982229",
+        "note": "4 May 1949: plane carrying the Torino team crashed at Superga"
+      },
+      {
+        "url": "https://www.figc.it/en/museum/news-and-events/4-may-70-years-on-from-the-superga-air-disaster-an-event-that-shook-italian-football-ytv2e20q",
+        "note": "Italian FA museum: the Superga air disaster"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-thames-ironworks",
+    "context": null,
+    "question": "Which London club began in 1895 as Thames Ironworks, a shipbuilder’s works team?",
+    "options": [
+      "Millwall",
+      "Charlton Athletic",
+      "Leyton Orient",
+      "West Ham United"
+    ],
+    "answer": "West Ham United",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q18747"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=West_Ham_United_F.C.&oldid=1389250356",
+        "note": "founded 1895 as Thames Ironworks"
+      },
+      {
+        "url": "https://www.whufc.com/news/articles/2021/June/28-June/OnThisDayThamesIronworksFCwasborn",
+        "note": "West Ham United: Thames Ironworks FC was born"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-toffees",
+    "context": null,
+    "question": "Which English club is known as “The Toffees”?",
+    "options": [
+      "Everton",
+      "Burnley",
+      "Fulham",
+      "Southampton"
+    ],
+    "answer": "Everton",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q5794"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Everton_F.C.&oldid=1388972554",
+        "note": "nickname: The Toffees"
+      },
+      {
+        "url": "https://evertonfc.com/news/2736475/the-story-of-the-blues-why-the-toffees",
+        "note": "Everton: why the club are called the Toffees"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-yellow-submarine",
+    "context": null,
+    "question": "Which Spanish club is nicknamed the “Yellow Submarine”?",
+    "options": [
+      "Valencia",
+      "Getafe",
+      "Villarreal",
+      "Osasuna"
+    ],
+    "answer": "Villarreal",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q12297"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Villarreal_CF&oldid=1387961117",
+        "note": "nickname El Submarino Amarillo"
+      },
+      {
+        "url": "https://villarrealcf.es/en/the-yellow-submarine-2/",
+        "note": "Villarreal CF: the Yellow Submarine"
+      }
+    ]
+  },
+  {
+    "key": "trivia-clubs-yellow-wall",
+    "context": null,
+    "question": "Which club’s fans fill the huge standing terrace known as the “Yellow Wall”?",
+    "options": [
+      "Borussia Dortmund",
+      "Bayern Munich",
+      "Schalke 04",
+      "Eintracht Frankfurt"
+    ],
+    "answer": "Borussia Dortmund",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 1,
+    "tags": [
+      "Q41420"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Westfalenstadion&oldid=1383537766",
+        "note": "south terrace of Dortmund’s stadium, the Yellow Wall"
+      },
+      {
+        "url": "https://www.bundesliga.com/en/bundesliga/news/yellow-wall-wiki-borussia-dortmund-signal-iduna-park-bvb-3357-2391",
+        "note": "Bundesliga: Borussia Dortmund’s Yellow Wall"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-baggio-penalty",
+    "context": null,
+    "question": "Which Italy player sent the last penalty of the 1994 World Cup final shootout over the crossbar?",
+    "options": [
+      "Paolo Maldini",
+      "Giuseppe Signori",
+      "Roberto Donadoni",
+      "Roberto Baggio"
+    ],
+    "answer": "Roberto Baggio",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317",
+      "Q67964",
+      "Q101751",
+      "Q676899"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1994_FIFA_World_Cup_final&oldid=1387849971",
+        "note": "Baggio's kick over the bar ends the shootout"
+      },
+      {
+        "url": "https://www.fifa.com/en/articles/100-great-world-cup-moments-qatar-2022-8-roberto-baggio-penalty-1994-final-italy",
+        "note": "FIFA: Baggio's penalty in the 1994 final"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-banks-save",
+    "context": null,
+    "question": "Which England goalkeeper made a celebrated diving save from a downward header by Pelé at the 1970 World Cup?",
+    "options": [
+      "Peter Bonetti",
+      "Gordon Banks",
+      "Alex Stepney",
+      "Ray Clemence"
+    ],
+    "answer": "Gordon Banks",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q12897",
+      "Q19317",
+      "Q47762",
+      "Q132664",
+      "Q213879"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Gordon_Banks&oldid=1383824505",
+        "note": "The save from Pelé's header in 1970"
+      },
+      {
+        "url": "https://inside.fifa.com/news/brilliant-banks-denies-pele-header-2842873",
+        "note": "FIFA: Banks denies Pelé's header"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-battle-of-santiago",
+    "context": null,
+    "question": "What nickname did the notoriously violent 1962 World Cup match between Chile and Italy earn?",
+    "options": [
+      "The Battle of Nuremberg",
+      "The Battle of Santiago",
+      "The Battle of Bordeaux",
+      "The Battle of Highbury"
+    ],
+    "answer": "The Battle of Santiago",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q160813",
+      "Q172025",
+      "Q676899"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Battle_of_Santiago_(1962_FIFA_World_Cup)&oldid=1388806419",
+        "note": "Nickname of Chile v Italy, 2 June 1962"
+      },
+      {
+        "url": "https://www.figc.it/en/museum/news-and-events/1962-world-cup-and-the-battle-of-santiago-photos-donated-to-the-museo-del-calcio-vr8r1dz0",
+        "note": "FIGC: the 1962 World Cup and the Battle of Santiago"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-beckham-simeone",
+    "context": null,
+    "question": "David Beckham was sent off at the 1998 World Cup for kicking out at which Argentina player?",
+    "options": [
+      "Juan Sebastián Verón",
+      "Gabriel Batistuta",
+      "Javier Zanetti",
+      "Diego Simeone"
+    ],
+    "answer": "Diego Simeone",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q10520",
+      "Q19317",
+      "Q79800",
+      "Q101730",
+      "Q258115"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=David_Beckham&oldid=1389400862",
+        "note": "Red card in 1998 for kicking out at Simeone"
+      },
+      {
+        "url": "https://inside.fifa.com/news/when-david-met-diego-2851710",
+        "note": "FIFA: Beckham and Simeone in 1998"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-cruyff-turn-victim",
+    "context": null,
+    "question": "Which Sweden defender was left behind when Johan Cruyff produced the move now called the “Cruyff turn” at the 1974 World Cup?",
+    "options": [
+      "Björn Nordqvist",
+      "Ronnie Hellström",
+      "Bo Larsson",
+      "Jan Olsson"
+    ],
+    "answer": "Jan Olsson",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q17163",
+      "Q19317",
+      "Q160826",
+      "Q166121",
+      "Q1370110"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Cruyff_turn&oldid=1311426090",
+        "note": "Performed against Swedish defender Jan Olsson"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/johan-cruyff-turn-netherlands-1974",
+        "note": "FIFA: the Cruyff turn, 1974"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-denmark-late-call",
+    "context": null,
+    "question": "Denmark were called up at short notice to play at Euro 1992 after which country’s team was removed from the tournament?",
+    "options": [
+      "Czechoslovakia",
+      "Romania",
+      "Yugoslavia",
+      "Bulgaria"
+    ],
+    "answer": "Yugoslavia",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q131785",
+      "Q161810",
+      "Q188363",
+      "Q260858"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Euro_1992&oldid=1388580276",
+        "note": "Yugoslavia disqualified; Denmark invited"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/history/news/025a-0eb91faf9bf0-942d69c5a0a8-1000--euro-1992-all-you-need-to-know/",
+        "note": "UEFA: EURO 1992, all you need to know"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-disgrace-of-gijon",
+    "context": null,
+    "question": "West Germany and Austria played out a 1982 World Cup match that suited them both and knocked out Algeria. It is called the “Disgrace of” which city?",
+    "options": [
+      "Oviedo",
+      "Bilbao",
+      "Gijón",
+      "Valladolid"
+    ],
+    "answer": "Gijón",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q43310",
+      "Q46934",
+      "Q163534",
+      "Q181903"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Disgrace_of_Gij%C3%B3n&oldid=1389441821",
+        "note": "West Germany v Austria; Algeria eliminated"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/qatar2022/articles/100-great-world-cup-moments-72-algeria-west-germany-1982",
+        "note": "FIFA: Algeria, West Germany and the 1982 group"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-final-moths",
+    "context": null,
+    "question": "Which insects swarmed the Stade de France in large numbers before the Euro 2016 final?",
+    "options": [
+      "Wasps",
+      "Locusts",
+      "Ladybirds",
+      "Moths"
+    ],
+    "answer": "Moths",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q189571",
+      "Q260858"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Euro_2016_final&oldid=1383845037",
+        "note": "Silver Y moths invaded the stadium before kick-off"
+      },
+      {
+        "url": "https://www.skysports.com/football/news/19692/10498141/moths-invade-stade-de-france-ahead-of-euro-2016-final",
+        "note": "Sky Sports report: moths invade the Stade de France before the final"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-gascoigne-tears",
+    "context": null,
+    "question": "Which England player wept during the 1990 World Cup semi-final after a booking that would have kept him out of the final?",
+    "options": [
+      "Gary Lineker",
+      "Paul Gascoigne",
+      "David Platt",
+      "Terry Butcher"
+    ],
+    "answer": "Paul Gascoigne",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q13002",
+      "Q19317",
+      "Q47762",
+      "Q132529"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Paul_Gascoigne&oldid=1387305512",
+        "note": "Tears after the yellow card against West Germany"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/paul-gascoigne-gazza-england-west-germany-semi-final-tears-1990",
+        "note": "FIFA: Gazza's tears in Turin"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-gyan-crossbar",
+    "context": null,
+    "question": "Luis Suárez was sent off for handling on the goal line against Ghana at the 2010 World Cup. Who then hit the penalty against the crossbar?",
+    "options": [
+      "Sulley Muntari",
+      "Stephen Appiah",
+      "Asamoah Gyan",
+      "John Mensah"
+    ],
+    "answer": "Asamoah Gyan",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q26517",
+      "Q172014",
+      "Q176883",
+      "Q222746"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Asamoah_Gyan&oldid=1389447804",
+        "note": "Missed the penalty after the Suárez handball, hitting the crossbar"
+      },
+      {
+        "url": "https://www.fifa.com/en/articles/ghana-uruguay-a-thriller-for-the-ages-world-cup-qatar-2022-south-africa-2010",
+        "note": "FIFA: Ghana v Uruguay 2010"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-hand-of-god",
+    "context": null,
+    "question": "By what name is Diego Maradona’s handled goal against England at the 1986 World Cup known?",
+    "options": [
+      "The Hand of Fate",
+      "The Hand of God",
+      "The Hand of the Devil",
+      "The Golden Hand"
+    ],
+    "answer": "The Hand of God",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q17515",
+      "Q19317",
+      "Q46938",
+      "Q47762"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Argentina_v_England_(1986_FIFA_World_Cup)&oldid=1385527194",
+        "note": "Goal scored with the hand, known as the Hand of God"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/history/news/0253-0d818e7ae229-235c7915f403-1000--30-years-on-maradonas-hand-of-god/",
+        "note": "UEFA: 30 years on from Maradona's Hand of God"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-iceland-thunderclap",
+    "context": null,
+    "question": "Which national team’s fans made the slow, booming “thunderclap” chant famous at Euro 2016?",
+    "options": [
+      "Wales",
+      "Northern Ireland",
+      "Iceland",
+      "Albania"
+    ],
+    "answer": "Iceland",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q189198",
+      "Q189571",
+      "Q260858"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Viking_Thunder_Clap&oldid=1388107311",
+        "note": "Came to prominence with Iceland fans at Euro 2016"
+      },
+      {
+        "url": "https://inside.fifa.com/news/the-thunderclap-that-wowed-the-world-2861928",
+        "note": "FIFA: Iceland's Thunderclap"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-kramer-final",
+    "context": null,
+    "question": "Which Germany midfielder, dazed after a blow to the head, asked the referee during the 2014 World Cup final whether it really was the final?",
+    "options": [
+      "Toni Kroos",
+      "Christoph Kramer",
+      "Sami Khedira",
+      "Bastian Schweinsteiger"
+    ],
+    "answer": "Christoph Kramer",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q43310",
+      "Q79859",
+      "Q1085348"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Christoph_Kramer&oldid=1387298249",
+        "note": "Referee Rizzoli's account of Kramer's question"
+      },
+      {
+        "url": "https://www.espn.com/soccer/story/_/id/37372523/nicola-rizzoli-reveals-extent-christoph-kramer-2014-world-cup-final-concussion",
+        "note": "ESPN report, July 2014: Rizzoli on Kramer"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-lampard-ghost-goal",
+    "context": null,
+    "question": "Which Germany goalkeeper saw Frank Lampard’s shot bounce over his goal line at the 2010 World Cup, only for no goal to be given?",
+    "options": [
+      "Jens Lehmann",
+      "Oliver Kahn",
+      "René Adler",
+      "Manuel Neuer"
+    ],
+    "answer": "Manuel Neuer",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q41533",
+      "Q43310",
+      "Q107365",
+      "Q176883"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Manuel_Neuer&oldid=1389043543",
+        "note": "Neuer in goal for the disallowed Lampard goal"
+      },
+      {
+        "url": "https://www.skysports.com/football/news/12098/6233005/neuers-relief-at-decision",
+        "note": "Sky Sports report: Neuer on the disallowed Lampard goal"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-maracanazo",
+    "context": null,
+    "question": "What name is given to Uruguay’s shock victory over hosts Brazil in the deciding match of the 1950 World Cup?",
+    "options": [
+      "Mineirazo",
+      "Santiagazo",
+      "Maracanazo",
+      "Monumentalazo"
+    ],
+    "answer": "Maracanazo",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q83459",
+      "Q132515",
+      "Q134916"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Uruguay_v_Brazil_(1950_FIFA_World_Cup)&oldid=1370476799",
+        "note": "The match is known as the Maracanazo"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/uruguay-brazil-1950-maracanazo",
+        "note": "FIFA: Uruguay's upset of Brazil"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-martinez-save",
+    "context": null,
+    "question": "In the dying moments of extra time in the 2022 World Cup final, which France forward was denied by Emiliano Martínez’s outstretched leg?",
+    "options": [
+      "Marcus Thuram",
+      "Randal Kolo Muani",
+      "Kingsley Coman",
+      "Kylian Mbappé"
+    ],
+    "answer": "Randal Kolo Muani",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q47774",
+      "Q284163",
+      "Q3275904",
+      "Q59655998"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Randal_Kolo_Muani&oldid=1389469758",
+        "note": "123rd-minute chance saved by Emiliano Martínez"
+      },
+      {
+        "url": "https://www.fifa.com/en/articles/tbffa-2022-the-best-fifa-mens-goalkeeper-martinez-bounou-courtois",
+        "note": "FIFA: Martínez's save from Kolo Muani in the final"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-messi-bisht",
+    "context": null,
+    "question": "Which garment did the Emir of Qatar drape over Lionel Messi before he lifted the 2022 World Cup trophy?",
+    "options": [
+      "A bisht",
+      "A thobe",
+      "A poncho",
+      "A kimono"
+    ],
+    "answer": "A bisht",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q615",
+      "Q846",
+      "Q19317",
+      "Q284163"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=2022_FIFA_World_Cup_final&oldid=1388111039",
+        "note": "Messi given a bisht by the Emir before the trophy lift"
+      },
+      {
+        "url": "https://www.aljazeera.com/news/2022/12/19/why-was-messi-wearing-a-bisht-at-world-cup-ceremony",
+        "note": "Al Jazeera report, 19 December 2022"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-milla-corner-flag",
+    "context": null,
+    "question": "Which Cameroon forward made dancing at the corner flag famous with his goal celebrations at the 1990 World Cup?",
+    "options": [
+      "François Omam-Biyik",
+      "Thomas N’Kono",
+      "Roger Milla",
+      "Emmanuel Kundé"
+    ],
+    "answer": "Roger Milla",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317",
+      "Q132529",
+      "Q168540",
+      "Q175309"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Roger_Milla&oldid=1386276449",
+        "note": "Celebrated his 1990 goals with a dance at the corner flag"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/corner-flag-celebrations",
+        "note": "FIFA: corner-flag celebrations"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-miracle-of-bern",
+    "context": null,
+    "question": "In Germany, the 1954 World Cup final is remembered as the “Miracle of” which city?",
+    "options": [
+      "Basel",
+      "Zurich",
+      "Lausanne",
+      "Bern"
+    ],
+    "answer": "Bern",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q183",
+      "Q19317",
+      "Q131075"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1954_FIFA_World_Cup_final&oldid=1389073607",
+        "note": "Known in Germany as the Miracle of Bern"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/west-germany-hungary-1954-final",
+        "note": "FIFA: The Miracle of Bern"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-panenka",
+    "context": null,
+    "question": "The softly chipped penalty down the middle takes its name from which player, who used it in the Euro 1976 final shootout?",
+    "options": [
+      "Antonín Panenka",
+      "Zdeněk Nehoda",
+      "Marián Masný",
+      "Ivo Viktor"
+    ],
+    "answer": "Antonín Panenka",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q188548",
+      "Q204978",
+      "Q260858"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Anton%C3%ADn_Panenka&oldid=1381388550",
+        "note": "Chipped winning penalty; the style is called a panenka"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/history/news/0253-0d7d2111437a-04b4248f94f0-1000--the-man-who-gave-the-panenka-penalty-its-name/",
+        "note": "UEFA: the man who gave the Panenka penalty its name"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-paul-the-octopus",
+    "context": null,
+    "question": "What kind of animal was Paul, famous for “predicting” match results at the 2010 World Cup?",
+    "options": [
+      "An elephant",
+      "A tortoise",
+      "A camel",
+      "An octopus"
+    ],
+    "answer": "An octopus",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317",
+      "Q176883"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Paul_the_Octopus&oldid=1388368911",
+        "note": "Common octopus whose picks became famous in 2010"
+      },
+      {
+        "url": "https://www.csmonitor.com/From-the-news-wires/2010/0626/Psychic-octopus-named-Paul-picks-Germany-over-England-in-World-Cup",
+        "note": "Christian Science Monitor report, 26 June 2010"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-schumacher-battiston",
+    "context": null,
+    "question": "Which West Germany goalkeeper crashed into France’s Patrick Battiston in a notorious collision in the 1982 World Cup semi-final?",
+    "options": [
+      "Harald Schumacher",
+      "Sepp Maier",
+      "Bodo Illgner",
+      "Andreas Köpke"
+    ],
+    "answer": "Harald Schumacher",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q43310",
+      "Q46934",
+      "Q47774",
+      "Q157847",
+      "Q435808"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Toni_Schumacher&oldid=1389014578",
+        "note": "Collision that left Battiston unconscious"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/qatar2022/articles/100-great-world-cup-moments-82-france-west-germany-1982-platini-schumacher-battiston",
+        "note": "FIFA: France v West Germany, Seville 1982"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-simunic-three-yellows",
+    "context": null,
+    "question": "Which Croatia defender was shown three yellow cards by referee Graham Poll in a 2006 World Cup match against Australia?",
+    "options": [
+      "Robert Kovač",
+      "Igor Tudor",
+      "Josip Šimunić",
+      "Dario Šimić"
+    ],
+    "answer": "Josip Šimunić",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q37285",
+      "Q134479",
+      "Q268208",
+      "Q295027"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Josip_%C5%A0imuni%C4%87&oldid=1387904496",
+        "note": "Booked three times before being sent off"
+      },
+      {
+        "url": "https://www.espn.com/soccer/story/_/id/37372773/roberto-baggio-skied-penalty-graham-poll-three-card-trick-top-world-cup-bloopers",
+        "note": "ESPN: Graham Poll's three-card trick"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-suarez-bite",
+    "context": null,
+    "question": "Which Italy defender did Uruguay’s Luis Suárez bite during a match at the 2014 World Cup?",
+    "options": [
+      "Giorgio Chiellini",
+      "Leonardo Bonucci",
+      "Andrea Barzagli",
+      "Matteo Darmian"
+    ],
+    "answer": "Giorgio Chiellini",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317",
+      "Q26517",
+      "Q79859",
+      "Q80306",
+      "Q134916",
+      "Q676899"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Giorgio_Chiellini&oldid=1384908502",
+        "note": "Bitten on the shoulder by Suárez"
+      },
+      {
+        "url": "https://www.figc.it/it/tifosi/news/la-traduzione-del-comunicato-fifa-in-merito-alla-decisione-disciplinare-sul-caso-suar%C3%A9z-chiellini/",
+        "note": "FIGC: FIFA's disciplinary statement on the Suárez and Chiellini case, in Italian"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-van-basten-volley",
+    "context": null,
+    "question": "Which goalkeeper was beaten by Marco van Basten’s famous volley from a tight angle in the Euro 1988 final?",
+    "options": [
+      "Walter Zenga",
+      "Rinat Dasayev",
+      "Joël Bats",
+      "Peter Shilton"
+    ],
+    "answer": "Rinat Dasayev",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q151867",
+      "Q260858",
+      "Q483629"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Euro_1988_final&oldid=1385419019",
+        "note": "Van Basten's volley; Dasayev in the Soviet goal"
+      },
+      {
+        "url": "https://www.uefa.com/news/0253-0d7b2f78ca99-40f24ef873fd-1000--van-basten-volley-crowns-netherlands-euro-1988-final-win-ag/",
+        "note": "UEFA: Van Basten's volley in the 1988 final"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-vuvuzela",
+    "context": null,
+    "question": "What is the name of the plastic horn whose constant drone filled the stadiums at the 2010 World Cup in South Africa?",
+    "options": [
+      "Didgeridoo",
+      "Vuvuzela",
+      "Alphorn",
+      "Shofar"
+    ],
+    "answer": "Vuvuzela",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q258",
+      "Q19317",
+      "Q176883"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Vuvuzela&oldid=1388137470",
+        "note": "Horn permitted and widely heard at the 2010 World Cup"
+      },
+      {
+        "url": "https://www.fifa.com/en/news/articles/south-africa-2010-tournament-review",
+        "note": "FIFA: 2010 tournament review, the hum of the vuvuzelas"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-zaire-free-kick",
+    "context": null,
+    "question": "At the 1974 World Cup, Mwepu Ilunga ran out of a defensive wall and booted the ball away before Brazil could take their free kick. Which team did he play for?",
+    "options": [
+      "Zaire",
+      "Haiti",
+      "Australia",
+      "Scotland"
+    ],
+    "answer": "Zaire",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q83459",
+      "Q166121",
+      "Q270080",
+      "Q2658514"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Mwepu_Ilunga&oldid=1382874774",
+        "note": "Kicked the ball away from a Brazil free kick while playing for Zaire"
+      },
+      {
+        "url": "https://www.espn.com/soccer/story/_/id/37370095/mwepu-ilunga-explains-zaire-dismal-1974-campaign",
+        "note": "ESPN report of Ilunga's own account"
+      }
+    ]
+  },
+  {
+    "key": "trivia-moments-zidane-headbutt",
+    "context": null,
+    "question": "Zinedine Zidane was sent off in the 2006 World Cup final for headbutting which Italy player?",
+    "options": [
+      "Fabio Cannavaro",
+      "Gennaro Gattuso",
+      "Marco Materazzi",
+      "Gianluigi Buffon"
+    ],
+    "answer": "Marco Materazzi",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q1835",
+      "Q19317",
+      "Q37285",
+      "Q185081",
+      "Q676899"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=2006_FIFA_World_Cup_final&oldid=1388269664",
+        "note": "Zidane headbutts Materazzi in the chest and is sent off"
+      },
+      {
+        "url": "https://www.fifa.com/en/articles/zinedine-zidane-marco-materazzi-final-headbutt-2006",
+        "note": "FIFA: Zidane's headbutt on Materazzi"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-aguero-kun-origin",
+    "context": null,
+    "question": "Where does Sergio Agüero’s nickname “Kun” come from?",
+    "options": [
+      "A martial art he practised",
+      "The street he grew up on",
+      "A cartoon character",
+      "His first youth coach"
+    ],
+    "answer": "A cartoon character",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q119562"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Sergio_Ag%C3%BCero&oldid=1386961876",
+        "note": "Given by his grandparents after the anime character Kum-Kum"
+      },
+      {
+        "url": "https://www.mancity.com/mancitylegends/aguero-sergio",
+        "note": "Manchester City: legends profile, the nickname comes from a Japanese cartoon"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-baggio-divine-ponytail",
+    "context": null,
+    "question": "Which Italian forward was known as “The Divine Ponytail”?",
+    "options": [
+      "Alessandro Del Piero",
+      "Roberto Baggio",
+      "Gianfranco Zola",
+      "Christian Vieri"
+    ],
+    "answer": "Roberto Baggio",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q67964",
+      "Q38"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Roberto_Baggio&oldid=1389013234",
+        "note": "Known as Il Divin Codino (The Divine Ponytail)"
+      },
+      {
+        "url": "https://www.fifa.com/en/archive/roberto-baggio",
+        "note": "FIFA: Roberto Baggio, nicknamed Il Divin Codino"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-balotelli-why-always-me",
+    "context": null,
+    "question": "Which striker lifted his shirt at Old Trafford in 2011 to reveal the words “Why always me?”",
+    "options": [
+      "Sergio Agüero",
+      "Edin Džeko",
+      "Carlos Tevez",
+      "Mario Balotelli"
+    ],
+    "answer": "Mario Balotelli",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q129700",
+      "Q83457"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Mario_Balotelli&oldid=1389480896",
+        "note": "October 2011 against Manchester United: base layer reading Why always me?"
+      },
+      {
+        "url": "https://www.mancity.com/news/club/city-dna-mario-balotelli-why-always-me-63719943",
+        "note": "Manchester City: feature on the Why Always Me? shirt"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-beckenbauer-der-kaiser",
+    "context": null,
+    "question": "Which German great was known as “Der Kaiser”?",
+    "options": [
+      "Gerd Müller",
+      "Franz Beckenbauer",
+      "Lothar Matthäus",
+      "Günter Netzer"
+    ],
+    "answer": "Franz Beckenbauer",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q4457",
+      "Q183"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Franz_Beckenbauer&oldid=1386788440",
+        "note": "Called der Kaiser (the Emperor) by fans and media from 1968"
+      },
+      {
+        "url": "https://inside.fifa.com/en/news/a-tribute-to-franz-beckenbauer-1945-2024",
+        "note": "FIFA: tribute to Franz Beckenbauer, January 2024"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-bergkamp-non-flying-dutchman",
+    "context": null,
+    "question": "Which Dutch forward was nicknamed “the Non-Flying Dutchman”?",
+    "options": [
+      "Marc Overmars",
+      "Dennis Bergkamp",
+      "Patrick Kluivert",
+      "Ruud van Nistelrooy"
+    ],
+    "answer": "Dennis Bergkamp",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q185389",
+      "Q55"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Dennis_Bergkamp&oldid=1388635981",
+        "note": "Nickname due to his fear of flying"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/history/news/025d-0f535aa8f131-0c27bccae50c-1000--euro-2000-spotlight-how-brilliant-was-the-netherlands-denni/",
+        "note": "UEFA: EURO 2000 spotlight on Bergkamp, the non-flying Dutchman"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-cantona-seagulls",
+    "context": null,
+    "question": "Which player told a 1995 press conference that seagulls follow the trawler because they think sardines will be thrown into the sea?",
+    "options": [
+      "Roy Keane",
+      "David Ginola",
+      "Vinnie Jones",
+      "Eric Cantona"
+    ],
+    "answer": "Eric Cantona",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q170328"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Eric_Cantona&oldid=1387541983",
+        "note": "Quotes the seagulls statement made at the 1995 press conference"
+      },
+      {
+        "url": "https://www.manutd.com/en/amp/news/detail/utd-podcast-the-best-quotes-from-eric-cantona",
+        "note": "Manchester United: Cantona on the seagulls speech"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-cech-headguard",
+    "context": null,
+    "question": "Which goalkeeper took to playing in a protective headguard after fracturing his skull in 2006?",
+    "options": [
+      "Edwin van der Sar",
+      "Pepe Reina",
+      "Iker Casillas",
+      "Petr Čech"
+    ],
+    "answer": "Petr Čech",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q483137"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Petr_%C4%8Cech&oldid=1386960370",
+        "note": "Depressed skull fracture; returned in January 2007 wearing a headguard"
+      },
+      {
+        "url": "https://www.chelseafc.com/en/news/article/from-the-museum-petr-cechs-headguard",
+        "note": "Chelsea: museum piece on Petr Čech’s headguard"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-chicharito-meaning",
+    "context": null,
+    "question": "What does Javier Hernández’s nickname “Chicharito” mean?",
+    "options": [
+      "Little pea",
+      "Little bull",
+      "Little rabbit",
+      "Little prince"
+    ],
+    "answer": "Little pea",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q165125"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Javier_Hern%C3%A1ndez&oldid=1389008842",
+        "note": "Chicharito: little pea, a diminutive of his father’s nickname Chícharo"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/news/0234-0e95e4e2d8d9-4a6cf20352bd-1000--how-brilliant-is-leverkusen-s-javier-hernandez/",
+        "note": "UEFA: profile explaining the nickname"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-crouch-robot-dance",
+    "context": null,
+    "question": "Which English striker became famous for celebrating goals with a robot dance?",
+    "options": [
+      "Peter Crouch",
+      "Michael Owen",
+      "Wayne Rooney",
+      "Emile Heskey"
+    ],
+    "answer": "Peter Crouch",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q180939",
+      "Q21"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Peter_Crouch&oldid=1382000269",
+        "note": "Robot dance celebration in the 2006 pre-World Cup friendlies"
+      },
+      {
+        "url": "https://premierleague.com/news/322567",
+        "note": "Premier League: report on Crouch’s 100th league goal and the robot"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-davids-glasses",
+    "context": null,
+    "question": "Which Dutch midfielder played in protective glasses because of glaucoma?",
+    "options": [
+      "Clarence Seedorf",
+      "Mark van Bommel",
+      "Edgar Davids",
+      "Phillip Cocu"
+    ],
+    "answer": "Edgar Davids",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q185115",
+      "Q55"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Edgar_Davids&oldid=1387770444",
+        "note": "Wore protective glasses from 1999 following surgery for glaucoma"
+      },
+      {
+        "url": "https://www.skysports.com/football/news/2233714/davids-right-for-united",
+        "note": "Sky Sports archive column: Davids’ glaucoma and permission to wear goggles"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-di-stefano-saeta-rubia",
+    "context": null,
+    "question": "Which Real Madrid great was nicknamed “La Saeta Rubia”?",
+    "options": [
+      "Raymond Kopa",
+      "Alfredo Di Stéfano",
+      "Héctor Rial",
+      "Francisco Gento"
+    ],
+    "answer": "Alfredo Di Stéfano",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q164546",
+      "Q8682"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Alfredo_Di_St%C3%A9fano&oldid=1389425832",
+        "note": "Nicknamed Saeta Rubia (the Blond Arrow)"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/news/025a-0eaad7fd7bfa-69cfc42c91ce-1000--madrid-salute-di-stefano/",
+        "note": "UEFA: Real Madrid’s tribute to Di Stéfano, the Blond Arrow"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-higuita-scorpion-kick",
+    "context": null,
+    "question": "Which Colombian goalkeeper stunned Wembley in 1995 with a “scorpion kick” clearance?",
+    "options": [
+      "René Higuita",
+      "Faryd Mondragón",
+      "Óscar Córdoba",
+      "Miguel Calero"
+    ],
+    "answer": "René Higuita",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q237494",
+      "Q739"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ren%C3%A9_Higuita&oldid=1389209112",
+        "note": "Scorpion kick against England at Wembley, 6 September 1995"
+      },
+      {
+        "url": "https://inside.fifa.com/news/colombia-s-scorpion-king-25-years-on",
+        "note": "FIFA: Colombia’s scorpion king, 25 years on"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-klopp-the-normal-one",
+    "context": null,
+    "question": "Which manager called himself “The Normal One” when he was unveiled by Liverpool?",
+    "options": [
+      "Brendan Rodgers",
+      "Jürgen Klopp",
+      "Rafael Benítez",
+      "Arne Slot"
+    ],
+    "answer": "Jürgen Klopp",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q83106",
+      "Q1130849"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=J%C3%BCrgen_Klopp&oldid=1386834715",
+        "note": "First Liverpool press conference: The Normal One"
+      },
+      {
+        "url": "https://www.liverpoolfc.com/news/jurgen-klopps-best-quotes-liverpool-manager",
+        "note": "Liverpool FC: the quote from the unveiling on 9 October 2015"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-klose-carpenter",
+    "context": null,
+    "question": "Which trade was German striker Miroslav Klose an apprentice in before his professional football career?",
+    "options": [
+      "Carpentry",
+      "Baking",
+      "Plumbing",
+      "Butchery"
+    ],
+    "answer": "Carpentry",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q80471",
+      "Q183"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Miroslav_Klose&oldid=1388471711",
+        "note": "Was an apprentice carpenter while playing amateur football"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/tomas-skuhravy-miroslav-klose-header-record",
+        "note": "FIFA: calls Klose a former apprentice carpenter"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-messi-la-pulga",
+    "context": null,
+    "question": "Which Argentine forward is nicknamed “La Pulga”, the flea?",
+    "options": [
+      "Sergio Agüero",
+      "Lionel Messi",
+      "Carlos Tevez",
+      "Ángel Di María"
+    ],
+    "answer": "Lionel Messi",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q615",
+      "Q414"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Lionel_Messi&oldid=1389313555",
+        "note": "Dubbed La Pulga Atómica (the atomic flea) by the Spanish media"
+      },
+      {
+        "url": "https://players.fcbarcelona.com/en/player/548-messi-lionel-andres-messi-cuccitini",
+        "note": "FC Barcelona player profile: nicknamed La Pulga"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-mourinho-special-one",
+    "context": null,
+    "question": "Which manager was dubbed “The Special One” after his first press conference at Chelsea in 2004?",
+    "options": [
+      "Carlo Ancelotti",
+      "Rafael Benítez",
+      "José Mourinho",
+      "Claudio Ranieri"
+    ],
+    "answer": "José Mourinho",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q79983",
+      "Q9616"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Jos%C3%A9_Mourinho&oldid=1389271979",
+        "note": "2004 press conference remark led the media to call him The Special One"
+      },
+      {
+        "url": "https://www.premierleague.com/en/news/2739364",
+        "note": "Premier League: PL30 feature on The Special One"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-muller-raumdeuter",
+    "context": null,
+    "question": "Which German forward described himself as a “Raumdeuter”, an interpreter of space?",
+    "options": [
+      "Miroslav Klose",
+      "Mario Götze",
+      "Marco Reus",
+      "Thomas Müller"
+    ],
+    "answer": "Thomas Müller",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q43666",
+      "Q183"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Thomas_M%C3%BCller&oldid=1389014224",
+        "note": "Nicknamed der Raumdeuter; describes his own role with the word"
+      },
+      {
+        "url": "https://www.bundesliga.com/en/bundesliga/news/thomas-muller-bayern-munich-germany-assist-king-space-invader-raumdeuter-18599",
+        "note": "Bundesliga: Müller the Raumdeuter"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-puskas-galloping-major",
+    "context": null,
+    "question": "Which Hungarian forward was nicknamed “The Galloping Major”?",
+    "options": [
+      "Sándor Kocsis",
+      "Nándor Hidegkuti",
+      "Ferenc Puskás",
+      "Flórián Albert"
+    ],
+    "answer": "Ferenc Puskás",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q482931",
+      "Q28"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ferenc_Pusk%C3%A1s&oldid=1389266149",
+        "note": "Became a major in the army, which led to the nickname The Galloping Major"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/news/025a-0eaa5e5a4c54-07f1a1d67e8f-1000--uefa-honours-galloping-major/",
+        "note": "UEFA: UEFA honours the Galloping Major"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-ranieri-tinkerman",
+    "context": null,
+    "question": "Which manager was nicknamed “The Tinkerman” for rotating his team at Chelsea?",
+    "options": [
+      "Gianluca Vialli",
+      "Avram Grant",
+      "Claudio Ranieri",
+      "Luiz Felipe Scolari"
+    ],
+    "answer": "Claudio Ranieri",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q235068",
+      "Q9616"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Claudio_Ranieri&oldid=1389123783",
+        "note": "Picked up the nickname The Tinkerman from the British media at Chelsea"
+      },
+      {
+        "url": "https://www.chelseafc.com/en/claudio-ranieri",
+        "note": "Chelsea: Claudio Ranieri and the Tinkerman nickname"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-ronaldo-o-fenomeno",
+    "context": null,
+    "question": "Which Brazilian striker was nicknamed “O Fenômeno”?",
+    "options": [
+      "Ronaldo Nazário",
+      "Romário",
+      "Ronaldinho",
+      "Rivaldo"
+    ],
+    "answer": "Ronaldo Nazário",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q529207",
+      "Q155"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ronaldo_(Brazilian_footballer)&oldid=1389013323",
+        "note": "Nicknamed O Fenômeno"
+      },
+      {
+        "url": "https://www.inter.it/en/news/2020-06-06-facts-ronaldo-fenomeno-inter-hall-of-fame",
+        "note": "Inter: Hall of Fame facts about Ronaldo, Il Fenomeno"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-sarri-banker",
+    "context": null,
+    "question": "Which Italian manager worked as a banker while he coached in the lower leagues?",
+    "options": [
+      "Massimiliano Allegri",
+      "Maurizio Sarri",
+      "Luciano Spalletti",
+      "Antonio Conte"
+    ],
+    "answer": "Maurizio Sarri",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q38"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Maurizio_Sarri&oldid=1388896939",
+        "note": "Amateur player and coach while working as a banker"
+      },
+      {
+        "url": "https://uefa.com/uefaeuropaleague/news/newsid=2255656.html",
+        "note": "UEFA: Sarri at Juventus, the years of coaching while working in a bank"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-socrates-doctor",
+    "context": null,
+    "question": "Which Brazilian midfielder, captain at the 1982 World Cup, was also a qualified doctor?",
+    "options": [
+      "Zico",
+      "Sócrates",
+      "Falcão",
+      "Toninho Cerezo"
+    ],
+    "answer": "Sócrates",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q102331",
+      "Q155",
+      "Q46934",
+      "Q19317"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=S%C3%B3crates&oldid=1389341350",
+        "note": "Qualified physician; captained Brazil at the 1982 World Cup"
+      },
+      {
+        "url": "https://www.corinthians.com.br/noticias/ha-38-anos-socrates-marcava-seu-ultimo-gol-e-se-despedia-do-timao",
+        "note": "Corinthians: medical studies at USP and the nickname Doutor"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-solskjaer-baby-faced-assassin",
+    "context": null,
+    "question": "Which Manchester United forward was nicknamed “the Baby-faced Assassin”?",
+    "options": [
+      "Andy Cole",
+      "Ole Gunnar Solskjær",
+      "Teddy Sheringham",
+      "Dwight Yorke"
+    ],
+    "answer": "Ole Gunnar Solskjær",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q18976",
+      "Q18656"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ole_Gunnar_Solskj%C3%A6r&oldid=1386984333",
+        "note": "Nicknamed the Baby-faced Assassin for his youthful looks and finishing"
+      },
+      {
+        "url": "https://www.manutd.com/en/news/detail/mutv-group-chat-remember-solskjaers-man-utd-debut-on-25-august-1996",
+        "note": "Manchester United: feature on his debut, using the nickname"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-torres-el-nino",
+    "context": null,
+    "question": "Which Spanish striker was nicknamed “El Niño”, the kid?",
+    "options": [
+      "David Villa",
+      "Raúl",
+      "Fernando Morientes",
+      "Fernando Torres"
+    ],
+    "answer": "Fernando Torres",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q42731",
+      "Q29"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Fernando_Torres&oldid=1389265838",
+        "note": "Nicknamed El Niño (The Kid)"
+      },
+      {
+        "url": "https://www.laliga.com/en-GB/news/comeback-kid-fernando-torres-back-on-song",
+        "note": "LaLiga: how Torres earned the nickname El Niño"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-trapattoni-ich-habe-fertig",
+    "context": null,
+    "question": "Which Italian coach ended a furious 1998 press conference at Bayern Munich with the words “Ich habe fertig”?",
+    "options": [
+      "Carlo Ancelotti",
+      "Arrigo Sacchi",
+      "Giovanni Trapattoni",
+      "Fabio Capello"
+    ],
+    "answer": "Giovanni Trapattoni",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q44420",
+      "Q15789",
+      "Q38"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Giovanni_Trapattoni&oldid=1386078395",
+        "note": "The Bayern speech and its phrase Ich habe fertig"
+      },
+      {
+        "url": "https://fcbayern.com/de/news/2009/03/trapattonis-wutrede-im-wortlaut",
+        "note": "FC Bayern: Trapattoni’s outburst word for word"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-weah-president-of-liberia",
+    "context": null,
+    "question": "Which former AC Milan striker was sworn in as President of Liberia in 2018?",
+    "options": [
+      "Samuel Eto’o",
+      "Didier Drogba",
+      "George Weah",
+      "Nwankwo Kanu"
+    ],
+    "answer": "George Weah",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q173139",
+      "Q1543",
+      "Q1014"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=George_Weah&oldid=1387947552",
+        "note": "President of Liberia from 22 January 2018; played for AC Milan from 1995"
+      },
+      {
+        "url": "https://www.aljazeera.com/news/2018/01/22/liberia-george-weah-sworn-in-as-president/",
+        "note": "Al Jazeera, 22 January 2018: George Weah sworn in as president"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-wenger-le-professeur",
+    "context": null,
+    "question": "Which manager was nicknamed “Le Professeur”?",
+    "options": [
+      "Arsène Wenger",
+      "Didier Deschamps",
+      "Laurent Blanc",
+      "Claude Puel"
+    ],
+    "answer": "Arsène Wenger",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q47576"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ars%C3%A8ne_Wenger&oldid=1389001750",
+        "note": "Nicknamed Le Professeur"
+      },
+      {
+        "url": "https://www.arsenal.com/news/news-archive/20170117/-le-proffeseur-",
+        "note": "Arsenal, 17 January 2017: Le Professeur"
+      }
+    ]
+  },
+  {
+    "key": "trivia-players-zamorano-one-plus-eight",
+    "context": null,
+    "question": "Which Inter striker wore a shirt reading “1+8” after giving up the number 9 to Ronaldo?",
+    "options": [
+      "Youri Djorkaeff",
+      "Nicola Ventola",
+      "Álvaro Recoba",
+      "Iván Zamorano"
+    ],
+    "answer": "Iván Zamorano",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q192035",
+      "Q631",
+      "Q529207"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Iv%C3%A1n_Zamorano&oldid=1381395729",
+        "note": "Took number 18 and added a plus sign to make 1+8"
+      },
+      {
+        "url": "https://www.inter.it/en/news/happy-birthday-ivan-zamorano-inter-2026",
+        "note": "Inter: birthday feature on the 1+8 shirt"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-back-pass-rule",
+    "context": null,
+    "question": "The back-pass rule followed complaints about defensive play at the 1990 World Cup. In which year was it introduced?",
+    "options": [
+      "1992",
+      "1994",
+      "1996",
+      "1998"
+    ],
+    "answer": "1992",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19317",
+      "Q132529"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Back-pass_rule&oldid=1381982438",
+        "note": "Introduced in 1992, after criticism of the 1990 World Cup"
+      },
+      {
+        "url": "https://editorial.uefa.com/resources/0285-190a81f7e091-323e8bfbc968-1000/uefa_goalkeeper_coaching_en.pdf",
+        "note": "UEFA goalkeeper coaching manual: back-pass rule introduced in 1992"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-big-ears",
+    "context": null,
+    "question": "Which trophy is nicknamed “Big Ears” because of its large handles?",
+    "options": [
+      "The FA Cup",
+      "The Europa League trophy",
+      "The Champions League trophy",
+      "The Copa Libertadores"
+    ],
+    "answer": "The Champions League trophy",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q18756"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=European_Champion_Clubs%27_Cup&oldid=1387532037",
+        "note": "The shape of the handles gave the nickname “big ears”"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/news/022a-0e6a4115e42c-7a8e91e430ec-1000--the-uefa-champions-league-trophy/",
+        "note": "UEFA: the Champions League trophy"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-cards-first-world-cup",
+    "context": null,
+    "question": "At which World Cup were yellow and red cards used for the first time?",
+    "options": [
+      "England 1966",
+      "West Germany 1974",
+      "Mexico 1970",
+      "Argentina 1978"
+    ],
+    "answer": "Mexico 1970",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q96",
+      "Q19317",
+      "Q132664"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Penalty_card&oldid=1382348309",
+        "note": "First used at the 1970 World Cup in Mexico"
+      },
+      {
+        "url": "https://inside.fifa.com/news/1966-world-cup-gripping-tales-and-inspirational-traffic-lights-2812820",
+        "note": "FIFA: how the 1966 World Cup led to cards in 1970"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-charity-shield",
+    "context": null,
+    "question": "What was the FA Community Shield called before 2002?",
+    "options": [
+      "The Charity Shield",
+      "The Wembley Shield",
+      "The Football League Super Cup",
+      "The Centenary Shield"
+    ],
+    "answer": "The Charity Shield",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q21"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FA_Community_Shield&oldid=1375704138",
+        "note": "Formerly the Charity Shield"
+      },
+      {
+        "url": "https://www.thefa.com/competitions/the-fa-community-shield/more/history",
+        "note": "The FA: history of the Community Shield; the FA Charity Shield until 2002"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-euro-trophy-name",
+    "context": null,
+    "question": "What is the name of the trophy awarded to the winners of the men’s European Championship?",
+    "options": [
+      "The Artemio Franchi Trophy",
+      "The Henri Delaunay Trophy",
+      "The Jules Rimet Trophy",
+      "The Stanley Rous Cup"
+    ],
+    "answer": "The Henri Delaunay Trophy",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q260858"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_European_Championship&oldid=1388675110",
+        "note": "The Henri Delaunay Trophy is awarded to the champions"
+      },
+      {
+        "url": "https://www.uefa.com/uefaeuro/history/news/0254-0d7dcbebf078-387bf395d27a-1000--the-henri-delaunay-cup/",
+        "note": "UEFA: the Henri Delaunay Cup"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-fa-cup-theft",
+    "context": null,
+    "question": "Which club was holding the original FA Cup when it was stolen from a Birmingham shop window in 1895?",
+    "options": [
+      "West Bromwich Albion",
+      "Wolverhampton Wanderers",
+      "Small Heath",
+      "Aston Villa"
+    ],
+    "answer": "Aston Villa",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q18711"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FA_Cup&oldid=1385865695",
+        "note": "Stolen from a Birmingham shoe shop window while held by Aston Villa"
+      },
+      {
+        "url": "https://www.thefa.com/news/2022/mar/16/celebrating-150-years-since-the-first-fa-cup-final-20221603",
+        "note": "The FA: FA Cup history and objects, March 2022"
+      },
+      {
+        "url": "https://www.thefa.com/news/2016/nov/02/history-of-the-fa-cup",
+        "note": "The FA: the history of the FA Cup, November 2016"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-first-ballon-dor",
+    "context": null,
+    "question": "Who won the very first Ballon d’Or, in 1956?",
+    "options": [
+      "Alfredo Di Stéfano",
+      "Raymond Kopa",
+      "Ferenc Puskás",
+      "Stanley Matthews"
+    ],
+    "answer": "Stanley Matthews",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q166177",
+      "Q216140"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ballon_d%27Or&oldid=1388488065",
+        "note": "Stanley Matthews was the inaugural winner in 1956"
+      },
+      {
+        "url": "https://ballondor.com/news/posts/the-eternal-first",
+        "note": "Ballon d’Or (organiser): Matthews, the first winner"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-first-international-opponent",
+    "context": null,
+    "question": "Which team did England face in the first official international football match, in 1872?",
+    "options": [
+      "Wales",
+      "Scotland",
+      "Ireland",
+      "France"
+    ],
+    "answer": "Scotland",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q21",
+      "Q22",
+      "Q34044",
+      "Q47762"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1872_Scotland_v_England_football_match&oldid=1385849439",
+        "note": "30 November 1872 in Partick; recognised by FIFA as the first international"
+      },
+      {
+        "url": "https://www.thefa.com/news/2014/nov/18/england-v-scotland-the-oldest-international",
+        "note": "The FA: England v Scotland, the first ever international"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-first-million-pound-player",
+    "context": null,
+    "question": "Who became the first British £1 million footballer when he joined Nottingham Forest in 1979?",
+    "options": [
+      "Kevin Keegan",
+      "Trevor Francis",
+      "Peter Shilton",
+      "Garry Birtles"
+    ],
+    "answer": "Trevor Francis",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q19490",
+      "Q345221"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Trevor_Francis&oldid=1387771739",
+        "note": "Britain’s first £1 million player, from Birmingham City to Nottingham Forest in 1979"
+      },
+      {
+        "url": "https://www.nottinghamforest.co.uk/news/2023/july/24/remembering-trevor-francis/",
+        "note": "Nottingham Forest: the first British player to cost one million pounds, July 2023"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-first-womens-world-cup-host",
+    "context": null,
+    "question": "Which country hosted the first FIFA Women’s World Cup, in 1991?",
+    "options": [
+      "United States",
+      "Sweden",
+      "Norway",
+      "China"
+    ],
+    "answer": "China",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q148"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=1991_FIFA_Women%27s_World_Cup&oldid=1388580177",
+        "note": "The first Women’s World Cup, held in Guangdong, China"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/womens/womensworldcup/fifa-womens-world-cup-china-1991",
+        "note": "FIFA: Women’s World Cup China 1991"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-first-world-cup-red-card",
+    "context": null,
+    "question": "Who was the first player to be shown a red card at a World Cup, in 1974?",
+    "options": [
+      "Elías Figueroa",
+      "Luís Pereira",
+      "Carlos Caszely",
+      "Berti Vogts"
+    ],
+    "answer": "Carlos Caszely",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q166121",
+      "Q472401"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Carlos_Caszely&oldid=1382597143",
+        "note": "Sent off against West Germany at the 1974 World Cup, the first red card"
+      },
+      {
+        "url": "https://www.fifamuseum.com/en/explore/fifamuseumplus/blog/Germanys-Brave-Littl",
+        "note": "FIFA Museum: Caszely and the first World Cup red card"
+      },
+      {
+        "url": "https://www.fifa.com/en/match-centre/match/17/39/262/2003?date=2024-06-06",
+        "note": "FIFA match centre: West Germany v Chile 1974"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-golden-ball",
+    "context": null,
+    "question": "What is the award for the best player at a men’s World Cup called?",
+    "options": [
+      "The Golden Boot",
+      "The Golden Glove",
+      "The Golden Ball",
+      "The Ballon d’Or"
+    ],
+    "answer": "The Golden Ball",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q19317"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FIFA_World_Cup_awards&oldid=1389497189",
+        "note": "Golden Ball for the best player of the finals"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/articles/golden-ball-winners-highlights",
+        "note": "FIFA: Golden Ball winners"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-inventor-of-cards",
+    "context": null,
+    "question": "Which English referee came up with the idea of yellow and red cards after the 1966 World Cup?",
+    "options": [
+      "Jack Taylor",
+      "Ken Aston",
+      "George Reader",
+      "Arthur Ellis"
+    ],
+    "answer": "Ken Aston",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q21",
+      "Q19317",
+      "Q134202"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Ken_Aston&oldid=1384010880",
+        "note": "English referee responsible for the yellow and red card system"
+      },
+      {
+        "url": "https://inside.fifa.com/news/1966-world-cup-gripping-tales-and-inspirational-traffic-lights-2812820",
+        "note": "FIFA: Aston’s idea from a traffic light"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-jules-rimet-kept",
+    "context": null,
+    "question": "Which country was allowed to keep the Jules Rimet Trophy for good after winning the World Cup for the third time?",
+    "options": [
+      "Italy",
+      "Brazil",
+      "Uruguay",
+      "West Germany"
+    ],
+    "answer": "Brazil",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q155",
+      "Q19317",
+      "Q83459"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FIFA_World_Cup_Trophy&oldid=1386292186",
+        "note": "Brazil awarded the trophy in perpetuity after the third title in 1970"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/trophy-design-history-jules-rimet",
+        "note": "FIFA: the story of the World Cup trophy"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-keep-european-cup",
+    "context": null,
+    "question": "Under a rule dropped before 2009, a club could keep the original European Cup after three wins in a row or how many wins in total?",
+    "options": [
+      "Four",
+      "Five",
+      "Six",
+      "Seven"
+    ],
+    "answer": "Five",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q18756"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=European_Champion_Clubs%27_Cup&oldid=1387532037",
+        "note": "Five wins or three in a row; since 2009 the original stays with UEFA"
+      },
+      {
+        "url": "https://www.uefa.com/uefachampionsleague/news/0250-0c511b10d395-72f38b4cbce0-1000--how-uefa-honours-multiple-european-cup-winners/",
+        "note": "UEFA: how multiple European Cup winners are honoured"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-kopa-trophy",
+    "context": null,
+    "question": "Which award at the Ballon d’Or ceremony goes to the best player under the age of 21?",
+    "options": [
+      "The Kopa Trophy",
+      "The Yashin Trophy",
+      "The Gerd Müller Trophy",
+      "The Sócrates Award"
+    ],
+    "answer": "The Kopa Trophy",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q123118",
+      "Q166177"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Kopa_Trophy&oldid=1386221675",
+        "note": "For the best player under 21; named after Raymond Kopa"
+      },
+      {
+        "url": "https://www.uefa.com/ballondor/news/0292-1c33a241e188-e485fbac299d-1000--lamine-yamal-wins-2024-kopa-trophy/",
+        "note": "UEFA: Lamine Yamal wins the 2024 Kopa Trophy for the best under-21 player"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-laws-of-the-game-body",
+    "context": null,
+    "question": "Which body, set up in 1886 by the four British football associations, decides the Laws of the Game?",
+    "options": [
+      "UEFA",
+      "FIFPRO",
+      "The International Football Association Board",
+      "The Court of Arbitration for Sport"
+    ],
+    "answer": "The International Football Association Board",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q21",
+      "Q22",
+      "Q25",
+      "Q26"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=International_Football_Association_Board&oldid=1383833075",
+        "note": "IFAB, founded in 1886, manages the Laws of the Game"
+      },
+      {
+        "url": "https://www.theifab.com/background/",
+        "note": "The IFAB: background"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-meisterschale-shape",
+    "context": null,
+    "question": "The Bundesliga champions are presented with the Meisterschale. What kind of trophy is it?",
+    "options": [
+      "A tall cup with two handles",
+      "A flat, round shield",
+      "A golden football on a column",
+      "A statue of an eagle"
+    ],
+    "answer": "A flat, round shield",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q82595"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Meisterschale&oldid=1374333024",
+        "note": "The “champions’ bowl”, nicknamed the salad bowl, awarded to the Bundesliga champions"
+      },
+      {
+        "url": "https://www.bundesliga.com/en/bundesliga/news/title-meisterschale-explainer-champions-bayern-munich-leverkusen-dortmund-32100",
+        "note": "Bundesliga: the Meisterschale explained"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-offside-1925",
+    "context": null,
+    "question": "In 1925 the offside law was relaxed. How many opponents did an attacker then need between himself and the goal line, instead of three?",
+    "options": [
+      "One",
+      "Four",
+      "None",
+      "Two"
+    ],
+    "answer": "Two",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q21"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Offside_(association_football)&oldid=1385968496",
+        "note": "The two-player rule of 1925 replaced the three-player rule"
+      },
+      {
+        "url": "https://arsenal.com/news/news-archive/herbert-chapman-s-first-game-in-charge",
+        "note": "Arsenal: the 1925 change from three defenders to two"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-oldest-continental-championship",
+    "context": null,
+    "question": "Which is the oldest continental championship for national teams that is still played?",
+    "options": [
+      "The European Championship",
+      "The Copa América",
+      "The Africa Cup of Nations",
+      "The AFC Asian Cup"
+    ],
+    "answer": "The Copa América",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q414"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Copa_Am%C3%A9rica&oldid=1387911753",
+        "note": "The oldest extant continental football competition, first held in Argentina in 1916"
+      },
+      {
+        "url": "https://copaamerica.com/en/news/110-years-conmebol-copa-america",
+        "note": "CONMEBOL: the oldest national team tournament, first hosted in Buenos Aires in 1916"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-oldest-national-cup",
+    "context": null,
+    "question": "Which is the oldest national football competition in the world?",
+    "options": [
+      "The Scottish Cup",
+      "The Copa del Rey",
+      "The Coppa Italia",
+      "The FA Cup"
+    ],
+    "answer": "The FA Cup",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q21"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FA_Cup&oldid=1385865695",
+        "note": "First played in 1871–72; the oldest national football competition in the world"
+      },
+      {
+        "url": "https://www.thefa.com/news/2025/mar/18/emirates-fa-cup-trophy-tour-miami-20251803",
+        "note": "The FA: the Emirates FA Cup as the oldest national knockout competition, March 2025"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-pichichi-trophy",
+    "context": null,
+    "question": "What is the name of the trophy given to the top goalscorer of each La Liga season?",
+    "options": [
+      "The Zamora Trophy",
+      "The Di Stéfano Trophy",
+      "The Pichichi Trophy",
+      "The Miguel Muñoz Trophy"
+    ],
+    "answer": "The Pichichi Trophy",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q71237",
+      "Q324867"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Pichichi_Trophy&oldid=1386184731",
+        "note": "Awarded by Marca to the top goalscorer of each La Liga season"
+      },
+      {
+        "url": "https://www.laliga.com/en-GB/news/do-you-know-the-story-behind-the-pichichi-award",
+        "note": "LALIGA: the story behind the Pichichi award"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-pickles",
+    "context": null,
+    "question": "What was the name of the dog that found the stolen Jules Rimet Trophy before the 1966 World Cup in England?",
+    "options": [
+      "Biscuit",
+      "Nipper",
+      "Rex",
+      "Pickles"
+    ],
+    "answer": "Pickles",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q21",
+      "Q19317",
+      "Q134202"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Pickles_(dog)&oldid=1389428083",
+        "note": "Collie that helped find the stolen trophy in March 1966"
+      },
+      {
+        "url": "https://www.fifamuseum.com/en/explore/fifamuseumplus/blog/The-World-Cup-is-sto",
+        "note": "FIFA Museum: the theft of the trophy in 1966 and Pickles"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-puskas-award",
+    "context": null,
+    "question": "What is FIFA’s Puskás Award given for?",
+    "options": [
+      "The best goal of the year",
+      "The most goals in a calendar year",
+      "The best coach of the year",
+      "The best goalkeeper of the year"
+    ],
+    "answer": "The best goal of the year",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q482931"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FIFA_Pusk%C3%A1s_Award&oldid=1389408881",
+        "note": "For the most aesthetically significant, or most beautiful, goal"
+      },
+      {
+        "url": "https://inside.fifa.com/news/the-fifa-puskas-award-x7939",
+        "note": "FIFA: the FIFA Puskás Award"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-super-cup-entrants",
+    "context": null,
+    "question": "The winners of which two competitions meet in the UEFA Super Cup?",
+    "options": [
+      "Champions League and Conference League",
+      "Champions League and Europa League",
+      "Europa League and Conference League",
+      "Champions League and Club World Cup"
+    ],
+    "answer": "Champions League and Europa League",
+    "facts_as_of": "2026-12-04",
+    "difficulty": 1,
+    "tags": [
+      "Q18756"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=UEFA_Super_Cup&oldid=1386058180",
+        "note": "Contested by the winners of the Champions League and the Europa League"
+      },
+      {
+        "url": "https://www.uefa.com/uefasupercup/news/02a4-2056c25ced6f-cc7862c2721f-1000--2026-uefa-super-cup-in-salzburg-all-you-need-to-know/",
+        "note": "UEFA: 2026 Super Cup guide"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-var-first-world-cup",
+    "context": null,
+    "question": "At which men’s World Cup was the video assistant referee (VAR) used for the first time?",
+    "options": [
+      "Brazil 2014",
+      "South Africa 2010",
+      "Qatar 2022",
+      "Russia 2018"
+    ],
+    "answer": "Russia 2018",
+    "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q159",
+      "Q19317",
+      "Q170645"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=Video_assistant_referee&oldid=1388122657",
+        "note": "Debut on the global stage at the 2018 World Cup in Russia"
+      },
+      {
+        "url": "https://inside.fifa.com/innovation/standards/video-assistant-referee/var-at-the-2018-fifa-world-cup",
+        "note": "FIFA: VAR at the 2018 World Cup"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-world-cup-trophy-sculptor",
+    "context": null,
+    "question": "Which Italian sculptor designed the FIFA World Cup Trophy that was introduced for the 1974 tournament?",
+    "options": [
+      "Arnaldo Pomodoro",
+      "Giacomo Manzù",
+      "Silvio Gazzaniga",
+      "Marino Marini"
+    ],
+    "answer": "Silvio Gazzaniga",
+    "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q19317",
+      "Q166121"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=FIFA_World_Cup_Trophy&oldid=1386292186",
+        "note": "Silvio Gazzaniga was awarded the commission for the 1974 trophy"
+      },
+      {
+        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/silvio-gazzaniga-trophy-museum",
+        "note": "FIFA: Silvio Gazzaniga, creator of the trophy"
+      }
+    ]
+  },
+  {
+    "key": "trivia-trophies-world-cup-willie",
+    "context": null,
+    "question": "What kind of animal was World Cup Willie, the mascot of the 1966 World Cup in England?",
+    "options": [
+      "A bulldog",
+      "A bear",
+      "A lion",
+      "A fox"
+    ],
+    "answer": "A lion",
+    "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q21",
+      "Q19317",
+      "Q134202"
+    ],
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/w/index.php?title=List_of_FIFA_World_Cup_official_mascots&oldid=1383896781",
+        "note": "Willie, a lion, was the 1966 mascot"
+      },
+      {
+        "url": "https://inside.fifa.com/en/tournaments/mens/worldcup/2018russia/news/from-1966-to-2014-looking-back-at-fifa-world-cup-mascots-2764879",
+        "note": "FIFA: World Cup mascots from 1966"
       }
     ]
   }

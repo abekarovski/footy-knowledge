@@ -161,6 +161,181 @@ it('fails on a Quickfire answer that matches two options', function () {
     expect($errors)->toBe(['quickfire.json: "fixture-question-one" answer "Beta" matches 2 options']);
 });
 
+/**
+ * A valid generated Quickfire item; its question is unique to its key unless $changes gives another.
+ *
+ * @param  array<string, mixed>  $changes
+ * @return array<string, mixed>
+ */
+function generatedItem(string $key, array $changes = []): array
+{
+    return [
+        'key' => $key, 'context' => null, 'question' => "Which generated option of $key is right?",
+        'options' => ['Gen A', 'Gen B', 'Gen C', 'Gen D'], 'answer' => 'Gen B', 'facts_as_of' => null,
+        'difficulty' => 2, 'tags' => ['Q900001'],
+        'sources' => [['url' => 'https://example.org/gen/first'], ['url' => 'https://example.com/gen/second']],
+        ...$changes,
+    ];
+}
+
+/**
+ * A copy of the valid fixture pack with quickfire-generated.json holding $items.
+ *
+ * @param  list<mixed>  $items
+ * @param  array<string, (callable(mixed): mixed)|null>  $changes
+ */
+function packWithGenerated(array $items, array $changes = []): ContentPack
+{
+    return ContentPack::load(ContentPackFixture::make($changes, [
+        ContentPack::GENERATED.'.json' => json_encode($items, JSON_THROW_ON_ERROR),
+    ]));
+}
+
+it('fails on a Quickfire item without a difficulty from 1 to 3', function (Closure $change, string $error) {
+    $errors = packErrors(['quickfire' => function (array $items) use ($change) {
+        $items[0] = $change($items[0]);
+
+        return $items;
+    }]);
+
+    expect($errors)->toBe(["quickfire.json: \"fixture-question-one\" $error"]);
+})->with([
+    'missing' => [fn (array $item) => array_diff_key($item, ['difficulty' => true]), 'needs a difficulty'],
+    'null' => [fn (array $item) => [...$item, 'difficulty' => null], 'needs a difficulty'],
+    'zero' => [fn (array $item) => [...$item, 'difficulty' => 0], 'difficulty must be 1, 2 or 3'],
+    'four' => [fn (array $item) => [...$item, 'difficulty' => 4], 'difficulty must be 1, 2 or 3'],
+    'text' => [fn (array $item) => [...$item, 'difficulty' => '2'], 'difficulty must be 1, 2 or 3'],
+    'fraction' => [fn (array $item) => [...$item, 'difficulty' => 1.5], 'difficulty must be 1, 2 or 3'],
+]);
+
+it('fails on a Quickfire item without a list of distinct QID tags', function (Closure $change, string $error) {
+    $errors = packErrors(['quickfire' => function (array $items) use ($change) {
+        $items[0] = $change($items[0]);
+
+        return $items;
+    }]);
+
+    expect($errors)->toBe(["quickfire.json: \"fixture-question-one\" $error"]);
+})->with([
+    'missing' => [fn (array $item) => array_diff_key($item, ['tags' => true]), 'needs tags'],
+    'null' => [fn (array $item) => [...$item, 'tags' => null], 'needs tags'],
+    'empty' => [fn (array $item) => [...$item, 'tags' => []], 'needs tags'],
+    'not a list' => [fn (array $item) => [...$item, 'tags' => ['first' => 'Q900001']], 'needs tags'],
+    'text' => [fn (array $item) => [...$item, 'tags' => 'Q900001'], 'needs tags'],
+    'a name' => [fn (array $item) => [...$item, 'tags' => ['Q900001', 'Fixture Club']], 'tag "Fixture Club" is not a QID'],
+    'leading zero' => [fn (array $item) => [...$item, 'tags' => ['Q0900']], 'tag "Q0900" is not a QID'],
+    'a number' => [fn (array $item) => [...$item, 'tags' => [900001]], 'tag 900001 is not a QID'],
+    'a tag twice' => [fn (array $item) => [...$item, 'tags' => ['Q900001', 'Q700001', 'Q900001']], 'has the tag "Q900001" twice'],
+]);
+
+it('accepts a Quickfire tag that is not in entities.json, such as a catalogue entity', function () {
+    $errors = packErrors(['quickfire' => function (array $items) {
+        $items[0]['tags'] = ['Q123456789'];
+
+        return $items;
+    }]);
+
+    expect($errors)->toBe([]);
+});
+
+it('keeps the prefix gen- for the keys of quickfire-generated.json', function () {
+    $handWritten = packErrors(['quickfire' => function (array $items) {
+        $items[0]['key'] = 'gen-fixture';
+
+        return $items;
+    }]);
+
+    expect($handWritten)->toBe(['quickfire.json: "gen-fixture" uses the prefix "gen-", kept for quickfire-generated.json'])
+        ->and(packWithGenerated([generatedItem('made-up')])->errors())
+        ->toBe(['quickfire-generated.json: "made-up" needs a key starting with "gen-"']);
+});
+
+it('fails on a Quickfire question asked twice in one file, and reports it on the later item', function () {
+    $errors = packErrors(['quickfire' => function (array $items) {
+        $items[1]['question'] = 'which FIXTURE option is right';
+
+        return $items;
+    }]);
+
+    expect($errors)->toBe(['quickfire.json: "fixture-question-two" asks the same question as "fixture-question-one"']);
+});
+
+it('accepts a pack without quickfire-generated.json', function () {
+    $dir = ContentPackFixture::make();
+    $pack = ContentPack::load($dir);
+
+    expect(ContentPack::GENERATED)->toBe('quickfire-generated')
+        ->and(ContentPack::FILES)->not->toContain(ContentPack::GENERATED)
+        ->and(file_exists("$dir/quickfire-generated.json"))->toBeFalse()
+        ->and($pack->errors())->toBe([])
+        ->and($pack->quickfire())->toHaveCount(11);
+});
+
+it('loads quickfire-generated.json after the hand-written questions', function () {
+    $pack = packWithGenerated([generatedItem('gen-one'), generatedItem('gen-two')]);
+
+    expect($pack->errors())->toBe([])
+        ->and($pack->warnings())->toBe([])
+        ->and($pack->quickfire())->toHaveCount(13)
+        ->and(array_slice(array_column($pack->quickfire(), 'key'), 10))->toBe(['fixture-question-eleven', 'gen-one', 'gen-two']);
+});
+
+it('checks the items of quickfire-generated.json like hand-written ones and names that file', function (array $changes, string $error) {
+    expect(packWithGenerated([generatedItem('gen-one', $changes)])->errors())->toBe(["quickfire-generated.json: \"gen-one\" $error"]);
+})->with([
+    'no difficulty' => [['difficulty' => null], 'needs a difficulty'],
+    'difficulty 5' => [['difficulty' => 5], 'difficulty must be 1, 2 or 3'],
+    'no tags' => [['tags' => []], 'needs tags'],
+    'tag not a QID' => [['tags' => ['x']], 'tag "x" is not a QID'],
+    'tag twice' => [['tags' => ['Q1', 'Q1']], 'has the tag "Q1" twice'],
+    'one source' => [['sources' => [['url' => 'https://example.org/gen/first']]], 'needs at least 2 sources, has 1'],
+    'answer not an option' => [['answer' => 'Gen E'], 'answer "Gen E" matches no option'],
+]);
+
+it('fails on a generated question that a hand-written or an earlier generated item asks', function () {
+    $errors = packWithGenerated([
+        generatedItem('gen-one', ['question' => 'Which fixture option is right ?!']),
+        generatedItem('gen-two', ['question' => 'Which generated question is new?']),
+        generatedItem('gen-three', ['question' => 'WHICH generated question is new']),
+    ])->errors();
+
+    expect($errors)->toBe([
+        'quickfire-generated.json: "gen-one" asks the same question as "fixture-question-one"',
+        'quickfire-generated.json: "gen-three" asks the same question as "gen-two"',
+    ]);
+});
+
+it('fails on a key that is in both Quickfire files or twice in the generated one', function () {
+    expect(packWithGenerated([generatedItem('fixture-question-one')])->errors())->toBe([
+        'quickfire-generated.json: duplicate key "fixture-question-one"',
+        'quickfire-generated.json: "fixture-question-one" needs a key starting with "gen-"',
+    ])->and(packWithGenerated([generatedItem('gen-one'), generatedItem('gen-one', ['question' => 'Another one?'])])->errors())
+        ->toBe(['quickfire-generated.json: duplicate key "gen-one"']);
+});
+
+it('counts both Quickfire files towards the questions a round needs', function () {
+    // A round asks 10.
+    $nine = ['quickfire' => fn (array $items) => array_slice($items, 0, 9)];
+    $eight = ['quickfire' => fn (array $items) => array_slice($items, 0, 8)];
+
+    expect(packWithGenerated([generatedItem('gen-one')], $nine)->errors())->toBe([])
+        ->and(packWithGenerated([generatedItem('gen-one')], $eight)->errors())
+        ->toBe(['quickfire.json: has 9 questions, a Quickfire round needs at least 10']);
+});
+
+it('fails on a quickfire-generated.json that is not one top-level array, without a minimum-count error', function (string $content, string $error) {
+    $errors = ContentPack::load(ContentPackFixture::make(
+        ['quickfire' => fn (array $items) => array_slice($items, 0, 9)],
+        ['quickfire-generated.json' => $content],
+    ))->errors();
+
+    expect($errors)->toHaveCount(1)
+        ->and($errors[0])->toStartWith("quickfire-generated.json: $error");
+})->with([
+    'not JSON' => ['[{"key": ', 'not valid JSON'],
+    'an object' => ['{"key": "gen-one"}', 'must be one top-level array'],
+]);
+
 it('fails on a word that is not A to Z or not 2 to 12 letters', function (string $word) {
     $errors = packErrors(['words' => fn (array $words) => [...$words, $word]]);
 

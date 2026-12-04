@@ -2,9 +2,14 @@ import type { Page } from '@playwright/test';
 import { expect, kickOff, quickfireOption, quickfireQuestion, register, status, tab, test } from './support';
 
 // The Quickfire board (issue #13): ten dots, the question card, four stacked options, Skip in the dock, and the
-// 2200 ms answer pause shown as a draining bar. Points flights are covered by motion.spec.ts.
+// 2200 ms answer pause shown as a draining bar. Points flights are covered by motion.spec.ts. Issue #87: a round asks
+// 4 easy, 4 medium and 2 hard questions of the pack, and neither difficulty nor tags reach the browser.
 
 const PAUSE_MS = 2200;
+/** The pack difficulty of the questions of a round, in the order asked. */
+const LEVELS = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3];
+const DOT_LABEL = /^Question (10|[1-9]): (not answered|right|wrong|skipped)$/;
+const QID = /\bQ[1-9][0-9]*\b/;
 
 /** A new account with a game, on Quickfire at question 1. */
 async function onQuickfire(page: Page): Promise<void> {
@@ -20,6 +25,49 @@ function dots(page: Page) {
 
 function states(page: Page): Promise<(string | null)[]> {
     return dots(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-state')));
+}
+
+/** Every text on the board, one entry per text node: the screen reader's texts too. */
+function boardTexts(page: Page): Promise<string[]> {
+    return page.getByTestId('board').evaluate((board) => {
+        const walker = document.createTreeWalker(board, NodeFilter.SHOW_TEXT);
+        const texts: string[] = [];
+        while (walker.nextNode()) {
+            const text = (walker.currentNode.textContent ?? '').trim();
+            if (text !== '') texts.push(text);
+        }
+        return texts;
+    });
+}
+
+/** The text of the whole page, hidden text included, scripts and styles left out. */
+function pageText(page: Page): Promise<string> {
+    return page.evaluate(() => {
+        const copy = document.body.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll('script, style').forEach((n) => n.remove());
+        const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+        const texts: string[] = [];
+        while (walker.nextNode()) texts.push(walker.currentNode.textContent ?? '');
+        return texts.join('\n');
+    });
+}
+
+/** Every object key of a JSON value, at any depth. */
+function keysOf(value: unknown): string[] {
+    if (Array.isArray(value)) return value.flatMap(keysOf);
+    if (value === null || typeof value !== 'object') return [];
+    return Object.entries(value).flatMap(([key, child]) => [key, ...keysOf(child)]);
+}
+
+/** Collects every /api/ answer of the page from now on; `read()` waits for the bodies that have one. */
+function watchApi(page: Page): { read: () => Promise<{ path: string; body: string }[]> } {
+    const bodies: Promise<{ path: string; body: string }>[] = [];
+    page.on('response', (r) => {
+        const path = new URL(r.url()).pathname;
+        if (!path.startsWith('/api/') || r.status() === 204) return;
+        bodies.push(r.text().then((body) => ({ path, body })));
+    });
+    return { read: () => Promise.all(bodies) };
 }
 
 /** The horizontal scale of the drain bar right now (1 full, 0 empty). */
@@ -100,6 +148,63 @@ test.describe('Quickfire board', () => {
         await expect(dots(page).nth(0)).toContainText('right');
         await expect(dots(page).nth(1)).toContainText('skipped');
         await expect(dots(page).nth(2)).toContainText('wrong');
+    });
+
+    test('a match asks 10 different pack questions with 4 options each: 4 easy, then 4 medium, then 2 hard', async ({ page }) => {
+        await page.clock.install();
+        await onQuickfire(page);
+        await expect(page.getByTestId('round-intro')).toHaveCount(0);
+        const asked: string[] = [];
+        const levels: number[] = [];
+        for (let i = 0; i < 10; i++) {
+            await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`);
+            const q = await quickfireQuestion(page);
+            const options = page.getByTestId('options').getByRole('button');
+            await expect(options).toHaveCount(4);
+            await expect(options).toHaveText(q.options);
+            asked.push(q.key);
+            levels.push(q.difficulty);
+            await page.getByRole('button', { name: 'Skip' }).click();
+            await expect(status(page)).toHaveText('Skipped');
+            await page.clock.fastForward(PAUSE_MS);
+        }
+        await expect(status(page)).toHaveText('0 points');
+        await expect(page.getByTestId('question')).toHaveCount(0);
+        await expect(dots(page)).toHaveCount(10);
+        expect(new Set(asked).size, `10 different questions: ${asked.join(', ')}`).toBe(10);
+        expect(levels, `pack difficulty of ${asked.join(', ')}`).toEqual(LEVELS);
+    });
+
+    test('before an answer nothing shows a difficulty or a tag: not on the board, the page or in an API answer', async ({ page }) => {
+        const api = watchApi(page);
+        await page.clock.install();
+        await onQuickfire(page);
+        await expect(page.getByTestId('round-intro')).toHaveCount(0);
+        for (let i = 0; i < 10; i++) {
+            await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`);
+            const q = await quickfireQuestion(page);
+            // The board holds the question, its options, the number and the ten dot labels, and no other text.
+            const allowed = new Set([q.question, ...q.options, `Question ${i + 1} of 10`]);
+            const texts = await boardTexts(page);
+            expect(texts.filter((t) => DOT_LABEL.test(t)), `dot labels before answer ${i + 1}`).toHaveLength(10);
+            expect(texts.filter((t) => !DOT_LABEL.test(t) && !allowed.has(t)), `other board text before answer ${i + 1}`).toEqual([]);
+            expect(texts, `the question before answer ${i + 1}`).toEqual(expect.arrayContaining([...allowed]));
+            expect(await pageText(page), `a QID on the page before answer ${i + 1}`).not.toMatch(QID);
+            // Right, wrong and skipped in turn, so the dots show every label.
+            if (i % 3 === 2) await page.getByRole('button', { name: 'Skip' }).click();
+            else await quickfireOption(page, q.options[(q.answer + (i % 3)) % 4]).click();
+            await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
+            await page.clock.fastForward(PAUSE_MS);
+        }
+        await expect(status(page)).toHaveText(/ points$/);
+
+        const answers = await api.read();
+        expect(answers.filter((a) => a.path.endsWith('/quickfire/answer')), 'Quickfire answers inspected').toHaveLength(10);
+        expect(answers.some((a) => a.body.includes('"quickfire"')), 'a game payload inspected').toBe(true);
+        for (const { path, body } of answers) {
+            const found = keysOf(JSON.parse(body)).filter((k) => k === 'difficulty' || k === 'tags');
+            expect(found, `difficulty or tags keys in ${path}`).toEqual([]);
+        }
     });
 
     test('a question card, four stacked options and Skip in the dock', async ({ page }) => {

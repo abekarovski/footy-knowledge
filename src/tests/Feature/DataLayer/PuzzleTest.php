@@ -117,7 +117,29 @@ it('rejects a puzzle of the wrong shape', function (Game $game, Closure $break) 
     'difficulty 6' => [Game::Quickfire, function (array &$d) {
         $d['difficulty'] = 6;
     }],
+    'difficulty 4' => [Game::Quickfire, function (array &$d) {
+        $d['difficulty'] = 4;
+    }],
+    'difficulty 0' => [Game::Quickfire, function (array &$d) {
+        $d['difficulty'] = 0;
+    }],
+    'tags not a list' => [Game::Quickfire, function (array &$d) {
+        $d['tags'] = ['club' => 'Q81888'];
+    }],
+    'tag not a QID' => [Game::Quickfire, function (array &$d) {
+        $d['tags'] = ['Ajax'];
+    }],
+    'tag twice' => [Game::Quickfire, function (array &$d) {
+        $d['tags'] = ['Q81888', 'Q81888'];
+    }],
 ]);
+
+it('keeps a difficulty of 1 to 3 and a list of QID tags', function (int $difficulty) {
+    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'difficulty' => $difficulty, 'tags' => ['Q81888', 'Q9617']])->fresh();
+
+    expect($puzzle?->difficulty)->toBe($difficulty)
+        ->and($puzzle?->tags)->toBe(['Q81888', 'Q9617']);
+})->with([1, 2, 3]);
 
 it('keeps the spaces of Associations keywords', function () {
     $puzzle = makePuzzle(Game::Associations)->fresh();
@@ -141,9 +163,9 @@ it('derives puzzle_entities from the solution', function () {
     expect($links())->toBe([[$modric->id, PuzzleEntityRole::Left]]);
 });
 
-it('never serialises a puzzle solution, its context or a round secret', function () {
+it('never serialises a puzzle solution, its context, difficulty or tags, or a round secret', function () {
     $euros = app(EntityWriter::class)->create(EntityKind::Competition, 'UEFA European Championship', ['type' => CompetitionType::International]);
-    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id]);
+    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id, 'difficulty' => 2, 'tags' => ['Q990002']]);
     $puzzle->load('context');
     $round = Round::query()->create([
         'round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id,
@@ -155,6 +177,8 @@ it('never serialises a puzzle solution, its context or a round secret', function
         ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('context_id')->not->toHaveKey('context')->toHaveKey('content')
         ->and($puzzle->toJson())->not->toContain('answer_index')
         ->and($puzzle->toJson())->not->toContain('UEFA European Championship')
+        ->and($puzzle->toArray())->not->toHaveKey('difficulty')->not->toHaveKey('tags')
+        ->and($puzzle->toJson())->not->toContain('Q990002')
         ->and($round->toArray())->not->toHaveKey('secret')->toHaveKey('payload')
         ->and($round->toJson())->not->toContain('seed_word');
 });
