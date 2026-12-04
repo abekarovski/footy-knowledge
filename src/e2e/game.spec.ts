@@ -5,12 +5,13 @@ import {
     boardLetters,
     connectionsSet,
     currentRound,
-    DATA,
     expect,
+    expectComputerWord,
     expectGameLoaded,
     guessAssociation,
     kickOff,
     link,
+    nonWord,
     outOf,
     playConnections,
     playQuickfire,
@@ -25,14 +26,15 @@ import {
 
 /** Longest Word with the extra checks of the perfect game: the board shows both words. */
 async function playLongestWord(page: Page): Promise<number> {
-    const word = bestWord(await boardLetters(page));
+    const letters = await boardLetters(page);
+    const word = bestWord(letters);
     expect(word.length).toBeGreaterThanOrEqual(7);
     await page.getByLabel('Your word').fill(word);
     await page.getByRole('button', { name: 'Lock in' }).click();
 
     await expect(status(page)).toHaveText(`+${word.length * 2} points`);
     await expect(page.getByTestId('your-word')).toHaveText(word);
-    await expect(page.getByTestId('computer-word')).toHaveText(word);
+    await expectComputerWord(page, letters);
     return word.length * 2;
 }
 
@@ -135,14 +137,13 @@ test('wrong answers are refused, listed and scored', async ({ page }) => {
     await page.getByLabel('Your word').fill(`${letters[0]}${missing}`);
     await page.getByRole('button', { name: 'Lock in' }).click();
     await expect(page.getByText('That word uses letters that aren’t on the board.')).toBeVisible();
-    const own = `${letters[0]}${letters[1]}`;
-    expect(DATA.words).not.toContain(own);
+    const own = nonWord(letters);
     await page.getByLabel('Your word').fill(own);
     await page.getByRole('button', { name: 'Lock in' }).click();
     await expect(status(page)).toHaveText('No points');
     await expect(page.getByText('Not in the football list')).toBeVisible();
     await page.getByRole('button', { name: 'It’s a football word, count it' }).click();
-    await expect(status(page)).toHaveText('+4 points');
+    await expect(status(page)).toHaveText(`+${own.length * 2} points`);
     await page.getByRole('button', { name: 'Don’t count it' }).click();
     await expect(status(page)).toHaveText('No points');
 

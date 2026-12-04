@@ -1,8 +1,9 @@
 #!/bin/bash
 #
 # Runs the tests of deploy/, .github/workflows/, .claude/skills/_shared/issue-stack.sh,
-# .claude/skills/_shared/browser-walk.cjs and .claude/skills/footy-deploy/scripts/{deploy,full-suite,sync-skills}.sh
-# in containers (deploy/tests/compose.yml), from any checkout:
+# .claude/skills/_shared/browser-walk.cjs, .claude/skills/_shared/agent-clock.py and
+# .claude/skills/footy-deploy/scripts/{deploy,full-suite,sync-skills}.sh in containers (deploy/tests/compose.yml),
+# from any checkout:
 #
 #   bash deploy/tests/run.sh [file.bats ...]
 #

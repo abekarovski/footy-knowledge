@@ -15,8 +15,9 @@ use App\Models\WordSuggestion;
 use Random\Randomizer;
 
 /**
- * Longest Word: 12 letters (a lexicon word of 7 to 10 letters padded with random ones), revealed one every
- * 250 ms after Stop, then 60 seconds to lock in a word. 2 points a letter.
+ * Longest Word: 12 letters (a seed or term word of the lexicon of 7 to 10 letters padded with random ones; an
+ * entity word never seeds a board), revealed one every 250 ms after Stop, then 60 seconds to lock in a word.
+ * 2 points a letter.
  *
  * rounds.payload: letters. rounds.secret: seed_word, best_word.
  * state: phase pick|play|done, stopped_at and play_ends_at (epoch ms), word (null until done, '' for no word),
@@ -63,7 +64,7 @@ class LongestWordRound extends Round
     {
         $config = config('game.longest_word');
         $pool = array_values(array_filter(
-            $this->dictionary->words(),
+            $this->dictionary->seedWords(),
             fn (string $w) => mb_strlen($w) >= $config['seed_min_length'] && mb_strlen($w) <= $config['seed_max_length'],
         ));
         if ($pool === []) {
