@@ -239,11 +239,15 @@ it('never sends an answer of an unrevealed round', function () {
         ->and(json_encode($game))->not->toContain('best_word');
 });
 
-it('never sends a puzzle\'s context', function () {
+it('never sends a puzzle\'s context, difficulty or tags', function () {
     seedContent();
     $context = app(EntityWriter::class)->create(EntityKind::Competition, 'Qzx Context Trophy', ['type' => CompetitionType::Cup]);
     Puzzle::query()->get()->each(fn (Puzzle $puzzle) => $puzzle->update(['context_id' => $context->id]));
     expect(Puzzle::query()->whereNull('context_id')->count())->toBe(0);
+    $tag = app(EntityWriter::class)->create(EntityKind::Club, 'Qzx Tag Club');
+    $associations = fn () => Puzzle::query()->where('game', Game::Associations)->get();
+    $associations()->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => [$tag->id]]));
+    expect($associations()->every(fn (Puzzle $puzzle) => $puzzle->difficulty === 3 && $puzzle->tags === [$tag->id]))->toBeTrue();
 
     $game = startGame();
     $id = $game['id'];
@@ -251,12 +255,18 @@ it('never sends a puzzle\'s context', function () {
     foreach (range(0, 9) as $i) {
         $bodies[] = play($id, 'quickfire/answer', ['index' => $i, 'option' => 0])->assertOk()->getContent();
     }
+    $bodies[] = play($id, 'associations/open', ['field' => 'A1'])->assertOk()->getContent();
+    $bodies[] = play($id, 'associations/guess', ['target' => 'A', 'guess' => 'wrong'])->assertOk()->getContent();
     $bodies[] = test()->getJson('/api/games/current')->assertOk()->getContent();
+    $bodies[] = play($id, 'associations/give-up')->assertOk()->getContent();
     $bodies[] = play($id, 'finish')->assertOk()->getContent();
 
     foreach ($bodies as $body) {
         expect($body)->not->toContain('context')
-            ->and($body)->not->toContain('Qzx Context Trophy');
+            ->and($body)->not->toContain('Qzx Context Trophy')
+            ->and($body)->not->toContain('"difficulty"')
+            ->and($body)->not->toContain('"tags"')
+            ->and($body)->not->toContain('Qzx Tag Club');
     }
 });
 

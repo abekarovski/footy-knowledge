@@ -410,7 +410,7 @@ test.describe('stage 4', () => {
             const puzzle = DATA.associations.find((p) => p.columns[0].clues[0] === a1);
             expect(puzzle, `Associations puzzle with A1 "${a1}"`).toBeTruthy();
             await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
-            await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle!.columns[0].answer);
+            await page.getByTestId('dock').getByLabel('Column A', { exact: true }).fill(puzzle!.columns[0].typed);
             await page.getByRole('button', { name: 'Guess', exact: true }).click();
             for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`field-A${i}`)).toHaveAttribute('data-state', 'right');
             // Let the cascade and the flights finish.

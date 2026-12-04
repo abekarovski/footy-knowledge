@@ -4,6 +4,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Fetch\TeamClassifier;
+use App\Catalogue\JsonLines;
 use App\Enums\Confederation;
 
 // The committed catalogue snapshot (database/catalogue): what db:seed loads with catalogue:sync on every deploy.
@@ -129,6 +130,22 @@ it('is byte for byte what SnapshotWriter writes: keys in order, lines, spells an
     foreach ([...array_values(LIVE_CATALOGUE_FILES), ...LIVE_CATALOGUE_FACT_FILES] as $file) {
         expect(SnapshotWriter::encode($file, liveRows($file)))
             ->toBe((string) file_get_contents(database_path("catalogue/{$file}.jsonl")), "{$file}.jsonl");
+    }
+});
+
+it('gives every line of the seven entity files its Wikidata sitelink count', function () {
+    foreach (LIVE_CATALOGUE_FILES as $file) {
+        $lines = 0;
+        $without = [];
+        // The raw lines: CatalogueSnapshot::stream() gives only the lines it accepts.
+        foreach (JsonLines::read(database_path("catalogue/{$file}.jsonl")) as $row) {
+            $lines++;
+            if (! is_int($row['sitelinks'] ?? null) || $row['sitelinks'] < 0) {
+                $without[] = $row['qid'];
+            }
+        }
+        expect($lines)->toBeGreaterThan(0, $file)
+            ->and(array_slice($without, 0, 10))->toBe([], "{$file} lines without a sitelink count");
     }
 });
 

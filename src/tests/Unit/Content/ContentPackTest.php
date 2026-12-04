@@ -34,6 +34,30 @@ function withOneSource(array $item): array
     return $item;
 }
 
+/**
+ * A generated Associations item: one Wikidata or GitHub source per column, QIDs outside entities.json.
+ *
+ * @return array<string, mixed>
+ */
+function unitGeneratedItem(): array
+{
+    $columns = [];
+    foreach (['Q615', 'Q1835', 'Q17499', 'Q20110'] as $i => $qid) {
+        $columns[] = [
+            'answer' => $qid,
+            'name' => "Generated Player $i",
+            'clues' => ["Generated $i one", "Generated $i two", "Generated $i three", "Generated $i four"],
+            'extra_aliases' => [],
+            'sources' => [['url' => $i === 0 ? 'https://github.com/openfootball/euro/blob/0000000000000000000000000000000000000000/euro.txt#L1' : "https://www.wikidata.org/wiki/$qid"]],
+        ];
+    }
+
+    return [
+        'key' => 'club-q7156-q615-q1835-q17499-q20110', 'difficulty' => 1, 'tags' => ['Q615', 'Q7156'], 'columns' => $columns,
+        'final' => ['text' => 'Generated Club', 'accept' => [], 'keyword_groups' => [[' generated club ']]], 'facts_as_of' => '2020-01-01',
+    ];
+}
+
 it('loads the valid fixture pack without errors or warnings', function () {
     $pack = ContentPack::load(ContentPackFixture::DIR.'/valid');
 
@@ -139,6 +163,30 @@ it('fails on an item with no source on a primary domain', function () {
         ->and($errors)->toContain('associations.json: "fixture-association" column D has no source on a primary domain (example.net)')
         // 11 questions + 10 pairs + 7 steps + 4 columns
         ->and($errors)->toHaveCount(32);
+});
+
+it('loads a pack without a generated file, and the items of one that is there', function () {
+    $without = ContentPack::load(ContentPackFixture::DIR.'/valid');
+    $with = ContentPack::load(ContentPackFixture::make([], ['associations-generated.json' => json_encode([unitGeneratedItem()], JSON_THROW_ON_ERROR)]));
+
+    expect($without->errors())->toBe([])
+        ->and($without->hasGenerated('associations-generated'))->toBeFalse()
+        ->and($without->generated('associations-generated'))->toBe([])
+        ->and($with->errors())->toBe([])
+        // The generated file's facts_as_of is the catalogue's, so an old one is no warning.
+        ->and($with->warnings())->toBe([])
+        ->and($with->hasGenerated('associations-generated'))->toBeTrue()
+        ->and($with->generated('associations-generated'))->toBe([unitGeneratedItem()])
+        ->and($with->associations())->toHaveCount(1);
+});
+
+it('checks the primary domains of the hand-written items only: a generated item cites the catalogue sources', function () {
+    // The generated columns cite Wikidata and GitHub, neither a primary domain here.
+    config(['content.primary_domains' => ['example.org']]);
+
+    $pack = ContentPack::load(ContentPackFixture::make([], ['associations-generated.json' => json_encode([unitGeneratedItem()], JSON_THROW_ON_ERROR)]));
+
+    expect($pack->errors())->toBe([]);
 });
 
 it('fails on a Quickfire answer that matches no option', function () {

@@ -2,6 +2,13 @@
   {
     "key": "dyed-blonde-hair",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q615",
+      "Q142794",
+      "Q455462",
+      "Q129027"
+    ],
     "columns": [
       {
         "clues": [
@@ -118,6 +125,14 @@
     "key": "never-won-champions-league",
     "context": "Q18756",
     "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q20110",
+      "Q46896",
+      "Q68060",
+      "Q17499",
+      "Q18756"
+    ],
     "columns": [
       {
         "clues": [

@@ -14,6 +14,7 @@ Everything else (every entity, the national team lookups, the group items of Q28
 Pass 1 ran against an empty pack directory and found 124 candidates. Pass 2 ran with a temporary
 `openfootball/squads.jsonl` that referenced those 124 persons (`{"person": "<qid>"}`), as the GitHub fetch will, so
 they are written to `people.jsonl` and `names.jsonl`. Files are the SnapshotWriter output of pass 2.
+`sitelinks` was added to the entity files afterwards with the placeholder 40; it is not output of that run.
 
 | File | Rows | Bytes |
 | --- | --- | --- |

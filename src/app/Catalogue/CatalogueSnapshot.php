@@ -74,7 +74,7 @@ final class CatalogueSnapshot
     /** The length of entity_aliases.alias_norm. */
     public const int NAME_NORM_MAX = 150;
 
-    /** The largest score, apps or goals count: an unsigned smallint. */
+    /** The largest score, apps, goals or sitelink count: an unsigned smallint. */
     private const int COUNT_MAX = 65535;
 
     /** review.jsonl: what a line is about and why it is on the list. */
@@ -449,6 +449,7 @@ final class CatalogueSnapshot
             default:
                 $this->checkPerson($at, $line);
         }
+        $this->checkSitelinks($at, $line['sitelinks']);
         if ($qid !== null && $file === 'nations' && is_string($line['fifa_code'])) {
             $this->fifaCodes[$line['fifa_code']] ??= $qid;
         }
@@ -1046,6 +1047,14 @@ final class CatalogueSnapshot
         }
         if (! $this->isText($value, $max)) {
             $this->errors[] = "$at: $key must be text of 1 to $max characters".($nullable ? ' or null' : '');
+        }
+    }
+
+    /** The sitelink count of an entity line: every line has one (0 for none), null is refused too. */
+    private function checkSitelinks(string $at, mixed $value): void
+    {
+        if (! is_int($value) || $value < 0 || $value > self::COUNT_MAX) {
+            $this->errors[] = "$at: sitelinks must be a whole number from 0 to ".self::COUNT_MAX.', got '.$this->show($value);
         }
     }
 

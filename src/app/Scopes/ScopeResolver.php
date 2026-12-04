@@ -24,8 +24,8 @@ use Illuminate\Support\Facades\DB;
  * - club: X, the people with a spell at it (any role, any years), and the editions it played with their competitions.
  *
  * puzzle_scopes: a puzzle (of any status) belongs to a scope when it links at least one entity of a MEMBERSHIP_KINDS
- * kind (any role, context included) and every such entity is in the scope's scope_entities. Nation and stadium
- * links never decide.
+ * kind (any role, context and tags included) and every such entity is in the scope's scope_entities. Nation and
+ * stadium links never decide.
  */
 class ScopeResolver
 {

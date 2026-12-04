@@ -90,6 +90,17 @@ function contentWrites(Closure $callback): array
     return $writes;
 }
 
+/**
+ * The entity ids of the puzzle's tag rows in puzzle_entities.
+ *
+ * @return list<int>
+ */
+function tagLinks(Puzzle $puzzle): array
+{
+    return PuzzleEntity::query()->where('puzzle_id', $puzzle->id)->where('role', PuzzleEntityRole::Tag)
+        ->pluck('entity_id')->all();
+}
+
 /** Answers every Wikidata request with the fixture entities, labelled with their names, all of the right class. */
 function fakeWikidata(): void
 {
@@ -184,6 +195,42 @@ it('updates facts_as_of of a played puzzle in place', function () {
         ->and($report->count('quickfire', SyncReport::UPDATED))->toBe(1)
         ->and($report->count('quickfire', SyncReport::UNCHANGED))->toBe(10);
 });
+
+it('stores the difficulty and tags of an Associations puzzle, with one tag row per entity', function () {
+    syncFixturePack();
+
+    $puzzle = seededPuzzle(Game::Associations, 'fixture-association');
+    $tags = array_map(entityId(...), ['Q900001', 'Q900002', 'Q900003', 'Q900004']);
+
+    expect($puzzle->difficulty)->toBe(2)
+        ->and($puzzle->tags)->toBe($tags)
+        ->and(tagLinks($puzzle))->toEqualCanonicalizing($tags)
+        ->and(seededPuzzle(Game::Quickfire, 'fixture-question-one')->difficulty)->toBeNull()
+        ->and(seededPuzzle(Game::Quickfire, 'fixture-question-one')->tags)->toBeNull();
+});
+
+it('updates the difficulty or tags of a played puzzle in place', function (array $change, int $difficulty, array $tags) {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Associations, 'fixture-association');
+    playPuzzle($played);
+    $changes = ['associations' => fn (array $items) => [[...$items[0], ...$change]]];
+
+    $report = syncFixturePack($changes);
+
+    $current = seededPuzzle(Game::Associations, 'fixture-association');
+    $ids = array_map(entityId(...), $tags);
+    expect($current->id)->toBe($played->id)
+        ->and($current->status)->toBe(PuzzleStatus::Published)
+        ->and($current->difficulty)->toBe($difficulty)
+        ->and($current->tags)->toBe($ids)
+        ->and(tagLinks($current))->toEqualCanonicalizing($ids)
+        ->and(Puzzle::query()->where('game', Game::Associations)->count())->toBe(1)
+        ->and($report->count('associations', SyncReport::UPDATED))->toBe(1)
+        ->and(syncFixturePack($changes)->count('associations', SyncReport::UNCHANGED))->toBe(1);
+})->with([
+    'difficulty' => [['difficulty' => 3], 3, ['Q900001', 'Q900002', 'Q900003', 'Q900004']],
+    'tags' => [['tags' => ['Q700001', 'Q900001']], 2, ['Q700001', 'Q900001']],
+]);
 
 it('updates the content or solution of an unplayed puzzle in place', function (Closure $change, string $field, mixed $expected) {
     syncFixturePack();

@@ -133,10 +133,10 @@ it('creates the catalogue on the first run and fills the child columns of the pa
         ->and($report->count('clubs', SyncReport::CREATED))->toBe(4)
         ->and($report->count('clubs', SyncReport::UPDATED))->toBe(11)
         ->and($report->count('national_teams', SyncReport::CREATED))->toBe(7)
-        // Q9448 gets its nation; Q18756 and Q19317 are in line with the pack already; Q324867 is not in the pack.
+        // Q9448 gets its nation; Q18756 and Q19317 get their sitelink counts; Q324867 is not in the pack.
         ->and($report->count('competitions', SyncReport::CREATED))->toBe(1)
-        ->and($report->count('competitions', SyncReport::UPDATED))->toBe(1)
-        ->and($report->count('competitions', SyncReport::UNCHANGED))->toBe(2)
+        ->and($report->count('competitions', SyncReport::UPDATED))->toBe(3)
+        ->and($report->count('competitions', SyncReport::UNCHANGED))->toBe(0)
         ->and($report->count('people', SyncReport::CREATED))->toBe(4)
         ->and($report->count('people', SyncReport::UPDATED))->toBe(18)
         ->and($report->count('spells', SyncReport::CREATED))->toBe(45)
@@ -146,7 +146,7 @@ it('creates the catalogue on the first run and fills the child columns of the pa
             'stadiums: 2 created, 10 updated',
             'clubs: 4 created, 11 updated',
             'national_teams: 7 created',
-            'competitions: 1 created, 1 updated, 2 unchanged',
+            'competitions: 1 created, 3 updated',
             'editions: 3 created',
             'people: 4 created, 18 updated',
             'spells: 45 created',
@@ -415,7 +415,7 @@ it('refuses a nations line without the confederation key', function () {
     $dir = CatalogueFixture::make(['nations' => fn (array $lines) => changeLine($lines, 'Q21', fn (array $l) => array_diff_key($l, ['confederation' => true]))]);
 
     expect(CatalogueSnapshot::load($dir)->errors())
-        ->toBe(['nations.jsonl line 2 (Q21): keys must be exactly qid, name, fifa_code, confederation in this order']);
+        ->toBe(['nations.jsonl line 2 (Q21): keys must be exactly qid, name, fifa_code, confederation, sitelinks in this order']);
 });
 
 it('creates the missing child row of a stored entity instead of failing the sync', function () {
@@ -486,7 +486,7 @@ it('lists every snapshot error at once and writes nothing', function () {
     $dir = CatalogueFixture::make([
         'nations' => fn (array $lines) => [
             ...changeLine($lines, 'Q31', fn (array $l) => [...$l, 'fifa_code' => 'ENG']),
-            ['qid' => 'Q990002', 'name' => 'Bad Code', 'fifa_code' => 'xx', 'confederation' => 'FIFA'],
+            ['qid' => 'Q990002', 'name' => 'Bad Code', 'fifa_code' => 'xx', 'confederation' => 'FIFA', 'sitelinks' => 40],
         ],
         'stadiums' => fn (array $lines) => changeLine(changeLine($lines, 'Q990102', fn (array $l) => [...$l, 'capacity' => -1, 'city' => str_repeat('c', 101)]),
             'Q45671', fn (array $l) => [...$l, 'nation' => 'Q1']),
@@ -495,12 +495,12 @@ it('lists every snapshot error at once and writes nothing', function () {
         'people' => fn (array $lines) => [
             ...changeLine(changeLine($lines, 'Q990302', fn (array $l) => [...$l, 'born' => '1990-13-01', 'position' => 'striker', 'name' => '']),
                 'Q990301', fn (array $l) => [...$l, 'spells' => [['team' => 'Q3', 'start' => '2008/1', 'end' => null, 'loan' => 'yes', 'league_apps' => null, 'league_goals' => null, 'ref' => 'x', 'retrieved' => '2026-12-01']], 'name' => str_repeat('n', 151)]),
-            ['qid' => 'Q7156', 'name' => 'Duplicate', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []],
-            ['qid' => 'Q5', 'name' => 'Unsorted', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []],
+            ['qid' => 'Q7156', 'name' => 'Duplicate', 'born' => null, 'nation' => null, 'position' => null, 'spells' => [], 'sitelinks' => 40],
+            ['qid' => 'Q5', 'name' => 'Unsorted', 'born' => null, 'nation' => null, 'position' => null, 'spells' => [], 'sitelinks' => 40],
         ],
     ]);
     file_put_contents("$dir/people.jsonl", "{not json\n", FILE_APPEND);
-    file_put_contents("$dir/stadiums.jsonl", '{"qid":"Q990103","name":"No Newline","nation":null,"city":null,"capacity":null,"opened_year":null}', FILE_APPEND);
+    file_put_contents("$dir/stadiums.jsonl", '{"qid":"Q990103","name":"No Newline","nation":null,"city":null,"capacity":null,"opened_year":null,"sitelinks":40}', FILE_APPEND);
 
     $snapshot = CatalogueSnapshot::load($dir);
 
@@ -512,7 +512,7 @@ it('lists every snapshot error at once and writes nothing', function () {
         'stadiums.jsonl line 12 (Q990102): city must be text of 1 to 100 characters or null',
         'stadiums.jsonl line 12 (Q990102): capacity must be a whole number from 0 to 4294967295 or null, got -1',
         'stadiums.jsonl: the last line does not end in a newline',
-        'clubs.jsonl line 13 (Q990203): keys must be exactly qid, name, nation, city, founded_year, stadiums in this order',
+        'clubs.jsonl line 13 (Q990203): keys must be exactly qid, name, nation, city, founded_year, stadiums, sitelinks in this order',
         'clubs.jsonl line 14 (Q990204): founded_year must be a whole number from -32768 to 32767 or null, got 40000',
         'clubs.jsonl line 14 (Q990204): stadium 1 has unknown stadium "Q2"',
         'people.jsonl line 17 (Q990301): name must be text of 1 to 150 characters',
@@ -559,7 +559,7 @@ it('refuses a QID stored with another kind or listed with another kind in the co
         'team_names' => fn (array $lines) => array_values(array_filter($lines, fn (array $l) => $l['team'] !== 'Q7156')),
         'people' => function (array $lines) {
             $lines = array_map(fn (array $l) => [...$l, 'spells' => array_values(array_filter($l['spells'], fn (array $s) => $s['team'] !== 'Q7156'))], $lines);
-            $lines[] = ['qid' => 'Q7156', 'name' => 'FC Barcelona', 'born' => null, 'nation' => null, 'position' => null, 'spells' => []];
+            $lines[] = ['qid' => 'Q7156', 'name' => 'FC Barcelona', 'born' => null, 'nation' => null, 'position' => null, 'spells' => [], 'sitelinks' => 40];
             usort($lines, fn (array $a, array $b) => (int) mb_substr($a['qid'], 1) <=> (int) mb_substr($b['qid'], 1));
 
             return $lines;
@@ -627,4 +627,135 @@ it('casts people.position to the Position enum', function () {
         ->and(Person::query()->findOrFail(entityByQid('Q133903')->id)->position)->toBe(Position::Defender)
         ->and(Person::query()->findOrFail(entityByQid('Q990302')->id)->position)->toBeNull()
         ->and(array_map(fn (Position $p) => $p->value, Position::cases()))->toBe(['goalkeeper', 'defender', 'midfielder', 'forward']);
+});
+
+// entities.sitelinks: the Wikidata sitelink count of a snapshot entity line, the popularity of the entity.
+
+/** The stored sitelink count of the entity with this QID. */
+function sitelinksOf(string $qid): ?int
+{
+    return entityByQid($qid)->sitelinks;
+}
+
+/**
+ * A change of one fixture file that gives these entities these counts.
+ *
+ * @param  array<string, int>  $counts  by QID
+ */
+function withSitelinks(array $counts): Closure
+{
+    return fn (array $lines) => array_map(fn (array $l) => isset($counts[$l['qid']]) ? [...$l, 'sitelinks' => $counts[$l['qid']]] : $l, $lines);
+}
+
+it('refuses a sitelinks value that is not a whole number from 0 to 65535', function (mixed $value, string $shown) {
+    $dir = CatalogueFixture::make(['people' => fn (array $lines) => changeLine($lines, 'Q990301', fn (array $l) => [...$l, 'sitelinks' => $value])]);
+
+    expect(CatalogueSnapshot::load($dir)->errors())
+        ->toBe(["people.jsonl line 17 (Q990301): sitelinks must be a whole number from 0 to 65535, got {$shown}"]);
+})->with([
+    'null' => [null, 'null'],
+    'negative' => [-1, '-1'],
+    'a string' => ['40', '"40"'],
+    'a fraction' => [1.5, '1.5'],
+    'above the column' => [65536, '65536'],
+]);
+
+it('checks the sitelinks of every entity file', function (string $file) {
+    $qid = CatalogueFixture::lines($file)[0]['qid'];
+    $dir = CatalogueFixture::make([$file => fn (array $lines) => changeLine($lines, $qid, fn (array $l) => [...$l, 'sitelinks' => -1])]);
+
+    expect(CatalogueSnapshot::load($dir)->errors())
+        ->toBe(["{$file}.jsonl line 1 ({$qid}): sitelinks must be a whole number from 0 to 65535, got -1"]);
+})->with(['nations', 'stadiums', 'clubs', 'national_teams', 'competitions', 'editions', 'people']);
+
+it('accepts the smallest and the largest sitelinks count', function () {
+    runCatalogueSync(['people' => withSitelinks(['Q615' => 65535, 'Q990301' => 0])]);
+
+    expect(sitelinksOf('Q615'))->toBe(65535)
+        ->and(sitelinksOf('Q990301'))->toBe(0);
+});
+
+it('writes entities.sitelinks for every kind, for catalogue and for pack entities', function () {
+    syncLivePack();
+    expect(Entity::query()->whereNotNull('sitelinks')->count())->toBe(0);
+
+    runCatalogueSync([
+        'nations' => withSitelinks(['Q29' => 301]),
+        'stadiums' => withSitelinks(['Q159848' => 91]),
+        'clubs' => withSitelinks(['Q7156' => 151, 'Q990204' => 3]),
+        'national_teams' => withSitelinks(['Q79800' => 121]),
+        'competitions' => withSitelinks(['Q19317' => 181]),
+        'editions' => withSitelinks(['Q284163' => 101]),
+        'people' => withSitelinks(['Q615' => 201, 'Q990301' => 7]),
+    ]);
+
+    expect(array_map(sitelinksOf(...), ['Q29', 'Q159848', 'Q7156', 'Q990204', 'Q79800', 'Q19317', 'Q284163', 'Q615', 'Q990301', 'Q8682']))
+        ->toBe([301, 91, 151, 3, 121, 181, 101, 201, 7, 40])
+        // Only an entity no snapshot line gives has none: the two pack competitions the fixture snapshot lacks.
+        ->and(Entity::query()->whereNull('sitelinks')->count())->toBe(2);
+
+    // The content pack gives no count: its sync leaves the stored one.
+    syncLivePack();
+
+    expect(sitelinksOf('Q615'))->toBe(201)
+        ->and(sitelinksOf('Q8682'))->toBe(40);
+});
+
+it('gives a stored edition without a QID that it adopts by name the sitelinks of its line', function () {
+    syncLivePack();
+    $edition = app(EntityWriter::class)->create(EntityKind::Edition, '2022 FIFA World Cup', ['competition_id' => entityByQid('Q19317')->id, 'season' => '2022']);
+
+    runCatalogueSync(['editions' => withSitelinks(['Q284163' => 77])]);
+
+    expect($edition->fresh()?->wikidata_qid)->toBe('Q284163')
+        ->and($edition->fresh()?->sitelinks)->toBe(77);
+});
+
+it('updates only the entity whose sitelinks changed, and writes nothing on the run after it', function () {
+    syncLivePack();
+    runCatalogueSync();
+    $dir = CatalogueFixture::make(['people' => withSitelinks(['Q615' => 41])]);
+
+    $report = null;
+    $writes = catalogueSqlWrites(function () use ($dir, &$report) {
+        $report = app(CatalogueSync::class)->run(CatalogueSnapshot::load($dir));
+    });
+
+    expect(array_slice($report->lines(), 0, 9))->toBe([
+        'nations: 17 unchanged',
+        'stadiums: 12 unchanged',
+        'clubs: 15 unchanged',
+        'national_teams: 7 unchanged',
+        'competitions: 4 unchanged',
+        'editions: 3 unchanged',
+        'people: 1 updated, 21 unchanged',
+        'spells: 45 unchanged',
+        'club_stadiums: 12 unchanged',
+    ])
+        // Besides the fingerprint of the changed snapshot: one UPDATE, of the one entity.
+        ->and(array_values(array_filter($writes, fn (string $sql) => ! str_contains($sql, 'catalogue_fingerprints'))))->toHaveCount(1)
+        ->and(sitelinksOf('Q615'))->toBe(41);
+
+    expect(catalogueSqlWrites(fn () => app(CatalogueSync::class)->run(CatalogueSnapshot::load($dir))))->toBe([]);
+});
+
+it('syncByQid() and syncCatalogue() write a given sitelinks count and keep the stored one without it', function () {
+    $writer = app(EntityWriter::class);
+
+    $byQid = $writer->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', [], [], 12);
+    $new = $writer->syncCatalogue(EntityKind::Club, 'Q990999', 'New Club', [], false, 13);
+    $without = $writer->syncCatalogue(EntityKind::Club, 'Q990998', 'Countless Club', [], false);
+
+    expect([$byQid->fresh()?->sitelinks, $new->fresh()?->sitelinks, $without->fresh()?->sitelinks])->toBe([12, 13, null]);
+
+    $writer->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', []);
+    $writer->syncCatalogue(EntityKind::Club, 'Q990999', 'New Club', [], false);
+
+    expect([$byQid->fresh()?->sitelinks, $new->fresh()?->sitelinks])->toBe([12, 13]);
+
+    $writer->syncByQid(EntityKind::Club, 'Q81888', 'Ajax', [], [], 14);
+    // keepName protects the name and aliases only: the count is written.
+    $writer->syncCatalogue(EntityKind::Club, 'Q990999', 'Another Name', [], true, 15);
+
+    expect([$byQid->fresh()?->sitelinks, $new->fresh()?->sitelinks, $new->fresh()?->name])->toBe([14, 15, 'New Club']);
 });

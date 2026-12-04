@@ -19,19 +19,20 @@ use Throwable;
  * stays as it was; the backups are deleted only after all new files are in place. write() returns the row count and
  * byte size of every file it wrote.
  *
- * `retrieved` of a fact the committed file already holds, equal in every key but `retrieved`, is kept as committed
+ * `retrieved` of a fact the committed file already holds, equal in every key but `retrieved` and an edition's
+ * `sitelinks` (a popularity count that moves on its own and is no part of the fact), is kept as committed
  * (carryRetrieved()), so a fetch over unchanged sources rewrites no byte.
  */
 final class SnapshotWriter
 {
     public const array KEYS = [
-        'nations' => ['qid', 'name', 'fifa_code', 'confederation'],
-        'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
-        'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
-        'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
-        'national_teams' => ['qid', 'name', 'nation', 'gender'],
-        'competitions' => ['qid', 'name', 'type', 'nation'],
-        'editions' => ['qid', 'competition', 'season', 'start', 'end', 'winner', 'teams', 'ref', 'retrieved'],
+        'nations' => ['qid', 'name', 'fifa_code', 'confederation', 'sitelinks'],
+        'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year', 'sitelinks'],
+        'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums', 'sitelinks'],
+        'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells', 'sitelinks'],
+        'national_teams' => ['qid', 'name', 'nation', 'gender', 'sitelinks'],
+        'competitions' => ['qid', 'name', 'type', 'nation', 'sitelinks'],
+        'editions' => ['qid', 'competition', 'season', 'start', 'end', 'winner', 'teams', 'ref', 'retrieved', 'sitelinks'],
         'team_names' => ['team', 'name', 'from', 'to', 'ref', 'retrieved'],
         'names' => ['qid', 'names'],
         'openfootball/matches' => ['competition', 'season', 'round', 'date', 'home', 'away', 'score', 'ht', 'et', 'pens', 'ref', 'retrieved'],
@@ -236,8 +237,8 @@ final class SnapshotWriter
     }
 
     /**
-     * Gives every fact the `retrieved` of the committed fact equal to it in every key but `retrieved`: a row of a file
-     * with a `retrieved` key, a spell of a person. Anything else keeps the `retrieved` it came with.
+     * Gives every fact the `retrieved` of the committed fact equal to it (identity()): a row of a file with a
+     * `retrieved` key, a spell of a person. Anything else keeps the `retrieved` it came with.
      *
      * @param  list<array<string, mixed>>  $rows
      * @param  list<array<string, mixed>>  $committed
@@ -286,13 +287,13 @@ final class SnapshotWriter
     }
 
     /**
-     * The JSON of a fact without its `retrieved`, the key two facts are equal by.
+     * The JSON of a fact without its `retrieved` and `sitelinks`, the key two facts are equal by.
      *
      * @param  array<string, mixed>  $fact
      */
     private static function identity(array $fact): string
     {
-        unset($fact['retrieved']);
+        unset($fact['retrieved'], $fact['sitelinks']);
 
         return json_encode($fact, self::FLAGS);
     }

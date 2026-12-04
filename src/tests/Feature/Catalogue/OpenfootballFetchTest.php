@@ -301,6 +301,7 @@ it('adds a resolved candidate to people.jsonl and names.jsonl, and leaves out th
     foreach (['Q326159', 'Q161089', 'Q69696822', 'Q7403894'] as $qid) {
         $row = $candidatesBefore[$qid];
         expect($people[$qid])->toBe(collect($row)->except('names')->all())
+            ->and($people[$qid]['sitelinks'])->toBe(40)
             ->and($names[$qid]['names'])->toBe($row['names']);
     }
     expect($people->count())->toBe(count($peopleBefore) + 4);

@@ -25,7 +25,9 @@ use RuntimeException;
  *
  * The QID lists come from SPARQL (one query per sitelink range, so each finishes well inside the query service's 60 s
  * limit; one per competition for its editions, one per team for its members), everything else from wbgetentities
- * through WikidataClient::entities(). A nation whose players' P54 national teams give no FIFA code or no confederation
+ * through WikidataClient::entities(). Every item of an entity file and every candidate gets its sitelink count from one
+ * more SPARQL query per LOOKUP_BATCH of them (SitelinkCounts), 0 and a report line for an item the query does not
+ * return. A nation whose players' P54 national teams give no FIFA code or no confederation
  * (none at all included) gets its teams from one more SPARQL query per LOOKUP_BATCH nations (nationalTeamQuery()); the
  * national teams give the FIFA codes and, through their associations' P463, the confederations. Only the properties
  * named below are read: no transfer fees, no market values.
@@ -162,8 +164,9 @@ final class CatalogueFetcher
     ];
 
     /**
-     * Nations per national-team lookup query. The query for the 156 nations of the snapshot of 2026-11-29 took 10.2 s
-     * (1,423 rows), well inside the query service's 60 s limit.
+     * Items per SPARQL query with a VALUES list: the nations of a national-team lookup, of a country class query, the
+     * items of a sitelink count query. The national-team query for the 156 nations of the snapshot of 2026-11-29 took
+     * 10.2 s (1,423 rows), well inside the query service's 60 s limit.
      */
     public const int LOOKUP_BATCH = 100;
 
@@ -237,6 +240,9 @@ final class CatalogueFetcher
         'Q3384346' => [self::HEADQUARTERS => ['Q35045' => 'Potosí in Bolivia, set in revision 2162075331 of 2024-05-23; Salta (Q36307) until 2023, P17 Argentina']],
         'Q288320' => [self::LOCATED_IN => ['Q12225231' => 'Al Bayt in Yemen, set in revision 1776573535 of 2022-11-21; Al Khor (Q311717) until then, P17 Qatar']],
     ];
+
+    /** The files whose rows are entities, each with its sitelink count. */
+    private const array ENTITY_FILES = ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions'];
 
     /** The longest text a names.jsonl entry may have (CatalogueSnapshot checks 1 to 150 characters). */
     private const int NAME_MAX = 150;
@@ -726,6 +732,13 @@ final class CatalogueFetcher
         ], $pack);
         $names = $this->namesRows($snapshot['people'], $snapshot['national_teams'], $snapshot['clubs'], $snapshot['nations']);
         $candidateRows = $this->restrict($candidateRows, $snapshot);
+        $this->phase('sitelinks');
+        $rowSets = [...array_map(fn (string $file) => $snapshot[$file], self::ENTITY_FILES), $candidateRows];
+        $sitelinks = $this->sitelinkCounts(array_merge(...array_map(fn (array $rows) => array_column($rows, 'qid'), $rowSets)));
+        foreach (self::ENTITY_FILES as $file) {
+            $snapshot[$file] = self::withSitelinks($snapshot[$file], $sitelinks);
+        }
+        $candidateRows = self::withSitelinks($candidateRows, $sitelinks);
         $this->reportWrongStatements();
 
         $candidateOut = [];
@@ -949,6 +962,22 @@ final class CatalogueFetcher
         }
 
         return $codes;
+    }
+
+    /**
+     * Every row with its sitelink count as its last key.
+     *
+     * @param  array<string, array<string, mixed>>  $rows
+     * @param  array<string, int>  $sitelinks  the count of every row's QID
+     * @return array<string, array<string, mixed>>
+     */
+    private static function withSitelinks(array $rows, array $sitelinks): array
+    {
+        foreach ($rows as $key => $row) {
+            $rows[$key]['sitelinks'] = $sitelinks[$row['qid']];
+        }
+
+        return $rows;
     }
 
     /**
@@ -1551,6 +1580,32 @@ final class CatalogueFetcher
         }
 
         return $rows;
+    }
+
+    /**
+     * The sitelink count of every item, one query per LOOKUP_BATCH of them (SitelinkCounts::query()), in the run's saved
+     * answers like every other request. An item the query does not return counts 0 and is reported.
+     *
+     * @param  list<string>  $qids
+     * @return array<string, int>
+     */
+    private function sitelinkCounts(array $qids): array
+    {
+        $qids = $this->sorted($qids);
+        $batches = array_chunk($qids, self::LOOKUP_BATCH);
+        $found = [];
+        foreach ($batches as $i => $batch) {
+            $found += SitelinkCounts::counts($this->sparql(SitelinkCounts::query($batch), ($i + 1).'/'.count($batches)));
+        }
+        $counts = [];
+        foreach ($qids as $qid) {
+            if (! isset($found[$qid])) {
+                $this->skipped[] = "sitelinks of {$qid}: not returned, written as 0";
+            }
+            $counts[$qid] = $found[$qid] ?? 0;
+        }
+
+        return $counts;
     }
 
     /**

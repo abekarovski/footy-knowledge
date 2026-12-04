@@ -57,13 +57,13 @@ Wikidata (written by `catalogue:fetch --source=wikidata`):
 
 | File | Keys |
 |------|------|
-| `nations.jsonl` | `qid`, `name`, `fifa_code` (3 letters A to Z, or null), `confederation` (`UEFA`, `CONMEBOL`, `CONCACAF`, `CAF`, `AFC`, `OFC`, or null) |
-| `stadiums.jsonl` | `qid`, `name`, `nation` (QID), `city` (text of at most 100 characters), `capacity`, `opened_year` |
-| `clubs.jsonl` | `qid`, `name`, `nation`, `city`, `founded_year`, `stadiums`: list of `{stadium, from_year, to_year}` |
-| `national_teams.jsonl` | `qid`, `name`, `nation` (QID of `nations.jsonl`, or null), `gender` (`men`, `women`) |
-| `competitions.jsonl` | `qid`, `name`, `type` (`App\Enums\CompetitionType`: `league`, `cup`, `continental`, `international`, `award`), `nation` (QID or null) |
-| `editions.jsonl` | `qid`, `competition` (a QID of `competitions.jsonl`), `season`, `start`, `end`, `winner` (`{team, ref}` or null), `teams` (list of `{team, ref}`), `ref`, `retrieved` |
-| `people.jsonl` | `qid`, `name`, `born`, `nation`, `position`, `spells`: list of `{team, start, end, loan, league_apps, league_goals, ref, retrieved}` |
+| `nations.jsonl` | `qid`, `name`, `fifa_code` (3 letters A to Z, or null), `confederation` (`UEFA`, `CONMEBOL`, `CONCACAF`, `CAF`, `AFC`, `OFC`, or null), `sitelinks` |
+| `stadiums.jsonl` | `qid`, `name`, `nation` (QID), `city` (text of at most 100 characters), `capacity`, `opened_year`, `sitelinks` |
+| `clubs.jsonl` | `qid`, `name`, `nation`, `city`, `founded_year`, `stadiums`: list of `{stadium, from_year, to_year}`, `sitelinks` |
+| `national_teams.jsonl` | `qid`, `name`, `nation` (QID of `nations.jsonl`, or null), `gender` (`men`, `women`), `sitelinks` |
+| `competitions.jsonl` | `qid`, `name`, `type` (`App\Enums\CompetitionType`: `league`, `cup`, `continental`, `international`, `award`), `nation` (QID or null), `sitelinks` |
+| `editions.jsonl` | `qid`, `competition` (a QID of `competitions.jsonl`), `season`, `start`, `end`, `winner` (`{team, ref}` or null), `teams` (list of `{team, ref}`), `ref`, `retrieved`, `sitelinks` |
+| `people.jsonl` | `qid`, `name`, `born`, `nation`, `position`, `spells`: list of `{team, start, end, loan, league_apps, league_goals, ref, retrieved}`, `sitelinks` |
 | `team_names.jsonl` | `team`, `name`, `from`, `to`, `ref`, `retrieved` |
 | `names.jsonl` | `qid`, `names` (list) |
 | `team-name-links.json` | a JSON list (hand-reviewed, read by the fetch) of `{"state", "team", "name"}` |
@@ -116,7 +116,8 @@ Not committed: the raw data of every run, under `src/storage/app/catalogue-runs/
   always with the full 40-character SHA. A match, goal, squad line or shootout `ref` is unique in its file; a goal's
   `match` is the `ref` of its match line.
 - **`retrieved`** is the day the fact was fetched. A fetch that writes a fact equal to the committed one (same key and
-  values apart from `retrieved`) keeps the committed `retrieved`, so a fetch over unchanged sources rewrites no byte.
+  values apart from `retrieved` and an edition's `sitelinks`, a popularity count that is no part of the fact) keeps the
+  committed `retrieved`, so a fetch over unchanged sources rewrites no byte.
 - **Sorting.** QID-keyed files (`nations`, `stadiums`, `clubs`, `national_teams`, `competitions`, `editions`, `people`,
   `names`) by the QID's number (`Q2` before `Q10`), a QID in one entity file only; the others by their natural key,
   the date first, then the `ref` (`SnapshotWriter::SORT`). A person's `spells` by start year (nulls last), start, end,
@@ -136,6 +137,10 @@ Not committed: the raw data of every run, under `src/storage/app/catalogue-runs/
   statement. **League only**: on a club spell they are the totals in the league the club played in; on a national team
   spell they are the caps and international goals as Wikidata stores them. Nothing else is written to them, and the
   fetch report says so.
+- `sitelinks`: the last key of every line of the seven entity files (`nations`, `stadiums`, `clubs`,
+  `national_teams`, `competitions`, `editions`, `people`): the item's Wikidata sitelink count, the entity's popularity.
+  A whole number from 0 to 65535 on every line, never null (`CatalogueSnapshot` refuses a line without the key or
+  with another value); `catalogue:sync` stores it in `entities.sitelinks`.
 - No transfer fee or market value anywhere.
 
 ### Wikidata files
@@ -220,6 +225,10 @@ Not committed: the raw data of every run, under `src/storage/app/catalogue-runs/
 
 `App\Catalogue\Fetch\CatalogueFetcher`:
 
+- `sitelinks` (all seven entity files and the candidates): `wikibase:sitelinks` of the item, asked in a phase of its
+  own (`App\Catalogue\Fetch\SitelinkCounts`, query `#footy:sitelinks`) for every QID of the entity files and the
+  candidates. A QID the query does not return is written as 0 and listed under Skipped
+  (`sitelinks of <QID>: not returned, written as 0`).
 - person `nation`: P1532 (country for sport; of several, the only one without an end time), else a single P27
   (citizenship), else null; a nation QID that Wikidata redirects (merged items) stands for its target. `born`: the
   first best P569. `position`: the first best P413 that maps to a group (`PositionResolver`: P279 up to three
@@ -419,6 +428,10 @@ keys: nations, stadiums, clubs with their home stadiums, national teams, competi
 player spells, then team names, the teams, squads and winners of the editions, and matches with their goals and
 shootouts. A section whose files are not in the snapshot is not touched.
 
+Every entity line's `sitelinks` goes to `entities.sitelinks`; a changed count alone updates that entity. An entity
+that no snapshot line has given a count keeps `entities.sitelinks` null (the content pack gives none and never clears
+one).
+
 The sync streams the files. `CatalogueSnapshot::load()` checks every line once and keeps none (only the QIDs and match
 refs it needs while it reads); the sync walks `people.jsonl` and `clubs.jsonl` in chunks of 1,000 lines, and reads the
 two match files once to index them by year (`App\Catalogue\FactIndex`), then reconciles, compares and writes the
@@ -489,8 +502,8 @@ A skip does not resolve scopes: `content:sync` resolves them after a content cha
 
 - Pack entities (`src/database/content/entities.json`) own their `name` and aliases: the sync never renames them and
   never touches their aliases. The snapshot fills their child columns (nation, date of birth, position, city,
-  capacity, opened and founded year, FIFA code), their spells and club stadiums. Real Madrid (Q8682) stays "Real
-  Madrid", not the Wikidata label "Real Madrid Club de Fútbol".
+  capacity, opened and founded year, FIFA code), their sitelink count, spells and club stadiums. Real Madrid (Q8682)
+  stays "Real Madrid", not the Wikidata label "Real Madrid Club de Fútbol".
 - Other entities take the snapshot `name` and get no alias but their name. A rename in the snapshot moves the name
   alias.
 - Spells (role `player`) of the people in the snapshot and the club stadiums of its clubs are replaced to match it;
@@ -587,6 +600,16 @@ answers as test fixtures) belong to the Wikidata fetch.
 7. **Review the git diff** of every file: new and removed rows, a changed `ref` (a moved pin changes all of a
    repository's), `review.jsonl`, and that a rerun of the three fetches in order shows no further diff. Run the
    tests (`LiveCatalogueTest` checks the committed files), then commit them.
+
+**Restored in the refresh of 2026-12-04 (#86; a one-time exception by owner decision, not a way to edit the files).**
+Temporary accounts had vandalised five items after the previous fetch, none reverted on 2026-12-04: Sergio Agüero
+Q119562 (revisions 2577495943 and 2577496224, `en` label gone, so the fetch skipped him), Kaká Q531814 (revision
+2576982966, two P54 clubs changed), Sergio Camello Q63928290 (revisions 2577497249 to 2577499867, renamed), Jonathan
+Silvá Q5934066 (revision 2577148784, renamed) and Arsen Zakharyan Q101073917 (revision 2577112007, renamed). Their
+lines in `people.jsonl` and `names.jsonl` are the previous snapshot's (commit bd8f6be), with the new `sitelinks` (the
+run's counts; Agüero's, 90, from one `wikibase:sitelinks` query that day). The 22 goal lines and 3 squad lines that
+name Agüero and `review.jsonl` are the previous snapshot's too. Until Wikidata reverts those edits, a new fetch brings
+them back: check these five in its diff.
 
 ## Sizes
 

@@ -619,10 +619,10 @@ Five layers of tables (migrations in `src/database/migrations/`):
   - No importer fills `editions` (other than from `honours`), `edition_teams`, `squads`, `national_teams` or
     national team spells yet.
 - **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
-  `content` (what a player sees), `solution` and `context_id` (the competition, edition, club or national team the
-  puzzle is about), both never serialised; `puzzle_entities` is derived from the solution and the context on every
-  save (the context with role `context`). `lexicon_words` is the Longest Word word list; `word_suggestions` are
-  player-suggested words for review.
+  `content` (what a player sees), `solution`, `context_id` (the competition, edition, club or national team the
+  puzzle is about), `difficulty` and `tags` (entity ids), the last four never serialised; `puzzle_entities` is derived
+  from the solution, the context and the tags on every save (roles `context` and `tag` for the last two).
+  `lexicon_words` is the Longest Word word list; `word_suggestions` are player-suggested words for review.
 - **Scopes**: `scopes` (`slug`, `name`, `kind` competition, nation, club or era, the anchor `entity_id`, whose kind
   the database checks against `kind`, and an era's `from_year`/`to_year`), from the pack's `scopes.json`.
   `scope_entities` (the entities inside a scope) and `puzzle_scopes` (the puzzles that belong to it) are derived by
@@ -693,10 +693,11 @@ the player sent or received close.
 
 The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
 puzzles, Longest Word words, scope definitions) is the content pack in `src/database/content/`: `entities.json`,
-`quickfire.json`, `connections.json`, `step_by_step.json`, `associations.json`, `words.json`, `scopes.json`. A puzzle
-may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format, the
-source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
-edit puzzles or words in the database by hand.
+`quickfire.json`, `connections.json`, `step_by_step.json`, `associations.json`, `words.json`, `scopes.json`.
+`associations-generated.json` holds the Associations puzzles `artisan content:generate-associations` builds from the
+catalogue (pack `README.md`, "Generated items"). A puzzle may name a `context` (the QID of the competition or club it
+is about). The pack's `README.md` has the file format, the source rules and the reviewer checklist. Content changes go
+only through the pack and a reviewed pull request; never edit puzzles or words in the database by hand.
 
 ```bash
 docker compose run --rm artisan content:sync --dry-run                # validate, print what would change, write nothing
@@ -730,13 +731,13 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ScopeSeeder` (the scope resolution, below); a
-pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
-catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
-`entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it
-uses and the migrations, table `catalogue_fingerprints`) is skipped with one line, so a deploy that changes
-no catalogue file does not sync it again; `ScopeSeeder` runs either way. `artisan catalogue:sync --force` syncs
-regardless.
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `GeneratedContentSeeder` (the generated puzzles),
+then `ScopeSeeder` (the scope resolution, below); a pack or snapshot with errors stops the seed, and a pack error
+stops it before the catalogue writes anything. A catalogue snapshot that is the one the last real sync recorded (a
+fingerprint of its files, the pack's `entities.json` and the sync code: `src/app/Catalogue/` recursively,
+`config/catalogue.php`, the classes under `app/` it uses and the migrations, table `catalogue_fingerprints`) is
+skipped with one line, so a deploy that changes no catalogue file does not sync it again; `ScopeSeeder` runs either
+way. `artisan catalogue:sync --force` syncs regardless.
 
 ### Scopes
 
@@ -746,7 +747,7 @@ Which entities and puzzles are in it is derived (Data layer, above), never tagge
 
 ```bash
 docker compose run --rm artisan scopes:resolve     # derive scope_entities and puzzle_scopes, write only what differs
-docker compose run --rm artisan scopes:coverage    # published puzzles per scope and game, and the gaps
+docker compose run --rm artisan scopes:coverage    # published puzzles per scope, game and difficulty, and the gaps
 ```
 
 - The resolution runs after every `content:sync` and `catalogue:sync` that is not a dry run and in `db:seed`;
@@ -754,7 +755,9 @@ docker compose run --rm artisan scopes:coverage    # published puzzles per scope
   `puzzle_scopes` rows updated on save. A second run writes nothing.
 - `scopes:coverage` prints one line per scope and game (`world-cup quickfire: 3 published, minimum 10`) for every
   game but Longest Word, then `Below the minimum:` with every scope and game that has fewer published puzzles than
-  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). It is a report and always exits 0.
+  one round needs (Quickfire 10, Connections, Step by Step and Associations 1), then `By difficulty (published):` with
+  one line per scope and game that has a published puzzle (`world-cup associations: 1: 4, 2: 9, 3: 2, none: 0`;
+  `none`: no difficulty), or `By difficulty (published): none`. It is a report and always exits 0.
 
 ### Report a problem
 

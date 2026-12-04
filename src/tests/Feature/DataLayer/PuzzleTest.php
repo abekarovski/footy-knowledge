@@ -141,9 +141,9 @@ it('derives puzzle_entities from the solution', function () {
     expect($links())->toBe([[$modric->id, PuzzleEntityRole::Left]]);
 });
 
-it('never serialises a puzzle solution, its context or a round secret', function () {
+it('never serialises a puzzle solution, its context, difficulty, tags or a round secret', function () {
     $euros = app(EntityWriter::class)->create(EntityKind::Competition, 'UEFA European Championship', ['type' => CompetitionType::International]);
-    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id]);
+    $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id, 'difficulty' => 3, 'tags' => [$euros->id]]);
     $puzzle->load('context');
     $round = Round::query()->create([
         'round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id,
@@ -152,7 +152,10 @@ it('never serialises a puzzle solution, its context or a round secret', function
     ]);
 
     expect($puzzle->relationLoaded('context'))->toBeTrue()
-        ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('context_id')->not->toHaveKey('context')->toHaveKey('content')
+        ->and($puzzle->difficulty)->toBe(3)
+        ->and($puzzle->tags)->toBe([$euros->id])
+        ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('context_id')->not->toHaveKey('context')
+        ->not->toHaveKey('difficulty')->not->toHaveKey('tags')->toHaveKey('content')
         ->and($puzzle->toJson())->not->toContain('answer_index')
         ->and($puzzle->toJson())->not->toContain('UEFA European Championship')
         ->and($round->toArray())->not->toHaveKey('secret')->toHaveKey('payload')
@@ -255,3 +258,57 @@ it('rebuilds the links when only the context of a played puzzle changes, without
     expect(linksOf($played))->toBe([])
         ->and($played->fresh()?->roundPuzzles()->count())->toBe(1);
 });
+
+/** Puts the puzzle into a round, which freezes its content and solution. */
+function playPuzzleOnce(Puzzle $puzzle): void
+{
+    $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => $puzzle->game, 'position' => 1]);
+    RoundPuzzle::query()->create(['round_id' => $round->id, 'puzzle_id' => $puzzle->id, 'position' => 1]);
+}
+
+it('links every tag of a puzzle with role tag, next to its other links', function () {
+    $ajax = contextEntity(EntityKind::Club, 'Ajax');
+    $croatia = contextEntity(EntityKind::Nation, 'Croatia');
+    $data = validPuzzleData(Game::Associations);
+    $data['solution']['columns'][0]['answer']['entity_id'] = $ajax->id;
+
+    $puzzle = makePuzzle(Game::Associations, [...$data, 'tags' => [$ajax->id, $croatia->id]]);
+    $untagged = makePuzzle(Game::Associations);
+
+    expect(linksOf($puzzle))->toBe([[$ajax->id, PuzzleEntityRole::Answer], [$ajax->id, PuzzleEntityRole::Tag], [$croatia->id, PuzzleEntityRole::Tag]])
+        ->and($puzzle->fresh()?->tags)->toBe([$ajax->id, $croatia->id])
+        ->and(linksOf($untagged))->toBe([])
+        ->and($untagged->fresh()?->tags)->toBeNull();
+});
+
+it('changes the tags and difficulty of a played puzzle in place and rebuilds its tag links', function () {
+    $ajax = contextEntity(EntityKind::Club, 'Ajax');
+    $croatia = contextEntity(EntityKind::Nation, 'Croatia');
+    $played = makePuzzle(Game::Associations, [...validPuzzleData(Game::Associations), 'difficulty' => 1, 'tags' => [$ajax->id]]);
+    playPuzzleOnce($played);
+
+    $played->fresh()?->update(['tags' => [$croatia->id]]);
+    expect(linksOf($played))->toBe([[$croatia->id, PuzzleEntityRole::Tag]]);
+
+    $played->fresh()?->update(['difficulty' => 2]);
+    expect($played->fresh()?->difficulty)->toBe(2)
+        ->and(linksOf($played))->toBe([[$croatia->id, PuzzleEntityRole::Tag]]);
+
+    $played->fresh()?->update(['tags' => null]);
+    expect(linksOf($played))->toBe([])
+        ->and($played->fresh()?->roundPuzzles()->count())->toBe(1)
+        ->and(Puzzle::query()->count())->toBe(1);
+});
+
+it('refuses tags that are not a list of different stored entity ids', function (Closure $tags) {
+    $id = contextEntity(EntityKind::Club, 'Ajax')->id;
+
+    expect(fn () => makePuzzle(Game::Associations, [...validPuzzleData(Game::Associations), 'tags' => $tags($id)]))
+        ->toThrow(ValidationException::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+})->with([
+    'id 0' => [fn (int $id) => [0]],
+    'a text' => [fn (int $id) => ['x']],
+    'an id twice' => [fn (int $id) => [$id, $id]],
+    'an object' => [fn (int $id) => ['a' => $id]],
+]);

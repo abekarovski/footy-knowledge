@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Game;
+use App\Game\Rounds\AssociationsRound;
 use App\Models\Guess;
+use App\Models\Play;
 
 beforeEach(function () {
     seedContent();
@@ -108,4 +110,14 @@ it('validates the input', function () {
     play($this->id, 'associations/guess', ['target' => 'E', 'guess' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('target');
     play($this->id, 'associations/guess', ['target' => 'A'])->assertUnprocessable()->assertJsonValidationErrors('guess');
     play($this->id, 'associations/open', [])->assertUnprocessable()->assertJsonValidationErrors('field');
+});
+
+it('does not pick the previous round set\'s puzzle again while another is published', function () {
+    $previous = Play::query()->findOrFail($this->id)->roundSet;
+
+    foreach (range(1, 10) as $i) {
+        expect(app(AssociationsRound::class)->prepare(null, $previous)['puzzle_ids'])
+            ->toHaveCount(1)
+            ->not->toContain($this->puzzle->id);
+    }
 });
