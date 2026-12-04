@@ -50,10 +50,13 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   unattended to staging: failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged
   and deployed through `footy-deploy` (`.claude/skills/_shared/ship-to-staging.md`). Issues are planned by
   `footy-work-issue`, not when they are created: `.claude/skills/_shared/plan-status.py` says whether an issue's plan is
-  still current. Which agent and model does what: `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension
-  (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
-  (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover
-  while the frontend still calls it.
+  still current. The planner (`footy-planner`, Fable 5.2, high effort) plans only and has 30 minutes of planning time,
+  enforced by `.claude/skills/_shared/agent-clock.py`; a `footy-work-issue` run keeps a session tick that continues it
+  after a usage limit reset (its 'The resume tick'). Which agent and model does what:
+  `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension (`claude-in-chrome` tools) or,
+  where its tools are absent or don't connect, with the headless Playwright fallback (`issue-stack.sh walk`,
+  `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover while the frontend still
+  calls it.
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
@@ -83,7 +86,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # full suite on a detached worktree of that commit, the production gate
 bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
-bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk and footy-deploy scripts
+bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
