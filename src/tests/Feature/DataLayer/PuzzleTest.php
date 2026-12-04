@@ -4,6 +4,7 @@ use App\Catalogue\EntityWriter;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
+use App\Enums\PuzzleCategory;
 use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
@@ -14,6 +15,7 @@ use App\Models\Puzzle;
 use App\Models\Round;
 use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
+use App\Puzzles\ConnectionsSchema;
 use App\Puzzles\PuzzleLockedException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +32,7 @@ function validPuzzleData(Game $game): array
     return match ($game) {
         Game::Connections => [
             'content' => ['title' => 'Match the player to his country'],
-            'solution' => ['pairs' => array_map(fn (int $i) => ['left' => $answer("Player $i"), 'right' => $answer("Nation $i")], range(1, 10))],
+            'solution' => ['pairs' => array_map(fn (int $i) => ['left' => $answer("Player $i"), 'right' => $answer("Nation $i")], range(1, ConnectionsSchema::PAIRS))],
         ],
         Game::Quickfire => [
             'content' => ['question' => 'Who won Euro 2016?', 'options' => ['France', 'Germany', 'Spain', 'Portugal']],
@@ -81,7 +83,7 @@ it('rejects a puzzle of the wrong shape', function (Game $game, Closure $break) 
     'step by step with 6 steps' => [Game::StepByStep, function (array &$d) {
         array_pop($d['content']['steps']);
     }],
-    'connections with 9 pairs' => [Game::Connections, function (array &$d) {
+    'connections with 7 pairs' => [Game::Connections, function (array &$d) {
         array_pop($d['solution']['pairs']);
     }],
     'quickfire with 3 options' => [Game::Quickfire, function (array &$d) {
@@ -119,6 +121,113 @@ it('rejects a puzzle of the wrong shape', function (Game $game, Closure $break) 
     }],
 ]);
 
+/**
+ * A Connections solution of $count pairs.
+ *
+ * @return array{pairs: list<array{left: array{text: string, entity_id: null}, right: array{text: string, entity_id: null}}>}
+ */
+function ptPairs(int $count): array
+{
+    return ['pairs' => array_map(fn (int $i) => [
+        'left' => ['text' => "Player $i", 'entity_id' => null], 'right' => ['text' => "Nation $i", 'entity_id' => null],
+    ], range(1, $count))];
+}
+
+/** A published Connections puzzle of ten pairs, as a database from before #86 holds it: stored without validation. */
+function ptLegacyPuzzle(): Puzzle
+{
+    $puzzle = new Puzzle([
+        'game' => Game::Connections, 'source' => PuzzleSource::Authored, 'status' => PuzzleStatus::Published,
+        'content' => ['title' => 'Match the player to his country'], 'solution' => ptPairs(10),
+    ]);
+    $puzzle->saveQuietly();
+
+    return $puzzle->refresh();
+}
+
+it('takes exactly eight Connections pairs', function () {
+    expect(ConnectionsSchema::PAIRS)->toBe(8)
+        ->and(config('game.connections.pairs'))->toBe(8)
+        ->and(fn () => makePuzzle(Game::Connections, [...validPuzzleData(Game::Connections), 'solution' => ptPairs(10)]))
+        ->toThrow(ValidationException::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+});
+
+it('retires and rates a stored puzzle of ten pairs, played or not', function () {
+    $played = ptLegacyPuzzle();
+    $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::Connections, 'position' => 2]);
+    RoundPuzzle::query()->create(['round_id' => $round->id, 'puzzle_id' => $played->id, 'position' => 1]);
+
+    $played->update(['status' => PuzzleStatus::Retired]);
+    $played->fresh()?->update(['difficulty' => 3]);
+
+    expect($played->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($played->fresh()?->difficulty)->toBe(3)
+        ->and($played->fresh()?->solution['pairs'])->toHaveCount(10);
+});
+
+it('still validates difficulty and context of a stored puzzle of ten pairs', function (array $change) {
+    $legacy = ptLegacyPuzzle();
+
+    expect(fn () => $legacy->update($change))->toThrow(ValidationException::class);
+})->with(['difficulty 6' => [['difficulty' => 6]], 'unknown context' => [['context_id' => 999_999]]]);
+
+it('refuses a content or solution change that leaves ten pairs', function (Closure $change) {
+    $legacy = ptLegacyPuzzle();
+
+    expect(fn () => $legacy->update($change($legacy)))->toThrow(ValidationException::class)
+        ->and($legacy->fresh()?->content['title'])->toBe('Match the player to his country')
+        ->and($legacy->fresh()?->solution['pairs'][0]['left']['text'])->toBe('Player 1');
+})->with([
+    'content' => [fn (Puzzle $p) => ['content' => ['title' => 'Another title']]],
+    'solution' => [function (Puzzle $p) {
+        $solution = $p->solution;
+        $solution['pairs'][0]['left']['text'] = 'Someone else';
+
+        return ['solution' => $solution];
+    }],
+]);
+
+it('checks the schema again when the game of a stored puzzle changes', function () {
+    $quickfire = makePuzzle(Game::Quickfire);
+
+    expect(fn () => $quickfire->update(['game' => Game::Connections]))->toThrow(ValidationException::class);
+});
+
+it('takes a category on a Connections puzzle', function () {
+    $puzzle = makePuzzle(Game::Connections, [...validPuzzleData(Game::Connections), 'category' => 'club_city']);
+
+    expect($puzzle->fresh()?->category)->toBe(PuzzleCategory::ClubCity)
+        ->and(makePuzzle(Game::Connections)->fresh()?->category)->toBeNull();
+});
+
+it('refuses an unknown category', function () {
+    expect(fn () => makePuzzle(Game::Connections, [...validPuzzleData(Game::Connections), 'category' => 'nonsense']))
+        ->toThrow(ValueError::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+});
+
+it('refuses a category on a puzzle of another game', function (Game $game) {
+    expect(fn () => makePuzzle($game, [...validPuzzleData($game), 'category' => 'club_city']))
+        ->toThrow(ValidationException::class)
+        ->and(Puzzle::query()->count())->toBe(0);
+})->with([Game::Quickfire, Game::StepByStep, Game::Associations, Game::LongestWord]);
+
+it('seeds the two prototype Connections sets with their first eight pairs and no category', function () {
+    seedContent();
+    $prototype = json_decode((string) file_get_contents(database_path('seeders/data/prototype.json')), true, flags: JSON_THROW_ON_ERROR);
+    $sets = Puzzle::query()->where('game', Game::Connections)->orderBy('id')->get();
+
+    expect($sets)->toHaveCount(2);
+    foreach ($sets as $i => $set) {
+        $pairs = array_map(fn (array $pair) => [$pair['left']['text'], $pair['right']['text']], $set->solution['pairs']);
+
+        expect($pairs)->toBe(array_slice($prototype['spojnice'][$i]['pairs'], 0, 8))
+            ->and($set->category)->toBeNull()
+            ->and($set->status)->toBe(PuzzleStatus::Published);
+    }
+});
+
 it('keeps the spaces of Associations keywords', function () {
     $puzzle = makePuzzle(Game::Associations)->fresh();
 
@@ -145,6 +254,7 @@ it('never serialises a puzzle solution, its context or a round secret', function
     $euros = app(EntityWriter::class)->create(EntityKind::Competition, 'UEFA European Championship', ['type' => CompetitionType::International]);
     $puzzle = makePuzzle(Game::Quickfire, [...validPuzzleData(Game::Quickfire), 'context_id' => $euros->id]);
     $puzzle->load('context');
+    $connections = makePuzzle(Game::Connections, [...validPuzzleData(Game::Connections), 'category' => 'club_city'])->fresh();
     $round = Round::query()->create([
         'round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id,
         'game' => Game::LongestWord, 'position' => 1,
@@ -155,6 +265,9 @@ it('never serialises a puzzle solution, its context or a round secret', function
         ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('context_id')->not->toHaveKey('context')->toHaveKey('content')
         ->and($puzzle->toJson())->not->toContain('answer_index')
         ->and($puzzle->toJson())->not->toContain('UEFA European Championship')
+        ->and($connections?->category)->toBe(PuzzleCategory::ClubCity)
+        ->and($connections?->toArray())->not->toHaveKey('solution')->not->toHaveKey('category')->toHaveKey('content')
+        ->and($connections?->toJson())->not->toContain('club_city')
         ->and($round->toArray())->not->toHaveKey('secret')->toHaveKey('payload')
         ->and($round->toJson())->not->toContain('seed_word');
 });

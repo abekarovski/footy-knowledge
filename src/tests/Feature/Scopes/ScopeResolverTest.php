@@ -16,6 +16,7 @@ use App\Models\Puzzle;
 use App\Models\Scope;
 use App\Models\Spell;
 use App\Models\Squad;
+use App\Puzzles\ConnectionsSchema;
 use App\Scopes\ScopeResolver;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +111,7 @@ function srPuzzle(array $linked, ?Entity $context = null, PuzzleStatus $status =
     $pairs = array_map(fn (int $i) => [
         'left' => ['text' => "Left $i", 'entity_id' => isset($linked[$i]) ? $linked[$i]->id : null],
         'right' => ['text' => "Right $i", 'entity_id' => null],
-    ], range(0, 9));
+    ], range(0, ConnectionsSchema::PAIRS - 1));
 
     return Puzzle::query()->create([
         'game' => Game::Connections, 'source' => PuzzleSource::Authored, 'status' => $status,

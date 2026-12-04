@@ -3,6 +3,7 @@
 namespace App\Catalogue\Fetch\Github;
 
 use App\Catalogue\Fetch\Competitions;
+use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Identity\IdentityResolver;
 use App\Catalogue\Identity\Resolution;
 use RuntimeException;
@@ -347,7 +348,7 @@ final class NameResolution
     {
         $people = [];
         $names = [];
-        $keys = ['qid', 'name', 'born', 'nation', 'position', 'spells'];
+        $keys = SnapshotWriter::KEYS['people'];
         foreach (array_keys($this->usedPeople) as $qid) {
             $candidate = $this->data->candidates[$qid] ?? null;
             if ($candidate === null || isset($this->committedPeople[$qid])) {

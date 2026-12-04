@@ -24,8 +24,8 @@ export default defineConfig({
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
-    // chromium and mobile run with reduced motion, so no animation decides a result. Layout, visual and budget
-    // checks run in chromium only (they set their own viewports); motion.spec.ts runs with motion on, alone.
+    // chromium and mobile run with reduced motion, so no animation decides a result. Layout, Connections fit, visual and
+    // budget checks run in chromium only (they set their own viewports); motion.spec.ts runs with motion on, alone.
     // maintenance.spec.ts runs in chromium only: it puts the shared app into maintenance for its own tests.
     projects: [
         {
@@ -36,7 +36,7 @@ export default defineConfig({
         {
             name: 'mobile',
             use: { ...devices['Pixel 7'], reducedMotion: 'reduce' },
-            testIgnore: ['motion.spec.ts', 'layout.spec.ts', 'budget.spec.ts', 'maintenance.spec.ts', 'tools/**'],
+            testIgnore: ['motion.spec.ts', 'layout.spec.ts', 'connections-fit.spec.ts', 'budget.spec.ts', 'maintenance.spec.ts', 'tools/**'],
             grepInvert: /@visual/,
         },
         {

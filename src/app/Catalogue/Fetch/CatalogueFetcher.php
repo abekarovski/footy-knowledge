@@ -28,7 +28,9 @@ use RuntimeException;
  * through WikidataClient::entities(). A nation whose players' P54 national teams give no FIFA code or no confederation
  * (none at all included) gets its teams from one more SPARQL query per LOOKUP_BATCH nations (nationalTeamQuery()); the
  * national teams give the FIFA codes and, through their associations' P463, the confederations. Only the properties
- * named below are read: no transfer fees, no market values.
+ * named below are read: no transfer fees, no market values. Every item of the entity files and every candidate gets its
+ * sitelink count, its last key, from one more SPARQL query per LOOKUP_BATCH items (SitelinkCounts); one the answers
+ * lack gets 0 and is reported.
  *
  * What a fetch writes and keeps:
  * - A P54 statement is a spell when its team is a kept club or a senior national team (TeamClassifier::genderOf():
@@ -162,8 +164,8 @@ final class CatalogueFetcher
     ];
 
     /**
-     * Nations per national-team lookup query. The query for the 156 nations of the snapshot of 2026-11-29 took 10.2 s
-     * (1,423 rows), well inside the query service's 60 s limit.
+     * Items per sitelinks query, and nations per national-team lookup query. The lookup query for the 156 nations of
+     * the snapshot of 2026-11-29 took 10.2 s (1,423 rows), well inside the query service's 60 s limit.
      */
     public const int LOOKUP_BATCH = 100;
 
@@ -726,6 +728,12 @@ final class CatalogueFetcher
         ], $pack);
         $names = $this->namesRows($snapshot['people'], $snapshot['national_teams'], $snapshot['clubs'], $snapshot['nations']);
         $candidateRows = $this->restrict($candidateRows, $snapshot);
+        $this->phase('sitelinks');
+        $counts = $this->sitelinks($snapshot, array_keys($candidateRows));
+        foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+            $snapshot[$file] = $this->withSitelinks($snapshot[$file], $counts);
+        }
+        $candidateRows = $this->withSitelinks($candidateRows, $counts);
         $this->reportWrongStatements();
 
         $candidateOut = [];
@@ -1548,6 +1556,53 @@ final class CatalogueFetcher
                 $row['spells'],
                 fn (array $spell) => isset($snapshot['clubs'][$spell['team']]) || isset($snapshot['national_teams'][$spell['team']]),
             ));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The sitelink count of every item of the entity files and of the candidates, asked LOOKUP_BATCH items per query
+     * (SitelinkCounts). An item the answers lack counts 0 and is reported.
+     *
+     * @param  array<string, array<array-key, array<string, mixed>>>  $snapshot  the entity files by QID, and others
+     * @param  list<array-key>  $candidates  QIDs
+     * @return array<string, int> by QID
+     */
+    private function sitelinks(array $snapshot, array $candidates): array
+    {
+        $qids = $candidates;
+        foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+            $qids = [...$qids, ...array_keys($snapshot[$file])];
+        }
+        $qids = $this->sorted(array_map(strval(...), $qids));
+        $batches = array_chunk($qids, self::LOOKUP_BATCH);
+        $found = [];
+        foreach ($batches as $i => $batch) {
+            $found += SitelinkCounts::counts($this->sparql(SitelinkCounts::query($batch), ($i + 1).'/'.count($batches)));
+        }
+        $counts = [];
+        foreach ($qids as $qid) {
+            if (! isset($found[$qid])) {
+                $this->skipped[] = "sitelinks of {$qid}: not returned, written as 0";
+            }
+            $counts[$qid] = $found[$qid] ?? 0;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Every row with its `sitelinks` as its last key.
+     *
+     * @param  array<array-key, array<string, mixed>>  $rows  by QID
+     * @param  array<string, int>  $counts  by QID
+     * @return array<array-key, array<string, mixed>>
+     */
+    private function withSitelinks(array $rows, array $counts): array
+    {
+        foreach ($rows as $qid => $row) {
+            $rows[$qid]['sitelinks'] = $counts[$qid];
         }
 
         return $rows;

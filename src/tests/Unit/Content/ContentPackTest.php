@@ -137,8 +137,37 @@ it('fails on an item with no source on a primary domain', function () {
         ->and($errors)->toContain('connections.json: "fixture-player-nation" pair 1 has no source on a primary domain (example.net)')
         ->and($errors)->toContain('step_by_step.json: "fixture-club" step 7 has no source on a primary domain (example.net)')
         ->and($errors)->toContain('associations.json: "fixture-association" column D has no source on a primary domain (example.net)')
-        // 11 questions + 10 pairs + 7 steps + 4 columns
-        ->and($errors)->toHaveCount(32);
+        // 11 questions + 8 pairs + 7 steps + 4 columns
+        ->and($errors)->toHaveCount(30);
+});
+
+it('fails on a Connections set without a category the generator knows', function (Closure $change) {
+    $errors = packErrors(['connections' => fn (array $items) => [$change($items[0])]]);
+
+    expect($errors)->toBe([
+        'connections.json: "fixture-player-nation" needs a category: one of club_stadium, club_city, club_founded, player_national_team, player_club, winner_year',
+    ]);
+})->with([
+    'none' => [fn (array $item) => array_diff_key($item, ['category' => null])],
+    'unknown' => [fn (array $item) => [...$item, 'category' => 'nonsense']],
+    'not a string' => [fn (array $item) => [...$item, 'category' => 3]],
+]);
+
+it('accepts a Connections set of every category', function (string $category) {
+    expect(packErrors(['connections' => fn (array $items) => [[...$items[0], 'category' => $category]]]))->toBe([]);
+})->with(['club_stadium', 'club_city', 'club_founded', 'player_national_team', 'player_club', 'winner_year']);
+
+it('fails on a Connections set of ten pairs', function () {
+    $errors = packErrors(['connections' => function (array $items) {
+        foreach ([9, 10] as $n) {
+            $pair = $items[0]['pairs'][0];
+            $items[0]['pairs'][] = [...$pair, 'left' => sprintf('Q9000%02d', $n), 'right' => sprintf('Q8000%02d', $n)];
+        }
+
+        return $items;
+    }]);
+
+    expect($errors)->toBe(['connections.json: "fixture-player-nation" needs exactly 8 pairs']);
 });
 
 it('fails on a Quickfire answer that matches no option', function () {

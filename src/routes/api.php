@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AssociationsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConnectionsController;
+use App\Http\Controllers\Api\DevConnectionsController;
 use App\Http\Controllers\Api\DevVersusController;
 use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\FriendRequestController;
@@ -106,6 +107,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     // Local only (404 elsewhere): fires a battle's timer now, for the browser tests.
     Route::post('dev/versus/duels/{duel}/expire', [DevVersusController::class, 'expire'])->whereNumber('duel');
+    // Local only (404 elsewhere): the Connections pairs of the caller's newest plays, for the browser tests.
+    Route::get('dev/connections', DevConnectionsController::class);
 
     Route::prefix('games/{game}')->whereNumber('game')->group(function () {
         Route::get('/', [GameController::class, 'show']);

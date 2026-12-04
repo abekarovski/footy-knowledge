@@ -19,7 +19,7 @@ it('starts a game with five rounds', function () {
     expect($game['id'])->toBeInt()
         ->and($game['status'])->toBe('in_progress')
         ->and($game['total'])->toBe(0)
-        ->and($game['max'])->toBe(194)
+        ->and($game['max'])->toBe(190)
         ->and($game['finished_at'])->toBeNull()
         ->and($game['now'])->toBeInt()
         ->and(array_keys($game['rounds']))->toBe(['longest_word', 'connections', 'quickfire', 'steps', 'associations']);
@@ -27,7 +27,7 @@ it('starts a game with five rounds', function () {
     foreach ($game['rounds'] as $round) {
         expect($round['score'])->toBe(0)->and($round['completed'])->toBeFalse();
     }
-    expect(array_column($game['rounds'], 'max'))->toBe([24, 20, 100, 20, 30]);
+    expect(array_column($game['rounds'], 'max'))->toBe([24, 16, 100, 20, 30]);
 });
 
 it('stores the game as a solo round set with one play and the puzzles it uses', function () {
@@ -283,7 +283,7 @@ it('lists finished games on the leaderboard and in the player history', function
         ->and(array_column($board, 'score'))->toBe([100, 10])
         ->and(array_column($board, 'rank'))->toBe([1, 2])
         ->and($board[0]['game_id'])->toBe($b['id'])
-        ->and($board[0]['max'])->toBe(194)
+        ->and($board[0]['max'])->toBe(190)
         ->and($board[0]['finished_at'])->not->toBeNull();
 
     $mine = $this->getJson('/api/me/games')->assertOk()->json();
@@ -291,8 +291,9 @@ it('lists finished games on the leaderboard and in the player history', function
         ->and($mine['total'])->toBe(1)
         ->and($mine['data'][0]['id'])->toBe($a['id'])
         ->and($mine['data'][0]['score'])->toBe(10)
-        ->and($mine['data'][0]['max'])->toBe(194)
-        ->and($mine['data'][0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 10, 'steps' => 0, 'associations' => 0]);
+        ->and($mine['data'][0]['max'])->toBe(190)
+        ->and($mine['data'][0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 10, 'steps' => 0, 'associations' => 0])
+        ->and($mine['data'][0]['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 16, 'quickfire' => 100, 'steps' => 20, 'associations' => 30]);
 });
 
 it('marks the caller\'s rows on the leaderboard', function () {

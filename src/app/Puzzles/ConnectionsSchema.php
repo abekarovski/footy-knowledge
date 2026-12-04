@@ -7,13 +7,13 @@ use App\Support\TextNormalizer;
 use Illuminate\Validation\Validator;
 
 /**
- * content {"title"}, solution {"pairs": [{"left": answer, "right": answer}] x 10}. The right column is shown
+ * content {"title"}, solution {"pairs": [{"left": answer, "right": answer}] x 8}. The right column is shown
  * shuffled and links are checked by index, so two right texts that normalise the same would make a
  * correct-looking link wrong: they must differ after norm().
  */
 class ConnectionsSchema extends PuzzleSchema
 {
-    public const int PAIRS = 10;
+    public const int PAIRS = 8;
 
     public function rules(): array
     {

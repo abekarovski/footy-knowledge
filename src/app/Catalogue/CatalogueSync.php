@@ -44,9 +44,10 @@ use LogicException;
  * second run sends no write.
  *
  * Entities of the content pack keep their pack name and aliases; the others take the snapshot name, with no other
- * alias. An edition is named "<season> <competition name>" (the pack's name of a pack competition) and adopts a stored
- * edition of that name without a QID. Entities that left the snapshot are never deleted, and the spells of people
- * absent from it, like every coach spell, are never touched. All writes go through EntityWriter.
+ * alias. Every entity of the snapshot, a pack one too, gets its sitelink count (entities.sitelinks). An edition is
+ * named "<season> <competition name>" (the pack's name of a pack competition) and adopts a stored edition of that name
+ * without a QID. Entities that left the snapshot are never deleted, and the spells of people absent from it, like
+ * every coach spell, are never touched. All writes go through EntityWriter.
  *
  * Every fact carries its source, ref, retrieval date and confirmation (App\Enums\Confirmation):
  * - Spells, editions, edition teams from Wikidata and team names are `single` from Wikidata; a team name that
@@ -350,7 +351,7 @@ class CatalogueSync
             default => Person::class,
         };
 
-        $entities = Entity::query()->whereIn('wikidata_qid', array_column($chunk, 'qid'))->get(['id', 'kind', 'name', 'wikidata_qid'])
+        $entities = Entity::query()->whereIn('wikidata_qid', array_column($chunk, 'qid'))->get(['id', 'kind', 'name', 'wikidata_qid', 'sitelinks'])
             ->keyBy('wikidata_qid');
         $children = $childClass::query()->whereIn('entity_id', $entities->pluck('id')->all())->get()->keyBy('entity_id');
 
@@ -364,13 +365,13 @@ class CatalogueSync
                 // A stored edition of that name without a QID is adopted by write(): an update, not a new row.
                 $adopted = $kind === EntityKind::Edition
                     && Entity::query()->where('kind', $kind)->where('name', $packName ?? $line['name'])->whereNull('wikidata_qid')->exists();
-                $entity = $this->write($kind, $qid, $packName ?? $line['name'], $attributes, $packName !== null);
+                $entity = $this->write($kind, $qid, $packName ?? $line['name'], $attributes, $packName !== null, $line['sitelinks']);
                 $report->add($section, $adopted ? SyncReport::UPDATED : SyncReport::CREATED);
             } else {
                 $child = $children->get($entity->id);
                 $renamed = $packName === null && $entity->name !== $line['name'];
-                if ($renamed || $child === null || $this->stored($child) !== $attributes) {
-                    $this->write($kind, $qid, $packName ?? $line['name'], $attributes, $packName !== null);
+                if ($renamed || $child === null || $entity->sitelinks !== $line['sitelinks'] || $this->stored($child) !== $attributes) {
+                    $this->write($kind, $qid, $packName ?? $line['name'], $attributes, $packName !== null, $line['sitelinks']);
                     $report->add($section, SyncReport::UPDATED);
                 } else {
                     $report->add($section, isset($written[$entity->id]) ? SyncReport::UPDATED : SyncReport::UNCHANGED);
@@ -522,7 +523,7 @@ class CatalogueSync
      *
      * @param  array<string, mixed>  $attributes
      */
-    private function write(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
+    private function write(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName, int $sitelinks): Entity
     {
         if ($kind === EntityKind::Edition && ! Entity::query()->where('wikidata_qid', $qid)->exists()) {
             // The stored edition adopted by name keeps the aliases it has (syncByQid() deletes the ones not given).
@@ -530,10 +531,10 @@ class CatalogueSync
             $aliases = $stored === null ? [] : $stored->aliases()->where('type', '!=', AliasType::Name)->orderBy('id')->get()
                 ->map(fn (EntityAlias $alias) => ['alias' => $alias->alias, 'type' => $alias->type])->all();
 
-            return $this->writer->syncByQid($kind, $qid, $name, $aliases, $attributes);
+            return $this->writer->syncByQid($kind, $qid, $name, $aliases, $attributes, $sitelinks);
         }
 
-        return $this->writer->syncCatalogue($kind, $qid, $name, $attributes, $keepName);
+        return $this->writer->syncCatalogue($kind, $qid, $name, $attributes, $keepName, $sitelinks);
     }
 
     /**

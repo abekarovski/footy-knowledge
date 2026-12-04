@@ -14,7 +14,7 @@ it never reads `drafts/`.
 |------|--------------|
 | `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
 | `quickfire.json` | a question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `sources` |
-| `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `connections.json` | a set: `key`, `context`, `title`, `category`, 8 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
 | `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
 | `associations.json` | a puzzle: `key`, `context`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
 | `words.json` | a Longest Word word, e.g. `"GOAL"` |
@@ -55,8 +55,10 @@ it never reads `drafts/`.
   question, one Connections pair, one Step by Step step or one Associations column.
 - Quickfire: exactly 4 `options`; `answer` is the text of exactly one option (compared after normalisation). The
   sync stores the option's index.
-- Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
-  the column keys A to D follow the order in the file.
+- Connections: exactly 8 pairs and a `category` (one of the six generator categories: `club_stadium`, `club_city`,
+  `club_founded`, `player_national_team`, `player_club`, `winner_year`).
+- Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues; the column keys A to D follow the
+  order in the file.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`), at least 1 puzzle in
@@ -68,7 +70,7 @@ it never reads `drafts/`.
 ### What a change does in the database
 
 - New key: a published puzzle is created.
-- Only `facts_as_of` or `context` changed: the row is updated in place, also on a played puzzle.
+- Only `facts_as_of`, `context` or `category` changed: the row is updated in place, also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another

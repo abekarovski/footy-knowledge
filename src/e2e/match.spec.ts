@@ -81,12 +81,12 @@ test.describe('stage 3', () => {
         for (const round of ROUNDS.slice(0, 5)) {
             await tab(page, round.name);
             await expect(page.getByTestId('player-name'), round.name).toContainText(player.name);
-            await expect(page.getByTestId('score'), round.name).toHaveText(outOf(0, 194));
+            await expect(page.getByTestId('score'), round.name).toHaveText(outOf(0, 190));
         }
 
         await finishFromRail(page);
         await expect(page.getByTestId('player-name')).toContainText(player.name);
-        await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+        await expect(page.getByTestId('score')).toHaveText(outOf(0, 190));
     });
 
     test('the round rail is one tablist with exactly the six names', async ({ page }) => {
@@ -179,7 +179,7 @@ test.describe('stage 3', () => {
         await page.getByRole('button', { name: 'Finish' }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
         await expect(dock.getByTestId('status-head')).toHaveText('+0 points');
-        await expect(page.getByText('0 of 10 linked.')).toBeVisible();
+        await expect(page.getByText('0 of 8 linked.')).toBeVisible();
         await dock.getByRole('button', { name: 'Next: Quickfire' }).click();
         await expect(rail(page, 'Quickfire')).toHaveAttribute('aria-selected', 'true');
 
@@ -214,11 +214,11 @@ test.describe('stage 3', () => {
         const total = longest + 20;
         const finalScore = page.getByTestId('final-score');
         await finalScore.waitFor({ timeout: 10_000 });
-        expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(total, 194));
+        expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(total, 190));
         expect(await page.getByRole('button', { name: 'Play again with new letters' }).isEnabled(), 'Play again on the first frame').toBe(true);
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('heading', { name: /your final score$/ })).toBeVisible();
-        await expect(page.getByTestId('score')).toHaveText(outOf(total, 194));
+        await expect(page.getByTestId('score')).toHaveText(outOf(total, 190));
 
         // The same data for assistive tech: Game / Points / Max and a Total row.
         const table = page.getByRole('table');
@@ -227,11 +227,11 @@ test.describe('stage 3', () => {
         await expect(rows).toHaveCount(7);
         await expect(rows.nth(0).locator('th, td')).toHaveText(['Game', 'Points', 'Max']);
         await expect(rows.nth(1).locator('th, td')).toHaveText(['Longest Word', String(longest), '24']);
-        await expect(rows.nth(2).locator('th, td')).toHaveText(['Connections', '0', '20']);
+        await expect(rows.nth(2).locator('th, td')).toHaveText(['Connections', '0', '16']);
         await expect(rows.nth(3).locator('th, td')).toHaveText(['Quickfire', '0', '100']);
         await expect(rows.nth(4).locator('th, td')).toHaveText(['Step by Step', '20', '20']);
         await expect(rows.nth(5).locator('th, td')).toHaveText(['Associations', '0', '30']);
-        await expect(rows.nth(6).locator('th, td')).toHaveText(['Total', String(total), '194']);
+        await expect(rows.nth(6).locator('th, td')).toHaveText(['Total', String(total), '190']);
     });
 
     test('Full Time on an unfinished game asks first; Cancel stays, Finish game finishes; the banner says so', async ({ page }) => {
@@ -251,7 +251,7 @@ test.describe('stage 3', () => {
         await page.getByRole('button', { name: 'Finish game' }).click();
         const finalScore = page.getByTestId('final-score');
         await finalScore.waitFor({ timeout: 10_000 });
-        expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(0, 194));
+        expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(0, 190));
         await expect(page.getByRole('button', { name: 'Play again with new letters' })).toBeEnabled();
 
         // A finished game is read only: the rounds show the banner.
@@ -263,20 +263,20 @@ test.describe('stage 3', () => {
         await register(page);
         await kickOff(page);
         const points = await playLongestWord(page);
-        await expect(page.getByTestId('score')).toHaveText(outOf(points, 194));
+        await expect(page.getByTestId('score')).toHaveText(outOf(points, 190));
 
         await page.getByRole('button', { name: 'New game' }).click();
         await expect(page.getByRole('dialog')).toContainText(NEW_GAME);
         await page.getByRole('button', { name: 'Cancel' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByTestId('score')).toHaveText(outOf(points, 194));
+        await expect(page.getByTestId('score')).toHaveText(outOf(points, 190));
         await expect(status(page)).toHaveText(`+${points} points`);
 
         await page.getByRole('button', { name: 'New game' }).click();
         await page.getByRole('button', { name: 'Start over' }).click();
         await expect(rail(page, 'Longest Word')).toHaveAttribute('aria-selected', 'true');
         await expect(status(page)).toHaveText('Pick the letters');
-        await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+        await expect(page.getByTestId('score')).toHaveText(outOf(0, 190));
         await expect(rail(page, 'Longest Word').getByTestId('pip-score')).toHaveCount(0);
     });
 

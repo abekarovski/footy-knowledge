@@ -9,7 +9,8 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   not for look and CSS (those follow the issue that changes them). A difference from it in rules, texts or scoring is a
   bug unless written down as a decision here.
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
-  serialisation (tested). Keep it that way for every new field and endpoint.
+  serialisation (tested). Keep it that way for every new field and endpoint. Exception: the local-only
+  `GET /api/dev/connections` (404 unless `app()->isLocal()`) gives the browser tests the pairs of the caller's plays.
 - Versus payloads (the `versus.invite` and `versus.duel` events, the `versus` key of `GameResource`, every
   `/api/versus/*` answer) come only from `App\Versus\DuelState` and `App\Versus\InviteState`: hand-built from ids,
   names, `plays.total_score`, `play_rounds.score`, finish times and deadlines, never a model, `play_rounds.state`, a
@@ -26,7 +27,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   `scope_entities` and `puzzle_scopes` are derived by `App\Scopes\ScopeResolver`, never written by hand.
 - Content changes go only through the pack in `src/database/content/` (format, sources, reviewer checklist: its
   `README.md`) and a reviewed PR. No hand edits of puzzles or words in the database, no content edits in
-  `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`.
+  `prototype.json`: `PrototypeContentSeeder` is only the Pest fixture behind `seedContent()`. Exception (#86): the
+  generated Connections puzzles (`source` `generated`) are written only by
+  `App\Content\Generation\ConnectionsGenerator` from the catalogue tables (`ConnectionsGeneratorSeeder` in `db:seed`,
+  `content:generate-connections`), never by hand.
 - The catalogue beyond the pack (people, clubs, stadiums, nations, national teams, competitions, editions, spells,
   club stadiums, team names, matches, goals, shootouts, squads) comes only from the committed snapshot in
   `src/database/catalogue/` (format, sources, pinned SHAs and refresh steps: its `README.md`), loaded by
@@ -39,7 +43,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   StatsBomb/hudl, FBref, Transfermarkt (Wikidata P2446 link-out only), worldfootball.net, RSSSF (licence or terms).
   Wikipedia, OpenLigaDB, the Fjelstul World Cup DB and engsoccerdata only verify or give override evidence
   (`docs/research/data-sources.md`). Pack entities own their name and aliases; the snapshot fills their child columns,
-  spells and club stadiums.
+  `entities.sitelinks`, spells and club stadiums.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
 - Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
   does in the browser), then the code. A change is done when its new and affected tests and the static checks for the
@@ -74,7 +78,8 @@ docker compose run --rm artisan content:sync --dry-run                      # va
 docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing (never skips)
 docker compose run --rm artisan catalogue:sync --force                      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch --source=wikidata           # local only: rewrite a source's files; then --source=openfootball, then --source=martj42
-docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, scopes (idempotent)
+docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, Connections generator, scopes (idempotent)
+docker compose run --rm artisan content:generate-connections [--dry-run]    # rebuild the generated Connections puzzles (db:seed runs it)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
 docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game, gaps
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
@@ -103,7 +108,12 @@ docker compose restart reverb queue                                         # af
   `Declined`, `Withdrawn`, `Expired`), `DuelEndReason` (`Completed`, `Deadline`, `Forfeit`, `Disconnect`,
   `Abandoned`). Catalogue facts: `DatePrecision` (`Day`, `Month`, `Year`: the `<x>_precision` columns), `FactSource`
   (`Wikidata`, `Openfootball`, `Martj42`: the `source` columns, the keys of `config/catalogue.php`), `Confirmation`
-  (`Confirmed`, `Single`, `Conflicting`).
+  (`Confirmed`, `Single`, `Conflicting`). `PuzzleCategory` (Connections only: `ClubStadium` `club_stadium`,
+  `ClubCity` `club_city`, `ClubFounded` `club_founded`, `PlayerNationalTeam` `player_national_team`, `PlayerClub`
+  `player_club`, `WinnerYear` `winner_year`; `title(?string $competition = null, bool $international = false)`:
+  "Match the stadium to its club", "Match the club to its city", "Match the club to the year it was founded", "Match
+  the player to his country", "Match the player to his current club" and "Match the <competition> winner to the
+  season" ("to the year" when international); `WinnerYear` without a competition throws `LogicException`).
 - `src/app/Models/`: accounts (`User`: soft deletes; a deleted account stays anonymised, name `User::DELETED_NAME`
   "Deleted player"; player lookups use `User::query()`, so a deleted account is never found; `Play::user` and
   `Duel::challenger|opponent|winner|forfeitedBy` and `DuelInvite::challenger|opponent` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
@@ -111,7 +121,12 @@ docker compose restart reverb queue                                         # af
   `team_kind`: a club or a national team; `league_apps`, `league_goals`), `ClubStadium`, `Honour` (per `Edition`),
   `EditionTeam` (stage `Stage`), `Squad`, `FootballMatch` on `matches` (`Match` is a PHP keyword; home and away team,
   each `*_team_id` + `*_team_kind`; played day with its precision), `Goal`, `Shootout`, `TeamName` (a team's name for a
-  date range); every fact row has `source`, `source_ref`, `retrieved_at`, `second_*` and `confirmation`), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`), `PuzzleEntity`, `LexiconWord`,
+  date range); every fact row has `source`, `source_ref`, `retrieved_at`, `second_*` and `confirmation`;
+  `Entity::$sitelinks` (`entities.sitelinks`, nullable int): the Wikidata sitelink count from the snapshot, written
+  by `catalogue:sync`, null without one), scopes (`Scope`, kind `ScopeKind`), content (`Puzzle` (`context_id`;
+  `category`:
+  `puzzles.category`, cast `PuzzleCategory`, null for the other games, hidden from serialisation like `context_id`),
+  `PuzzleEntity`, `LexiconWord`,
   `WordSuggestion`, `ContentReport` on `content_reports`, status `ReportStatus`), play (`RoundSet` (`scope_id`),
   `Round`, `RoundPuzzle`, `Play`, `PlayRound`, `Guess`, `Duel`, `DuelInvite`, `LeaderboardEntry`), friends (`Friendship`: one row
   per pair, the lower user id first, `pair()` orders two ids; `FriendRequest`: pending requests only), notifications
@@ -133,11 +148,15 @@ docker compose restart reverb queue                                         # af
     player's bell entry, no foreign key because the notifications prune may delete it)): scopes `pending()` and
     `involving()`. `User::challengesSent()` and `challengesReceived()`.
 - `src/app/Catalogue/`: `EntityWriter` (`create()`, `findOrCreate()` (merges aliases), `syncByQid()` (the pack
-  sync), `syncCatalogue()`, `replaceSpells()`, `replaceClubStadiums()`, and the fact writers `replaceMatches()` (one
+  sync), `syncCatalogue()` (both take an optional last `?int $sitelinks` for `entities.sitelinks`, null leaving the
+  stored count; `catalogue:sync` gives it for every entity of the snapshot, pack ones included, the pack sync gives
+  none), `replaceSpells()`, `replaceClubStadiums()`, and the fact writers `replaceMatches()` (one
   date range), `replaceGoals()`, `replaceShootouts()`, `replaceTeamNames()`, `replaceEditionTeams()`,
   `replaceSquads()`, `replaceHonours()`), `CatalogueSnapshot` (loads and validates the snapshot, every error in one
   run, streaming: it keeps no line, `stream()`, `chunks()` and `lines()` read a file again; `date()` gives a snapshot
-  date's day, year, month and precision), `JsonLines` (the line reader), `FactIndex` (the year of every match and goal
+  date's day, year, month and precision; every line of `nations`, `stadiums`, `clubs`, `people`, `national_teams`,
+  `competitions` and `editions` ends with the key `sitelinks`, a whole number from 0 to `COUNT_MAX`, null refused),
+  `JsonLines` (the line reader), `FactIndex` (the year of every match and goal
   line and the league tables' input, so matches are reconciled and written one year at a time), `CatalogueSync` (one
   transaction, writes only what differs, in foreign key order, streams people and matches; it leaves the framework's
   transactions manager off the connection while it runs (not when the caller already has a transaction open), so
@@ -153,8 +172,12 @@ docker compose restart reverb queue                                         # af
   `Resolution`: pure name to QID tiers, an override first), `Checks/ReferenceChecks` (2015-16 Premier League table,
   World Cup 2022 goals), `Season` (`years()`: "2022" and "2022-23" to first and last year, used by `Edition`), `Fetch/`
   (`CatalogueFetcher`, `Competitions` (the eight fixed competitions: QIDs and edition classes), `TeamClassifier`,
-  `PositionResolver`, `SnapshotWriter` (per-source files, carried `retrieved`), `GithubFiles` (the files at the pinned
-  SHAs, the `ref` formats), `Openfootball/` and `Martj42/` (pure readers), `Github/` (`OpenfootballFetcher`,
+  `PositionResolver`, `SitelinkCounts` (pure: the sitelinks query and the reader of its rows, QID => count; the fetch
+  asks for every item of the seven entity files and every candidate, `CatalogueFetcher::LOOKUP_BATCH` (100) per query;
+  an item the answers lack is written as 0 and listed with the fetch's skipped lines), `SnapshotWriter` (per-source
+  files; `sitelinks` is the last key of the seven entity files; carried `retrieved`, whose comparison ignores
+  `sitelinks`), `GithubFiles` (the files at the pinned SHAs, the `ref` formats), `Openfootball/` and `Martj42/` (pure
+  readers), `Github/` (`OpenfootballFetcher`,
   `Martj42Fetcher`, `NameResolution`, `ReviewList`, `InternationalsCheck`, `CatalogueData`); used only by
   `catalogue:fetch`). Commands `catalogue:sync`, `catalogue:fetch` in `src/app/Console/Commands/`. `Position` enum in
   `src/app/Enums/`.
@@ -162,12 +185,38 @@ docker compose restart reverb queue                                         # af
   transaction: create, update, supersede, retire puzzles; enable, disable words), `SyncReport`, `Wikidata/` (client:
   User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
   2 drafters, write only into `database/content/drafts/`). Commands `content:sync`, `content:reports`,
-  `content:draft-people|winners|results` in `src/app/Console/Commands/`.
+  `content:draft-people|winners|results`, `content:generate-connections` in `src/app/Console/Commands/`. A Connections
+  item of the pack has exactly 8 `pairs` and a `category`, which `ContentSync` stores.
+  - `Generation/` (#86): `ConnectionsGenerator::run(bool $dryRun = false): SyncReport` (one report line per
+    `PuzzleCategory`; one transaction, a dry run rolls it back; no HTTP request) writes the `generated` Connections
+    puzzles and never reads or writes a `seed` one. A puzzle's label is its category and a hash of its pair keys (a
+    winners puzzle hashes its competition too): a new one is published, an equal one gets no statement, a changed one
+    is updated in place unless it was played, then superseded (the old row retired, its solution unchanged), and a
+    label no longer wanted is retired. `ConnectionsPool` (reads only) builds the `Pair`s from the catalogue tables:
+    every entity with a `wikidata_qid`, players and clubs with at least `min_sitelinks` sitelinks, a "recent club" is
+    one of an edition ending 2020 or later (entered or won) or of a club match from 2020-07-01. Disputed rows
+    (`confirmation` `conflicting`) and the facts `content.connections.excluded` names as wrong by QID (`honours`:
+    edition and winner, the 1992-93 Ligue 1 and Marseille; `founded_years`: club to wrong year, Torino FC 2005) never
+    support a pair and count against uniqueness; only the fact is left out, the entities stay in every other pair.
+    `player_club` needs exactly one open club spell, started 2018 or later. Per category: `club_stadium` (the club's one
+    open `club_stadiums` row, at a stadium no other club has an open row at), `club_city` (a city text found at least
+    twice across `clubs.city` and `stadiums.city`), `club_founded` (`founded_year`; not when the club's name gives it
+    away with the full year or its last two digits, e.g. "Como 1907", "Schalke 04"), `player_national_team` (50 or more league apps
+    at the men's national teams of one nation; the right text is the nation's name), `player_club` (such a player, his
+    one open club spell at a recent club), `winner_year` (per competition, editions with one `honours` row: winner to
+    season, `context_id` the competition; fewer than 8 distinct eligible winners, e.g. the Premier League's 7, make no
+    puzzle and add a note). `PairComposer` (pure, seeded, deterministic) makes puzzles of 8 pairs in which no two
+    pairs clash (no entity, left or right text twice, no player next to another of his clubs); a pair added to or
+    removed from a category recomposes it, so a catalogue refresh can retire and recreate its puzzles. `Difficulty::of()`
+    (pure): 1 (easiest) to 5 from the 4th lowest pair score (a pair's lowest sitelink count, a right-side nation left
+    out) against the tiers. `facts_as_of` is set only on `club_stadium` and `player_club` (the date of the newest
+    `spells.retrieved_at`; none, and those two make nothing). `config('content.connections')`: `min_sitelinks` 30,
+    `per_category` 100, `per_competition` 15, `difficulty` `[100, 70, 50, 35]`, `excluded`.
 - `src/app/Scopes/`: `ScopeResolver` (`resolve()`: `scope_entities` from each scope's rule, then `puzzle_scopes`
   from `puzzle_entities`, one transaction, writes only what differs; `resolvePuzzle()`, called by
-  `Puzzle::syncEntities()`). Run by `ScopeSeeder`, `scopes:resolve`, and `content:sync` and `catalogue:sync` after a
-  sync that is not a dry run. `scopes:coverage` prints the published puzzles per scope and game and the combinations
-  below what one round needs (a report, always exits 0).
+  `Puzzle::syncEntities()`). Run by `ScopeSeeder`, `scopes:resolve`, and `content:sync`, `catalogue:sync` and
+  `content:generate-connections` after a run that is not a dry run. `scopes:coverage` prints the published puzzles per
+  scope and game and the combinations below what one round needs (a report, always exits 0).
 - `src/app/Game/`: the game API. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
   stores a match as a `RoundSet` (kind solo, `scope_id`) with one `Play`; `startSingle()`/`currentSingle()` do the
   same for a single play of one game (kind single, one round at position 1, no scope). A player has one match and one
@@ -178,8 +227,15 @@ docker compose restart reverb queue                                         # af
   puzzles of that set are left out when enough others exist, else the pick is made again from all of them; Longest
   Word draws another seed word than that set's when the lexicon has one; `puzzlesNeeded()`: Quickfire 10, Connections, Step by Step and Associations 1, Longest Word 0;
   actions, `view`, `score`) and `Rounds` (play order, API keys: `longest_word`, `connections`, `quickfire`, `steps`,
-  `associations`; `forKey()`: the handler of a key, null when unknown). No player can choose a scope yet. Every answer
-  is written to `guesses`; Longest Word's "count it" writes a pending `word_suggestions` row.
+  `associations`; `forKey()`: the handler of a key, null when unknown). `ConnectionsRound::prepare()` picks a puzzle
+  category first, uniformly among the categories that have a published puzzle (null is one group of its own), then a
+  puzzle in it; with `$previous` the groups are read without the previous puzzle, so a category that only had that one
+  drops out. A Connections round's size is the number of entries in its own `payload['right_order']`, 8 for a new one:
+  a round stored with 10 pairs keeps them. `Round::maxFor(PlayRound)` is the maximum of a stored round (`max()` unless
+  the handler overrides it; Connections: its size times the pair points), `Rounds::maxOf(Play)` the sum over a play's
+  rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (190) stay the configured maxima of
+  new rounds. No player can choose a scope yet. Every answer is written to `guesses`; Longest Word's "count it" writes
+  a pending `word_suggestions` row.
   `createDuel(User, User, ?Duel $after)` (called inside `VersusService::accept()`'s transaction) writes one round set
   of kind duel with one round per game and one play per player: the same puzzles, Longest Word letters, Quickfire order
   and Connections `right_order`, and the same `play_rounds.state` at the start; it starts nothing else, so a solo match
@@ -381,13 +437,15 @@ docker compose restart reverb queue                                         # af
 - `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game, `ReportController` for
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
-  `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`), `Requests/Game/`,
+  `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`,
+  `DevConnectionsController`), `Requests/Game/`,
   `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255; `VersusHistoryRequest`: optional
   `opponent`, a positive integer), `Requests/Account/`
   (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares (name at most 30 characters);
   the name "Deleted player" is refused in any letter case, 422 on `name`, and an email `deleted-<digits>@e2e.test` in any letter case, 422 on
   `email`), `Requests/Friends/`, `Resources/GameResource` (the whole game as the player may see it; `mode` `match`, `single` or `versus`, `max`
-  the sum of the rounds present; a play of a duel carries `versus`: the `DuelState` for its player), `Resources/PlayerResource` (another player: `id` and `name` only;
+  and each round's `max` from `maxFor()`, so the sum of the rounds present; a play of a duel carries `versus`: the
+  `DuelState` for its player), `Resources/PlayerResource` (another player: `id` and `name` only;
   every other player in a friends answer goes through it, never `UserResource`, which carries `email`),
   `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints (auth, answer `{user}` with `id`,
   `name`, `email`, `has_password`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email` and
@@ -402,6 +460,11 @@ docker compose restart reverb queue                                         # af
   delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard` rows carry `is_me` (true on the
   caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished matches
   (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and `/api/me/stats` count matches only.
+  The `max` of a row of `/api/leaderboard` and `/api/me/games` is that play's `Rounds::maxOf()`; a `/api/me/games` row
+  also carries `rounds_max`: the five round keys, each the `maxFor()` of the play's round, else the game's `max()`.
+- Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
+  `{data: [{game_id, title, pairs: [[left text, right text], …]}]}` for the caller's 10 newest plays (any mode) that
+  have a Connections round, the pairs in solution order, so a browser test can link a generated puzzle.
 - Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
   `POST /api/notifications/read` marks all the caller's read and returns the same shape, `POST /api/realtime/ping`
   sends the caller a `Test` notification (202, 10 a minute).
@@ -444,8 +507,9 @@ docker compose restart reverb queue                                         # af
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
   `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
   `GET /api/single-games/{key}/current` (404 "No game in progress."), `GET /api/single-games/{key}/leaderboard`
-  (top 20, the row keys of `/api/leaderboard`). Playing, finishing and reporting go through `/api/games/{game}` as in
-  a match.
+  (top 20, the row keys of `/api/leaderboard`). The `max` of a `history` or leaderboard row is that play's
+  `Rounds::maxOf()`; the top-level `max` is the game's configured maximum. Playing, finishing and reporting go through
+  `/api/games/{game}` as in a match.
 - Friends (auth; other players only as `{id, name}`): `GET /api/friends` (`{friends}`, by name),
   `DELETE /api/friends/{user}` (204; 404 `{"message":"Not a friend."}` for a non-friend or an unknown id),
   `GET /api/friends/requests` (`{incoming, outgoing}`, newest first), `GET /api/friends/requests/count`
@@ -457,7 +521,10 @@ docker compose restart reverb queue                                         # af
   `declined`), `DELETE /api/friends/requests/{id}` (sender only, 204). A request item is `{id, status, direction,
   created_at, user}`. A request that is not the caller's, unknown or already handled answers 404
   `{"message":"Request not found."}`, the same body each time.
-- `src/app/Puzzles/`: one schema per game, `PuzzleValidator` (runs on `Puzzle` saving), `PuzzleLockedException`.
+- `src/app/Puzzles/`: one schema per game (`ConnectionsSchema::PAIRS` 8, like `game.connections.pairs`),
+  `PuzzleValidator` (runs on `Puzzle` saving; the schema rules only for a new puzzle or changed content or solution,
+  so a stored 10-pair puzzle can still be retired; `difficulty`, `context_id` and `category` on every save, `category`
+  allowed on Connections only), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
 - `src/database/content/`: the content pack (seven JSON files, `README.md`, `drafts/` that `content:sync` never reads).
@@ -465,10 +532,12 @@ docker compose restart reverb queue                                         # af
   `national_teams`, `competitions`, `editions`, `team_names`, `names` `.jsonl`, `team-name-links.json`), `openfootball/`
   and `martj42/` (`matches`, `goals`, `shootouts`, `squads`, `team_names` `.jsonl` as each source has them),
   `review.jsonl` (names and facts a person must look at), `identity-overrides.jsonl` (hand-reviewed), `README.md`.
-- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ScopeSeeder` (run by `db:seed`: the
-  `content:sync` and `catalogue:sync` syncs (the catalogue one skipped when unchanged), then `ScopeResolver::resolve()`, always), `PrototypeContentSeeder`
-  (from `data/prototype.json`; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
-  account for browser checks; not run by `db:seed`).
+  Each line of the seven Wikidata entity files carries `sitelinks`.
+- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ConnectionsGeneratorSeeder`, then
+  `ScopeSeeder` (run by `db:seed`: the `content:sync` and `catalogue:sync` syncs (the catalogue one skipped when
+  unchanged), the Connections generator, always, then `ScopeResolver::resolve()`, always), `PrototypeContentSeeder`
+  (from `data/prototype.json`, the first 8 pairs of each Connections set, no category; only the Pest fixture behind
+  `seedContent()`), `PlaytestUserSeeder` (a local test account for browser checks; not run by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
   the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`.
@@ -693,7 +762,9 @@ docker compose restart reverb queue                                         # af
   `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
   (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
-  is its own async chunk; Play prefetches the next round's board when idle. `full-time/FullTime.vue` is the Full Time
+  is its own async chunk; Play prefetches the next round's board when idle. The Connections board has two columns of
+  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. `pages/History` takes
+  each bar's maximum from the row's `rounds_max`. `full-time/FullTime.vue` is the Full Time
   tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`. `versus-result/VersusResult.vue`: the headline
   ("<name> wins.", "Draw." or "Abandoned"), the reason ("<name> forfeited.", "<name> disconnected." or "Both players
   disconnected."), both totals, the score of each round for both players, and Rematch
@@ -789,14 +860,18 @@ docker compose restart reverb queue                                         # af
 
 ### Browser tests (`src/e2e`)
 
-- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/`,
+- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/` (not
+  Connections, whose puzzle may be a generated one: `connectionsSet(page)` takes the title and left texts on the board
+  and returns the matching entry of `GET /api/dev/connections`; `CONNECTIONS_TITLES` are the five fixed category
+  titles and the winners pattern; `playConnections(page)` links every pair and returns the points),
   `register`/`kickOff`/`login`/`logout`, Google without Google (`stubGoogle`: the app's redirect fetched with
   `route.fetch({ maxRedirects: 0 })`, a stub consent page on `accounts.google.com` whose "Continue" sends
   `code=e2e:<base64url profile>` to the real callback; a hand-built `GoogleProfile` needs a `sub` that starts with
   `e2e-` (`GOOGLE_SUB_PREFIX`; `newGoogleProfile` makes one), else the server sends the code to Google; `googleSignIn`,
   `withoutGoogle`: page documents with `google-enabled` 0), a fixture that fails a test on console errors, unexpected API errors or
   "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
-  for stubbed pages. `fakeRealtime(page)` replaces the page's websocket with a fake Pusher server (`push`, `drop`,
+  for stubbed pages (`finished-game-legacy-connections.json`: a finished match from before #86 with ten Connections
+  pairs). `fakeRealtime(page)` replaces the page's websocket with a fake Pusher server (`push`, `drop`,
   `opened`); `stubApi` calls it, answers the two notification calls with an empty list
   (`fixtures/notifications-empty.json`) and `GET /api/versus/current` with no invite and no battle
   (`fixtures/versus-idle.json`), so a stubbed page shows Connected, no badge and no banner and reaches no Reverb.
@@ -825,12 +900,15 @@ docker compose restart reverb queue                                         # af
   note, 1319 Hz, `SOUNDS.chime` in `fx/sound.ts`), `soundOn(page)` (`footy-sound` set before the page loads),
   `watchBellMotion(page)` (records the computed `transform` of `bell-ring` every frame) and `bellMoved(page)`.
 - Specs: `auth`, `account`, `legal` (`/privacy` and `/terms` for guests and players, the links on Log in, Register and
-  Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round), `report` (Report a
+  Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round but
+  Connections, which checks a category title and the round's pairs), `report` (Report a
   problem), `home`, `pages`, `shell` (the nav order: Friends with its badge before Account, which is last, in the bar and the
   rail), `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations`), `single-game` (each game on its own from the Games tab to Full Time,
-  match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
+  `quickfire`, `step-by-step`, `associations`), `connections-fit` (stubbed, Chromium only: the 8-pair board at the
+  viewports of `layout` and 844x390, targets at least 48x48, no overflow, no page scroll; a ten-pair round keeps 44 px
+  rows; My games takes each round's maximum from the row), `single-game` (each game on its own from the Games tab to
+  Full Time, match and single plays side by side, Home counting matches only), `friends` (send by email and by id, the errors,
   accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the badge rises live
   on a request; each friend row has exactly the three icon buttons, Remove's icon is red), `friends-versus` (the Battle
   button on `/friends`: the outgoing banner and the incoming one, the refusals under the friend's row from the real
@@ -887,7 +965,8 @@ docker compose restart reverb queue                                         # af
   1200 x 630 PNG).
   `tools/icons.ts` renders the icons and `tools/og-card.ts` the share card (not tests).
 - Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
-  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `budget`, `maintenance` and `@visual`), `motion`
+  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `connections-fit`, `budget`, `maintenance` and
+  `@visual`), `motion`
   (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`). `use.serviceWorkers: 'block'` for
   every project and every `browser.newContext` (#63): `page.route` does not see the requests a worker answers, so a
   stubbed page would stop being stubbed after a navigation. Only `offline.spec.ts` (`test.use({ serviceWorkers:
@@ -900,7 +979,12 @@ docker compose restart reverb queue                                         # af
 ## Decisions that differ from the original
 
 - Content lives in MySQL and every game picks one set or puzzle per game at random (the original always used the
-  first); Quickfire asks its 10 questions in random order.
+  first; Connections picks a category first, below); Quickfire asks its 10 questions in random order.
+- Connections (#86): 8 pairs, 2 points each, round maximum 16 and match maximum 190 (the original: 10 pairs, 20). A
+  round stored with 10 pairs keeps its pairs, score and maximum 20 (a battle already running at the change shows a
+  Connections maximum of 16). A round picks a category uniformly, then a puzzle. The pool is the two pack puzzles and
+  the generated ones: six categories, difficulty 1 to 5 from Wikidata sitelink counts, players and clubs with at least
+  `content.connections.min_sitelinks` (30) sitelinks. No player can filter by category or difficulty yet.
 - Opening Full Time finishes the game; with rounds still open the player confirms first. A finished game is read only.
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.

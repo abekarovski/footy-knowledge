@@ -6,6 +6,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
+use App\Enums\PuzzleCategory;
 use App\Enums\ScopeKind;
 use App\Models\Entity;
 use App\Puzzles\AssociationsSchema;
@@ -418,6 +419,11 @@ final class ContentPack
         foreach ($this->puzzles('connections') as [$label, $item]) {
             if (! $this->isText($item['title'] ?? null, 150)) {
                 $this->error('connections', "$label needs a title of at most 150 characters");
+            }
+
+            $category = $item['category'] ?? null;
+            if (! is_string($category) || PuzzleCategory::tryFrom($category) === null) {
+                $this->error('connections', "$label needs a category: one of ".implode(', ', array_column(PuzzleCategory::cases(), 'value')));
             }
 
             $list = $item['pairs'] ?? null;

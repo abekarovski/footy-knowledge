@@ -13,7 +13,9 @@ use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
-use Illuminate\Database\Query\Builder;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * One of the five games. prepare() picks the content of a new round (stored on rounds and round_puzzles) and the
@@ -51,6 +53,15 @@ abstract class Round
     abstract public function max(): int;
 
     abstract public function isCompleted(PlayRound $round): bool;
+
+    /**
+     * The maximum of a stored round. It differs from max(), the maximum of a new one, where a round keeps the size it
+     * was made with (a Connections round of ten pairs from before #86).
+     */
+    public function maxFor(PlayRound $round): int
+    {
+        return $this->max();
+    }
 
     /**
      * Whether the round leaves nothing more for the player to do, so the play may finish on its own. A completed
@@ -106,27 +117,45 @@ abstract class Round
     }
 
     /**
-     * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
-     * belong to it. Puzzles in $avoid are left out; when that leaves fewer than $count, the pick is made again from
-     * all of them, a fresh random pick.
+     * The published puzzles of this game; with a scope, only those that belong to it.
      *
-     * @param  list<int>  $avoid
-     * @return list<int>
+     * @return Builder<Puzzle>
      */
-    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = []): array
+    protected function publishedQuery(?Scope $scope): Builder
     {
-        $pick = fn (array $without): array => Puzzle::query()
+        return Puzzle::query()
             ->where('game', $this->game())
             ->where('status', PuzzleStatus::Published)
-            ->when($scope, fn ($query, Scope $scope) => $query->whereExists(fn (Builder $q) => $q
+            ->when($scope, fn (Builder $query, Scope $scope) => $query->whereExists(fn (QueryBuilder $q) => $q
                 ->from('puzzle_scopes')
                 ->whereColumn('puzzle_scopes.puzzle_id', 'puzzles.id')
-                ->where('puzzle_scopes.scope_id', $scope->id)))
-            ->when($without !== [], fn ($query) => $query->whereNotIn('id', $without))
-            ->inRandomOrder()
-            ->limit($count)
-            ->pluck('id')
-            ->all();
+                ->where('puzzle_scopes.scope_id', $scope->id)));
+    }
+
+    /**
+     * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
+     * belong to it. Puzzles in $avoid are left out; when that leaves fewer than $count, the pick is made again from
+     * all of them, a fresh random pick. $narrow restricts both picks further (Connections: the drawn category).
+     *
+     * @param  list<int>  $avoid
+     * @param  (Closure(Builder<Puzzle>): mixed)|null  $narrow
+     * @return list<int>
+     */
+    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = [], ?Closure $narrow = null): array
+    {
+        $pick = function (array $without) use ($count, $scope, $narrow): array {
+            $query = $this->publishedQuery($scope);
+            if ($narrow !== null) {
+                $narrow($query);
+            }
+
+            return $query
+                ->when($without !== [], fn (Builder $query) => $query->whereNotIn('id', $without))
+                ->inRandomOrder()
+                ->limit($count)
+                ->pluck('id')
+                ->all();
+        };
 
         $ids = $pick($avoid);
         if (count($ids) !== $count && $avoid !== []) {

@@ -3,6 +3,8 @@
 namespace App\Game\Rounds;
 
 use App\Enums\Game;
+use App\Models\Play;
+use App\Models\PlayRound;
 use LogicException;
 
 /**
@@ -50,9 +52,15 @@ final class Rounds
         return null;
     }
 
-    /** The maximum of the five-game match. */
+    /** The maximum of a new five-game match. */
     public static function maxTotal(): int
     {
         return array_sum(array_map(fn (Round $r) => $r->max(), self::all()));
+    }
+
+    /** The maximum of a stored play: the sum of its rounds' own maxima. Needs playRounds.round loaded. */
+    public static function maxOf(Play $play): int
+    {
+        return array_sum($play->playRounds->map(fn (PlayRound $round) => self::for($round->round->game)->maxFor($round))->all());
     }
 }

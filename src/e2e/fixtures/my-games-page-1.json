@@ -12,6 +12,13 @@
                 "quickfire": 90,
                 "steps": 16,
                 "associations": 20
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -25,6 +32,13 @@
                 "quickfire": 60,
                 "steps": 0,
                 "associations": 10
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -38,6 +52,13 @@
                 "quickfire": 40,
                 "steps": 12,
                 "associations": 0
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -51,6 +72,13 @@
                 "quickfire": 55,
                 "steps": 12,
                 "associations": 8
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -64,6 +92,13 @@
                 "quickfire": 30,
                 "steps": 0,
                 "associations": 12
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -77,6 +112,13 @@
                 "quickfire": 65,
                 "steps": 18,
                 "associations": 5
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -90,6 +132,13 @@
                 "quickfire": 45,
                 "steps": 10,
                 "associations": 17
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -103,6 +152,13 @@
                 "quickfire": 20,
                 "steps": 8,
                 "associations": 0
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -116,6 +172,13 @@
                 "quickfire": 80,
                 "steps": 14,
                 "associations": 25
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -129,6 +192,13 @@
                 "quickfire": 35,
                 "steps": 0,
                 "associations": 4
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         }
     ],

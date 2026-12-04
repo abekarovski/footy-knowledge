@@ -51,12 +51,12 @@ class SingleGameController extends Controller
         $handler = $this->handler($key);
         /** @var User $user */
         $user = $request->user();
-        $max = $handler->max();
         $mine = fn (): Builder => Play::query()->where('user_id', $user->id)->singles($handler->game());
 
         $finished = $mine()->whereNotNull('finished_at');
         $played = $finished->count();
         $history = $mine()
+            ->with('playRounds.round:id,game,payload')
             ->whereNotNull('finished_at')
             ->orderByDesc('finished_at')
             ->orderByDesc('id')
@@ -65,13 +65,13 @@ class SingleGameController extends Controller
             ->map(fn (Play $play) => [
                 'id' => $play->id,
                 'score' => $play->total_score,
-                'max' => $max,
+                'max' => Rounds::maxOf($play),
                 'finished_at' => $play->finished_at?->toIso8601String(),
             ]);
 
         return response()->json([
             'game' => $handler->key(),
-            'max' => $max,
+            'max' => $handler->max(),
             'played' => $played,
             'best' => $played > 0 ? (int) $finished->max('total_score') : null,
             'average' => $played > 0 ? round((float) $finished->avg('total_score'), 1) : null,
@@ -86,9 +86,8 @@ class SingleGameController extends Controller
         $handler = $this->handler($key);
         /** @var User $user */
         $user = $request->user();
-        $max = $handler->max();
         $rows = Play::query()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'playRounds.round:id,game,payload'])
             ->whereNotNull('finished_at')
             ->singles($handler->game())
             ->orderByDesc('total_score')
@@ -102,7 +101,7 @@ class SingleGameController extends Controller
                 'game_id' => $play->id,
                 'name' => $play->user->name,
                 'score' => $play->total_score,
-                'max' => $max,
+                'max' => Rounds::maxOf($play),
                 'finished_at' => $play->finished_at?->toIso8601String(),
                 'is_me' => $play->user_id === $user->id,
             ]);
