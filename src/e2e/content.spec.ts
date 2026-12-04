@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-import { bestWord, boardLetters, DATA, expect, expectComputerWord, HAND_TEXTS, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, stepGuess, test } from './support';
+import { bestWord, boardLetters, containsPhrase, CORE_TEXTS, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, stepGuess, test } from './support';
 
-// What a player sees comes from the content pack (database/content) and the generated Step by Step file that db:seed
-// syncs, and nothing from the prototype puzzles the sync retired. The one exception is Longest Word's computer word,
-// which may be a name derived from the catalogue snapshot.
+// What a player sees comes from the content pack (database/content, its generated Quickfire and Step by Step files
+// included) that db:seed syncs, and nothing from the prototype puzzles the sync retired. The one exception is Longest
+// Word's computer word, which may be a name derived from the catalogue snapshot.
 
 async function texts(locator: Locator): Promise<string[]> {
     return (await locator.allTextContents()).map((t) => t.trim());
@@ -25,14 +25,6 @@ function expectFromPack(shown: string[], what: string): void {
     for (const text of shown) expect(PACK_TEXTS.has(text), `${what} "${text}" is in the pack`).toBe(true);
 }
 
-function escape(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function wholeText(text: string, flags: string): RegExp {
-    return new RegExp(`(^|[^\\p{L}\\p{N}])${escape(text)}($|[^\\p{L}\\p{N}])`, flags);
-}
-
 /**
  * No prototype text that the pack dropped is anywhere on the page (as a whole word or phrase). A dropped text that is
  * part of one of `shown`, the texts of the puzzle on screen, does not count (in any letter case: the board puts some
@@ -40,13 +32,13 @@ function wholeText(text: string, flags: string): RegExp {
  */
 async function expectNoRetiredText(page: Page, where: string, shown: string[] = []): Promise<void> {
     const body = await page.locator('body').innerText();
-    const found = RETIRED_TEXTS.filter((t) => wholeText(t, 'u').test(body) && !shown.some((s) => wholeText(t, 'iu').test(s)));
+    const found = RETIRED_TEXTS.filter((t) => containsPhrase(body, t) && !shown.some((s) => containsPhrase(s.toLowerCase(), t.toLowerCase())));
     expect(found, `retired prototype texts on ${where}`).toEqual([]);
 }
 
 test('the retired prototype texts include the ones the pack rewrote or replaced', () => {
-    expect(RETIRED_TEXTS).toEqual(expect.arrayContaining(['Na slepo', 'Ignorant', 'Trans', 'Kylian Mbappé']));
-    for (const text of RETIRED_TEXTS) expect(HAND_TEXTS.has(text), text).toBe(false);
+    expect(RETIRED_TEXTS).toEqual(expect.arrayContaining(['Na slepo', 'Ignorant', 'Trans']));
+    for (const text of RETIRED_TEXTS) expect(CORE_TEXTS.has(text), text).toBe(false);
 });
 
 test('a registered player plays all five games on pack content only', async ({ page }) => {

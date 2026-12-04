@@ -21,19 +21,23 @@ use Throwable;
  *
  * `retrieved` of a fact the committed file already holds, equal in every key but `retrieved`, is kept as committed
  * (carryRetrieved()), so a fetch over unchanged sources rewrites no byte.
+ *
+ * sitelinks.jsonl is written like any other file but is no file of CatalogueSnapshot: catalogue:sync neither loads nor
+ * fingerprints it.
  */
 final class SnapshotWriter
 {
     public const array KEYS = [
-        'nations' => ['qid', 'name', 'fifa_code', 'confederation', 'sitelinks'],
-        'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year', 'sitelinks'],
-        'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums', 'sitelinks'],
-        'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells', 'sitelinks'],
-        'national_teams' => ['qid', 'name', 'nation', 'gender', 'sitelinks'],
-        'competitions' => ['qid', 'name', 'type', 'nation', 'sitelinks'],
-        'editions' => ['qid', 'competition', 'season', 'start', 'end', 'winner', 'teams', 'ref', 'retrieved', 'sitelinks'],
+        'nations' => ['qid', 'name', 'fifa_code', 'confederation'],
+        'stadiums' => ['qid', 'name', 'nation', 'city', 'capacity', 'opened_year'],
+        'clubs' => ['qid', 'name', 'nation', 'city', 'founded_year', 'stadiums'],
+        'people' => ['qid', 'name', 'born', 'nation', 'position', 'spells'],
+        'national_teams' => ['qid', 'name', 'nation', 'gender'],
+        'competitions' => ['qid', 'name', 'type', 'nation'],
+        'editions' => ['qid', 'competition', 'season', 'start', 'end', 'winner', 'teams', 'ref', 'retrieved'],
         'team_names' => ['team', 'name', 'from', 'to', 'ref', 'retrieved'],
         'names' => ['qid', 'names'],
+        'sitelinks' => ['qid', 'sitelinks'],
         'openfootball/matches' => ['competition', 'season', 'round', 'date', 'home', 'away', 'score', 'ht', 'et', 'pens', 'ref', 'retrieved'],
         'openfootball/goals' => ['match', 'team', 'scorer', 'scorer_name', 'minute', 'stoppage', 'penalty', 'own_goal', 'ref', 'retrieved'],
         'openfootball/squads' => ['competition', 'season', 'team', 'person', 'name', 'shirt', 'born', 'ref', 'retrieved'],
@@ -49,7 +53,7 @@ final class SnapshotWriter
      * passes the whole file, so it is on no source.
      */
     public const array SOURCES = [
-        'wikidata' => ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names'],
+        'wikidata' => ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names', 'sitelinks'],
         'openfootball' => ['openfootball/matches', 'openfootball/goals', 'openfootball/squads'],
         'martj42' => ['martj42/matches', 'martj42/goals', 'martj42/shootouts', 'martj42/team_names'],
     ];
@@ -68,6 +72,7 @@ final class SnapshotWriter
         'competitions' => ['qid' => 'qid'],
         'editions' => ['qid' => 'qid'],
         'names' => ['qid' => 'qid'],
+        'sitelinks' => ['qid' => 'qid'],
         'team_names' => ['team' => 'qid', 'from' => 'str', 'to' => 'str', 'name' => 'str', 'ref' => 'nat'],
         'openfootball/matches' => ['date' => 'str', 'ref' => 'nat'],
         'openfootball/goals' => ['match' => 'nat', 'ref' => 'nat'],
@@ -163,18 +168,6 @@ final class SnapshotWriter
             $contents[$name] = self::encode($name, self::carryRetrieved($name, $rows, self::committed($dir, $name)));
         }
 
-        return $this->replace($dir, $contents);
-    }
-
-    /**
-     * Puts the given contents in place of the files, byte for byte as given, with the same all or nothing swap as
-     * write(), which ends here.
-     *
-     * @param  array<string, string>  $contents  the content per file id of KEYS
-     * @return array<string, array{rows: int, bytes: int}> as write() returns it
-     */
-    public function replace(string $dir, array $contents): array
-    {
         File::ensureDirectoryExists($dir);
         $suffix = $this->suffix ?? '.tmp-'.bin2hex(random_bytes(4));
         $temporary = [];

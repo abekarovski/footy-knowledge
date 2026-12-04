@@ -5,6 +5,7 @@ use App\Catalogue\CatalogueSync;
 use App\Catalogue\EntityWriter;
 use App\Content\Generation\ClubClues;
 use App\Content\Generation\Clue;
+use App\Content\Generation\Sitelinks;
 use App\Content\Generation\StepCandidate;
 use App\Content\Generation\StepSources;
 use App\Enums\Confirmation;
@@ -132,7 +133,9 @@ function kclSync(array $files = []): void
         $changes[$file] = $rows === [] && ! in_array($file, $required, true) ? null : fn (): array => $rows;
     }
 
-    app(CatalogueSync::class)->run(CatalogueSnapshot::load(CatalogueFixture::make($changes)));
+    $dir = CatalogueFixture::counted($changes);
+    config(['content.catalogue_path' => $dir]);
+    app(CatalogueSync::class)->run(CatalogueSnapshot::load($dir));
 }
 
 function kclId(string $qid): int
@@ -167,7 +170,7 @@ function kclStages(): void
 /** @return list<StepCandidate> */
 function kclCandidates(?int $asOfYear = 2026, int $min = 50): array
 {
-    return (new ClubClues(new StepSources))->candidates(['player' => 50, 'club' => $min, 'nation' => 60, 'stadium' => 30, 'competition' => 80], $asOfYear);
+    return (new ClubClues(new StepSources))->candidates(['player' => 50, 'club' => $min, 'nation' => 60, 'stadium' => 30, 'competition' => 80], $asOfYear, Sitelinks::read((string) config('content.catalogue_path')));
 }
 
 function kclCandidate(string $qid = KCL_CLUB, ?int $asOfYear = 2026): StepCandidate

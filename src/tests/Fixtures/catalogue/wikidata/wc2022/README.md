@@ -15,9 +15,6 @@ Pass 1 ran against an empty pack directory and found 124 candidates. Pass 2 ran 
 `openfootball/squads.jsonl` that referenced those 124 persons (`{"person": "<qid>"}`), as the GitHub fetch will, so
 they are written to `people.jsonl` and `names.jsonl`. Files are the SnapshotWriter output of pass 2.
 
-Issue #88 added `sitelinks` (the last key of every line of the entity files) after that run: `"sitelinks":40` was
-appended to every line by hand, it is no Wikidata count. The byte sizes below are those of the run, without it.
-
 | File | Rows | Bytes |
 | --- | --- | --- |
 | people.jsonl | 124 | 146859 |

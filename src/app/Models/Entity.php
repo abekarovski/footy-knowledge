@@ -16,9 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property EntityKind $kind
  * @property string $name
  * @property string|null $wikidata_qid
- * @property int|null $sitelinks the Wikidata sitelink count of the catalogue snapshot (popularity)
  */
-#[Fillable(['kind', 'name', 'wikidata_qid', 'sitelinks'])]
+#[Fillable(['kind', 'name', 'wikidata_qid'])]
 class Entity extends Model
 {
     /**
@@ -111,7 +110,6 @@ class Entity extends Model
     {
         return [
             'kind' => EntityKind::class,
-            'sitelinks' => 'integer',
         ];
     }
 }

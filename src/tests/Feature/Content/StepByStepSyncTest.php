@@ -105,6 +105,20 @@ function sbsSyncEntity(string $qid): int
     return Entity::query()->where('wikidata_qid', $qid)->valueOrFail('id');
 }
 
+/**
+ * The ids of the entities with these QIDs, ascending.
+ *
+ * @param  list<string>  $qids
+ * @return list<int>
+ */
+function sbsSyncEntities(array $qids): array
+{
+    $ids = array_map(sbsSyncEntity(...), $qids);
+    sort($ids);
+
+    return $ids;
+}
+
 /** The current (newest) generated puzzle with this key. */
 function sbsSyncPuzzle(string $key): Puzzle
 {
@@ -148,18 +162,17 @@ it('creates published generated puzzles with their difficulty, tags and a tag ro
     $report = sbsSyncRun(sbsSyncItems());
 
     $player = sbsSyncPuzzle('player-q900001');
-    $tags = [sbsSyncEntity('Q900001'), sbsSyncEntity('Q800001'), sbsSyncEntity('Q700001')];
+    $tags = ['Q700001', 'Q800001', 'Q900001'];
     expect($report->lines())->toBe(['step_by_step_generated: 2 created'])
         ->and($player->status)->toBe(PuzzleStatus::Published)
         ->and($player->published_at?->equalTo(now()))->toBeTrue()
         ->and($player->facts_as_of)->toBeNull()
         ->and($player->context_id)->toBeNull()
         ->and($player->difficulty)->toBe(2)
-        // The entities were stored in the order player, nation, club: ascending ids, not the order of the file.
         ->and($player->tags)->toBe($tags)
         ->and($player->content)->toEqual(['steps' => array_column(sbsSyncItems()[0]['steps'], 'text')])
         ->and($player->solution)->toEqual(['answer' => ['text' => 'Fixture Player 1', 'entity_id' => sbsSyncEntity('Q900001')], 'extra_aliases' => ['Extra']])
-        ->and(sbsSyncLinks($player, PuzzleEntityRole::Tag))->toBe($tags)
+        ->and(sbsSyncLinks($player, PuzzleEntityRole::Tag))->toBe(sbsSyncEntities($tags))
         ->and(sbsSyncLinks($player, PuzzleEntityRole::Answer))->toBe([sbsSyncEntity('Q900001')])
         ->and(sbsSyncPuzzle('club-q700001')->difficulty)->toBe(3)
         ->and(sbsSyncLinks(sbsSyncPuzzle('club-q700001'), PuzzleEntityRole::Tag))->toBe([sbsSyncEntity('Q700001')]);
@@ -200,8 +213,8 @@ it('updates a changed difficulty and changed tags of a played puzzle in place', 
         ->and($now->id)->toBe($played->id)
         ->and($now->status)->toBe(PuzzleStatus::Published)
         ->and($now->difficulty)->toBe($changes['difficulty'] ?? 2)
-        ->and(sbsSyncLinks($now, PuzzleEntityRole::Tag))->toBe($now->tags)
-        ->and($now->tags)->toHaveCount(count($changes['tags'] ?? $player['tags']));
+        ->and($now->tags)->toBe($changes['tags'] ?? $player['tags'])
+        ->and(sbsSyncLinks($now, PuzzleEntityRole::Tag))->toBe(sbsSyncEntities($now->tags ?? []));
 })->with([
     'the difficulty' => [['difficulty' => 1]],
     'the tags' => [['tags' => ['Q800001', 'Q900001']]],

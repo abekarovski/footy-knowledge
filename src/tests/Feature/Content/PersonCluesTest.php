@@ -4,6 +4,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\CatalogueSync;
 use App\Content\Generation\Clue;
 use App\Content\Generation\PersonClues;
+use App\Content\Generation\Sitelinks;
 use App\Content\Generation\StepCandidate;
 use App\Content\Generation\StepSources;
 use App\Enums\Confirmation;
@@ -154,13 +155,15 @@ function pclSync(array $files): void
         $changes[$file] = $rows === [] && ! in_array($file, $required, true) ? null : fn (): array => $rows;
     }
 
-    app(CatalogueSync::class)->run(CatalogueSnapshot::load(CatalogueFixture::make($changes)));
+    $dir = CatalogueFixture::counted($changes);
+    config(['content.catalogue_path' => $dir]);
+    app(CatalogueSync::class)->run(CatalogueSnapshot::load($dir));
 }
 
 /** @return list<StepCandidate> */
 function pclCandidates(?int $asOfYear = 2026, int $min = 50): array
 {
-    return (new PersonClues(new StepSources))->candidates(['player' => $min, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80], $asOfYear);
+    return (new PersonClues(new StepSources))->candidates(['player' => $min, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80], $asOfYear, Sitelinks::read((string) config('content.catalogue_path')));
 }
 
 function pclCandidate(string $qid, ?int $asOfYear = 2026): StepCandidate

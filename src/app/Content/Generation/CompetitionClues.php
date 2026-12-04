@@ -28,20 +28,23 @@ final class CompetitionClues
     /** Runner-up and winner clues together. */
     private const int TEAM_CLUES = 6;
 
+    /** The counts candidates() was given. */
+    private Sitelinks $sitelinks;
+
     public function __construct(private readonly StepSources $sources) {}
 
     /**
      * @param  array<string, int>  $minSitelinks  by kind; `competition` is read
      * @return list<StepCandidate> by QID number
      */
-    public function candidates(array $minSitelinks, ?int $asOfYear): array
+    public function candidates(array $minSitelinks, ?int $asOfYear, Sitelinks $sitelinks): array
     {
+        $this->sitelinks = $sitelinks;
         $candidates = [];
 
         Entity::query()
             ->where('kind', EntityKind::Competition)
-            ->where('sitelinks', '>=', $minSitelinks['competition'])
-            ->whereNotNull('wikidata_qid')
+            ->whereIn('wikidata_qid', $sitelinks->atLeast($minSitelinks['competition']))
             ->with(['aliases', 'competition.nation.entity'])
             ->chunkById(self::CHUNK, function (Collection $entities) use (&$candidates, $asOfYear): void {
                 $editions = Edition::query()->whereIn('competition_id', $entities->modelKeys())->get();
@@ -68,7 +71,7 @@ final class CompetitionClues
                         $type = $this->type($qid, $competition);
 
                         $candidates[] = new StepCandidate(
-                            'competition', $qid, $entity->name, $entity->sitelinks, NationClues::aliases($entity), null, [],
+                            'competition', $qid, $entity->name, $this->sitelinks->of($qid), NationClues::aliases($entity), null, [],
                             [...$runnersUp, ...$winners, ...($type === null ? [] : [$type])],
                         );
                     }
@@ -168,7 +171,7 @@ final class CompetitionClues
         $tags = array_values(array_unique([$team->wikidata_qid, $named->wikidata_qid]));
 
         return [
-            'clue' => new Clue($type, $rank, $text($named->name), $team->sitelinks ?? 0, $sources, $tags),
+            'clue' => new Clue($type, $rank, $text($named->name), $this->sitelinks->of($team->wikidata_qid), $sources, $tags),
             'qid' => $team->wikidata_qid,
             'year' => $year,
         ];
@@ -203,7 +206,7 @@ final class CompetitionClues
         }
 
         return new Clue(
-            'type', 3, "$text {$nation->name}", $nation->sitelinks ?? 0,
+            'type', 3, "$text {$nation->name}", $this->sitelinks->of($nation->wikidata_qid),
             [$this->sources->forColumn($qid, 'competition type and nation')], [$nation->wikidata_qid],
         );
     }

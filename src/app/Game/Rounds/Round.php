@@ -13,6 +13,7 @@ use App\Models\RoundPuzzle;
 use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 
 /**
@@ -106,23 +107,34 @@ abstract class Round
     }
 
     /**
-     * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
-     * belong to it. Puzzles in $avoid are left out; when that leaves fewer than $count, the pick is made again from
-     * all of them, a fresh random pick.
+     * The published puzzles of this game; with a scope, only puzzles that belong to it. Puzzles in $without are left
+     * out.
      *
-     * @param  list<int>  $avoid
-     * @return list<int>
+     * @param  list<int>  $without
+     * @return EloquentBuilder<Puzzle>
      */
-    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = []): array
+    protected function eligiblePuzzles(?Scope $scope, array $without = []): EloquentBuilder
     {
-        $pick = fn (array $without): array => Puzzle::query()
+        return Puzzle::query()
             ->where('game', $this->game())
             ->where('status', PuzzleStatus::Published)
             ->when($scope, fn ($query, Scope $scope) => $query->whereExists(fn (Builder $q) => $q
                 ->from('puzzle_scopes')
                 ->whereColumn('puzzle_scopes.puzzle_id', 'puzzles.id')
                 ->where('puzzle_scopes.scope_id', $scope->id)))
-            ->when($without !== [], fn ($query) => $query->whereNotIn('id', $without))
+            ->when($without !== [], fn ($query) => $query->whereNotIn('id', $without));
+    }
+
+    /**
+     * Ids of $count different eligible puzzles, in random order. Puzzles in $avoid are left out; when that leaves
+     * fewer than $count, the pick is made again from all of them, a fresh random pick.
+     *
+     * @param  list<int>  $avoid
+     * @return list<int>
+     */
+    protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = []): array
+    {
+        $pick = fn (array $without): array => $this->eligiblePuzzles($scope, $without)
             ->inRandomOrder()
             ->limit($count)
             ->pluck('id')

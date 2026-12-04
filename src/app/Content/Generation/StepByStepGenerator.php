@@ -14,8 +14,9 @@ use Illuminate\Console\ManuallyFailedException;
 
 /**
  * The items of the generated Step by Step file: the candidates of the five builders, read from the synced catalogue
- * tables, assembled by StepPuzzles beside the hand-written puzzles of the content pack. It reads the database and the
- * pack, writes nothing and sends no request: the same database and pack give the same items.
+ * tables and the sitelink counts of the catalogue snapshot (config content.catalogue_path), assembled by StepPuzzles
+ * beside the hand-written puzzles of the content pack. It reads the database, those counts and the pack, writes nothing
+ * and sends no request: the same database, counts and pack give the same items.
  *
  * No clue states a number of titles or a total over a competition's editions: the snapshot misses the 1999-2000
  * Champions League.
@@ -42,11 +43,12 @@ final class StepByStepGenerator
         $handWritten = $this->handWritten();
         $config = config('content.step_by_step');
         $asOfYear = $this->asOfYear();
+        $sitelinks = Sitelinks::read((string) config('content.catalogue_path'));
         $candidates = [];
 
         // StepPuzzles takes the candidates by kind in this order, each builder's by QID number.
         foreach ([$this->players, $this->clubs, $this->nations, $this->stadiums, $this->competitions] as $builder) {
-            array_push($candidates, ...$builder->candidates($config['min_sitelinks'], $asOfYear));
+            array_push($candidates, ...$builder->candidates($config['min_sitelinks'], $asOfYear, $sitelinks));
         }
 
         return (new StepPuzzles($config, $this->matcher))->build($candidates, $handWritten, $this->nationNames());

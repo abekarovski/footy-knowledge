@@ -1,288 +1,288 @@
-{"qid":"Q16","name":"Canada","fifa_code":"CAN","confederation":"CONCACAF","sitelinks":398}
-{"qid":"Q17","name":"Japan","fifa_code":"JPN","confederation":"AFC","sitelinks":419}
-{"qid":"Q20","name":"Norway","fifa_code":"NOR","confederation":"UEFA","sitelinks":394}
-{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA","sitelinks":328}
-{"qid":"Q22","name":"Scotland","fifa_code":"SCO","confederation":"UEFA","sitelinks":280}
-{"qid":"Q25","name":"Wales","fifa_code":"WAL","confederation":"UEFA","sitelinks":263}
-{"qid":"Q26","name":"Northern Ireland","fifa_code":"NIR","confederation":"UEFA","sitelinks":232}
-{"qid":"Q27","name":"Ireland","fifa_code":"IRL","confederation":"UEFA","sitelinks":343}
-{"qid":"Q28","name":"Hungary","fifa_code":"HUN","confederation":"UEFA","sitelinks":359}
-{"qid":"Q29","name":"Spain","fifa_code":"ESP","confederation":"UEFA","sitelinks":397}
-{"qid":"Q30","name":"United States","fifa_code":"USA","confederation":"CONCACAF","sitelinks":427}
-{"qid":"Q31","name":"Belgium","fifa_code":"BEL","confederation":"UEFA","sitelinks":385}
-{"qid":"Q32","name":"Luxembourg","fifa_code":"LUX","confederation":"UEFA","sitelinks":335}
-{"qid":"Q33","name":"Finland","fifa_code":"FIN","confederation":"UEFA","sitelinks":403}
-{"qid":"Q34","name":"Sweden","fifa_code":"SWE","confederation":"UEFA","sitelinks":370}
-{"qid":"Q35","name":"Denmark","fifa_code":"DEN","confederation":"UEFA","sitelinks":369}
-{"qid":"Q36","name":"Poland","fifa_code":"POL","confederation":"UEFA","sitelinks":391}
-{"qid":"Q37","name":"Lithuania","fifa_code":"LTU","confederation":"UEFA","sitelinks":352}
-{"qid":"Q38","name":"Italy","fifa_code":"ITA","confederation":"UEFA","sitelinks":409}
-{"qid":"Q39","name":"Switzerland","fifa_code":"SUI","confederation":"UEFA","sitelinks":387}
-{"qid":"Q40","name":"Austria","fifa_code":"AUT","confederation":"UEFA","sitelinks":372}
-{"qid":"Q41","name":"Greece","fifa_code":"GRE","confederation":"UEFA","sitelinks":378}
-{"qid":"Q43","name":"Turkey","fifa_code":"TUR","confederation":"UEFA","sitelinks":434}
-{"qid":"Q45","name":"Portugal","fifa_code":"POR","confederation":"UEFA","sitelinks":373}
-{"qid":"Q55","name":"Netherlands","fifa_code":"NED","confederation":"UEFA","sitelinks":375}
-{"qid":"Q77","name":"Uruguay","fifa_code":"URU","confederation":"CONMEBOL","sitelinks":325}
-{"qid":"Q79","name":"Egypt","fifa_code":"EGY","confederation":"CAF","sitelinks":392}
-{"qid":"Q96","name":"Mexico","fifa_code":"MEX","confederation":"CONCACAF","sitelinks":402}
-{"qid":"Q114","name":"Kenya","fifa_code":"KEN","confederation":"CAF","sitelinks":338}
-{"qid":"Q115","name":"Ethiopia","fifa_code":"ETH","confederation":"CAF","sitelinks":348}
-{"qid":"Q117","name":"Ghana","fifa_code":"GHA","confederation":"CAF","sitelinks":326}
-{"qid":"Q142","name":"France","fifa_code":"FRA","confederation":"UEFA","sitelinks":428}
-{"qid":"Q145","name":"United Kingdom","fifa_code":null,"confederation":null,"sitelinks":396}
-{"qid":"Q148","name":"People's Republic of China","fifa_code":"CHN","confederation":"AFC","sitelinks":401}
-{"qid":"Q155","name":"Brazil","fifa_code":"BRA","confederation":"CONMEBOL","sitelinks":387}
-{"qid":"Q159","name":"Russia","fifa_code":"RUS","confederation":"UEFA","sitelinks":421}
-{"qid":"Q183","name":"Germany","fifa_code":"GER","confederation":"UEFA","sitelinks":405}
-{"qid":"Q184","name":"Belarus","fifa_code":"BLR","confederation":"UEFA","sitelinks":360}
-{"qid":"Q189","name":"Iceland","fifa_code":"ISL","confederation":"UEFA","sitelinks":356}
-{"qid":"Q191","name":"Estonia","fifa_code":"EST","confederation":"UEFA","sitelinks":354}
-{"qid":"Q211","name":"Latvia","fifa_code":"LVA","confederation":"UEFA","sitelinks":336}
-{"qid":"Q212","name":"Ukraine","fifa_code":"UKR","confederation":"UEFA","sitelinks":390}
-{"qid":"Q213","name":"Czech Republic","fifa_code":"CZE","confederation":"UEFA","sitelinks":355}
-{"qid":"Q214","name":"Slovakia","fifa_code":"SVK","confederation":"UEFA","sitelinks":341}
-{"qid":"Q215","name":"Slovenia","fifa_code":"SVN","confederation":"UEFA","sitelinks":332}
-{"qid":"Q217","name":"Moldova","fifa_code":"MDA","confederation":"UEFA","sitelinks":331}
-{"qid":"Q218","name":"Romania","fifa_code":"ROU","confederation":"UEFA","sitelinks":349}
-{"qid":"Q219","name":"Bulgaria","fifa_code":"BUL","confederation":"UEFA","sitelinks":361}
-{"qid":"Q221","name":"North Macedonia","fifa_code":"MKD","confederation":"UEFA","sitelinks":327}
-{"qid":"Q222","name":"Albania","fifa_code":"ALB","confederation":"UEFA","sitelinks":387}
-{"qid":"Q223","name":"Greenland","fifa_code":"GRL","confederation":null,"sitelinks":258}
-{"qid":"Q224","name":"Croatia","fifa_code":"CRO","confederation":"UEFA","sitelinks":357}
-{"qid":"Q225","name":"Bosnia and Herzegovina","fifa_code":"BIH","confederation":"UEFA","sitelinks":342}
-{"qid":"Q227","name":"Azerbaijan","fifa_code":"AZE","confederation":"UEFA","sitelinks":364}
-{"qid":"Q228","name":"Andorra","fifa_code":"AND","confederation":"UEFA","sitelinks":333}
-{"qid":"Q229","name":"Cyprus","fifa_code":"CYP","confederation":"UEFA","sitelinks":327}
-{"qid":"Q230","name":"Georgia","fifa_code":"GEO","confederation":"UEFA","sitelinks":351}
-{"qid":"Q232","name":"Kazakhstan","fifa_code":"KAZ","confederation":"UEFA","sitelinks":350}
-{"qid":"Q233","name":"Malta","fifa_code":"MLT","confederation":"UEFA","sitelinks":327}
-{"qid":"Q235","name":"Monaco","fifa_code":null,"confederation":null,"sitelinks":322}
-{"qid":"Q236","name":"Montenegro","fifa_code":"MNE","confederation":"UEFA","sitelinks":323}
-{"qid":"Q238","name":"San Marino","fifa_code":"SMR","confederation":"UEFA","sitelinks":314}
-{"qid":"Q241","name":"Cuba","fifa_code":"CUB","confederation":"CONCACAF","sitelinks":312}
-{"qid":"Q242","name":"Belize","fifa_code":"BLZ","confederation":"CONCACAF","sitelinks":282}
-{"qid":"Q244","name":"Barbados","fifa_code":"BRB","confederation":"CONCACAF","sitelinks":278}
-{"qid":"Q252","name":"Indonesia","fifa_code":"IDN","confederation":"AFC","sitelinks":366}
-{"qid":"Q258","name":"South Africa","fifa_code":"RSA","confederation":"CAF","sitelinks":368}
-{"qid":"Q262","name":"Algeria","fifa_code":"ALG","confederation":"CAF","sitelinks":374}
-{"qid":"Q265","name":"Uzbekistan","fifa_code":"UZB","confederation":"AFC","sitelinks":310}
-{"qid":"Q298","name":"Chile","fifa_code":"CHI","confederation":"CONMEBOL","sitelinks":384}
-{"qid":"Q334","name":"Singapore","fifa_code":"SGP","confederation":null,"sitelinks":333}
-{"qid":"Q347","name":"Liechtenstein","fifa_code":"LIE","confederation":"UEFA","sitelinks":316}
-{"qid":"Q398","name":"Bahrain","fifa_code":"BHR","confederation":"AFC","sitelinks":307}
-{"qid":"Q399","name":"Armenia","fifa_code":"ARM","confederation":"UEFA","sitelinks":357}
-{"qid":"Q403","name":"Serbia","fifa_code":"SRB","confederation":"UEFA","sitelinks":352}
-{"qid":"Q408","name":"Australia","fifa_code":"AUS","confederation":"AFC","sitelinks":400}
-{"qid":"Q414","name":"Argentina","fifa_code":"ARG","confederation":"CONMEBOL","sitelinks":372}
-{"qid":"Q419","name":"Peru","fifa_code":"PER","confederation":"CONMEBOL","sitelinks":333}
-{"qid":"Q423","name":"North Korea","fifa_code":"PRK","confederation":"AFC","sitelinks":314}
-{"qid":"Q424","name":"Cambodia","fifa_code":"CAM","confederation":"AFC","sitelinks":333}
-{"qid":"Q574","name":"Timor-Leste","fifa_code":"TLS","confederation":"AFC","sitelinks":293}
-{"qid":"Q657","name":"Chad","fifa_code":"CHA","confederation":"CAF","sitelinks":319}
-{"qid":"Q664","name":"New Zealand","fifa_code":"NZL","confederation":"OFC","sitelinks":353}
-{"qid":"Q668","name":"India","fifa_code":"IND","confederation":"AFC","sitelinks":404}
-{"qid":"Q672","name":"Tuvalu","fifa_code":"TUV","confederation":"OFC","sitelinks":255}
-{"qid":"Q678","name":"Tonga","fifa_code":"TGA","confederation":"OFC","sitelinks":263}
-{"qid":"Q683","name":"Samoa","fifa_code":"SAM","confederation":"OFC","sitelinks":264}
-{"qid":"Q685","name":"Solomon Islands","fifa_code":"SOL","confederation":"OFC","sitelinks":245}
-{"qid":"Q686","name":"Vanuatu","fifa_code":"VAN","confederation":"OFC","sitelinks":266}
-{"qid":"Q691","name":"Papua New Guinea","fifa_code":"PNG","confederation":"OFC","sitelinks":289}
-{"qid":"Q695","name":"Palau","fifa_code":"PLW","confederation":null,"sitelinks":259}
-{"qid":"Q697","name":"Nauru","fifa_code":"NRU","confederation":null,"sitelinks":266}
-{"qid":"Q702","name":"Federated States of Micronesia","fifa_code":"FSM","confederation":null,"sitelinks":225}
-{"qid":"Q710","name":"Kiribati","fifa_code":"KIR","confederation":"OFC","sitelinks":251}
-{"qid":"Q711","name":"Mongolia","fifa_code":"MNG","confederation":"AFC","sitelinks":323}
-{"qid":"Q712","name":"Fiji","fifa_code":"FIJ","confederation":"OFC","sitelinks":282}
-{"qid":"Q717","name":"Venezuela","fifa_code":"VEN","confederation":"CONMEBOL","sitelinks":347}
-{"qid":"Q730","name":"Suriname","fifa_code":"SUR","confederation":"CONCACAF","sitelinks":288}
-{"qid":"Q733","name":"Paraguay","fifa_code":"PAR","confederation":"CONMEBOL","sitelinks":312}
-{"qid":"Q734","name":"Guyana","fifa_code":"GUY","confederation":"CONCACAF","sitelinks":287}
-{"qid":"Q736","name":"Ecuador","fifa_code":"ECU","confederation":"CONMEBOL","sitelinks":317}
-{"qid":"Q739","name":"Colombia","fifa_code":"COL","confederation":"CONMEBOL","sitelinks":367}
-{"qid":"Q750","name":"Bolivia","fifa_code":"BOL","confederation":"CONMEBOL","sitelinks":314}
-{"qid":"Q754","name":"Trinidad and Tobago","fifa_code":"TRI","confederation":"CONCACAF","sitelinks":251}
-{"qid":"Q757","name":"Saint Vincent and the Grenadines","fifa_code":"VIN","confederation":"CONCACAF","sitelinks":238}
-{"qid":"Q760","name":"Saint Lucia","fifa_code":"LCA","confederation":"CONCACAF","sitelinks":237}
-{"qid":"Q763","name":"Saint Kitts and Nevis","fifa_code":"SKN","confederation":"CONCACAF","sitelinks":239}
-{"qid":"Q766","name":"Jamaica","fifa_code":"JAM","confederation":"CONCACAF","sitelinks":283}
-{"qid":"Q769","name":"Grenada","fifa_code":"GRN","confederation":"CONCACAF","sitelinks":253}
-{"qid":"Q774","name":"Guatemala","fifa_code":"GUA","confederation":"CONCACAF","sitelinks":283}
-{"qid":"Q778","name":"The Bahamas","fifa_code":"BAH","confederation":"CONCACAF","sitelinks":281}
-{"qid":"Q781","name":"Antigua and Barbuda","fifa_code":"ATG","confederation":"CONCACAF","sitelinks":266}
-{"qid":"Q783","name":"Honduras","fifa_code":"HON","confederation":"CONCACAF","sitelinks":301}
-{"qid":"Q784","name":"Dominica","fifa_code":"DMA","confederation":"CONCACAF","sitelinks":268}
-{"qid":"Q786","name":"Dominican Republic","fifa_code":"DOM","confederation":"CONCACAF","sitelinks":282}
-{"qid":"Q790","name":"Haiti","fifa_code":"HAI","confederation":"CONCACAF","sitelinks":294}
-{"qid":"Q792","name":"El Salvador","fifa_code":"SLV","confederation":"CONCACAF","sitelinks":289}
-{"qid":"Q794","name":"Iran","fifa_code":"IRN","confederation":"AFC","sitelinks":378}
-{"qid":"Q796","name":"Iraq","fifa_code":"IRQ","confederation":"AFC","sitelinks":350}
-{"qid":"Q800","name":"Costa Rica","fifa_code":"CRC","confederation":"CONCACAF","sitelinks":302}
-{"qid":"Q801","name":"Israel","fifa_code":"ISR","confederation":"UEFA","sitelinks":380}
-{"qid":"Q804","name":"Panama","fifa_code":"PAN","confederation":"CONCACAF","sitelinks":304}
-{"qid":"Q805","name":"Yemen","fifa_code":"YEM","confederation":null,"sitelinks":318}
-{"qid":"Q810","name":"Jordan","fifa_code":"JOR","confederation":"AFC","sitelinks":314}
-{"qid":"Q811","name":"Nicaragua","fifa_code":"NCA","confederation":"CONCACAF","sitelinks":284}
-{"qid":"Q813","name":"Kyrgyzstan","fifa_code":"KGZ","confederation":"AFC","sitelinks":321}
-{"qid":"Q817","name":"Kuwait","fifa_code":"KUW","confederation":"AFC","sitelinks":306}
-{"qid":"Q819","name":"Laos","fifa_code":"LAO","confederation":null,"sitelinks":318}
-{"qid":"Q822","name":"Lebanon","fifa_code":"LBN","confederation":"AFC","sitelinks":330}
-{"qid":"Q826","name":"Maldives","fifa_code":"MDV","confederation":"AFC","sitelinks":291}
-{"qid":"Q833","name":"Malaysia","fifa_code":"MAS","confederation":"AFC","sitelinks":342}
-{"qid":"Q836","name":"Myanmar","fifa_code":"MYA","confederation":"AFC","sitelinks":318}
-{"qid":"Q837","name":"Nepal","fifa_code":"NEP","confederation":"AFC","sitelinks":325}
-{"qid":"Q842","name":"Oman","fifa_code":"OMA","confederation":"AFC","sitelinks":298}
-{"qid":"Q843","name":"Pakistan","fifa_code":"PAK","confederation":"AFC","sitelinks":357}
-{"qid":"Q846","name":"Qatar","fifa_code":"QAT","confederation":"AFC","sitelinks":291}
-{"qid":"Q851","name":"Saudi Arabia","fifa_code":"KSA","confederation":"AFC","sitelinks":351}
-{"qid":"Q854","name":"Sri Lanka","fifa_code":"SRI","confederation":null,"sitelinks":311}
-{"qid":"Q858","name":"Syria","fifa_code":"SYR","confederation":"AFC","sitelinks":338}
-{"qid":"Q863","name":"Tajikistan","fifa_code":"TJK","confederation":"AFC","sitelinks":308}
-{"qid":"Q865","name":"Taiwan","fifa_code":null,"confederation":"AFC","sitelinks":316}
-{"qid":"Q869","name":"Thailand","fifa_code":"THA","confederation":"AFC","sitelinks":356}
-{"qid":"Q874","name":"Turkmenistan","fifa_code":"TKM","confederation":"AFC","sitelinks":299}
-{"qid":"Q878","name":"United Arab Emirates","fifa_code":"UAE","confederation":"AFC","sitelinks":320}
-{"qid":"Q881","name":"Vietnam","fifa_code":"VIE","confederation":"AFC","sitelinks":370}
-{"qid":"Q884","name":"South Korea","fifa_code":"KOR","confederation":"AFC","sitelinks":356}
-{"qid":"Q889","name":"Afghanistan","fifa_code":"AFG","confederation":"AFC","sitelinks":364}
-{"qid":"Q902","name":"Bangladesh","fifa_code":"BAN","confederation":"AFC","sitelinks":349}
-{"qid":"Q912","name":"Mali","fifa_code":"MLI","confederation":"CAF","sitelinks":312}
-{"qid":"Q916","name":"Angola","fifa_code":"ANG","confederation":"CAF","sitelinks":325}
-{"qid":"Q917","name":"Bhutan","fifa_code":"BHU","confederation":"AFC","sitelinks":306}
-{"qid":"Q921","name":"Brunei","fifa_code":"BRU","confederation":"AFC","sitelinks":298}
-{"qid":"Q924","name":"Tanzania","fifa_code":"TAN","confederation":"CAF","sitelinks":321}
-{"qid":"Q928","name":"Philippines","fifa_code":"PHI","confederation":"AFC","sitelinks":335}
-{"qid":"Q929","name":"Central African Republic","fifa_code":"CTA","confederation":"CAF","sitelinks":302}
-{"qid":"Q945","name":"Togo","fifa_code":"TOG","confederation":"CAF","sitelinks":302}
-{"qid":"Q948","name":"Tunisia","fifa_code":"TUN","confederation":null,"sitelinks":329}
-{"qid":"Q953","name":"Zambia","fifa_code":"ZAM","confederation":"CAF","sitelinks":309}
-{"qid":"Q954","name":"Zimbabwe","fifa_code":"ZIM","confederation":"CAF","sitelinks":320}
-{"qid":"Q958","name":"South Sudan","fifa_code":"SSD","confederation":"CAF","sitelinks":283}
-{"qid":"Q962","name":"Benin","fifa_code":"BEN","confederation":"CAF","sitelinks":308}
-{"qid":"Q963","name":"Botswana","fifa_code":"BOT","confederation":"CAF","sitelinks":315}
-{"qid":"Q965","name":"Burkina Faso","fifa_code":"BFA","confederation":"CAF","sitelinks":309}
-{"qid":"Q967","name":"Burundi","fifa_code":"BDI","confederation":"CAF","sitelinks":304}
-{"qid":"Q970","name":"Comoros","fifa_code":"COM","confederation":"CAF","sitelinks":284}
-{"qid":"Q971","name":"Republic of the Congo","fifa_code":"CGO","confederation":"CAF","sitelinks":300}
-{"qid":"Q974","name":"Democratic Republic of the Congo","fifa_code":"COD","confederation":"CAF","sitelinks":335}
-{"qid":"Q977","name":"Djibouti","fifa_code":"DJI","confederation":"CAF","sitelinks":300}
-{"qid":"Q983","name":"Equatorial Guinea","fifa_code":"EQG","confederation":null,"sitelinks":285}
-{"qid":"Q986","name":"Eritrea","fifa_code":"ERI","confederation":"CAF","sitelinks":309}
-{"qid":"Q1000","name":"Gabon","fifa_code":"GAB","confederation":"CAF","sitelinks":296}
-{"qid":"Q1005","name":"The Gambia","fifa_code":"GAM","confederation":"CAF","sitelinks":301}
-{"qid":"Q1006","name":"Guinea","fifa_code":"GUI","confederation":"CAF","sitelinks":301}
-{"qid":"Q1007","name":"Guinea-Bissau","fifa_code":"GNB","confederation":"CAF","sitelinks":300}
-{"qid":"Q1008","name":"Ivory Coast","fifa_code":"CIV","confederation":"CAF","sitelinks":314}
-{"qid":"Q1009","name":"Cameroon","fifa_code":"CMR","confederation":"CAF","sitelinks":314}
-{"qid":"Q1011","name":"Cape Verde","fifa_code":"CPV","confederation":"CAF","sitelinks":293}
-{"qid":"Q1013","name":"Lesotho","fifa_code":"LES","confederation":"CAF","sitelinks":283}
-{"qid":"Q1014","name":"Liberia","fifa_code":"LBR","confederation":"CAF","sitelinks":292}
-{"qid":"Q1016","name":"Libya","fifa_code":"LBY","confederation":"CAF","sitelinks":334}
-{"qid":"Q1019","name":"Madagascar","fifa_code":"MAD","confederation":"CAF","sitelinks":321}
-{"qid":"Q1020","name":"Malawi","fifa_code":"MWI","confederation":"CAF","sitelinks":298}
-{"qid":"Q1025","name":"Mauritania","fifa_code":"MTN","confederation":"CAF","sitelinks":307}
-{"qid":"Q1027","name":"Mauritius","fifa_code":"MRI","confederation":"CAF","sitelinks":285}
-{"qid":"Q1028","name":"Morocco","fifa_code":"MAR","confederation":"CAF","sitelinks":335}
-{"qid":"Q1029","name":"Mozambique","fifa_code":"MOZ","confederation":"CAF","sitelinks":303}
-{"qid":"Q1030","name":"Namibia","fifa_code":"NAM","confederation":"CAF","sitelinks":317}
-{"qid":"Q1032","name":"Niger","fifa_code":"NIG","confederation":"CAF","sitelinks":302}
-{"qid":"Q1033","name":"Nigeria","fifa_code":"NGA","confederation":"CAF","sitelinks":350}
-{"qid":"Q1036","name":"Uganda","fifa_code":"UGA","confederation":"CAF","sitelinks":312}
-{"qid":"Q1037","name":"Rwanda","fifa_code":"RWA","confederation":"CAF","sitelinks":303}
-{"qid":"Q1039","name":"São Tomé and Príncipe","fifa_code":"STP","confederation":"CAF","sitelinks":274}
-{"qid":"Q1041","name":"Senegal","fifa_code":"SEN","confederation":"CAF","sitelinks":309}
-{"qid":"Q1042","name":"Seychelles","fifa_code":"SEY","confederation":"CAF","sitelinks":278}
-{"qid":"Q1044","name":"Sierra Leone","fifa_code":"SLE","confederation":"CAF","sitelinks":294}
-{"qid":"Q1045","name":"Somalia","fifa_code":"SOM","confederation":"CAF","sitelinks":326}
-{"qid":"Q1049","name":"Sudan","fifa_code":"SDN","confederation":"CAF","sitelinks":335}
-{"qid":"Q1050","name":"Eswatini","fifa_code":"SWZ","confederation":"CAF","sitelinks":287}
-{"qid":"Q1183","name":"Puerto Rico","fifa_code":"PUR","confederation":"CONCACAF","sitelinks":223}
-{"qid":"Q1246","name":"Kosovo","fifa_code":"KVX","confederation":"UEFA","sitelinks":285}
-{"qid":"Q1410","name":"Gibraltar","fifa_code":"GIB","confederation":"UEFA","sitelinks":221}
-{"qid":"Q1774","name":"Zanzibar Islands","fifa_code":"ZAN","confederation":null,"sitelinks":113}
-{"qid":"Q3769","name":"French Guiana","fifa_code":"GYF","confederation":"CONCACAF","sitelinks":223}
-{"qid":"Q4628","name":"Faroe Islands","fifa_code":"FRO","confederation":"UEFA","sitelinks":213}
-{"qid":"Q4948","name":"Republic of Venice","fifa_code":null,"confederation":null,"sitelinks":97}
-{"qid":"Q5689","name":"Åland","fifa_code":"ALA","confederation":null,"sitelinks":161}
-{"qid":"Q5705","name":"Catalonia","fifa_code":"CAT","confederation":null,"sitelinks":219}
-{"qid":"Q5785","name":"Cayman Islands","fifa_code":"CAY","confederation":"CONCACAF","sitelinks":177}
-{"qid":"Q7318","name":"Nazi Germany","fifa_code":null,"confederation":null,"sitelinks":183}
-{"qid":"Q7779","name":"Commonwealth of Independent States","fifa_code":"CIS","confederation":null,"sitelinks":139}
-{"qid":"Q8646","name":"Hong Kong","fifa_code":"HKG","confederation":"AFC","sitelinks":304}
-{"qid":"Q8680","name":"British Empire","fifa_code":null,"confederation":null,"sitelinks":170}
-{"qid":"Q9648","name":"Falkland Islands","fifa_code":"FLK","confederation":null,"sitelinks":204}
-{"qid":"Q9676","name":"Isle of Man","fifa_code":"GBM","confederation":null,"sitelinks":179}
-{"qid":"Q11703","name":"United States Virgin Islands","fifa_code":"VIR","confederation":"CONCACAF","sitelinks":155}
-{"qid":"Q13353","name":"Montserrat","fifa_code":"MSR","confederation":"CONCACAF","sitelinks":158}
-{"qid":"Q14773","name":"Macau","fifa_code":"MAC","confederation":null,"sitelinks":226}
-{"qid":"Q15180","name":"Soviet Union","fifa_code":"URS","confederation":null,"sitelinks":283}
-{"qid":"Q16635","name":"Guam","fifa_code":"GUM","confederation":"AFC","sitelinks":196}
-{"qid":"Q16641","name":"American Samoa","fifa_code":"ASA","confederation":"OFC","sitelinks":180}
-{"qid":"Q16644","name":"Northern Mariana Islands","fifa_code":"NMI","confederation":"AFC","sitelinks":164}
-{"qid":"Q16957","name":"East Germany","fifa_code":"GDR","confederation":null,"sitelinks":158}
-{"qid":"Q17012","name":"Guadeloupe","fifa_code":"GPE","confederation":"CONCACAF","sitelinks":179}
-{"qid":"Q17054","name":"Martinique","fifa_code":"MTQ","confederation":"CONCACAF","sitelinks":187}
-{"qid":"Q17063","name":"Mayotte","fifa_code":null,"confederation":null,"sitelinks":166}
-{"qid":"Q17070","name":"Réunion","fifa_code":"REU","confederation":null,"sitelinks":183}
-{"qid":"Q18221","name":"Turks and Caicos Islands","fifa_code":"TCA","confederation":"CONCACAF","sitelinks":155}
-{"qid":"Q21203","name":"Aruba","fifa_code":"ARU","confederation":"CONCACAF","sitelinks":200}
-{"qid":"Q22890","name":"Ireland","fifa_code":"EIR","confederation":"UEFA","sitelinks":171}
-{"qid":"Q23635","name":"Bermuda","fifa_code":"BER","confederation":"CONCACAF","sitelinks":193}
-{"qid":"Q23681","name":"Northern Cyprus","fifa_code":null,"confederation":null,"sitelinks":182}
-{"qid":"Q25227","name":"Netherlands Antilles","fifa_code":"ANT","confederation":null,"sitelinks":133}
-{"qid":"Q25228","name":"Anguilla","fifa_code":"AIA","confederation":"CONCACAF","sitelinks":170}
-{"qid":"Q25230","name":"Guernsey","fifa_code":null,"confederation":null,"sitelinks":142}
-{"qid":"Q25279","name":"Curaçao","fifa_code":"CUW","confederation":"CONCACAF","sitelinks":167}
-{"qid":"Q25305","name":"British Virgin Islands","fifa_code":"VGB","confederation":"CONCACAF","sitelinks":159}
-{"qid":"Q26273","name":"Sint Maarten","fifa_code":"SXM","confederation":"CONCACAF","sitelinks":126}
-{"qid":"Q26988","name":"Cook Islands","fifa_code":"COK","confederation":"OFC","sitelinks":188}
-{"qid":"Q28513","name":"Austria–Hungary","fifa_code":null,"confederation":null,"sitelinks":148}
-{"qid":"Q29999","name":"Kingdom of the Netherlands","fifa_code":null,"confederation":null,"sitelinks":108}
-{"qid":"Q30971","name":"French Polynesia","fifa_code":null,"confederation":"OFC","sitelinks":174}
-{"qid":"Q33788","name":"New Caledonia","fifa_code":"NCL","confederation":"OFC","sitelinks":189}
-{"qid":"Q33946","name":"Czechoslovakia","fifa_code":"TCH","confederation":"UEFA","sitelinks":169}
-{"qid":"Q34020","name":"Niue","fifa_code":"NIU","confederation":"OFC","sitelinks":180}
-{"qid":"Q34266","name":"Russian Empire","fifa_code":null,"confederation":null,"sitelinks":156}
-{"qid":"Q35555","name":"Wallis and Futuna","fifa_code":"WLF","confederation":null,"sitelinks":147}
-{"qid":"Q36004","name":"Cocos (Keeling) Islands","fifa_code":"CCK","confederation":null,"sitelinks":135}
-{"qid":"Q36704","name":"Yugoslavia","fifa_code":"YUG","confederation":null,"sitelinks":183}
-{"qid":"Q37024","name":"Serbia and Montenegro","fifa_code":null,"confederation":null,"sitelinks":121}
-{"qid":"Q39760","name":"Gaza Strip","fifa_code":null,"confederation":null,"sitelinks":180}
-{"qid":"Q41304","name":"Weimar Republic","fifa_code":null,"confederation":null,"sitelinks":114}
-{"qid":"Q42000","name":"Tahiti","fifa_code":null,"confederation":"OFC","sitelinks":123}
-{"qid":"Q42585","name":"Kingdom of Bohemia","fifa_code":null,"confederation":null,"sitelinks":65}
-{"qid":"Q43287","name":"German Empire","fifa_code":null,"confederation":null,"sitelinks":129}
-{"qid":"Q47134","name":"Shetland Islands","fifa_code":"SHE","confederation":null,"sitelinks":100}
-{"qid":"Q83286","name":"Socialist Federal Republic of Yugoslavia","fifa_code":null,"confederation":null,"sitelinks":92}
-{"qid":"Q126125","name":"Saint-Martin","fifa_code":"SMT","confederation":"CONCACAF","sitelinks":102}
-{"qid":"Q129286","name":"British Raj","fifa_code":null,"confederation":null,"sitelinks":109}
-{"qid":"Q154401","name":"Slovak Republic","fifa_code":null,"confederation":null,"sitelinks":55}
-{"qid":"Q156789","name":"Raetia","fifa_code":"RAE","confederation":null,"sitelinks":58}
-{"qid":"Q170468","name":"United Arab Republic","fifa_code":null,"confederation":null,"sitelinks":81}
-{"qid":"Q171150","name":"Kingdom of Hungary","fifa_code":null,"confederation":null,"sitelinks":74}
-{"qid":"Q172579","name":"Kingdom of Italy","fifa_code":null,"confederation":null,"sitelinks":96}
-{"qid":"Q174193","name":"United Kingdom of Great Britain and Ireland","fifa_code":null,"confederation":null,"sitelinks":80}
-{"qid":"Q180573","name":"South Vietnam","fifa_code":"VSO","confederation":null,"sitelinks":99}
-{"qid":"Q188161","name":"Dutch East Indies","fifa_code":null,"confederation":null,"sitelinks":83}
-{"qid":"Q191077","name":"Kingdom of Yugoslavia","fifa_code":null,"confederation":null,"sitelinks":78}
-{"qid":"Q193714","name":"Mandatory Palestine","fifa_code":"PAL","confederation":"UEFA","sitelinks":80}
-{"qid":"Q199841","name":"South Yemen","fifa_code":"YMD","confederation":null,"sitelinks":69}
-{"qid":"Q203493","name":"Kingdom of Romania","fifa_code":null,"confederation":null,"sitelinks":65}
-{"qid":"Q207272","name":"Second Polish Republic","fifa_code":null,"confederation":null,"sitelinks":67}
-{"qid":"Q211274","name":"Polish People's Republic","fifa_code":null,"confederation":null,"sitelinks":65}
-{"qid":"Q216923","name":"Chinese Taipei","fifa_code":null,"confederation":"AFC","sitelinks":55}
-{"qid":"Q219060","name":"Palestine","fifa_code":"PLE","confederation":null,"sitelinks":226}
-{"qid":"Q310293","name":"Saar Protectorate","fifa_code":"SAA","confederation":null,"sitelinks":37}
-{"qid":"Q533534","name":"Cisleithania","fifa_code":null,"confederation":null,"sitelinks":44}
-{"qid":"Q600018","name":"Kingdom of Hungary","fifa_code":null,"confederation":null,"sitelinks":48}
-{"qid":"Q695316","name":"Principality of Schwarzburg-Rudolstadt","fifa_code":null,"confederation":null,"sitelinks":32}
-{"qid":"Q713750","name":"West Germany","fifa_code":null,"confederation":null,"sitelinks":120}
-{"qid":"Q756617","name":"Kingdom of Denmark","fifa_code":null,"confederation":null,"sitelinks":56}
-{"qid":"Q838261","name":"Federal Republic of Yugoslavia","fifa_code":null,"confederation":null,"sitelinks":46}
-{"qid":"Q1206012","name":"German Reich","fifa_code":null,"confederation":null,"sitelinks":51}
-{"qid":"Q1479726","name":"Federation of Malaya","fifa_code":"MAL","confederation":"AFC","sitelinks":45}
-{"qid":"Q2017684","name":"French protectorate of Tunisia","fifa_code":null,"confederation":null,"sitelinks":39}
-{"qid":"Q2046345","name":"Colonial Nigeria","fifa_code":null,"confederation":null,"sitelinks":26}
-{"qid":"Q6500954","name":"Zaire","fifa_code":null,"confederation":null,"sitelinks":71}
-{"qid":"Q13426199","name":"Republic of China","fifa_code":null,"confederation":null,"sitelinks":72}
-{"qid":"Q31354462","name":"Republic of Abkhazia","fifa_code":"ABK","confederation":null,"sitelinks":210}
+{"qid":"Q16","name":"Canada","fifa_code":"CAN","confederation":"CONCACAF"}
+{"qid":"Q17","name":"Japan","fifa_code":"JPN","confederation":"AFC"}
+{"qid":"Q20","name":"Norway","fifa_code":"NOR","confederation":"UEFA"}
+{"qid":"Q21","name":"England","fifa_code":"ENG","confederation":"UEFA"}
+{"qid":"Q22","name":"Scotland","fifa_code":"SCO","confederation":"UEFA"}
+{"qid":"Q25","name":"Wales","fifa_code":"WAL","confederation":"UEFA"}
+{"qid":"Q26","name":"Northern Ireland","fifa_code":"NIR","confederation":"UEFA"}
+{"qid":"Q27","name":"Ireland","fifa_code":"IRL","confederation":"UEFA"}
+{"qid":"Q28","name":"Hungary","fifa_code":"HUN","confederation":"UEFA"}
+{"qid":"Q29","name":"Spain","fifa_code":"ESP","confederation":"UEFA"}
+{"qid":"Q30","name":"United States","fifa_code":"USA","confederation":"CONCACAF"}
+{"qid":"Q31","name":"Belgium","fifa_code":"BEL","confederation":"UEFA"}
+{"qid":"Q32","name":"Luxembourg","fifa_code":"LUX","confederation":"UEFA"}
+{"qid":"Q33","name":"Finland","fifa_code":"FIN","confederation":"UEFA"}
+{"qid":"Q34","name":"Sweden","fifa_code":"SWE","confederation":"UEFA"}
+{"qid":"Q35","name":"Denmark","fifa_code":"DEN","confederation":"UEFA"}
+{"qid":"Q36","name":"Poland","fifa_code":"POL","confederation":"UEFA"}
+{"qid":"Q37","name":"Lithuania","fifa_code":"LTU","confederation":"UEFA"}
+{"qid":"Q38","name":"Italy","fifa_code":"ITA","confederation":"UEFA"}
+{"qid":"Q39","name":"Switzerland","fifa_code":"SUI","confederation":"UEFA"}
+{"qid":"Q40","name":"Austria","fifa_code":"AUT","confederation":"UEFA"}
+{"qid":"Q41","name":"Greece","fifa_code":"GRE","confederation":"UEFA"}
+{"qid":"Q43","name":"Turkey","fifa_code":"TUR","confederation":"UEFA"}
+{"qid":"Q45","name":"Portugal","fifa_code":"POR","confederation":"UEFA"}
+{"qid":"Q55","name":"Netherlands","fifa_code":"NED","confederation":"UEFA"}
+{"qid":"Q77","name":"Uruguay","fifa_code":"URU","confederation":"CONMEBOL"}
+{"qid":"Q79","name":"Egypt","fifa_code":"EGY","confederation":"CAF"}
+{"qid":"Q96","name":"Mexico","fifa_code":"MEX","confederation":"CONCACAF"}
+{"qid":"Q114","name":"Kenya","fifa_code":"KEN","confederation":"CAF"}
+{"qid":"Q115","name":"Ethiopia","fifa_code":"ETH","confederation":"CAF"}
+{"qid":"Q117","name":"Ghana","fifa_code":"GHA","confederation":"CAF"}
+{"qid":"Q142","name":"France","fifa_code":"FRA","confederation":"UEFA"}
+{"qid":"Q145","name":"United Kingdom","fifa_code":null,"confederation":null}
+{"qid":"Q148","name":"People's Republic of China","fifa_code":"CHN","confederation":"AFC"}
+{"qid":"Q155","name":"Brazil","fifa_code":"BRA","confederation":"CONMEBOL"}
+{"qid":"Q159","name":"Russia","fifa_code":"RUS","confederation":"UEFA"}
+{"qid":"Q183","name":"Germany","fifa_code":"GER","confederation":"UEFA"}
+{"qid":"Q184","name":"Belarus","fifa_code":"BLR","confederation":"UEFA"}
+{"qid":"Q189","name":"Iceland","fifa_code":"ISL","confederation":"UEFA"}
+{"qid":"Q191","name":"Estonia","fifa_code":"EST","confederation":"UEFA"}
+{"qid":"Q211","name":"Latvia","fifa_code":"LVA","confederation":"UEFA"}
+{"qid":"Q212","name":"Ukraine","fifa_code":"UKR","confederation":"UEFA"}
+{"qid":"Q213","name":"Czech Republic","fifa_code":"CZE","confederation":"UEFA"}
+{"qid":"Q214","name":"Slovakia","fifa_code":"SVK","confederation":"UEFA"}
+{"qid":"Q215","name":"Slovenia","fifa_code":"SVN","confederation":"UEFA"}
+{"qid":"Q217","name":"Moldova","fifa_code":"MDA","confederation":"UEFA"}
+{"qid":"Q218","name":"Romania","fifa_code":"ROU","confederation":"UEFA"}
+{"qid":"Q219","name":"Bulgaria","fifa_code":"BUL","confederation":"UEFA"}
+{"qid":"Q221","name":"North Macedonia","fifa_code":"MKD","confederation":"UEFA"}
+{"qid":"Q222","name":"Albania","fifa_code":"ALB","confederation":"UEFA"}
+{"qid":"Q223","name":"Greenland","fifa_code":"GRL","confederation":null}
+{"qid":"Q224","name":"Croatia","fifa_code":"CRO","confederation":"UEFA"}
+{"qid":"Q225","name":"Bosnia and Herzegovina","fifa_code":"BIH","confederation":"UEFA"}
+{"qid":"Q227","name":"Azerbaijan","fifa_code":"AZE","confederation":"UEFA"}
+{"qid":"Q228","name":"Andorra","fifa_code":"AND","confederation":"UEFA"}
+{"qid":"Q229","name":"Cyprus","fifa_code":"CYP","confederation":"UEFA"}
+{"qid":"Q230","name":"Georgia","fifa_code":"GEO","confederation":"UEFA"}
+{"qid":"Q232","name":"Kazakhstan","fifa_code":"KAZ","confederation":"UEFA"}
+{"qid":"Q233","name":"Malta","fifa_code":"MLT","confederation":"UEFA"}
+{"qid":"Q235","name":"Monaco","fifa_code":null,"confederation":null}
+{"qid":"Q236","name":"Montenegro","fifa_code":"MNE","confederation":"UEFA"}
+{"qid":"Q238","name":"San Marino","fifa_code":"SMR","confederation":"UEFA"}
+{"qid":"Q241","name":"Cuba","fifa_code":"CUB","confederation":"CONCACAF"}
+{"qid":"Q242","name":"Belize","fifa_code":"BLZ","confederation":"CONCACAF"}
+{"qid":"Q244","name":"Barbados","fifa_code":"BRB","confederation":"CONCACAF"}
+{"qid":"Q252","name":"Indonesia","fifa_code":"IDN","confederation":"AFC"}
+{"qid":"Q258","name":"South Africa","fifa_code":"RSA","confederation":"CAF"}
+{"qid":"Q262","name":"Algeria","fifa_code":"ALG","confederation":"CAF"}
+{"qid":"Q265","name":"Uzbekistan","fifa_code":"UZB","confederation":"AFC"}
+{"qid":"Q298","name":"Chile","fifa_code":"CHI","confederation":"CONMEBOL"}
+{"qid":"Q334","name":"Singapore","fifa_code":"SGP","confederation":null}
+{"qid":"Q347","name":"Liechtenstein","fifa_code":"LIE","confederation":"UEFA"}
+{"qid":"Q398","name":"Bahrain","fifa_code":"BHR","confederation":"AFC"}
+{"qid":"Q399","name":"Armenia","fifa_code":"ARM","confederation":"UEFA"}
+{"qid":"Q403","name":"Serbia","fifa_code":"SRB","confederation":"UEFA"}
+{"qid":"Q408","name":"Australia","fifa_code":"AUS","confederation":"AFC"}
+{"qid":"Q414","name":"Argentina","fifa_code":"ARG","confederation":"CONMEBOL"}
+{"qid":"Q419","name":"Peru","fifa_code":"PER","confederation":"CONMEBOL"}
+{"qid":"Q423","name":"North Korea","fifa_code":"PRK","confederation":"AFC"}
+{"qid":"Q424","name":"Cambodia","fifa_code":"CAM","confederation":"AFC"}
+{"qid":"Q574","name":"Timor-Leste","fifa_code":"TLS","confederation":"AFC"}
+{"qid":"Q657","name":"Chad","fifa_code":"CHA","confederation":"CAF"}
+{"qid":"Q664","name":"New Zealand","fifa_code":"NZL","confederation":"OFC"}
+{"qid":"Q668","name":"India","fifa_code":"IND","confederation":"AFC"}
+{"qid":"Q672","name":"Tuvalu","fifa_code":"TUV","confederation":"OFC"}
+{"qid":"Q678","name":"Tonga","fifa_code":"TGA","confederation":"OFC"}
+{"qid":"Q683","name":"Samoa","fifa_code":"SAM","confederation":"OFC"}
+{"qid":"Q685","name":"Solomon Islands","fifa_code":"SOL","confederation":"OFC"}
+{"qid":"Q686","name":"Vanuatu","fifa_code":"VAN","confederation":"OFC"}
+{"qid":"Q691","name":"Papua New Guinea","fifa_code":"PNG","confederation":"OFC"}
+{"qid":"Q695","name":"Palau","fifa_code":"PLW","confederation":null}
+{"qid":"Q697","name":"Nauru","fifa_code":"NRU","confederation":null}
+{"qid":"Q702","name":"Federated States of Micronesia","fifa_code":"FSM","confederation":null}
+{"qid":"Q710","name":"Kiribati","fifa_code":"KIR","confederation":"OFC"}
+{"qid":"Q711","name":"Mongolia","fifa_code":"MNG","confederation":"AFC"}
+{"qid":"Q712","name":"Fiji","fifa_code":"FIJ","confederation":"OFC"}
+{"qid":"Q717","name":"Venezuela","fifa_code":"VEN","confederation":"CONMEBOL"}
+{"qid":"Q730","name":"Suriname","fifa_code":"SUR","confederation":"CONCACAF"}
+{"qid":"Q733","name":"Paraguay","fifa_code":"PAR","confederation":"CONMEBOL"}
+{"qid":"Q734","name":"Guyana","fifa_code":"GUY","confederation":"CONCACAF"}
+{"qid":"Q736","name":"Ecuador","fifa_code":"ECU","confederation":"CONMEBOL"}
+{"qid":"Q739","name":"Colombia","fifa_code":"COL","confederation":"CONMEBOL"}
+{"qid":"Q750","name":"Bolivia","fifa_code":"BOL","confederation":"CONMEBOL"}
+{"qid":"Q754","name":"Trinidad and Tobago","fifa_code":"TRI","confederation":"CONCACAF"}
+{"qid":"Q757","name":"Saint Vincent and the Grenadines","fifa_code":"VIN","confederation":"CONCACAF"}
+{"qid":"Q760","name":"Saint Lucia","fifa_code":"LCA","confederation":"CONCACAF"}
+{"qid":"Q763","name":"Saint Kitts and Nevis","fifa_code":"SKN","confederation":"CONCACAF"}
+{"qid":"Q766","name":"Jamaica","fifa_code":"JAM","confederation":"CONCACAF"}
+{"qid":"Q769","name":"Grenada","fifa_code":"GRN","confederation":"CONCACAF"}
+{"qid":"Q774","name":"Guatemala","fifa_code":"GUA","confederation":"CONCACAF"}
+{"qid":"Q778","name":"The Bahamas","fifa_code":"BAH","confederation":"CONCACAF"}
+{"qid":"Q781","name":"Antigua and Barbuda","fifa_code":"ATG","confederation":"CONCACAF"}
+{"qid":"Q783","name":"Honduras","fifa_code":"HON","confederation":"CONCACAF"}
+{"qid":"Q784","name":"Dominica","fifa_code":"DMA","confederation":"CONCACAF"}
+{"qid":"Q786","name":"Dominican Republic","fifa_code":"DOM","confederation":"CONCACAF"}
+{"qid":"Q790","name":"Haiti","fifa_code":"HAI","confederation":"CONCACAF"}
+{"qid":"Q792","name":"El Salvador","fifa_code":"SLV","confederation":"CONCACAF"}
+{"qid":"Q794","name":"Iran","fifa_code":"IRN","confederation":"AFC"}
+{"qid":"Q796","name":"Iraq","fifa_code":"IRQ","confederation":"AFC"}
+{"qid":"Q800","name":"Costa Rica","fifa_code":"CRC","confederation":"CONCACAF"}
+{"qid":"Q801","name":"Israel","fifa_code":"ISR","confederation":"UEFA"}
+{"qid":"Q804","name":"Panama","fifa_code":"PAN","confederation":"CONCACAF"}
+{"qid":"Q805","name":"Yemen","fifa_code":"YEM","confederation":null}
+{"qid":"Q810","name":"Jordan","fifa_code":"JOR","confederation":"AFC"}
+{"qid":"Q811","name":"Nicaragua","fifa_code":"NCA","confederation":"CONCACAF"}
+{"qid":"Q813","name":"Kyrgyzstan","fifa_code":"KGZ","confederation":"AFC"}
+{"qid":"Q817","name":"Kuwait","fifa_code":"KUW","confederation":"AFC"}
+{"qid":"Q819","name":"Laos","fifa_code":"LAO","confederation":null}
+{"qid":"Q822","name":"Lebanon","fifa_code":"LBN","confederation":"AFC"}
+{"qid":"Q826","name":"Maldives","fifa_code":"MDV","confederation":"AFC"}
+{"qid":"Q833","name":"Malaysia","fifa_code":"MAS","confederation":"AFC"}
+{"qid":"Q836","name":"Myanmar","fifa_code":"MYA","confederation":"AFC"}
+{"qid":"Q837","name":"Nepal","fifa_code":"NEP","confederation":"AFC"}
+{"qid":"Q842","name":"Oman","fifa_code":"OMA","confederation":"AFC"}
+{"qid":"Q843","name":"Pakistan","fifa_code":"PAK","confederation":"AFC"}
+{"qid":"Q846","name":"Qatar","fifa_code":"QAT","confederation":"AFC"}
+{"qid":"Q851","name":"Saudi Arabia","fifa_code":"KSA","confederation":"AFC"}
+{"qid":"Q854","name":"Sri Lanka","fifa_code":"SRI","confederation":null}
+{"qid":"Q858","name":"Syria","fifa_code":"SYR","confederation":"AFC"}
+{"qid":"Q863","name":"Tajikistan","fifa_code":"TJK","confederation":"AFC"}
+{"qid":"Q865","name":"Taiwan","fifa_code":null,"confederation":"AFC"}
+{"qid":"Q869","name":"Thailand","fifa_code":"THA","confederation":"AFC"}
+{"qid":"Q874","name":"Turkmenistan","fifa_code":"TKM","confederation":"AFC"}
+{"qid":"Q878","name":"United Arab Emirates","fifa_code":"UAE","confederation":"AFC"}
+{"qid":"Q881","name":"Vietnam","fifa_code":"VIE","confederation":"AFC"}
+{"qid":"Q884","name":"South Korea","fifa_code":"KOR","confederation":"AFC"}
+{"qid":"Q889","name":"Afghanistan","fifa_code":"AFG","confederation":"AFC"}
+{"qid":"Q902","name":"Bangladesh","fifa_code":"BAN","confederation":"AFC"}
+{"qid":"Q912","name":"Mali","fifa_code":"MLI","confederation":"CAF"}
+{"qid":"Q916","name":"Angola","fifa_code":"ANG","confederation":"CAF"}
+{"qid":"Q917","name":"Bhutan","fifa_code":"BHU","confederation":"AFC"}
+{"qid":"Q921","name":"Brunei","fifa_code":"BRU","confederation":"AFC"}
+{"qid":"Q924","name":"Tanzania","fifa_code":"TAN","confederation":"CAF"}
+{"qid":"Q928","name":"Philippines","fifa_code":"PHI","confederation":"AFC"}
+{"qid":"Q929","name":"Central African Republic","fifa_code":"CTA","confederation":"CAF"}
+{"qid":"Q945","name":"Togo","fifa_code":"TOG","confederation":"CAF"}
+{"qid":"Q948","name":"Tunisia","fifa_code":"TUN","confederation":null}
+{"qid":"Q953","name":"Zambia","fifa_code":"ZAM","confederation":"CAF"}
+{"qid":"Q954","name":"Zimbabwe","fifa_code":"ZIM","confederation":"CAF"}
+{"qid":"Q958","name":"South Sudan","fifa_code":"SSD","confederation":"CAF"}
+{"qid":"Q962","name":"Benin","fifa_code":"BEN","confederation":"CAF"}
+{"qid":"Q963","name":"Botswana","fifa_code":"BOT","confederation":"CAF"}
+{"qid":"Q965","name":"Burkina Faso","fifa_code":"BFA","confederation":"CAF"}
+{"qid":"Q967","name":"Burundi","fifa_code":"BDI","confederation":"CAF"}
+{"qid":"Q970","name":"Comoros","fifa_code":"COM","confederation":"CAF"}
+{"qid":"Q971","name":"Republic of the Congo","fifa_code":"CGO","confederation":"CAF"}
+{"qid":"Q974","name":"Democratic Republic of the Congo","fifa_code":"COD","confederation":"CAF"}
+{"qid":"Q977","name":"Djibouti","fifa_code":"DJI","confederation":"CAF"}
+{"qid":"Q983","name":"Equatorial Guinea","fifa_code":"EQG","confederation":null}
+{"qid":"Q986","name":"Eritrea","fifa_code":"ERI","confederation":"CAF"}
+{"qid":"Q1000","name":"Gabon","fifa_code":"GAB","confederation":"CAF"}
+{"qid":"Q1005","name":"The Gambia","fifa_code":"GAM","confederation":"CAF"}
+{"qid":"Q1006","name":"Guinea","fifa_code":"GUI","confederation":"CAF"}
+{"qid":"Q1007","name":"Guinea-Bissau","fifa_code":"GNB","confederation":"CAF"}
+{"qid":"Q1008","name":"Ivory Coast","fifa_code":"CIV","confederation":"CAF"}
+{"qid":"Q1009","name":"Cameroon","fifa_code":"CMR","confederation":"CAF"}
+{"qid":"Q1011","name":"Cape Verde","fifa_code":"CPV","confederation":"CAF"}
+{"qid":"Q1013","name":"Lesotho","fifa_code":"LES","confederation":"CAF"}
+{"qid":"Q1014","name":"Liberia","fifa_code":"LBR","confederation":"CAF"}
+{"qid":"Q1016","name":"Libya","fifa_code":"LBY","confederation":"CAF"}
+{"qid":"Q1019","name":"Madagascar","fifa_code":"MAD","confederation":"CAF"}
+{"qid":"Q1020","name":"Malawi","fifa_code":"MWI","confederation":"CAF"}
+{"qid":"Q1025","name":"Mauritania","fifa_code":"MTN","confederation":"CAF"}
+{"qid":"Q1027","name":"Mauritius","fifa_code":"MRI","confederation":"CAF"}
+{"qid":"Q1028","name":"Morocco","fifa_code":"MAR","confederation":"CAF"}
+{"qid":"Q1029","name":"Mozambique","fifa_code":"MOZ","confederation":"CAF"}
+{"qid":"Q1030","name":"Namibia","fifa_code":"NAM","confederation":"CAF"}
+{"qid":"Q1032","name":"Niger","fifa_code":"NIG","confederation":"CAF"}
+{"qid":"Q1033","name":"Nigeria","fifa_code":"NGA","confederation":"CAF"}
+{"qid":"Q1036","name":"Uganda","fifa_code":"UGA","confederation":"CAF"}
+{"qid":"Q1037","name":"Rwanda","fifa_code":"RWA","confederation":"CAF"}
+{"qid":"Q1039","name":"São Tomé and Príncipe","fifa_code":"STP","confederation":"CAF"}
+{"qid":"Q1041","name":"Senegal","fifa_code":"SEN","confederation":"CAF"}
+{"qid":"Q1042","name":"Seychelles","fifa_code":"SEY","confederation":"CAF"}
+{"qid":"Q1044","name":"Sierra Leone","fifa_code":"SLE","confederation":"CAF"}
+{"qid":"Q1045","name":"Somalia","fifa_code":"SOM","confederation":"CAF"}
+{"qid":"Q1049","name":"Sudan","fifa_code":"SDN","confederation":"CAF"}
+{"qid":"Q1050","name":"Eswatini","fifa_code":"SWZ","confederation":"CAF"}
+{"qid":"Q1183","name":"Puerto Rico","fifa_code":"PUR","confederation":"CONCACAF"}
+{"qid":"Q1246","name":"Kosovo","fifa_code":"KVX","confederation":"UEFA"}
+{"qid":"Q1410","name":"Gibraltar","fifa_code":"GIB","confederation":"UEFA"}
+{"qid":"Q1774","name":"Zanzibar Islands","fifa_code":"ZAN","confederation":null}
+{"qid":"Q3769","name":"French Guiana","fifa_code":"GYF","confederation":"CONCACAF"}
+{"qid":"Q4628","name":"Faroe Islands","fifa_code":"FRO","confederation":"UEFA"}
+{"qid":"Q4948","name":"Republic of Venice","fifa_code":null,"confederation":null}
+{"qid":"Q5689","name":"Åland","fifa_code":"ALA","confederation":null}
+{"qid":"Q5705","name":"Catalonia","fifa_code":"CAT","confederation":null}
+{"qid":"Q5785","name":"Cayman Islands","fifa_code":"CAY","confederation":"CONCACAF"}
+{"qid":"Q7318","name":"Nazi Germany","fifa_code":null,"confederation":null}
+{"qid":"Q7779","name":"Commonwealth of Independent States","fifa_code":"CIS","confederation":null}
+{"qid":"Q8646","name":"Hong Kong","fifa_code":"HKG","confederation":"AFC"}
+{"qid":"Q8680","name":"British Empire","fifa_code":null,"confederation":null}
+{"qid":"Q9648","name":"Falkland Islands","fifa_code":"FLK","confederation":null}
+{"qid":"Q9676","name":"Isle of Man","fifa_code":"GBM","confederation":null}
+{"qid":"Q11703","name":"United States Virgin Islands","fifa_code":"VIR","confederation":"CONCACAF"}
+{"qid":"Q13353","name":"Montserrat","fifa_code":"MSR","confederation":"CONCACAF"}
+{"qid":"Q14773","name":"Macau","fifa_code":"MAC","confederation":null}
+{"qid":"Q15180","name":"Soviet Union","fifa_code":"URS","confederation":null}
+{"qid":"Q16635","name":"Guam","fifa_code":"GUM","confederation":"AFC"}
+{"qid":"Q16641","name":"American Samoa","fifa_code":"ASA","confederation":"OFC"}
+{"qid":"Q16644","name":"Northern Mariana Islands","fifa_code":"NMI","confederation":"AFC"}
+{"qid":"Q16957","name":"East Germany","fifa_code":"GDR","confederation":null}
+{"qid":"Q17012","name":"Guadeloupe","fifa_code":"GPE","confederation":"CONCACAF"}
+{"qid":"Q17054","name":"Martinique","fifa_code":"MTQ","confederation":"CONCACAF"}
+{"qid":"Q17063","name":"Mayotte","fifa_code":null,"confederation":null}
+{"qid":"Q17070","name":"Réunion","fifa_code":"REU","confederation":null}
+{"qid":"Q18221","name":"Turks and Caicos Islands","fifa_code":"TCA","confederation":"CONCACAF"}
+{"qid":"Q21203","name":"Aruba","fifa_code":"ARU","confederation":"CONCACAF"}
+{"qid":"Q22890","name":"Ireland","fifa_code":"EIR","confederation":"UEFA"}
+{"qid":"Q23635","name":"Bermuda","fifa_code":"BER","confederation":"CONCACAF"}
+{"qid":"Q23681","name":"Northern Cyprus","fifa_code":null,"confederation":null}
+{"qid":"Q25227","name":"Netherlands Antilles","fifa_code":"ANT","confederation":null}
+{"qid":"Q25228","name":"Anguilla","fifa_code":"AIA","confederation":"CONCACAF"}
+{"qid":"Q25230","name":"Guernsey","fifa_code":null,"confederation":null}
+{"qid":"Q25279","name":"Curaçao","fifa_code":"CUW","confederation":"CONCACAF"}
+{"qid":"Q25305","name":"British Virgin Islands","fifa_code":"VGB","confederation":"CONCACAF"}
+{"qid":"Q26273","name":"Sint Maarten","fifa_code":"SXM","confederation":"CONCACAF"}
+{"qid":"Q26988","name":"Cook Islands","fifa_code":"COK","confederation":"OFC"}
+{"qid":"Q28513","name":"Austria–Hungary","fifa_code":null,"confederation":null}
+{"qid":"Q29999","name":"Kingdom of the Netherlands","fifa_code":null,"confederation":null}
+{"qid":"Q30971","name":"French Polynesia","fifa_code":null,"confederation":"OFC"}
+{"qid":"Q33788","name":"New Caledonia","fifa_code":"NCL","confederation":"OFC"}
+{"qid":"Q33946","name":"Czechoslovakia","fifa_code":"TCH","confederation":"UEFA"}
+{"qid":"Q34020","name":"Niue","fifa_code":"NIU","confederation":"OFC"}
+{"qid":"Q34266","name":"Russian Empire","fifa_code":null,"confederation":null}
+{"qid":"Q35555","name":"Wallis and Futuna","fifa_code":"WLF","confederation":null}
+{"qid":"Q36004","name":"Cocos (Keeling) Islands","fifa_code":"CCK","confederation":null}
+{"qid":"Q36704","name":"Yugoslavia","fifa_code":"YUG","confederation":null}
+{"qid":"Q37024","name":"Serbia and Montenegro","fifa_code":null,"confederation":null}
+{"qid":"Q39760","name":"Gaza Strip","fifa_code":null,"confederation":null}
+{"qid":"Q41304","name":"Weimar Republic","fifa_code":null,"confederation":null}
+{"qid":"Q42000","name":"Tahiti","fifa_code":null,"confederation":"OFC"}
+{"qid":"Q42585","name":"Kingdom of Bohemia","fifa_code":null,"confederation":null}
+{"qid":"Q43287","name":"German Empire","fifa_code":null,"confederation":null}
+{"qid":"Q47134","name":"Shetland Islands","fifa_code":"SHE","confederation":null}
+{"qid":"Q83286","name":"Socialist Federal Republic of Yugoslavia","fifa_code":null,"confederation":null}
+{"qid":"Q126125","name":"Saint-Martin","fifa_code":"SMT","confederation":"CONCACAF"}
+{"qid":"Q129286","name":"British Raj","fifa_code":null,"confederation":null}
+{"qid":"Q154401","name":"Slovak Republic","fifa_code":null,"confederation":null}
+{"qid":"Q156789","name":"Raetia","fifa_code":"RAE","confederation":null}
+{"qid":"Q170468","name":"United Arab Republic","fifa_code":null,"confederation":null}
+{"qid":"Q171150","name":"Kingdom of Hungary","fifa_code":null,"confederation":null}
+{"qid":"Q172579","name":"Kingdom of Italy","fifa_code":null,"confederation":null}
+{"qid":"Q174193","name":"United Kingdom of Great Britain and Ireland","fifa_code":null,"confederation":null}
+{"qid":"Q180573","name":"South Vietnam","fifa_code":"VSO","confederation":null}
+{"qid":"Q188161","name":"Dutch East Indies","fifa_code":null,"confederation":null}
+{"qid":"Q191077","name":"Kingdom of Yugoslavia","fifa_code":null,"confederation":null}
+{"qid":"Q193714","name":"Mandatory Palestine","fifa_code":"PAL","confederation":"UEFA"}
+{"qid":"Q199841","name":"South Yemen","fifa_code":"YMD","confederation":null}
+{"qid":"Q203493","name":"Kingdom of Romania","fifa_code":null,"confederation":null}
+{"qid":"Q207272","name":"Second Polish Republic","fifa_code":null,"confederation":null}
+{"qid":"Q211274","name":"Polish People's Republic","fifa_code":null,"confederation":null}
+{"qid":"Q216923","name":"Chinese Taipei","fifa_code":null,"confederation":"AFC"}
+{"qid":"Q219060","name":"Palestine","fifa_code":"PLE","confederation":null}
+{"qid":"Q310293","name":"Saar Protectorate","fifa_code":"SAA","confederation":null}
+{"qid":"Q533534","name":"Cisleithania","fifa_code":null,"confederation":null}
+{"qid":"Q600018","name":"Kingdom of Hungary","fifa_code":null,"confederation":null}
+{"qid":"Q695316","name":"Principality of Schwarzburg-Rudolstadt","fifa_code":null,"confederation":null}
+{"qid":"Q713750","name":"West Germany","fifa_code":null,"confederation":null}
+{"qid":"Q756617","name":"Kingdom of Denmark","fifa_code":null,"confederation":null}
+{"qid":"Q838261","name":"Federal Republic of Yugoslavia","fifa_code":null,"confederation":null}
+{"qid":"Q1206012","name":"German Reich","fifa_code":null,"confederation":null}
+{"qid":"Q1479726","name":"Federation of Malaya","fifa_code":"MAL","confederation":"AFC"}
+{"qid":"Q2017684","name":"French protectorate of Tunisia","fifa_code":null,"confederation":null}
+{"qid":"Q2046345","name":"Colonial Nigeria","fifa_code":null,"confederation":null}
+{"qid":"Q6500954","name":"Zaire","fifa_code":null,"confederation":null}
+{"qid":"Q13426199","name":"Republic of China","fifa_code":null,"confederation":null}
+{"qid":"Q31354462","name":"Republic of Abkhazia","fifa_code":"ABK","confederation":null}

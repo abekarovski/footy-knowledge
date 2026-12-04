@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalogue\JsonLines;
 use App\Content\ContentPack;
 use App\Content\ContentSync;
 use App\Content\SyncReport;
@@ -15,6 +16,9 @@ use App\Models\LexiconWord;
 use App\Models\Puzzle;
 use App\Models\PuzzleEntity;
 use App\Models\Scope;
+use App\Support\TextNormalizer;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 
 // The live content pack (config content.path, database/content): what db:seed syncs on every deploy.
 
@@ -29,6 +33,19 @@ function livePackFile(string $name): array
     return json_decode((string) file_get_contents(config('content.path')."/$name.json"), true, flags: JSON_THROW_ON_ERROR);
 }
 
+/**
+ * The items of a pack section, decoded on their own: Quickfire has two files, the hand-written one and the generated
+ * one.
+ *
+ * @return list<mixed>
+ */
+function livePackItems(string $section): array
+{
+    return $section === 'quickfire'
+        ? [...livePackFile('quickfire'), ...livePackFile('quickfire-generated')]
+        : livePackFile($section);
+}
+
 /** Pack file of each puzzle game. */
 const LIVE_PACK_GAMES = [
     'quickfire' => Game::Quickfire,
@@ -37,12 +54,23 @@ const LIVE_PACK_GAMES = [
     'associations' => Game::Associations,
 ];
 
+/** Hosts of the derived group, one source between them: a hand-written Quickfire item needs a source outside them. */
+const LIVE_DERIVED_HOSTS = ['wikidata.org', 'wikipedia.org', 'github.com', 'raw.githubusercontent.com'];
+
+/** No hand-written Quickfire item cites a host that holds one of these. */
+const LIVE_BANNED_HOSTS = [
+    'fbref', 'rsssf', 'worldfootball', 'transfermarkt', 'statsbomb', 'hudl', 'sportmonks', 'football-data', 'engsoccerdata',
+];
+
+/** The snapshot files of database/catalogue that hold entities, so a Quickfire tag may name one of theirs. */
+const LIVE_SNAPSHOT_ENTITY_FILES = ['nations', 'stadiums', 'clubs', 'national_teams', 'competitions', 'editions', 'people'];
+
 it('validates with zero errors', function () {
     $pack = ContentPack::load(config('content.path'));
 
     expect(config('content.path'))->toBe(database_path('content'))
         ->and($pack->errors())->toBe([])
-        ->and($pack->quickfire())->toHaveCount(count(livePackFile('quickfire')))
+        ->and($pack->quickfire())->toHaveCount(count(livePackItems('quickfire')))
         ->and($pack->words())->toHaveCount(count(livePackFile('words')));
 });
 
@@ -53,7 +81,7 @@ it('syncs into an empty database: one published puzzle per pack item and every p
     $report = app(ContentSync::class)->run(ContentPack::load(config('content.path')));
 
     foreach (LIVE_PACK_GAMES as $file => $game) {
-        $keys = array_column(livePackFile($file), 'key');
+        $keys = array_column(livePackItems($file), 'key');
         $published = Puzzle::query()->where('game', $game)->where('status', PuzzleStatus::Published);
 
         expect($keys)->not->toBeEmpty()
@@ -82,7 +110,7 @@ it('reports everything unchanged on a second sync', function () {
         foreach ($changes as $action) {
             expect($report->count($section, $action))->toBe(0, "$section $action");
         }
-        expect($report->count($section, SyncReport::UNCHANGED))->toBe(count(livePackFile($section)), "$section unchanged");
+        expect($report->count($section, SyncReport::UNCHANGED))->toBe(count(livePackItems($section)), "$section unchanged");
     }
     expect($report->changed())->toBeFalse();
 });
@@ -120,6 +148,19 @@ it('gives every pack item with a context exactly one context row pointing at its
 
     expect($withContext)->toBe(7)
         ->and(PuzzleEntity::query()->where('role', PuzzleEntityRole::Context)->count())->toBe(7);
+
+    // The generated questions have no context: all of them are checked in one query, not one by one.
+    $generated = livePackFile('quickfire-generated');
+    $stored = DB::table('puzzles')
+        ->leftJoin('puzzle_entities', fn (JoinClause $join) => $join->on('puzzle_entities.puzzle_id', '=', 'puzzles.id')
+            ->where('puzzle_entities.role', PuzzleEntityRole::Context->value))
+        ->where('puzzles.game', Game::Quickfire->value)
+        ->where('puzzles.label', 'like', 'gen-%')
+        ->selectRaw('count(*) as puzzles, count(puzzles.context_id) as contexts, count(puzzle_entities.id) as links')
+        ->sole();
+
+    expect(array_filter(array_column($generated, 'context')))->toBe([])
+        ->and([(int) $stored->puzzles, (int) $stored->contexts, (int) $stored->links])->toBe([count($generated), 0, 0]);
 });
 
 it('puts premier-league, world-cup, spain-nt and pl-since-1992 into scopes', function () {
@@ -134,4 +175,71 @@ it('puts premier-league, world-cup, spain-nt and pl-since-1992 into scopes', fun
         ['spain-nt', 'Spain', ScopeKind::Nation, 'Q29', null, null],
         ['world-cup', 'World Cup', ScopeKind::Competition, 'Q19317', null, null],
     ]);
+});
+
+it('holds at least 100 hand-written Quickfire items, each with a difficulty, tags and two sources', function () {
+    $items = livePackFile('quickfire');
+
+    expect(count($items))->toBeGreaterThanOrEqual(100);
+    foreach ($items as $item) {
+        expect($item['difficulty'] ?? null)->toBeIn([1, 2, 3], "{$item['key']} difficulty")
+            ->and($item['tags'] ?? [])->not->toBeEmpty("{$item['key']} tags")
+            ->and(count($item['sources']))->toBeGreaterThanOrEqual(2, "{$item['key']} sources");
+    }
+});
+
+it('gives every hand-written Quickfire item a source outside the derived group and none from a banned host', function () {
+    foreach (livePackFile('quickfire') as $item) {
+        $hosts = array_map(fn (array $source) => mb_strtolower((string) parse_url($source['url'], PHP_URL_HOST)), $item['sources']);
+        $outside = array_filter($hosts, fn (string $host) => ! collect(LIVE_DERIVED_HOSTS)->contains(
+            fn (string $derived) => $host === $derived || str_ends_with($host, ".$derived"),
+        ));
+        $banned = array_filter($hosts, fn (string $host) => str($host)->contains(LIVE_BANNED_HOSTS));
+
+        expect($outside)->not->toBeEmpty("{$item['key']} cites only the derived group")
+            ->and(array_values($banned))->toBe([], "{$item['key']} cites a banned host");
+    }
+});
+
+it('keeps the generated key prefix out of the hand-written Quickfire items and asks no question twice', function () {
+    $items = livePackFile('quickfire');
+    $questions = array_count_values(array_map(fn (array $item) => TextNormalizer::norm($item['question']), $items));
+
+    expect(array_values(preg_grep('/^gen-/', array_column($items, 'key'))))->toBe([])
+        ->and(array_keys(array_filter($questions, fn (int $times) => $times > 1)))->toBe([]);
+});
+
+it('tags the Quickfire items, hand-written and generated, and the hand-written Step by Step items only with entities of the pack or the catalogue snapshot', function (string $section) {
+    $missing = array_fill_keys(array_merge(...array_column(livePackItems($section), 'tags')), true);
+    expect($missing)->not->toBeEmpty();
+    foreach (livePackFile('entities') as $entity) {
+        unset($missing[$entity['qid']]);
+    }
+    foreach (LIVE_SNAPSHOT_ENTITY_FILES as $file) {
+        foreach (JsonLines::read(database_path("catalogue/$file.jsonl")) as $line) {
+            unset($missing[$line['qid']]);
+        }
+    }
+
+    expect(array_keys($missing))->toBe([]);
+})->with(['quickfire', 'step_by_step']);
+
+it('passes content:sync --dry-run with both Quickfire files and writes nothing', function () {
+    $this->artisan('content:sync', ['--dry-run' => true])
+        ->expectsOutputToContain('quickfire: '.count(livePackItems('quickfire')).' created')
+        ->assertSuccessful();
+
+    expect(Puzzle::query()->count())->toBe(0);
+});
+
+it('db:seed publishes at least 1000 generated Quickfire questions and enough of each difficulty for a round', function () {
+    $this->seed();
+
+    $published = fn () => Puzzle::query()->where('game', Game::Quickfire)->where('status', PuzzleStatus::Published);
+
+    expect($published()->where('label', 'like', 'gen-%')->count())->toBeGreaterThanOrEqual(1000);
+    // A round asks 4 easy, 4 medium and 2 hard questions.
+    foreach ([1 => 4, 2 => 4, 3 => 2] as $difficulty => $asked) {
+        expect($published()->where('difficulty', $difficulty)->count())->toBeGreaterThanOrEqual($asked, "difficulty $difficulty");
+    }
 });

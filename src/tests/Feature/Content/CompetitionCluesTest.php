@@ -3,6 +3,7 @@
 use App\Catalogue\EntityWriter;
 use App\Content\Generation\Clue;
 use App\Content\Generation\CompetitionClues;
+use App\Content\Generation\Sitelinks;
 use App\Content\Generation\StepCandidate;
 use App\Enums\Confirmation;
 use App\Enums\Stage;
@@ -136,7 +137,8 @@ function cpcSync(): void
         ],
     ];
 
-    $dir = CatalogueFixture::make(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
+    $dir = CatalogueFixture::counted(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
+    config(['content.catalogue_path' => $dir]);
     test()->artisan('catalogue:sync', ['--path' => $dir, '--force' => true])->assertSuccessful();
 
     $final = ['stage' => Stage::Final];
@@ -150,7 +152,7 @@ function cpcSync(): void
 /** @return list<StepCandidate> */
 function cpcCandidates(?int $asOfYear = 2026, int $min = 80): array
 {
-    return app(CompetitionClues::class)->candidates(['competition' => $min], $asOfYear);
+    return app(CompetitionClues::class)->candidates(['competition' => $min], $asOfYear, Sitelinks::read((string) config('content.catalogue_path')));
 }
 
 function cpcCandidate(string $qid = 'Q990700', ?int $asOfYear = 2026): StepCandidate

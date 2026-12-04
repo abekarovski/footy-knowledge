@@ -29,6 +29,9 @@ final class ClubClues
 
     private const int HONOURS = 2;
 
+    /** The counts candidates() was given. */
+    private Sitelinks $sitelinks;
+
     public function __construct(private readonly StepSources $sources) {}
 
     /**
@@ -36,20 +39,21 @@ final class ClubClues
      * @param  int|null  $asOfYear  edition clues only for editions whose last year is before it; null: none
      * @return list<StepCandidate> by QID number
      */
-    public function candidates(array $minSitelinks, ?int $asOfYear): array
+    public function candidates(array $minSitelinks, ?int $asOfYear, Sitelinks $sitelinks): array
     {
+        $this->sitelinks = $sitelinks;
         $candidates = [];
+        $players = $sitelinks->atLeast($minSitelinks['player']);
 
         Entity::query()
             ->where('kind', EntityKind::Club)
-            ->whereNotNull('wikidata_qid')
-            ->where('sitelinks', '>=', $minSitelinks['club'])
+            ->whereIn('wikidata_qid', $sitelinks->atLeast($minSitelinks['club']))
             ->with(['club.nation.entity', 'aliases'])
-            ->chunkById(self::CHUNK, function (Collection $clubs) use (&$candidates, $minSitelinks, $asOfYear): void {
+            ->chunkById(self::CHUNK, function (Collection $clubs) use (&$candidates, $players, $asOfYear): void {
                 $ids = $clubs->modelKeys();
                 $spells = Spell::query()->whereIn('team_id', $ids)->where('team_kind', EntityKind::Club)->where('role', SpellRole::Player)
                     ->whereIn('person_id', Entity::query()->select('id')->where('kind', EntityKind::Person)
-                        ->whereNotNull('wikidata_qid')->where('sitelinks', '>=', $minSitelinks['player']))
+                        ->whereIn('wikidata_qid', $players))
                     ->with(['person.entity'])->get()->groupBy('team_id');
                 $stages = EditionTeam::query()->whereIn('team_id', $ids)->where('team_kind', EntityKind::Club)
                     ->whereIn('stage', [Stage::Final, Stage::SemiFinal])
@@ -115,14 +119,14 @@ final class ClubClues
             // The fetch takes a club's nation from its headquarters (P159) up the places they are located in (P131),
             // else from its country (P17).
             $nation?->wikidata_qid === null ? null : new Clue(
-                'nation', 6, "A club from {$nation->name}", $nation->sitelinks ?? 0,
+                'nation', 6, "A club from {$nation->name}", $this->sitelinks->of($nation->wikidata_qid),
                 [$this->sources::forColumn($qid, 'P159/P131/P17')], [$nation->wikidata_qid],
             ),
             $this->stadiumClue($qid, $homes),
             $players['top_player'],
         ];
 
-        return new StepCandidate('club', $qid, $club->name, $club->sitelinks, PersonClues::aliases($club), null, [], array_values(array_filter($clues)));
+        return new StepCandidate('club', $qid, $club->name, $this->sitelinks->of($qid), PersonClues::aliases($club), null, [], array_values(array_filter($clues)));
     }
 
     /**
@@ -137,9 +141,9 @@ final class ClubClues
             && $spell->ended_year !== null
             && PersonClues::rowSources($this->sources, $spell, 'P54', 'spell') !== []));
         $named = fn (Spell $spell): array => [$spell->person?->entity, $spell->started_year, $spell->source_ref];
-        $first = PersonClues::ordered($closed, $named)[0] ?? null;
+        $first = PersonClues::ordered($closed, $named, $this->sitelinks)[0] ?? null;
         $others = array_values(array_filter($closed, fn (Spell $spell): bool => $spell->person_id !== $first?->person_id));
-        $top = PersonClues::ordered($others, $named, most: true)[0] ?? null;
+        $top = PersonClues::ordered($others, $named, $this->sitelinks, most: true)[0] ?? null;
 
         return [
             'first_player' => $first === null ? null : $this->playerClue('first_player', 1, $first),
@@ -153,7 +157,7 @@ final class ClubClues
             $type,
             $rank,
             "{$spell->person?->entity?->name} played for them ".PersonClues::years($spell),
-            $spell->person?->entity->sitelinks ?? 0,
+            $this->sitelinks->of($spell->person?->entity->wikidata_qid),
             PersonClues::rowSources($this->sources, $spell, 'P54', 'spell'),
             [],
         );
@@ -171,7 +175,7 @@ final class ClubClues
             && $row->edition->competition?->entity?->wikidata_qid !== null
             && PersonClues::ended($row->edition, $asOfYear)
             && PersonClues::rowSources($this->sources, $row, 'P1923', 'team') !== []));
-        $reached = PersonClues::ordered($reached, fn (EditionTeam $row): array => [$row->edition?->entity, $row->edition?->first_year, $row->source_ref]);
+        $reached = PersonClues::ordered($reached, fn (EditionTeam $row): array => [$row->edition?->entity, $row->edition?->first_year, $row->source_ref], $this->sitelinks);
         $clues = [];
 
         foreach (array_slice($reached, 0, self::STAGES) as $row) {
@@ -181,7 +185,7 @@ final class ClubClues
                     'stage',
                     3,
                     "Reached the $stage of the ".PersonClues::editionName($row->edition),
-                    $row->edition->entity->sitelinks ?? 0,
+                    $this->sitelinks->of($row->edition->entity->wikidata_qid),
                     PersonClues::rowSources($this->sources, $row, 'P1923', 'team'),
                     [(string) $row->edition->competition?->entity?->wikidata_qid],
                 );
@@ -203,7 +207,7 @@ final class ClubClues
             && $honour->edition->competition?->entity?->wikidata_qid !== null
             && PersonClues::ended($honour->edition, $asOfYear)
             && PersonClues::rowSources($this->sources, $honour, 'P1346', 'winner') !== []));
-        $titles = PersonClues::ordered($titles, fn (Honour $honour): array => [$honour->edition?->entity, $honour->edition?->first_year, $honour->source_ref]);
+        $titles = PersonClues::ordered($titles, fn (Honour $honour): array => [$honour->edition?->entity, $honour->edition?->first_year, $honour->source_ref], $this->sitelinks);
         $clues = [];
 
         foreach (array_slice($titles, 0, self::HONOURS) as $honour) {
@@ -212,7 +216,7 @@ final class ClubClues
                     'honour',
                     4,
                     'Won the '.PersonClues::editionName($honour->edition),
-                    $honour->edition->entity->sitelinks ?? 0,
+                    $this->sitelinks->of($honour->edition->entity->wikidata_qid),
                     PersonClues::rowSources($this->sources, $honour, 'P1346', 'winner'),
                     [(string) $honour->edition->competition?->entity?->wikidata_qid],
                 );
@@ -243,6 +247,7 @@ final class ClubClues
         $home = PersonClues::ordered(
             $current,
             fn (ClubStadium $home): array => [$home->stadium?->entity, $home->from_year, $home->source_ref],
+            $this->sitelinks,
             most: true,
         )[0] ?? null;
         $stadium = $home?->stadium?->entity;
@@ -252,7 +257,7 @@ final class ClubClues
         }
 
         return new Clue(
-            'stadium', 7, "Plays its home games at {$stadium->name}", $stadium->sitelinks ?? 0, $sources($home), [(string) $stadium->wikidata_qid],
+            'stadium', 7, "Plays its home games at {$stadium->name}", $this->sitelinks->of($stadium->wikidata_qid), $sources($home), [(string) $stadium->wikidata_qid],
         );
     }
 }

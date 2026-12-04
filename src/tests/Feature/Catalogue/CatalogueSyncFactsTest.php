@@ -519,7 +519,7 @@ it('gives no position and no winner to Serie A teams level on points for first p
         $base = snapHeadToHead('serie_a', 'Q15804');
 
         return [
-            'competitions' => fn (array $lines) => [$lines[0], ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38', 'sitelinks' => 40], ...array_slice($lines, 1)],
+            'competitions' => fn (array $lines) => [$lines[0], ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38'], ...array_slice($lines, 1)],
             'openfootball/matches' => fn (array $lines) => array_map(fn (array $l) => $l['season'] === '2015-16' ? [...$l, 'season' => sprintf('%d-%02d', $year, ($year + 1) % 100), 'date' => $shift($l['date'])] : $l, $base['openfootball/matches']($lines)),
             'editions' => fn (array $lines) => snapChange($lines, 1, fn (array $l) => [
                 ...$l, 'competition' => 'Q15804', 'season' => sprintf('%d-%02d', $year, ($year + 1) % 100), 'start' => $shift($l['start']), 'end' => $shift($l['end']),

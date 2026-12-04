@@ -57,6 +57,45 @@ final class CatalogueFixture
     }
 
     /**
+     * make() for changed lines that carry a `sitelinks` key, which no snapshot line holds: the key is taken off the
+     * line and its count goes into the copy's sitelinks.jsonl, which then holds exactly these counts. A null count
+     * writes no row.
+     *
+     * @param  array<string, (callable(list<array<string, mixed>>): list<mixed>)|null>  $changes
+     */
+    public static function counted(array $changes, string $from = 'valid'): string
+    {
+        $counts = [];
+        foreach ($changes as $name => $change) {
+            if ($change === null) {
+                continue;
+            }
+            $changes[$name] = function (array $lines) use ($change, &$counts): array {
+                return array_map(function (mixed $line) use (&$counts): mixed {
+                    if (is_array($line) && array_key_exists('sitelinks', $line)) {
+                        if ($line['sitelinks'] !== null) {
+                            $counts[$line['qid']] = $line['sitelinks'];
+                        }
+                        unset($line['sitelinks']);
+                    }
+
+                    return $line;
+                }, $change($lines));
+            };
+        }
+        $dir = self::make($changes, from: $from);
+
+        uksort($counts, fn (string $a, string $b): int => (int) mb_substr($a, 1) <=> (int) mb_substr($b, 1));
+        file_put_contents("$dir/sitelinks.jsonl", implode('', array_map(
+            fn (string $qid, int $count): string => json_encode(['qid' => $qid, 'sitelinks' => $count], JSON_THROW_ON_ERROR)."\n",
+            array_keys($counts),
+            $counts,
+        )));
+
+        return $dir;
+    }
+
+    /**
      * The decoded lines of one file of the fixture snapshot $from.
      *
      * @return list<array<string, mixed>>

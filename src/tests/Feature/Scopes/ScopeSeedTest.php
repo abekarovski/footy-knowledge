@@ -63,10 +63,14 @@ it('db:seed seeds the four scopes and puts the World Cup questions and the tagge
         ->orderBy('scopes.slug')
         ->pluck('scopes.slug')->all();
 
+    $worldCup = ['world-cup-1930-winner', 'world-cup-2014-host', 'world-cup-2022-winner', 'zinedine-zidane'];
+
     expect(Scope::query()->orderBy('slug')->pluck('slug')->all())
         ->toBe(['pl-since-1992', 'premier-league', 'spain-nt', 'world-cup'])
-        ->and($puzzles('world-cup'))
-        ->toBe(['world-cup-1930-winner', 'world-cup-2014-host', 'world-cup-2022-winner', 'zinedine-zidane'])
+        ->and($puzzles('world-cup'))->toContain(...$worldCup)
+        // Every other World Cup puzzle is a trivia or a generated Quickfire question.
+        ->and(array_values(preg_grep('/^(trivia|gen)-/', array_diff($puzzles('world-cup'), $worldCup), PREG_GREP_INVERT)))
+        ->toBe([])
         ->and(DB::table('puzzles')->whereIn('label', $puzzles('world-cup'))->orderBy('game')->pluck('game')->unique()->values()->all())
         ->toBe(['quickfire', 'step_by_step'])
         ->and($scopesOf('zinedine-zidane'))->toBe(['world-cup'])

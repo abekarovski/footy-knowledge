@@ -20,6 +20,9 @@ final class StadiumClues
 {
     private const int CHUNK = 200;
 
+    /** The counts candidates() was given. */
+    private Sitelinks $sitelinks;
+
     public function __construct(private readonly StepSources $sources) {}
 
     /**
@@ -27,14 +30,14 @@ final class StadiumClues
      * @param  int|null  $asOfYear  not read: no stadium clue names an edition
      * @return list<StepCandidate> by QID number
      */
-    public function candidates(array $minSitelinks, ?int $asOfYear): array
+    public function candidates(array $minSitelinks, ?int $asOfYear, Sitelinks $sitelinks): array
     {
+        $this->sitelinks = $sitelinks;
         $candidates = [];
 
         Entity::query()
             ->where('kind', EntityKind::Stadium)
-            ->where('sitelinks', '>=', $minSitelinks['stadium'])
-            ->whereNotNull('wikidata_qid')
+            ->whereIn('wikidata_qid', $sitelinks->atLeast($minSitelinks['stadium']))
             ->with(['aliases', 'stadium.nation.entity'])
             ->chunkById(self::CHUNK, function (Collection $entities) use (&$candidates): void {
                 $rows = ClubStadium::query()->whereIn('stadium_id', $entities->modelKeys())
@@ -48,7 +51,7 @@ final class StadiumClues
                     if ($stadium !== null && ($stadium->capacity > 0 || $stadium->opened_year !== null)) {
                         $qid = (string) $entity->wikidata_qid;
                         $candidates[] = new StepCandidate(
-                            'stadium', $qid, $entity->name, $entity->sitelinks, NationClues::aliases($entity), null, [],
+                            'stadium', $qid, $entity->name, $this->sitelinks->of($qid), NationClues::aliases($entity), null, [],
                             $this->clues($qid, $stadium, $this->homes($rows->get($entity->id, new Collection))),
                         );
                     }
@@ -116,7 +119,7 @@ final class StadiumClues
 
         foreach ($homes as $home) {
             $club = $home['club']->entity;
-            $sitelinks = $club->sitelinks ?? 0;
+            $sitelinks = $this->sitelinks->of($home['qid']);
             $year = $home['club']->founded_year;
 
             if ($year !== null) {
@@ -167,7 +170,7 @@ final class StadiumClues
                 $clues[] = new Clue('confederation', 4, $text, 0, [...$sources, $this->sources->forColumn($nationQid, 'P463')], []);
             }
 
-            $clues[] = new Clue('nation', 5, "Located in {$nation->entity->name}", $nation->entity->sitelinks ?? 0, $sources, [$nationQid]);
+            $clues[] = new Clue('nation', 5, "Located in {$nation->entity->name}", $this->sitelinks->of($nationQid), $sources, [$nationQid]);
         }
 
         if (mb_trim((string) $stadium->city) !== '') {

@@ -10,20 +10,26 @@ use App\Models\Scope;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use stdClass;
 
 /**
  * A report: the published puzzles of each scope (puzzle_scopes) per game, for every game whose round uses puzzles
- * (Round::puzzlesNeeded() > 0, so never Longest Word), then every scope and game below what one round needs, then
- * the published Step by Step puzzles per difficulty, all of them and those of each scope. Scopes by slug, games in
- * play order. Always exits SUCCESS: a scope below the minimum is a content gap, not a failure.
+ * (Round::puzzlesNeeded() > 0, so never Longest Word), with those of a game whose puzzles carry a difficulty (Quickfire,
+ * Step by Step) also per difficulty (unrated: none set), for each scope and then for all of them, in a scope or not;
+ * last every scope and game below what one round needs. Scopes by slug, games in play order. Always exits SUCCESS: a
+ * scope below the minimum is a content gap, not a failure.
  */
 #[Signature('scopes:coverage')]
-#[Description('Count the published puzzles per scope and game, list the ones below what one round needs, and count Step by Step per difficulty')]
+#[Description('Count the published puzzles per scope and game (Quickfire and Step by Step per difficulty too), and list the ones below what one round needs')]
 class ScopesCoverage extends Command
 {
+    /** puzzles.difficulty by the name the report gives it. */
+    private const DIFFICULTIES = ['easy' => 1, 'medium' => 2, 'hard' => 3];
+
+    /** The games whose puzzles carry a difficulty, in play order. */
+    private const RATED = [Game::Quickfire, Game::StepByStep];
+
     public function handle(): int
     {
         $handlers = array_values(array_filter(Rounds::all(), fn (Round $handler) => $handler->puzzlesNeeded() > 0));
@@ -47,10 +53,19 @@ class ScopesCoverage extends Command
                 $published = $counts->get("{$scope->id}|{$game}", 0);
                 $minimum = $handler->puzzlesNeeded();
                 $this->line("{$scope->slug} {$game}: {$published} published, minimum {$minimum}");
+                if (in_array($handler->game(), self::RATED, true)) {
+                    $this->difficultyLine($scope->slug, $handler->game(), DB::table('puzzle_scopes')
+                        ->join('puzzles', 'puzzles.id', '=', 'puzzle_scopes.puzzle_id')
+                        ->where('puzzle_scopes.scope_id', $scope->id));
+                }
                 if ($published < $minimum) {
                     $below[] = "{$scope->slug} {$game}: {$published} of {$minimum}";
                 }
             }
+        }
+
+        foreach (self::RATED as $game) {
+            $this->difficultyLine('all', $game, DB::table('puzzles'));
         }
 
         if ($below === []) {
@@ -62,47 +77,27 @@ class ScopesCoverage extends Command
             }
         }
 
-        $this->stepByStepDifficulty($scopes);
-
         return self::SUCCESS;
     }
 
-    /**
-     * The published Step by Step puzzles per difficulty (1 easy, 2 medium, 3 hard, null none): all of them, in a
-     * scope or not, then one line per scope.
-     *
-     * @param  Collection<int, Scope>  $scopes  in the order of the lines
-     */
-    private function stepByStepDifficulty(Collection $scopes): void
+    /** Prints how many of the published puzzles of $game in $puzzles (a query that includes the table) have each difficulty. */
+    private function difficultyLine(string $label, Game $game, Builder $puzzles): void
     {
-        $published = fn () => DB::table('puzzles')
-            ->where('puzzles.game', Game::StepByStep->value)
+        $counts = $puzzles
+            ->where('puzzles.game', $game->value)
             ->where('puzzles.status', PuzzleStatus::Published->value)
             ->groupBy('puzzles.difficulty')
-            ->selectRaw('puzzles.difficulty, count(*) as published');
-        $scoped = $published()
-            ->join('puzzle_scopes', 'puzzle_scopes.puzzle_id', '=', 'puzzles.id')
-            ->groupBy('puzzle_scopes.scope_id')
-            ->addSelect('puzzle_scopes.scope_id')
+            ->selectRaw('puzzles.difficulty, count(*) as published')
             ->get()
-            ->groupBy('scope_id');
+            // A null difficulty gets the key ''.
+            ->mapWithKeys(fn (object $row) => [(string) $row->difficulty => (int) $row->published]);
 
-        $this->line(Game::StepByStep->value.' by difficulty:');
-        $this->difficultyLine('all', $published()->get());
-        foreach ($scopes as $scope) {
-            $this->difficultyLine($scope->slug, $scoped->get($scope->id, collect()));
+        $parts = [];
+        foreach (self::DIFFICULTIES as $name => $difficulty) {
+            $parts[] = "{$name} {$counts->get((string) $difficulty, 0)}";
         }
-    }
+        $parts[] = "unrated {$counts->get('', 0)}";
 
-    /**
-     * @param  Collection<int, stdClass>  $rows  one per difficulty that has puzzles: difficulty, published
-     */
-    private function difficultyLine(string $label, Collection $rows): void
-    {
-        $count = fn (?int $difficulty): int => (int) $rows
-            ->first(fn (object $row) => ($row->difficulty === null ? null : (int) $row->difficulty) === $difficulty)
-            ?->published;
-
-        $this->line("  {$label}: easy {$count(1)}, medium {$count(2)}, hard {$count(3)}, none {$count(null)}");
+        $this->line("{$label} {$game->value} by difficulty: ".implode(', ', $parts));
     }
 }

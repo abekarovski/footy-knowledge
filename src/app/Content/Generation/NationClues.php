@@ -28,6 +28,9 @@ final class NationClues
 {
     private const int CHUNK = 100;
 
+    /** The counts candidates() was given. */
+    private Sitelinks $sitelinks;
+
     public function __construct(private readonly StepSources $sources) {}
 
     public static function number(string $qid): int
@@ -128,8 +131,9 @@ final class NationClues
      * @param  array<string, int>  $minSitelinks  by kind; `nation` and `player` are read
      * @return list<StepCandidate> by QID number
      */
-    public function candidates(array $minSitelinks, ?int $asOfYear): array
+    public function candidates(array $minSitelinks, ?int $asOfYear, Sitelinks $sitelinks): array
     {
+        $this->sitelinks = $sitelinks;
         $candidates = [];
 
         foreach (array_chunk($this->teams($minSitelinks['nation']), self::CHUNK) as $teams) {
@@ -163,14 +167,14 @@ final class NationClues
 
                     $held = $teams[$team->nation_id] ?? null;
 
-                    if ($held === null || [$team->entity->sitelinks ?? 0, self::number((string) $held->entity->wikidata_qid)]
-                        > [$held->entity->sitelinks ?? 0, self::number($team->entity->wikidata_qid)]) {
+                    if ($held === null || [$this->sitelinks->of($team->entity->wikidata_qid), self::number((string) $held->entity->wikidata_qid)]
+                        > [$this->sitelinks->of($held->entity->wikidata_qid), self::number($team->entity->wikidata_qid)]) {
                         $teams[$team->nation_id] = $team;
                     }
                 }
             });
 
-        return array_values(array_filter($teams, fn (NationalTeam $team): bool => StepDifficulty::eligible($team->entity->sitelinks, $min)));
+        return array_values(array_filter($teams, fn (NationalTeam $team): bool => StepDifficulty::eligible($this->sitelinks->of($team->entity->wikidata_qid), $min)));
     }
 
     /**
@@ -248,7 +252,7 @@ final class NationClues
             }
 
             $candidates[] = new StepCandidate(
-                'nation', $qid, $nation->entity->name, $team->entity->sitelinks, self::aliases($nation->entity), null, [$teamQid], $clues,
+                'nation', $qid, $nation->entity->name, $this->sitelinks->of($teamQid), self::aliases($nation->entity), null, [$teamQid], $clues,
             );
         }
 
@@ -278,14 +282,14 @@ final class NationClues
             $person = $spell->person->entity;
             $sources = self::rowSources($spell, 'P54', 'spell');
 
-            if ($person->wikidata_qid === null || $sources === [] || ! StepDifficulty::eligible($person->sitelinks, $minPlayer)) {
+            if ($person->wikidata_qid === null || $sources === [] || ! StepDifficulty::eligible($this->sitelinks->of($person->wikidata_qid), $minPlayer)) {
                 continue;
             }
 
             $caps = number_format($spell->league_apps).($spell->league_apps === 1 ? ' cap' : ' caps');
             $players[] = [
                 'text' => "{$person->name} won $caps for them", 'qid' => $person->wikidata_qid, 'year' => $spell->ended_year,
-                'sitelinks' => (int) $person->sitelinks, 'sources' => $sources, 'tags' => $tags,
+                'sitelinks' => $this->sitelinks->of($person->wikidata_qid), 'sources' => $sources, 'tags' => $tags,
             ];
         }
 
@@ -323,7 +327,7 @@ final class NationClues
         $text = "$verb {$edition->season} {$competition->name}";
 
         return [
-            'clue' => new Clue($type, $rank, $text, $edition->entity->sitelinks ?? 0, $sources, [$competition->wikidata_qid]),
+            'clue' => new Clue($type, $rank, $text, $this->sitelinks->of($qid), $sources, [$competition->wikidata_qid]),
             'qid' => $qid,
             'year' => $edition->first_year,
         ];
@@ -343,7 +347,7 @@ final class NationClues
             if ($qid !== null) {
                 $source = $this->sources->forColumn($qid, 'P159, P131, P17');
                 $options[] = [
-                    'clue' => new Clue('club', 5, "Home of {$club->entity->name}", $club->entity->sitelinks ?? 0, [$source], [$qid]),
+                    'clue' => new Clue('club', 5, "Home of {$club->entity->name}", $this->sitelinks->of($qid), [$source], [$qid]),
                     'qid' => $qid,
                     'year' => 0,
                 ];

@@ -280,7 +280,7 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
         ],
     ];
 
-    return CatalogueFixture::make(array_map(fn (array $rows): Closure => fn (): array => $rows, $lines), from: '../empty');
+    return CatalogueFixture::counted(array_map(fn (array $rows): Closure => fn (): array => $rows, $lines), from: '../empty');
 }
 
 /** Points config content.catalogue_path at a new fixture snapshot and syncs it, as db:seed would. */

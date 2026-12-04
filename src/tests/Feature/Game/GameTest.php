@@ -11,6 +11,7 @@ use App\Models\Play;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('starts a game with five rounds', function () {
     seedContent();
@@ -262,13 +263,12 @@ it('never sends a puzzle\'s context', function () {
 
 it('never sends a Step by Step puzzle\'s difficulty or tags', function () {
     seedContent();
-    $tag = app(EntityWriter::class)->create(EntityKind::Club, 'Qzx Tag Club');
+    app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q990002', 'Qzx Tag Club', [], []);
     $puzzles = Puzzle::query()->where('game', Game::StepByStep)->get();
-    $puzzles->each(fn (Puzzle $puzzle) => $puzzle->update([
-        'difficulty' => 3, 'tags' => [$puzzle->solution['answer']['entity_id'], $tag->id],
-    ]));
+    $puzzles->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => ['Q990002']]));
     expect(Puzzle::query()->where('game', Game::StepByStep)->whereNotNull('tags')->where('difficulty', 3)->count())
-        ->toBe($puzzles->count())->toBeGreaterThan(0);
+        ->toBe($puzzles->count())->toBeGreaterThan(0)
+        ->and(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBe($puzzles->count());
 
     $game = startGame();
     $id = $game['id'];
@@ -282,10 +282,37 @@ it('never sends a Step by Step puzzle\'s difficulty or tags', function () {
         // the fields outside rounds.
         $steps = mb_strtolower((string) json_encode([array_diff_key($body, ['rounds' => true]), $body['rounds']['steps']], JSON_UNESCAPED_UNICODE));
 
-        expect($all)->not->toContain('"difficulty"')->not->toContain('"tags"')->not->toContain('Qzx Tag Club')
+        expect($all)->not->toContain('"difficulty"')->not->toContain('"tags"')->not->toContain('Qzx Tag Club')->not->toContain('Q990002')
             ->and($steps)->not->toContain($answer);
     }
     expect($opened['rounds']['steps']['view']['clues'])->toHaveCount(2);
+});
+
+it('never sends a Quickfire puzzle\'s difficulty or tags', function () {
+    seedContent();
+    app(EntityWriter::class)->syncByQid(EntityKind::Competition, 'Q990001', 'Qzx Tag Trophy', [], ['type' => CompetitionType::Cup]);
+    Puzzle::query()->where('game', Game::Quickfire)->get()
+        ->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 1, 'tags' => ['Q990001']]));
+    expect(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBeGreaterThan(0);
+
+    $id = startGame()['id'];
+    $bodies = [test()->getJson('/api/games/current')->assertOk()->getContent()];
+    foreach (range(0, 9) as $i) {
+        $bodies[] = play($id, 'quickfire/answer', ['index' => $i, 'option' => 0])->assertOk()->getContent();
+    }
+    $bodies[] = play($id, 'finish')->assertOk()->getContent();
+
+    foreach ($bodies as $body) {
+        // Other games have a "solution" key of their own (null until revealed): only Quickfire's round is checked for it.
+        $quickfire = json_encode(json_decode($body, true, flags: JSON_THROW_ON_ERROR)['rounds']['quickfire'], JSON_THROW_ON_ERROR);
+
+        expect($body)->not->toContain('"difficulty"')
+            ->and($body)->not->toContain('"tags"')
+            ->and($body)->not->toContain('Q990001')
+            ->and($body)->not->toContain('Qzx Tag Trophy')
+            ->and($body)->not->toContain('answer_index')
+            ->and($quickfire)->not->toContain('"solution"');
+    }
 });
 
 it('lists finished games on the leaderboard and in the player history', function () {

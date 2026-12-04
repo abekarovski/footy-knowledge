@@ -43,6 +43,9 @@ final class PersonClues
 
     private const int LONGEST_SPELL_YEARS = 30;
 
+    /** The counts candidates() was given. */
+    private Sitelinks $sitelinks;
+
     public function __construct(private readonly StepSources $sources) {}
 
     /**
@@ -156,13 +159,13 @@ final class PersonClues
      * @param  Closure(TRow): array{Entity|null, int|null, string|null}  $named  the entity, the year and the tie text
      * @return list<TRow>
      */
-    public static function ordered(array $rows, Closure $named, bool $most = false): array
+    public static function ordered(array $rows, Closure $named, Sitelinks $sitelinks, bool $most = false): array
     {
-        $key = function (mixed $row) use ($named, $most): array {
+        $key = function (mixed $row) use ($named, $sitelinks, $most): array {
             [$entity, $year, $tie] = $named($row);
-            $sitelinks = $entity->sitelinks ?? 0;
+            $count = $sitelinks->of($entity?->wikidata_qid);
 
-            return [$most ? -$sitelinks : $sitelinks, SnapshotWriter::number($entity?->wikidata_qid), $year ?? PHP_INT_MAX, (string) $tie];
+            return [$most ? -$count : $count, SnapshotWriter::number($entity?->wikidata_qid), $year ?? PHP_INT_MAX, (string) $tie];
         };
 
         usort($rows, fn (mixed $a, mixed $b): int => $key($a) <=> $key($b));
@@ -175,14 +178,14 @@ final class PersonClues
      * @param  int|null  $asOfYear  edition clues only for editions whose last year is before it; null: none
      * @return list<StepCandidate> by QID number
      */
-    public function candidates(array $minSitelinks, ?int $asOfYear): array
+    public function candidates(array $minSitelinks, ?int $asOfYear, Sitelinks $sitelinks): array
     {
+        $this->sitelinks = $sitelinks;
         $candidates = [];
 
         Entity::query()
             ->where('kind', EntityKind::Person)
-            ->whereNotNull('wikidata_qid')
-            ->where('sitelinks', '>=', $minSitelinks['player'])
+            ->whereIn('wikidata_qid', $sitelinks->atLeast($minSitelinks['player']))
             ->with(['person', 'aliases'])
             ->chunkById(self::CHUNK, function (Collection $people) use (&$candidates, $asOfYear): void {
                 $ids = $people->modelKeys();
@@ -254,7 +257,7 @@ final class PersonClues
             $clubs['top_club'],
         ];
 
-        return new StepCandidate('player', $qid, $person->name, $person->sitelinks, self::aliases($person), $nation?->wikidata_qid, [], array_values(array_filter($clues)));
+        return new StepCandidate('player', $qid, $person->name, $this->sitelinks->of($qid), self::aliases($person), $nation?->wikidata_qid, [], array_values(array_filter($clues)));
     }
 
     /**
@@ -270,8 +273,8 @@ final class PersonClues
             && $spell->team?->wikidata_qid !== null
             && self::rowSources($this->sources, $spell, 'P54', 'spell') !== []));
         $named = fn (Spell $spell): array => [$spell->team, $spell->started_year, $spell->source_ref];
-        $top = self::ordered($closed, $named, most: true)[0] ?? null;
-        $others = self::ordered(array_values(array_filter($closed, fn (Spell $spell): bool => $spell->team_id !== $top?->team_id)), $named);
+        $top = self::ordered($closed, $named, $this->sitelinks, most: true)[0] ?? null;
+        $others = self::ordered(array_values(array_filter($closed, fn (Spell $spell): bool => $spell->team_id !== $top?->team_id)), $named, $this->sitelinks);
         $first = $others[0] ?? null;
         $next = array_values(array_filter($others, fn (Spell $spell): bool => $spell->team_id !== $first?->team_id))[0] ?? null;
 
@@ -288,7 +291,7 @@ final class PersonClues
             $type,
             $rank,
             "Played for {$spell->team?->name} ".self::years($spell),
-            $spell->team->sitelinks ?? 0,
+            $this->sitelinks->of($spell->team?->wikidata_qid),
             self::rowSources($this->sources, $spell, 'P54', 'spell'),
             [(string) $spell->team?->wikidata_qid],
         );
@@ -311,7 +314,7 @@ final class PersonClues
             && $squad->edition->competition?->entity?->wikidata_qid !== null
             && self::ended($squad->edition, $asOfYear)
             && self::rowSources($this->sources, $squad, 'squad', 'squad') !== []));
-        $squad = self::ordered($numbered, fn (Squad $squad): array => [$squad->edition?->entity, $squad->edition?->first_year, $squad->source_ref])[0] ?? null;
+        $squad = self::ordered($numbered, fn (Squad $squad): array => [$squad->edition?->entity, $squad->edition?->first_year, $squad->source_ref], $this->sitelinks)[0] ?? null;
 
         if ($squad?->edition === null) {
             return null;
@@ -321,7 +324,7 @@ final class PersonClues
             'shirt',
             4,
             "Wore number {$squad->shirt_number} at the ".self::editionName($squad->edition),
-            $squad->edition->entity->sitelinks ?? 0,
+            $this->sitelinks->of($squad->edition->entity->wikidata_qid),
             self::rowSources($this->sources, $squad, 'squad', 'squad'),
             [(string) $squad->edition->competition?->entity?->wikidata_qid],
         );
@@ -365,13 +368,13 @@ final class PersonClues
             }
         }
 
-        $tallies = self::ordered($tallies, fn (array $tally): array => [$tally['edition']->entity, $tally['edition']->first_year, $tally['ref']]);
+        $tallies = self::ordered($tallies, fn (array $tally): array => [$tally['edition']->entity, $tally['edition']->first_year, $tally['ref']], $this->sitelinks);
 
         return array_map(fn (array $tally): Clue => new Clue(
             'tournament_goals',
             5,
             'Scored '.self::counted($tally['goals'], 'goal').' at the '.self::editionName($tally['edition']),
-            $tally['edition']->entity->sitelinks ?? 0,
+            $this->sitelinks->of($tally['edition']->entity->wikidata_qid),
             $tally['sources'],
             [(string) $tally['edition']->competition?->entity?->wikidata_qid],
         ), array_slice($tallies, 0, self::TOURNAMENTS));
@@ -392,7 +395,7 @@ final class PersonClues
             && $spellsAt[$spell->team_id] === 1
             && $spell->team?->wikidata_qid !== null
             && self::rowSources($this->sources, $spell, 'P54', 'spell') !== []));
-        $spell = self::ordered($scored, fn (Spell $spell): array => [$spell->team, $spell->started_year, $spell->source_ref])[0] ?? null;
+        $spell = self::ordered($scored, fn (Spell $spell): array => [$spell->team, $spell->started_year, $spell->source_ref], $this->sitelinks)[0] ?? null;
 
         if ($spell === null) {
             return null;
@@ -402,7 +405,7 @@ final class PersonClues
             'league_goals',
             6,
             'Scored '.self::counted((int) $spell->league_goals, 'league goal')." for {$spell->team?->name}",
-            $spell->team->sitelinks ?? 0,
+            $this->sitelinks->of($spell->team?->wikidata_qid),
             self::rowSources($this->sources, $spell, 'P54', 'spell'),
             [(string) $spell->team?->wikidata_qid],
         );
@@ -442,7 +445,7 @@ final class PersonClues
         }
 
         $clue = fn (string $type, int $rank, string $text): Clue => new Clue(
-            $type, $rank, "$text for {$nation->name}", $team->sitelinks ?? 0, $cited, [$team->wikidata_qid, $nation->wikidata_qid],
+            $type, $rank, "$text for {$nation->name}", $this->sitelinks->of($team->wikidata_qid), $cited, [$team->wikidata_qid, $nation->wikidata_qid],
         );
         $clues = [];
 

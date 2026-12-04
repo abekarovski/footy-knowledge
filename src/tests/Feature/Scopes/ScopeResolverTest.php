@@ -128,6 +128,22 @@ function srQuickfire(?Entity $context): Puzzle
 }
 
 /**
+ * The entities' Wikidata QIDs, as puzzles.tags holds them; an entity without one is given one.
+ *
+ * @return list<string>
+ */
+function srQids(Entity ...$entities): array
+{
+    return array_map(function (Entity $entity): string {
+        if ($entity->wikidata_qid === null) {
+            $entity->update(['wikidata_qid' => "Q98{$entity->id}"]);
+        }
+
+        return (string) $entity->wikidata_qid;
+    }, array_values($entities));
+}
+
+/**
  * A Step by Step puzzle about $answer, tagged with exactly $tags.
  *
  * @param  list<Entity>  $tags
@@ -138,7 +154,7 @@ function srSteps(Entity $answer, array $tags, ?Entity $context = null): Puzzle
         'game' => Game::StepByStep, 'source' => PuzzleSource::Authored, 'context_id' => $context?->id,
         'content' => ['steps' => array_map(fn (int $i) => "Step $i", range(1, 7))],
         'solution' => ['answer' => ['text' => $answer->name, 'entity_id' => $answer->id], 'extra_aliases' => []],
-        'tags' => srIds(...$tags),
+        'tags' => srQids(...$tags),
     ]);
 }
 
@@ -603,6 +619,27 @@ describe('puzzle_scopes of tagged puzzles', function () {
             ->and(srScopesOf($contextAlone))->toBe([]);
     });
 
+    it('keeps a tagged puzzle of another game to the rule over every link', function () {
+        $l = srLeague();
+        $steps = srSteps($l['in'], [$l['in'], $l['out']]);
+        $oneOutside = srQuickfire(null);
+        $oneOutside->update(['tags' => srQids($l['in'], $l['out'])]);
+        $inside = srQuickfire(null);
+        $inside->update(['tags' => srQids($l['in'], $l['competition'])]);
+
+        srResolve();
+
+        expect(srScopesOf($steps))->toBe([$l['scope']->id])
+            ->and(srScopesOf($oneOutside))->toBe([])
+            ->and(srScopesOf($inside))->toBe([$l['scope']->id]);
+
+        // The save of one puzzle gives the same rows.
+        $oneOutside->update(['tags' => srQids($l['in'])]);
+        expect(srScopesOf($oneOutside))->toBe([$l['scope']->id]);
+        $oneOutside->update(['tags' => srQids($l['in'], $l['out'])]);
+        expect(srScopesOf($oneOutside))->toBe([]);
+    });
+
     it('resolves tagged and untagged puzzles side by side, each by its own rule', function () {
         $l = srLeague();
         $tagged = srSteps($l['in'], [$l['in'], $l['out']]);
@@ -633,10 +670,10 @@ describe('puzzle_scopes of tagged puzzles', function () {
             ->and(srScopesOf($outside))->toBe([])
             ->and(srResolve()->lines())->toBe(['scope_entities: 8 unchanged', 'puzzle_scopes: 3 unchanged']);
 
-        $person->update(['tags' => [$l['out']->id]]);
+        $person->update(['tags' => srQids($l['out'])]);
         expect(srScopesOf($person))->toBe([]);
 
-        $competition->update(['tags' => srIds($l['competition'], $l['in'])]);
+        $competition->update(['tags' => srQids($l['competition'], $l['in'])]);
         expect(srScopesOf($competition))->toBe([$l['scope']->id, $era->id])
             ->and(srResolve()->changed())->toBeFalse();
     });

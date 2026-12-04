@@ -427,7 +427,6 @@ final class CatalogueSnapshot
                 $this->errors[] = "$at: name ".$this->show($line['name']).' is '.mb_strlen($norm).' characters long after TextNormalizer::norm(), more than '.self::NAME_NORM_MAX;
             }
         }
-        $this->checkSitelinks($at, $line['sitelinks']);
         switch ($file) {
             case 'nations':
                 $this->checkNation($at, $line);
@@ -455,14 +454,6 @@ final class CatalogueSnapshot
         }
 
         return $qid ?? $previous;
-    }
-
-    /** The sitelink count every entity line carries: never null, 0 when Wikidata gave none. */
-    private function checkSitelinks(string $at, mixed $value): void
-    {
-        if (! is_int($value) || $value < 0 || $value > self::COUNT_MAX) {
-            $this->errors[] = "$at: sitelinks must be a whole number from 0 to ".self::COUNT_MAX.', got '.$this->show($value);
-        }
     }
 
     /**

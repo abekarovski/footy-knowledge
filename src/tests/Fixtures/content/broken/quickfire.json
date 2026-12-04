@@ -10,6 +10,11 @@
     ],
     "answer": "Beta",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q900001",
+      "Q800001"
+    ],
     "sources": [
       {
         "url": "https://example.org/q1/first"
@@ -31,6 +36,10 @@
     ],
     "answer": "Four",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q900002"
+    ],
     "sources": [
       {
         "url": "https://example.org/q2/first"
@@ -52,6 +61,10 @@
     ],
     "answer": "Option 3D",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q900003"
+    ],
     "sources": [
       {
         "url": "https://example.org/q3/first"
@@ -73,6 +86,10 @@
     ],
     "answer": "Option 4A",
     "facts_as_of": null,
+    "difficulty": 1,
+    "tags": [
+      "Q900004"
+    ],
     "sources": [
       {
         "url": "https://example.org/q4/first"
@@ -94,6 +111,10 @@
     ],
     "answer": "Option 5B",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q900005"
+    ],
     "sources": [
       {
         "url": "https://example.org/q5/first"
@@ -115,6 +136,10 @@
     ],
     "answer": "Option 6C",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q900006"
+    ],
     "sources": [
       {
         "url": "https://example.org/q6/first"
@@ -136,6 +161,10 @@
     ],
     "answer": "Option 7D",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q900007"
+    ],
     "sources": [
       {
         "url": "https://example.org/q7/first"
@@ -157,6 +186,10 @@
     ],
     "answer": "Option 8A",
     "facts_as_of": null,
+    "difficulty": 2,
+    "tags": [
+      "Q900008"
+    ],
     "sources": [
       {
         "url": "https://example.org/q8/first"
@@ -178,6 +211,10 @@
     ],
     "answer": "Option 9B",
     "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q800002"
+    ],
     "sources": [
       {
         "url": "https://example.org/q9/first"
@@ -199,6 +236,10 @@
     ],
     "answer": "Option 10C",
     "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q800003"
+    ],
     "sources": [
       {
         "url": "https://example.org/q10/first"
@@ -220,6 +261,10 @@
     ],
     "answer": "Option 11D",
     "facts_as_of": null,
+    "difficulty": 3,
+    "tags": [
+      "Q900009"
+    ],
     "sources": [
       {
         "url": "https://example.org/q11/first"

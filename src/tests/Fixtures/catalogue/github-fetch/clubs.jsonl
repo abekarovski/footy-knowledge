@@ -1,264 +1,264 @@
-{"qid":"Q631","name":"Inter Milan","nation":"Q38","city":"Milan","founded_year":1908,"stadiums":[{"stadium":"Q133566","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q704","name":"Olympique Lyonnais","nation":"Q142","city":null,"founded_year":1950,"stadiums":[{"stadium":"Q1980","from_year":1950,"to_year":2015},{"stadium":"Q8507","from_year":2016,"to_year":null},{"stadium":"Q8507","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1422","name":"Juventus FC","nation":"Q38","city":"Turin","founded_year":1897,"stadiums":[{"stadium":"Q215493","from_year":1990,"to_year":2006},{"stadium":"Q214629","from_year":2006,"to_year":2011},{"stadium":"Q62149","from_year":2011,"to_year":null}],"sitelinks":40}
-{"qid":"Q1457","name":"U.C. Sampdoria","nation":"Q38","city":"Genoa","founded_year":1946,"stadiums":[{"stadium":"Q271568","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1543","name":"AC Milan","nation":"Q38","city":"Milan","founded_year":1899,"stadiums":[{"stadium":"Q133566","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1886","name":"Atalanta BC","nation":"Q38","city":"Bergamo","founded_year":1907,"stadiums":[{"stadium":"Q780526","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1893","name":"Bologna F.C. 1909","nation":"Q38","city":"Bologna","founded_year":1909,"stadiums":[{"stadium":"Q757182","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2052","name":"ACF Fiorentina","nation":"Q38","city":"Florence","founded_year":1926,"stadiums":[{"stadium":"Q270474","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2074","name":"Genoa CFC","nation":"Q38","city":"Genoa","founded_year":1893,"stadiums":[{"stadium":"Q271568","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2609","name":"SS Lazio","nation":"Q38","city":"Formello","founded_year":1900,"stadiums":[{"stadium":"Q159884","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2641","name":"SSC Napoli","nation":"Q38","city":"Naples","founded_year":1926,"stadiums":[{"stadium":"Q82709","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2674","name":"Palermo F.C.","nation":"Q38","city":"Palermo","founded_year":1900,"stadiums":[{"stadium":"Q28500","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2714","name":"Watford F.C.","nation":"Q21","city":"Watford","founded_year":1881,"stadiums":[{"stadium":"Q10626","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2739","name":"AS Roma","nation":"Q38","city":"Rome","founded_year":1927,"stadiums":[{"stadium":"Q159884","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2768","name":"Torino FC","nation":"Q38","city":"Turin","founded_year":2005,"stadiums":[{"stadium":"Q214629","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2798","name":"Udinese Calcio","nation":"Q38","city":"Udine","founded_year":1896,"stadiums":[{"stadium":"Q640031","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q4512","name":"VfB Stuttgart","nation":"Q183","city":"Stuttgart","founded_year":1893,"stadiums":[{"stadium":"Q152349","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q5794","name":"Everton F.C.","nation":"Q21","city":"Liverpool","founded_year":1878,"stadiums":[{"stadium":"Q29347805","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q6630","name":"Ascoli Calcio 1898 FC","nation":"Q38","city":"Ascoli Piceno","founded_year":1898,"stadiums":[{"stadium":"Q94591","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q7156","name":"FC Barcelona","nation":"Q5705","city":"Barcelona","founded_year":1899,"stadiums":[{"stadium":"Q9368373","from_year":1899,"to_year":1900},{"stadium":"Q12305087","from_year":1900,"to_year":1901},{"stadium":"Q12305089","from_year":1905,"to_year":1909},{"stadium":"Q1030045","from_year":1909,"to_year":1922},{"stadium":"Q918580","from_year":1922,"to_year":1957},{"stadium":"Q159848","from_year":1957,"to_year":2023},{"stadium":"Q275715","from_year":2023,"to_year":2025},{"stadium":"Q275715","from_year":2025,"to_year":2025},{"stadium":"Q29043488","from_year":2025,"to_year":2025},{"stadium":"Q159848","from_year":2025,"to_year":null}],"sitelinks":40}
-{"qid":"Q8639","name":"Hellas Verona FC","nation":"Q38","city":"Verona","founded_year":1903,"stadiums":[{"stadium":"Q737093","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8682","name":"Real Madrid Club de Fútbol","nation":"Q29","city":"Madrid","founded_year":1902,"stadiums":[{"stadium":"Q164027","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8687","name":"Athletic Club","nation":"Q29","city":"Ibaigane Palace","founded_year":1898,"stadiums":[{"stadium":"Q182864","from_year":2013,"to_year":null},{"stadium":"Q9008639","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8701","name":"Atlético Madrid","nation":"Q29","city":"Madrid","founded_year":1903,"stadiums":[{"stadium":"Q1857355","from_year":1923,"to_year":1966},{"stadium":"Q207626","from_year":1966,"to_year":2017},{"stadium":"Q1369687","from_year":2017,"to_year":null}],"sitelinks":40}
-{"qid":"Q8723","name":"Real Betis Balompié","nation":"Q29","city":"Seville","founded_year":1907,"stadiums":[{"stadium":"Q126844","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8760","name":"Deportivo de A Coruña","nation":"Q29","city":"A Coruña","founded_year":1906,"stadiums":[{"stadium":"Q22130","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8780","name":"RCD Espanyol de Barcelona","nation":"Q5705","city":"Cornellà de Llobregat","founded_year":1900,"stadiums":[{"stadium":"Q1325234","from_year":1923,"to_year":1997},{"stadium":"Q473223","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8812","name":"Granada CF","nation":"Q29","city":"Granada","founded_year":1931,"stadiums":[{"stadium":"Q574565","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q8835","name":"RCD Mallorca","nation":"Q29","city":"Palma","founded_year":1916,"stadiums":[{"stadium":"Q3813479","from_year":1945,"to_year":1999},{"stadium":"Q276163","from_year":1999,"to_year":null}],"sitelinks":40}
-{"qid":"Q9616","name":"Chelsea F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q171458","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q9617","name":"Arsenal F.C.","nation":"Q21","city":"London","founded_year":1886,"stadiums":[{"stadium":"Q205309","from_year":1913,"to_year":2006},{"stadium":"Q163995","from_year":2006,"to_year":null}],"sitelinks":40}
-{"qid":"Q9653","name":"Ipswich Town F.C.","nation":"Q21","city":"Ipswich","founded_year":1878,"stadiums":[{"stadium":"Q619558","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q10286","name":"Club Atlético Osasuna","nation":"Q29","city":"Pamplona","founded_year":1920,"stadiums":[{"stadium":"Q735783","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q10315","name":"Real Sociedad","nation":"Q29","city":"San Sebastián","founded_year":1909,"stadiums":[{"stadium":"Q917845","from_year":1993,"to_year":null}],"sitelinks":40}
-{"qid":"Q10319","name":"Real Valladolid","nation":"Q29","city":"Valladolid","founded_year":1928,"stadiums":[{"stadium":"Q151816","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q10329","name":"Sevilla FC","nation":"Q29","city":"Seville","founded_year":1905,"stadiums":[{"stadium":"Q275429","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q10333","name":"Valencia CF","nation":"Q29","city":"Valencia","founded_year":1919,"stadiums":[{"stadium":"Q202762","from_year":1923,"to_year":null}],"sitelinks":40}
-{"qid":"Q10407","name":"Unión Deportiva Almería","nation":"Q29","city":null,"founded_year":1989,"stadiums":[{"stadium":"Q1130617","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q11938","name":"PSV Eindhoven","nation":"Q55","city":"Eindhoven","founded_year":1913,"stadiums":[{"stadium":"Q500972","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q11945","name":"Girona FC","nation":"Q5705","city":"Girona","founded_year":1930,"stadiums":[{"stadium":"Q2097709","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q11979","name":"UD Las Palmas","nation":"Q29","city":"Las Palmas de Gran Canaria","founded_year":1949,"stadiums":[{"stadium":"Q991419","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q12236","name":"Racing de Santander","nation":"Q29","city":"Santander","founded_year":1913,"stadiums":[{"stadium":"Q195391","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q12278","name":"Sporting de Gijón","nation":"Q29","city":"Gijón","founded_year":1905,"stadiums":[{"stadium":"Q929315","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q12297","name":"Villarreal CF","nation":"Q29","city":"Vila-real","founded_year":1923,"stadiums":[{"stadium":"Q741157","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q15755","name":"FC Augsburg","nation":"Q183","city":"Augsburg","founded_year":1907,"stadiums":[{"stadium":"Q167418","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q15786","name":"1. FC Nürnberg","nation":"Q183","city":"Nuremberg","founded_year":1900,"stadiums":[{"stadium":"Q152599","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q15789","name":"FC Bayern Munich","nation":"Q183","city":"Munich","founded_year":1900,"stadiums":[{"stadium":"Q131610","from_year":1972,"to_year":2005},{"stadium":"Q127429","from_year":2005,"to_year":null},{"stadium":"Q254903","from_year":null,"to_year":1972}],"sitelinks":40}
-{"qid":"Q15799","name":"Club Atlético River Plate","nation":"Q414","city":"Buenos Aires","founded_year":1901,"stadiums":[{"stadium":"Q3733326","from_year":1923,"to_year":1937},{"stadium":"Q276354","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q16320","name":"Club Atlético Peñarol","nation":"Q77","city":"Montevideo","founded_year":1891,"stadiums":[{"stadium":"Q16564746","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q17479","name":"Clube de Regatas do Flamengo","nation":"Q155","city":"Rio de Janeiro","founded_year":1895,"stadiums":[{"stadium":"Q155174","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18232","name":"KAA Gent","nation":"Q31","city":"Ghent","founded_year":1964,"stadiums":[{"stadium":"Q1711746","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18308","name":"Worksop Town F.C.","nation":"Q21","city":"Worksop","founded_year":1930,"stadiums":[],"sitelinks":40}
-{"qid":"Q18506","name":"Alfreton Town F.C.","nation":"Q21","city":"Alfreton","founded_year":1959,"stadiums":[{"stadium":"Q619114","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18509","name":"Cambridge United F.C.","nation":"Q21","city":"Cambridge","founded_year":1912,"stadiums":[{"stadium":"Q2444574","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18523","name":"Newport County A.F.C.","nation":"Q25","city":"Newport","founded_year":1912,"stadiums":[{"stadium":"Q2343802","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18527","name":"Tamworth F.C.","nation":"Q21","city":"Tamworth","founded_year":1933,"stadiums":[{"stadium":"Q7745279","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18529","name":"Wrexham A.F.C.","nation":"Q25","city":"Wrexham","founded_year":1864,"stadiums":[{"stadium":"Q1202579","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18656","name":"Manchester United F.C.","nation":"Q21","city":"Manchester","founded_year":1878,"stadiums":[{"stadium":"Q83457","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18659","name":"Swansea City A.F.C.","nation":"Q25","city":"Swansea","founded_year":1912,"stadiums":[{"stadium":"Q580480","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18708","name":"Fulham F.C.","nation":"Q21","city":"London","founded_year":1879,"stadiums":[{"stadium":"Q318043","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18711","name":"Aston Villa F.C.","nation":"Q21","city":"Aston","founded_year":1874,"stadiums":[{"stadium":"Q175339","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18716","name":"Newcastle United F.C.","nation":"Q21","city":"Newcastle upon Tyne","founded_year":1892,"stadiums":[{"stadium":"Q191774","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18721","name":"Norwich City F.C.","nation":"Q21","city":"Norwich","founded_year":1902,"stadiums":[{"stadium":"Q123017","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18723","name":"Queens Park Rangers F.C.","nation":"Q21","city":"London","founded_year":1882,"stadiums":[{"stadium":"Q31670","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18732","name":"Southampton F.C.","nation":"Q21","city":"Southampton","founded_year":1885,"stadiums":[{"stadium":"Q567339","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18736","name":"Stoke City F.C.","nation":"Q21","city":"Stoke-on-Trent","founded_year":1863,"stadiums":[{"stadium":"Q500922","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18739","name":"Sunderland A.F.C.","nation":"Q21","city":"Sunderland","founded_year":1879,"stadiums":[{"stadium":"Q31969","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18741","name":"Tottenham Hotspur F.C.","nation":"Q21","city":"London Borough of Haringey","founded_year":1882,"stadiums":[{"stadium":"Q186425","from_year":1899,"to_year":2017},{"stadium":"Q55074091","from_year":2019,"to_year":null}],"sitelinks":40}
-{"qid":"Q18744","name":"West Bromwich Albion F.C.","nation":"Q21","city":"West Bromwich","founded_year":1878,"stadiums":[{"stadium":"Q31678","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18747","name":"West Ham United F.C.","nation":"Q21","city":"London Borough of Newham","founded_year":1895,"stadiums":[{"stadium":"Q172190","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19442","name":"Barnsley F.C.","nation":"Q21","city":"Barnsley","founded_year":1887,"stadiums":[{"stadium":"Q1138270","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19444","name":"Birmingham City F.C.","nation":"Q21","city":"Birmingham","founded_year":1875,"stadiums":[{"stadium":"Q819179","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19453","name":"Brighton & Hove Albion F.C.","nation":"Q21","city":"Brighton and Hove","founded_year":1901,"stadiums":[{"stadium":"Q619409","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19458","name":"Burnley F.C.","nation":"Q21","city":"Burnley","founded_year":1882,"stadiums":[{"stadium":"Q683112","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19462","name":"Charlton Athletic F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q958319","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19467","name":"Crystal Palace F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q1066373","from_year":1924,"to_year":null}],"sitelinks":40}
-{"qid":"Q19470","name":"Derby County F.C.","nation":"Q21","city":"Derby","founded_year":1884,"stadiums":[{"stadium":"Q201612","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19473","name":"Huddersfield Town A.F.C.","nation":"Q21","city":"Huddersfield","founded_year":1908,"stadiums":[{"stadium":"Q619407","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19481","name":"Leicester City F.C.","nation":"Q21","city":"Leicester","founded_year":1884,"stadiums":[{"stadium":"Q620031","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19487","name":"Millwall F.C.","nation":"Q21","city":"London","founded_year":1885,"stadiums":[{"stadium":"Q908481","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19490","name":"Nottingham Forest F.C.","nation":"Q21","city":"West Bridgford","founded_year":1865,"stadiums":[{"stadium":"Q593446","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19495","name":"Peterborough United F.C.","nation":"Q21","city":"Peterborough","founded_year":1934,"stadiums":[{"stadium":"Q1156350","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19500","name":"Wolverhampton Wanderers F.C.","nation":"Q21","city":"Wolverhampton","founded_year":1877,"stadiums":[{"stadium":"Q380823","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19509","name":"Stade Rennais F.C.","nation":"Q142","city":"Centre d'entraînement Henri-Guérin","founded_year":1901,"stadiums":[{"stadium":"Q1121760","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19512","name":"FC Sochaux-Montbéliard","nation":"Q142","city":"Montbéliard","founded_year":1928,"stadiums":[{"stadium":"Q1341629","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19516","name":"Lille OSC","nation":"Q142","city":null,"founded_year":1944,"stadiums":[{"stadium":"Q1410402","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19518","name":"Toulouse FC","nation":"Q142","city":"Toulouse","founded_year":1970,"stadiums":[{"stadium":"Q738044","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19568","name":"AFC Bournemouth","nation":"Q21","city":"Bournemouth","founded_year":1899,"stadiums":[{"stadium":"Q619094","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19571","name":"Brentford F.C.","nation":"Q21","city":"London","founded_year":1889,"stadiums":[{"stadium":"Q1546623","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19573","name":"Bury F.C.","nation":"Q21","city":"Bury","founded_year":1885,"stadiums":[{"stadium":"Q619863","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19575","name":"Carlisle United F.C.","nation":"Q21","city":"Carlisle","founded_year":1904,"stadiums":[{"stadium":"Q994219","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19580","name":"Coventry City F.C.","nation":"Q21","city":"Coventry","founded_year":1883,"stadiums":[{"stadium":"Q842077","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19593","name":"Celtic F.C.","nation":"Q145","city":"Glasgow","founded_year":1887,"stadiums":[{"stadium":"Q22097642","from_year":1888,"to_year":1892},{"stadium":"Q216037","from_year":1892,"to_year":null}],"sitelinks":40}
-{"qid":"Q19595","name":"Leyton Orient F.C.","nation":"Q21","city":"London","founded_year":1881,"stadiums":[{"stadium":"Q917727","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19598","name":"Notts County F.C.","nation":"Q21","city":"Nottingham","founded_year":1862,"stadiums":[{"stadium":"Q1192396","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19603","name":"FC Twente","nation":"Q55","city":"Enschede","founded_year":1965,"stadiums":[{"stadium":"Q727389","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19607","name":"Sheffield United F.C.","nation":"Q21","city":"Sheffield","founded_year":1889,"stadiums":[{"stadium":"Q897533","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19612","name":"Preston North End F.C.","nation":"Q21","city":"Preston","founded_year":1880,"stadiums":[{"stadium":"Q1141958","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q19628","name":"Olympiacos F.C.","nation":"Q41","city":"Piraeus","founded_year":1925,"stadiums":[{"stadium":"Q213508","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q22707","name":"TSG 1899 Hoffenheim","nation":"Q183","city":"Sinsheim","founded_year":1899,"stadiums":[{"stadium":"Q129870","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q24680","name":"FC Utrecht","nation":"Q55","city":"Utrecht","founded_year":1970,"stadiums":[{"stadium":"Q1675996","from_year":1970,"to_year":null}],"sitelinks":40}
-{"qid":"Q24711","name":"FC Groningen","nation":"Q55","city":"Groningen","founded_year":1971,"stadiums":[{"stadium":"Q1374804","from_year":2006,"to_year":null},{"stadium":"Q1251370","from_year":null,"to_year":2005}],"sitelinks":40}
-{"qid":"Q29108","name":"FC Zenit Saint Petersburg","nation":"Q159","city":"Saint Petersburg","founded_year":1925,"stadiums":[{"stadium":"Q27622","from_year":null,"to_year":null},{"stadium":"Q722970","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q32494","name":"Schalke 04","nation":"Q183","city":"Gelsenkirchen","founded_year":1904,"stadiums":[{"stadium":"Q150961","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q33748","name":"Hannover 96","nation":"Q183","city":"Hanover","founded_year":1896,"stadiums":[{"stadium":"Q152633","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q35933","name":"S.C. Corinthians Paulista","nation":"Q155","city":"São Paulo","founded_year":1910,"stadiums":[{"stadium":"Q655175","from_year":1940,"to_year":2014},{"stadium":"Q1362236","from_year":2020,"to_year":null}],"sitelinks":40}
-{"qid":"Q38245","name":"Eintracht Frankfurt","nation":"Q183","city":"Frankfurt","founded_year":1899,"stadiums":[{"stadium":"Q157273","from_year":1925,"to_year":null}],"sitelinks":40}
-{"qid":"Q41420","name":"Borussia Dortmund","nation":"Q183","city":"Dortmund","founded_year":1909,"stadiums":[{"stadium":"Q150928","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48851","name":"AFC Wimbledon","nation":"Q21","city":"London","founded_year":2002,"stadiums":[{"stadium":"Q1630338","from_year":2002,"to_year":2020},{"stadium":"Q31670","from_year":2020,"to_year":2020},{"stadium":"Q48699006","from_year":2020,"to_year":null}],"sitelinks":40}
-{"qid":"Q48862","name":"Aldershot Town F.C.","nation":"Q21","city":"Aldershot","founded_year":1992,"stadiums":[{"stadium":"Q325809","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48879","name":"Bradford City A.F.C.","nation":"Q21","city":null,"founded_year":1903,"stadiums":[{"stadium":"Q969279","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48929","name":"Burton Albion F.C.","nation":"Q21","city":"Burton upon Trent","founded_year":1950,"stadiums":[{"stadium":"Q619136","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48935","name":"Chesterfield F.C.","nation":"Q21","city":"Chesterfield","founded_year":1867,"stadiums":[{"stadium":"Q619112","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48941","name":"Fleetwood Town F.C.","nation":"Q21","city":"Fleetwood","founded_year":1997,"stadiums":[{"stadium":"Q619024","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48945","name":"Northampton Town F.C.","nation":"Q21","city":"Northampton","founded_year":1897,"stadiums":[{"stadium":"Q619615","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q48954","name":"York City F.C.","nation":"Q21","city":"Huntington","founded_year":1922,"stadiums":[{"stadium":"Q20876317","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q50602","name":"Manchester City F.C.","nation":"Q21","city":"Manchester","founded_year":1894,"stadiums":[{"stadium":"Q48159","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q51974","name":"Hamburger SV","nation":"Q183","city":"Hamburg","founded_year":1887,"stadiums":[{"stadium":"Q150933","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q51976","name":"SV Werder Bremen","nation":"Q183","city":"Bremen","founded_year":1899,"stadiums":[{"stadium":"Q154475","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q72844","name":"Al-Ettifaq FC","nation":"Q851","city":"Dammam","founded_year":1945,"stadiums":[{"stadium":"Q126391645","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q73965","name":"Al Hilal SFC","nation":"Q851","city":"Riyadh","founded_year":1957,"stadiums":[{"stadium":"Q763077","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q75729","name":"Sporting CP","nation":"Q45","city":"Lisbon","founded_year":1906,"stadiums":[{"stadium":"Q3059094","from_year":1956,"to_year":2003},{"stadium":"Q287359","from_year":2003,"to_year":null}],"sitelinks":40}
-{"qid":"Q80845","name":"S.C. Internacional","nation":"Q155","city":"Porto Alegre","founded_year":1909,"stadiums":[{"stadium":"Q1050224","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q80955","name":"Santos F.C.","nation":"Q155","city":"Santos","founded_year":1912,"stadiums":[{"stadium":"Q741755","from_year":1916,"to_year":null}],"sitelinks":40}
-{"qid":"Q80958","name":"Botafogo F.R.","nation":"Q155","city":"Rio de Janeiro","founded_year":1904,"stadiums":[{"stadium":"Q17489","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q80987","name":"Fluminense F.C.","nation":"Q155","city":"Rio de Janeiro","founded_year":1902,"stadiums":[{"stadium":"Q155174","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q81888","name":"AFC Ajax","nation":"Q55","city":"Amsterdam","founded_year":1900,"stadiums":[{"stadium":"Q2552609","from_year":1907,"to_year":1934},{"stadium":"Q1112724","from_year":1934,"to_year":1996},{"stadium":"Q207109","from_year":1996,"to_year":null}],"sitelinks":40}
-{"qid":"Q82429","name":"C.S. Herediano","nation":"Q800","city":"Heredia","founded_year":1918,"stadiums":[{"stadium":"Q1656772","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q101859","name":"VfL Wolfsburg","nation":"Q183","city":"Wolfsburg","founded_year":1945,"stadiums":[{"stadium":"Q323718","from_year":null,"to_year":2002},{"stadium":"Q155603","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q101959","name":"Borussia Mönchengladbach","nation":"Q183","city":"Mönchengladbach","founded_year":1900,"stadiums":[{"stadium":"Q154074","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q104761","name":"Bayer 04 Leverkusen","nation":"Q183","city":"Leverkusen","founded_year":1904,"stadiums":[{"stadium":"Q156630","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q105254","name":"1. FSV Mainz 05","nation":"Q183","city":"Mainz","founded_year":1905,"stadiums":[{"stadium":"Q392494","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q118919","name":"Eyüpspor","nation":"Q43","city":"Istanbul","founded_year":1919,"stadiums":[],"sitelinks":40}
-{"qid":"Q128446","name":"FC Porto","nation":"Q45","city":"Porto","founded_year":1893,"stadiums":[{"stadium":"Q387691","from_year":1952,"to_year":2003},{"stadium":"Q271454","from_year":2003,"to_year":null}],"sitelinks":40}
-{"qid":"Q129673","name":"Ulsan HD FC","nation":"Q884","city":"Ulsan","founded_year":1983,"stadiums":[{"stadium":"Q482601","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q131499","name":"S.L. Benfica","nation":"Q45","city":"Lisbon","founded_year":1904,"stadiums":[{"stadium":"Q7703316","from_year":1904,"to_year":1907},{"stadium":"Q5028461","from_year":1907,"to_year":1911},{"stadium":"Q5028478","from_year":1913,"to_year":1917},{"stadium":"Q5028467","from_year":1916,"to_year":1926},{"stadium":"Q5402203","from_year":1923,"to_year":1940},{"stadium":"Q5402218","from_year":1940,"to_year":1972},{"stadium":"Q2736585","from_year":1953,"to_year":2003},{"stadium":"Q7875112","from_year":2003,"to_year":null}],"sitelinks":40}
-{"qid":"Q132885","name":"Olympique de Marseille","nation":"Q142","city":"Centre d'entraînement Robert Louis-Dreyfus","founded_year":1899,"stadiums":[{"stadium":"Q202150","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q134241","name":"Feyenoord Rotterdam","nation":"Q55","city":"Rotterdam","founded_year":1908,"stadiums":[{"stadium":"Q330298","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q138248","name":"Sint-Truidense V.V.","nation":"Q31","city":"Sint-Truiden","founded_year":1924,"stadiums":[{"stadium":"Q515782","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q141971","name":"1. FC Union Berlin","nation":"Q183","city":"Berlin","founded_year":1966,"stadiums":[{"stadium":"Q749172","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q160532","name":"SC Paderborn 07","nation":"Q183","city":"Paderborn","founded_year":1907,"stadiums":[{"stadium":"Q567402","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q170703","name":"Boca Juniors","nation":"Q414","city":"Buenos Aires","founded_year":1905,"stadiums":[{"stadium":"Q16604121","from_year":1916,"to_year":1924},{"stadium":"Q3733330","from_year":1924,"to_year":1938},{"stadium":"Q499855","from_year":1940,"to_year":null}],"sitelinks":40}
-{"qid":"Q172476","name":"FC Girondins de Bordeaux","nation":"Q142","city":"Bordeaux","founded_year":1881,"stadiums":[{"stadium":"Q386547","from_year":1938,"to_year":2015},{"stadium":"Q252481","from_year":2015,"to_year":null}],"sitelinks":40}
-{"qid":"Q172567","name":"Beşiktaş J.K.","nation":"Q43","city":"Istanbul","founded_year":1903,"stadiums":[{"stadium":"Q14914703","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q172803","name":"GNK Dinamo Zagreb","nation":"Q224","city":"Zagreb","founded_year":1911,"stadiums":[{"stadium":"Q723603","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q179658","name":"FCSB","nation":"Q218","city":"Bucharest","founded_year":1947,"stadiums":[{"stadium":"Q338602","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q180305","name":"AS Monaco FC","nation":"Q235","city":"Commune of Monaco","founded_year":1924,"stadiums":[{"stadium":"Q318851","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q180420","name":"Ross County F.C.","nation":"Q145","city":"Dingwall","founded_year":1929,"stadiums":[{"stadium":"Q1786202","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q185163","name":"OGC Nice","nation":"Q142","city":"Nice","founded_year":1904,"stadiums":[{"stadium":"Q127372","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q187326","name":"Aberdeen F.C.","nation":"Q145","city":"Aberdeen","founded_year":1903,"stadiums":[{"stadium":"Q1141259","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q187528","name":"R.S.C. Anderlecht","nation":"Q31","city":"Anderlecht","founded_year":1908,"stadiums":[{"stadium":"Q262326","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q188277","name":"Cruzeiro E.C.","nation":"Q155","city":"Belo Horizonte","founded_year":1921,"stadiums":[{"stadium":"Q910370","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q189671","name":"FC Basel","nation":"Q39","city":"Basel","founded_year":1893,"stadiums":[{"stadium":"Q190010","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q190526","name":"BSC Young Boys","nation":"Q39","city":"Bern","founded_year":1898,"stadiums":[{"stadium":"Q194479","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q190561","name":"Standard Liège","nation":"Q31","city":"Liège","founded_year":1898,"stadiums":[{"stadium":"Q959934","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q190916","name":"Club Brugge K.V.","nation":"Q31","city":"Bruges","founded_year":1891,"stadiums":[{"stadium":"Q1070150","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q192071","name":"FC Nantes","nation":"Q142","city":null,"founded_year":1943,"stadiums":[{"stadium":"Q1053455","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q192641","name":"Trabzonspor","nation":"Q43","city":"Trabzon","founded_year":1967,"stadiums":[{"stadium":"Q7012155","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q192873","name":"Dundee United F.C.","nation":"Q145","city":"Dundee","founded_year":1909,"stadiums":[{"stadium":"Q777672","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q200321","name":"SC Heerenveen","nation":"Q55","city":"Heerenveen","founded_year":1920,"stadiums":[{"stadium":"Q318125","from_year":1999,"to_year":null}],"sitelinks":40}
-{"qid":"Q201360","name":"Grasshopper Club Zürich","nation":"Q39","city":"Zurich","founded_year":1886,"stadiums":[{"stadium":"Q207623","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q201969","name":"FC Winterthur","nation":"Q39","city":"Winterthur","founded_year":1896,"stadiums":[{"stadium":"Q495324","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q204220","name":"Red Bull New York","nation":"Q30","city":"Harrison","founded_year":1995,"stadiums":[{"stadium":"Q375365","from_year":1996,"to_year":2009},{"stadium":"Q761682","from_year":2010,"to_year":null}],"sitelinks":40}
-{"qid":"Q206692","name":"FC Zürich","nation":"Q39","city":"Zurich","founded_year":1896,"stadiums":[{"stadium":"Q207623","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q209509","name":"Grenoble Foot 38","nation":"Q142","city":"Stade des Alpes","founded_year":1892,"stadiums":[{"stadium":"Q2299298","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q214940","name":"Estudiantes de La Plata","nation":"Q414","city":"La Plata","founded_year":1905,"stadiums":[{"stadium":"Q678824","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q214978","name":"Club Atlético Independiente","nation":"Q414","city":"Avellaneda","founded_year":1905,"stadiums":[{"stadium":"Q1192458","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q216032","name":"K.R.C. Genk","nation":"Q31","city":"Genk","founded_year":1923,"stadiums":[{"stadium":"Q925654","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q216459","name":"C.D. Nacional","nation":"Q45","city":"Funchal","founded_year":1910,"stadiums":[{"stadium":"Q1370765","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q218883","name":"Urawa Red Diamonds","nation":"Q17","city":"Saitama","founded_year":1950,"stadiums":[{"stadium":"Q482446","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q219233","name":"SBV Vitesse","nation":"Q55","city":"Arnhem","founded_year":1892,"stadiums":[{"stadium":"Q14852091","from_year":1896,"to_year":1915},{"stadium":"Q1067235","from_year":1998,"to_year":null}],"sitelinks":40}
-{"qid":"Q219235","name":"Servette FC","nation":"Q39","city":"Geneva","founded_year":1890,"stadiums":[{"stadium":"Q215295","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q220621","name":"Argentinos Juniors","nation":"Q414","city":"Buenos Aires","founded_year":1904,"stadiums":[{"stadium":"Q1369186","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q221882","name":"Newell's Old Boys","nation":"Q414","city":"Rosario","founded_year":1903,"stadiums":[{"stadium":"Q1369357","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q221940","name":"K.S.C. Lokeren Oost-Vlaanderen","nation":"Q31","city":"Lokeren","founded_year":1923,"stadiums":[{"stadium":"Q677582","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q223262","name":"FC Luzern","nation":"Q39","city":"Lucerne","founded_year":1901,"stadiums":[{"stadium":"Q692534","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q223620","name":"Deportivo Alavés","nation":"Q29","city":"Vitoria-Gasteiz","founded_year":1921,"stadiums":[{"stadium":"Q1369390","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q242260","name":"Persepolis F.C.","nation":"Q794","city":"Tehran","founded_year":1963,"stadiums":[{"stadium":"Q653535","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q270051","name":"A.C. Ajaccio","nation":"Q142","city":"Ajaccio","founded_year":1910,"stadiums":[{"stadium":"Q1807356","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q283545","name":"Al Sadd Sports Club","nation":"Q846","city":"Doha","founded_year":1969,"stadiums":[{"stadium":"Q1073161","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q283760","name":"Al-Arabi SC","nation":"Q846","city":"Doha","founded_year":1972,"stadiums":[{"stadium":"Q3271676","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q284452","name":"Al Ahli SC","nation":"Q846","city":"Doha","founded_year":1950,"stadiums":[{"stadium":"Q424961","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q289613","name":"Pisa SC","nation":"Q38","city":"Pisa","founded_year":1909,"stadiums":[{"stadium":"Q115970","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q298285","name":"AS Corbeil","nation":"Q142","city":"Corbeil-Essonnes","founded_year":1951,"stadiums":[],"sitelinks":40}
-{"qid":"Q309400","name":"US Boulogne","nation":"Q142","city":null,"founded_year":1898,"stadiums":[{"stadium":"Q2067371","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q311268","name":"Al-Rayyan","nation":"Q846","city":"Al Rayyan Municipality","founded_year":1967,"stadiums":[{"stadium":"Q401643","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q318307","name":"Club Atlético Rosario Central","nation":"Q414","city":"Rosario","founded_year":1889,"stadiums":[{"stadium":"Q713597","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q332532","name":"Deportes Tolima","nation":"Q739","city":"Ibagué","founded_year":1954,"stadiums":[{"stadium":"Q3495726","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q338285","name":"América Futebol Clube","nation":"Q155","city":"Belo Horizonte","founded_year":1912,"stadiums":[{"stadium":"Q909851","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q378368","name":"Ajman Club","nation":"Q878","city":"Emirate of Ajman","founded_year":1974,"stadiums":[{"stadium":"Q4699899","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q391984","name":"Millonarios","nation":"Q739","city":"Bogotá","founded_year":1946,"stadiums":[{"stadium":"Q179027","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q399282","name":"HŠK Zrinjski Mostar","nation":"Q225","city":"Mostar","founded_year":1905,"stadiums":[{"stadium":"Q859905","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q428211","name":"Al-Gharafa SC","nation":"Q846","city":"Doha","founded_year":1979,"stadiums":[{"stadium":"Q428177","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q429546","name":"El Jaish SC","nation":"Q846","city":"Al Rayyan Municipality","founded_year":2007,"stadiums":[{"stadium":"Q1151332","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q459090","name":"Club América","nation":"Q96","city":"Mexico City","founded_year":1916,"stadiums":[{"stadium":"Q320454","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q482764","name":"Al-Nassr","nation":"Q851","city":"Riyadh","founded_year":1955,"stadiums":[{"stadium":"Q20421103","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q483020","name":"Paris Saint-Germain FC","nation":"Q142","city":"Paris","founded_year":1970,"stadiums":[{"stadium":"Q193431","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q495299","name":"Galatasaray S.K.","nation":"Q43","city":"Istanbul","founded_year":1905,"stadiums":[{"stadium":"Q81492","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q499616","name":"Club Nacional de Football","nation":"Q77","city":"Montevideo","founded_year":1899,"stadiums":[{"stadium":"Q786149","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q503317","name":"Dijon FCO","nation":"Q142","city":"Dijon","founded_year":1998,"stadiums":[{"stadium":"Q1848312","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q520066","name":"Al Wasl FC","nation":"Q878","city":"Dubai","founded_year":1974,"stadiums":[{"stadium":"Q2701976","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q552880","name":"Tianjin Tianhai F.C.","nation":"Q148","city":"Tianjin","founded_year":2006,"stadiums":[{"stadium":"Q4390980","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q603271","name":"FC Aarau","nation":"Q39","city":"Aarau","founded_year":1902,"stadiums":[{"stadium":"Q667174","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q609926","name":"Sportfreunde Siegen","nation":"Q183","city":"Siegen","founded_year":1899,"stadiums":[{"stadium":"Q881513","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q622432","name":"Rio Ave F.C.","nation":"Q45","city":"Vila do Conde","founded_year":1939,"stadiums":[{"stadium":"Q550041","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q646596","name":"Puebla F.C.","nation":"Q96","city":"Heroica Puebla de Zaragoza","founded_year":1944,"stadiums":[{"stadium":"Q124769","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q650917","name":"R.E. Virton","nation":"Q31","city":"Virton","founded_year":1922,"stadiums":[{"stadium":"Q3495908","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q655551","name":"A.D. Belén","nation":"Q800","city":"Belén Canton","founded_year":1979,"stadiums":[],"sitelinks":40}
-{"qid":"Q692856","name":"Shonan Bellmare","nation":"Q17","city":"Hiratsuka","founded_year":1968,"stadiums":[{"stadium":"Q1071188","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q702455","name":"RB Leipzig","nation":"Q183","city":"Leipzig","founded_year":2009,"stadiums":[{"stadium":"Q210466","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q723644","name":"NK Inter Zaprešić","nation":"Q224","city":"Zaprešić","founded_year":1929,"stadiums":[{"stadium":"Q3442505","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q727093","name":"CD Baskonia","nation":"Q29","city":"Basauri","founded_year":1913,"stadiums":[{"stadium":"Q108120921","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q791128","name":"Aviron Bayonnais FC","nation":"Q142","city":"Bayonne","founded_year":1935,"stadiums":[{"stadium":"Q1421912","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q791164","name":"Avispa Fukuoka","nation":"Q17","city":"Fukuoka","founded_year":1982,"stadiums":[{"stadium":"Q1366106","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q844238","name":"Defensor Sporting Club","nation":"Q77","city":"Montevideo","founded_year":1913,"stadiums":[{"stadium":"Q32255","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q844271","name":"Vissel Kobe","nation":"Q17","city":"Kobe","founded_year":1966,"stadiums":[{"stadium":"Q494766","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q849544","name":"K.V.C. Westerlo","nation":"Q31","city":"Westerlo","founded_year":1933,"stadiums":[{"stadium":"Q606856","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q855401","name":"Júbilo Iwata","nation":"Q17","city":"Iwata","founded_year":1972,"stadiums":[{"stadium":"Q1369275","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q856073","name":"CD Aurrerá de Vitoria","nation":"Q29","city":"Vitoria-Gasteiz","founded_year":1935,"stadiums":[],"sitelinks":40}
-{"qid":"Q872702","name":"Montevideo Wanderers Fútbol Club","nation":"Q77","city":"Montevideo","founded_year":1902,"stadiums":[{"stadium":"Q73968","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q874016","name":"Kawasaki Frontale","nation":"Q17","city":"Kawasaki","founded_year":1997,"stadiums":[{"stadium":"Q1190230","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q874696","name":"VfL 93 Hamburg","nation":"Q183","city":"Hamburg","founded_year":1893,"stadiums":[],"sitelinks":40}
-{"qid":"Q909189","name":"Darlington F.C.","nation":"Q21","city":"Darlington","founded_year":1883,"stadiums":[{"stadium":"Q1581647","from_year":2003,"to_year":2012},{"stadium":"Q28605252","from_year":2016,"to_year":null}],"sitelinks":40}
-{"qid":"Q916199","name":"Oud-Heverlee Leuven","nation":"Q31","city":"Leuven","founded_year":1957,"stadiums":[{"stadium":"Q301760","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q955872","name":"Welling United F.C.","nation":"Q21","city":null,"founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q956779","name":"Club Deportivo Pamplona","nation":"Q29","city":null,"founded_year":1958,"stadiums":[],"sitelinks":40}
-{"qid":"Q982889","name":"Racing Club de France Football","nation":"Q142","city":"Paris","founded_year":1896,"stadiums":[{"stadium":"Q754502","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1024338","name":"Defensa y Justicia","nation":"Q414","city":"Florencio Varela","founded_year":1935,"stadiums":[{"stadium":"Q5400433","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1047535","name":"Kyoto Sanga FC","nation":"Q17","city":"Kyoto","founded_year":1922,"stadiums":[{"stadium":"Q7040605","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1056948","name":"Al-Duhail SC","nation":"Q846","city":"Doha","founded_year":2009,"stadiums":[{"stadium":"Q6181753","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1076147","name":"Chongqing Liangjiang Athletic F.C.","nation":"Q148","city":"Chongqing","founded_year":1994,"stadiums":[{"stadium":"Q5507938","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1128631","name":"Leeds United F.C.","nation":"Q21","city":"Leeds","founded_year":1919,"stadiums":[{"stadium":"Q619505","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1130849","name":"Liverpool F.C.","nation":"Q21","city":"Liverpool","founded_year":1892,"stadiums":[{"stadium":"Q45671","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1135735","name":"FC Corvinul Hunedoara","nation":"Q218","city":"Hunedoara","founded_year":1921,"stadiums":[{"stadium":"Q7596412","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1139095","name":"Wydad Athletic Club","nation":"Q1028","city":"Casablanca","founded_year":1937,"stadiums":[{"stadium":"Q1783824","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1140017","name":"Kataller Toyama","nation":"Q17","city":"Toyama","founded_year":2007,"stadiums":[{"stadium":"Q7830567","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1151909","name":"Sarpsborg 08 FF","nation":"Q20","city":"Sarpsborg","founded_year":2003,"stadiums":[{"stadium":"Q1632929","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1322654","name":"Liga Deportiva Alajuelense","nation":"Q800","city":"Alajuela","founded_year":1919,"stadiums":[{"stadium":"Q1369050","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1421829","name":"Instituto Atlético Central Córdoba","nation":"Q414","city":"Córdoba","founded_year":1918,"stadiums":[{"stadium":"Q3495828","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1423718","name":"K.A.S. Eupen","nation":"Q31","city":"Eupen","founded_year":1945,"stadiums":[{"stadium":"Q469079","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1513377","name":"Kettering Town F.C.","nation":"Q21","city":"Burton Latimer","founded_year":1872,"stadiums":[{"stadium":"Q619075","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q1668203","name":"Lommel SK","nation":"Q31","city":"Lommel","founded_year":2003,"stadiums":[],"sitelinks":40}
-{"qid":"Q2027718","name":"Al-Khaleej FC","nation":"Q851","city":"Saihat","founded_year":1945,"stadiums":[{"stadium":"Q7244177","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2511257","name":"CF Rayo Majadahonda","nation":"Q29","city":"Madrid","founded_year":1976,"stadiums":[{"stadium":"Q5400130","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q2613971","name":"Al-Taawon FC","nation":"Q851","city":"Burayda","founded_year":1956,"stadiums":[{"stadium":"Q4119060","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q3119201","name":"Shahin Bushehr F.C.","nation":"Q794","city":"Bushehr","founded_year":1942,"stadiums":[{"stadium":"Q6587957","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q3178121","name":"JSM Chéraga","nation":"Q262","city":"Algiers","founded_year":1940,"stadiums":[],"sitelinks":40}
-{"qid":"Q3434146","name":"CF Andorinha","nation":"Q45","city":null,"founded_year":1925,"stadiums":[],"sitelinks":40}
-{"qid":"Q3494142","name":"SU Agen Football","nation":"Q142","city":"Agen","founded_year":1922,"stadiums":[],"sitelinks":40}
-{"qid":"Q3592915","name":"Évreux FC 27","nation":"Q142","city":"Évreux","founded_year":2009,"stadiums":[],"sitelinks":40}
-{"qid":"Q3647488","name":"Bury Town F.C.","nation":"Q21","city":"Bury St Edmunds","founded_year":1872,"stadiums":[],"sitelinks":40}
-{"qid":"Q5010092","name":"CD Laguna de Tenerife","nation":"Q29","city":"San Cristóbal de La Laguna","founded_year":1984,"stadiums":[],"sitelinks":40}
-{"qid":"Q6138819","name":"Harrow Borough F.C.","nation":"Q21","city":null,"founded_year":1933,"stadiums":[{"stadium":"Q5326543","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q6601875","name":"Fenerbahçe Istanbul","nation":"Q43","city":"Kadıköy","founded_year":1907,"stadiums":[{"stadium":"Q222865","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q7069287","name":"Al-Diriyah Club","nation":"Q851","city":null,"founded_year":1976,"stadiums":[],"sitelinks":40}
-{"qid":"Q7864301","name":"UD Tegueste","nation":"Q29","city":null,"founded_year":1958,"stadiums":[],"sitelinks":40}
-{"qid":"Q9189031","name":"Iranjavan F.C.","nation":"Q794","city":null,"founded_year":1948,"stadiums":[{"stadium":"Q6587957","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q15214308","name":"Orlando City SC","nation":"Q30","city":"Orlando","founded_year":2013,"stadiums":[{"stadium":"Q16846942","from_year":2017,"to_year":null},{"stadium":"Q199359","from_year":null,"to_year":2016}],"sitelinks":40}
-{"qid":"Q16836317","name":"Atlanta United FC","nation":"Q30","city":"Atlanta","founded_year":2014,"stadiums":[{"stadium":"Q2907951","from_year":2017,"to_year":2017},{"stadium":"Q7007552","from_year":2017,"to_year":null}],"sitelinks":40}
-{"qid":"Q16844931","name":"Inter Miami CF","nation":"Q30","city":"Miami","founded_year":2018,"stadiums":[{"stadium":"Q65240568","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q18214766","name":"FC Fleury 91","nation":"Q142","city":"Fleury-Mérogis","founded_year":1991,"stadiums":[],"sitelinks":40}
-{"qid":"Q18380286","name":"Los Angeles FC","nation":"Q30","city":"Los Angeles","founded_year":2014,"stadiums":[{"stadium":"Q22096111","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q20081435","name":"Al-Feiha FC","nation":"Q851","city":"Al Majma'ah","founded_year":1951,"stadiums":[{"stadium":"Q7244241","from_year":null,"to_year":null}],"sitelinks":40}
-{"qid":"Q97905916","name":"FC Augsburg","nation":"Q183","city":null,"founded_year":null,"stadiums":[{"stadium":"Q167418","from_year":null,"to_year":null}],"sitelinks":40}
+{"qid":"Q631","name":"Inter Milan","nation":"Q38","city":"Milan","founded_year":1908,"stadiums":[{"stadium":"Q133566","from_year":null,"to_year":null}]}
+{"qid":"Q704","name":"Olympique Lyonnais","nation":"Q142","city":null,"founded_year":1950,"stadiums":[{"stadium":"Q1980","from_year":1950,"to_year":2015},{"stadium":"Q8507","from_year":2016,"to_year":null},{"stadium":"Q8507","from_year":null,"to_year":null}]}
+{"qid":"Q1422","name":"Juventus FC","nation":"Q38","city":"Turin","founded_year":1897,"stadiums":[{"stadium":"Q215493","from_year":1990,"to_year":2006},{"stadium":"Q214629","from_year":2006,"to_year":2011},{"stadium":"Q62149","from_year":2011,"to_year":null}]}
+{"qid":"Q1457","name":"U.C. Sampdoria","nation":"Q38","city":"Genoa","founded_year":1946,"stadiums":[{"stadium":"Q271568","from_year":null,"to_year":null}]}
+{"qid":"Q1543","name":"AC Milan","nation":"Q38","city":"Milan","founded_year":1899,"stadiums":[{"stadium":"Q133566","from_year":null,"to_year":null}]}
+{"qid":"Q1886","name":"Atalanta BC","nation":"Q38","city":"Bergamo","founded_year":1907,"stadiums":[{"stadium":"Q780526","from_year":null,"to_year":null}]}
+{"qid":"Q1893","name":"Bologna F.C. 1909","nation":"Q38","city":"Bologna","founded_year":1909,"stadiums":[{"stadium":"Q757182","from_year":null,"to_year":null}]}
+{"qid":"Q2052","name":"ACF Fiorentina","nation":"Q38","city":"Florence","founded_year":1926,"stadiums":[{"stadium":"Q270474","from_year":null,"to_year":null}]}
+{"qid":"Q2074","name":"Genoa CFC","nation":"Q38","city":"Genoa","founded_year":1893,"stadiums":[{"stadium":"Q271568","from_year":null,"to_year":null}]}
+{"qid":"Q2609","name":"SS Lazio","nation":"Q38","city":"Formello","founded_year":1900,"stadiums":[{"stadium":"Q159884","from_year":null,"to_year":null}]}
+{"qid":"Q2641","name":"SSC Napoli","nation":"Q38","city":"Naples","founded_year":1926,"stadiums":[{"stadium":"Q82709","from_year":null,"to_year":null}]}
+{"qid":"Q2674","name":"Palermo F.C.","nation":"Q38","city":"Palermo","founded_year":1900,"stadiums":[{"stadium":"Q28500","from_year":null,"to_year":null}]}
+{"qid":"Q2714","name":"Watford F.C.","nation":"Q21","city":"Watford","founded_year":1881,"stadiums":[{"stadium":"Q10626","from_year":null,"to_year":null}]}
+{"qid":"Q2739","name":"AS Roma","nation":"Q38","city":"Rome","founded_year":1927,"stadiums":[{"stadium":"Q159884","from_year":null,"to_year":null}]}
+{"qid":"Q2768","name":"Torino FC","nation":"Q38","city":"Turin","founded_year":2005,"stadiums":[{"stadium":"Q214629","from_year":null,"to_year":null}]}
+{"qid":"Q2798","name":"Udinese Calcio","nation":"Q38","city":"Udine","founded_year":1896,"stadiums":[{"stadium":"Q640031","from_year":null,"to_year":null}]}
+{"qid":"Q4512","name":"VfB Stuttgart","nation":"Q183","city":"Stuttgart","founded_year":1893,"stadiums":[{"stadium":"Q152349","from_year":null,"to_year":null}]}
+{"qid":"Q5794","name":"Everton F.C.","nation":"Q21","city":"Liverpool","founded_year":1878,"stadiums":[{"stadium":"Q29347805","from_year":null,"to_year":null}]}
+{"qid":"Q6630","name":"Ascoli Calcio 1898 FC","nation":"Q38","city":"Ascoli Piceno","founded_year":1898,"stadiums":[{"stadium":"Q94591","from_year":null,"to_year":null}]}
+{"qid":"Q7156","name":"FC Barcelona","nation":"Q5705","city":"Barcelona","founded_year":1899,"stadiums":[{"stadium":"Q9368373","from_year":1899,"to_year":1900},{"stadium":"Q12305087","from_year":1900,"to_year":1901},{"stadium":"Q12305089","from_year":1905,"to_year":1909},{"stadium":"Q1030045","from_year":1909,"to_year":1922},{"stadium":"Q918580","from_year":1922,"to_year":1957},{"stadium":"Q159848","from_year":1957,"to_year":2023},{"stadium":"Q275715","from_year":2023,"to_year":2025},{"stadium":"Q275715","from_year":2025,"to_year":2025},{"stadium":"Q29043488","from_year":2025,"to_year":2025},{"stadium":"Q159848","from_year":2025,"to_year":null}]}
+{"qid":"Q8639","name":"Hellas Verona FC","nation":"Q38","city":"Verona","founded_year":1903,"stadiums":[{"stadium":"Q737093","from_year":null,"to_year":null}]}
+{"qid":"Q8682","name":"Real Madrid Club de Fútbol","nation":"Q29","city":"Madrid","founded_year":1902,"stadiums":[{"stadium":"Q164027","from_year":null,"to_year":null}]}
+{"qid":"Q8687","name":"Athletic Club","nation":"Q29","city":"Ibaigane Palace","founded_year":1898,"stadiums":[{"stadium":"Q182864","from_year":2013,"to_year":null},{"stadium":"Q9008639","from_year":null,"to_year":null}]}
+{"qid":"Q8701","name":"Atlético Madrid","nation":"Q29","city":"Madrid","founded_year":1903,"stadiums":[{"stadium":"Q1857355","from_year":1923,"to_year":1966},{"stadium":"Q207626","from_year":1966,"to_year":2017},{"stadium":"Q1369687","from_year":2017,"to_year":null}]}
+{"qid":"Q8723","name":"Real Betis Balompié","nation":"Q29","city":"Seville","founded_year":1907,"stadiums":[{"stadium":"Q126844","from_year":null,"to_year":null}]}
+{"qid":"Q8760","name":"Deportivo de A Coruña","nation":"Q29","city":"A Coruña","founded_year":1906,"stadiums":[{"stadium":"Q22130","from_year":null,"to_year":null}]}
+{"qid":"Q8780","name":"RCD Espanyol de Barcelona","nation":"Q5705","city":"Cornellà de Llobregat","founded_year":1900,"stadiums":[{"stadium":"Q1325234","from_year":1923,"to_year":1997},{"stadium":"Q473223","from_year":null,"to_year":null}]}
+{"qid":"Q8812","name":"Granada CF","nation":"Q29","city":"Granada","founded_year":1931,"stadiums":[{"stadium":"Q574565","from_year":null,"to_year":null}]}
+{"qid":"Q8835","name":"RCD Mallorca","nation":"Q29","city":"Palma","founded_year":1916,"stadiums":[{"stadium":"Q3813479","from_year":1945,"to_year":1999},{"stadium":"Q276163","from_year":1999,"to_year":null}]}
+{"qid":"Q9616","name":"Chelsea F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q171458","from_year":null,"to_year":null}]}
+{"qid":"Q9617","name":"Arsenal F.C.","nation":"Q21","city":"London","founded_year":1886,"stadiums":[{"stadium":"Q205309","from_year":1913,"to_year":2006},{"stadium":"Q163995","from_year":2006,"to_year":null}]}
+{"qid":"Q9653","name":"Ipswich Town F.C.","nation":"Q21","city":"Ipswich","founded_year":1878,"stadiums":[{"stadium":"Q619558","from_year":null,"to_year":null}]}
+{"qid":"Q10286","name":"Club Atlético Osasuna","nation":"Q29","city":"Pamplona","founded_year":1920,"stadiums":[{"stadium":"Q735783","from_year":null,"to_year":null}]}
+{"qid":"Q10315","name":"Real Sociedad","nation":"Q29","city":"San Sebastián","founded_year":1909,"stadiums":[{"stadium":"Q917845","from_year":1993,"to_year":null}]}
+{"qid":"Q10319","name":"Real Valladolid","nation":"Q29","city":"Valladolid","founded_year":1928,"stadiums":[{"stadium":"Q151816","from_year":null,"to_year":null}]}
+{"qid":"Q10329","name":"Sevilla FC","nation":"Q29","city":"Seville","founded_year":1905,"stadiums":[{"stadium":"Q275429","from_year":null,"to_year":null}]}
+{"qid":"Q10333","name":"Valencia CF","nation":"Q29","city":"Valencia","founded_year":1919,"stadiums":[{"stadium":"Q202762","from_year":1923,"to_year":null}]}
+{"qid":"Q10407","name":"Unión Deportiva Almería","nation":"Q29","city":null,"founded_year":1989,"stadiums":[{"stadium":"Q1130617","from_year":null,"to_year":null}]}
+{"qid":"Q11938","name":"PSV Eindhoven","nation":"Q55","city":"Eindhoven","founded_year":1913,"stadiums":[{"stadium":"Q500972","from_year":null,"to_year":null}]}
+{"qid":"Q11945","name":"Girona FC","nation":"Q5705","city":"Girona","founded_year":1930,"stadiums":[{"stadium":"Q2097709","from_year":null,"to_year":null}]}
+{"qid":"Q11979","name":"UD Las Palmas","nation":"Q29","city":"Las Palmas de Gran Canaria","founded_year":1949,"stadiums":[{"stadium":"Q991419","from_year":null,"to_year":null}]}
+{"qid":"Q12236","name":"Racing de Santander","nation":"Q29","city":"Santander","founded_year":1913,"stadiums":[{"stadium":"Q195391","from_year":null,"to_year":null}]}
+{"qid":"Q12278","name":"Sporting de Gijón","nation":"Q29","city":"Gijón","founded_year":1905,"stadiums":[{"stadium":"Q929315","from_year":null,"to_year":null}]}
+{"qid":"Q12297","name":"Villarreal CF","nation":"Q29","city":"Vila-real","founded_year":1923,"stadiums":[{"stadium":"Q741157","from_year":null,"to_year":null}]}
+{"qid":"Q15755","name":"FC Augsburg","nation":"Q183","city":"Augsburg","founded_year":1907,"stadiums":[{"stadium":"Q167418","from_year":null,"to_year":null}]}
+{"qid":"Q15786","name":"1. FC Nürnberg","nation":"Q183","city":"Nuremberg","founded_year":1900,"stadiums":[{"stadium":"Q152599","from_year":null,"to_year":null}]}
+{"qid":"Q15789","name":"FC Bayern Munich","nation":"Q183","city":"Munich","founded_year":1900,"stadiums":[{"stadium":"Q131610","from_year":1972,"to_year":2005},{"stadium":"Q127429","from_year":2005,"to_year":null},{"stadium":"Q254903","from_year":null,"to_year":1972}]}
+{"qid":"Q15799","name":"Club Atlético River Plate","nation":"Q414","city":"Buenos Aires","founded_year":1901,"stadiums":[{"stadium":"Q3733326","from_year":1923,"to_year":1937},{"stadium":"Q276354","from_year":null,"to_year":null}]}
+{"qid":"Q16320","name":"Club Atlético Peñarol","nation":"Q77","city":"Montevideo","founded_year":1891,"stadiums":[{"stadium":"Q16564746","from_year":null,"to_year":null}]}
+{"qid":"Q17479","name":"Clube de Regatas do Flamengo","nation":"Q155","city":"Rio de Janeiro","founded_year":1895,"stadiums":[{"stadium":"Q155174","from_year":null,"to_year":null}]}
+{"qid":"Q18232","name":"KAA Gent","nation":"Q31","city":"Ghent","founded_year":1964,"stadiums":[{"stadium":"Q1711746","from_year":null,"to_year":null}]}
+{"qid":"Q18308","name":"Worksop Town F.C.","nation":"Q21","city":"Worksop","founded_year":1930,"stadiums":[]}
+{"qid":"Q18506","name":"Alfreton Town F.C.","nation":"Q21","city":"Alfreton","founded_year":1959,"stadiums":[{"stadium":"Q619114","from_year":null,"to_year":null}]}
+{"qid":"Q18509","name":"Cambridge United F.C.","nation":"Q21","city":"Cambridge","founded_year":1912,"stadiums":[{"stadium":"Q2444574","from_year":null,"to_year":null}]}
+{"qid":"Q18523","name":"Newport County A.F.C.","nation":"Q25","city":"Newport","founded_year":1912,"stadiums":[{"stadium":"Q2343802","from_year":null,"to_year":null}]}
+{"qid":"Q18527","name":"Tamworth F.C.","nation":"Q21","city":"Tamworth","founded_year":1933,"stadiums":[{"stadium":"Q7745279","from_year":null,"to_year":null}]}
+{"qid":"Q18529","name":"Wrexham A.F.C.","nation":"Q25","city":"Wrexham","founded_year":1864,"stadiums":[{"stadium":"Q1202579","from_year":null,"to_year":null}]}
+{"qid":"Q18656","name":"Manchester United F.C.","nation":"Q21","city":"Manchester","founded_year":1878,"stadiums":[{"stadium":"Q83457","from_year":null,"to_year":null}]}
+{"qid":"Q18659","name":"Swansea City A.F.C.","nation":"Q25","city":"Swansea","founded_year":1912,"stadiums":[{"stadium":"Q580480","from_year":null,"to_year":null}]}
+{"qid":"Q18708","name":"Fulham F.C.","nation":"Q21","city":"London","founded_year":1879,"stadiums":[{"stadium":"Q318043","from_year":null,"to_year":null}]}
+{"qid":"Q18711","name":"Aston Villa F.C.","nation":"Q21","city":"Aston","founded_year":1874,"stadiums":[{"stadium":"Q175339","from_year":null,"to_year":null}]}
+{"qid":"Q18716","name":"Newcastle United F.C.","nation":"Q21","city":"Newcastle upon Tyne","founded_year":1892,"stadiums":[{"stadium":"Q191774","from_year":null,"to_year":null}]}
+{"qid":"Q18721","name":"Norwich City F.C.","nation":"Q21","city":"Norwich","founded_year":1902,"stadiums":[{"stadium":"Q123017","from_year":null,"to_year":null}]}
+{"qid":"Q18723","name":"Queens Park Rangers F.C.","nation":"Q21","city":"London","founded_year":1882,"stadiums":[{"stadium":"Q31670","from_year":null,"to_year":null}]}
+{"qid":"Q18732","name":"Southampton F.C.","nation":"Q21","city":"Southampton","founded_year":1885,"stadiums":[{"stadium":"Q567339","from_year":null,"to_year":null}]}
+{"qid":"Q18736","name":"Stoke City F.C.","nation":"Q21","city":"Stoke-on-Trent","founded_year":1863,"stadiums":[{"stadium":"Q500922","from_year":null,"to_year":null}]}
+{"qid":"Q18739","name":"Sunderland A.F.C.","nation":"Q21","city":"Sunderland","founded_year":1879,"stadiums":[{"stadium":"Q31969","from_year":null,"to_year":null}]}
+{"qid":"Q18741","name":"Tottenham Hotspur F.C.","nation":"Q21","city":"London Borough of Haringey","founded_year":1882,"stadiums":[{"stadium":"Q186425","from_year":1899,"to_year":2017},{"stadium":"Q55074091","from_year":2019,"to_year":null}]}
+{"qid":"Q18744","name":"West Bromwich Albion F.C.","nation":"Q21","city":"West Bromwich","founded_year":1878,"stadiums":[{"stadium":"Q31678","from_year":null,"to_year":null}]}
+{"qid":"Q18747","name":"West Ham United F.C.","nation":"Q21","city":"London Borough of Newham","founded_year":1895,"stadiums":[{"stadium":"Q172190","from_year":null,"to_year":null}]}
+{"qid":"Q19442","name":"Barnsley F.C.","nation":"Q21","city":"Barnsley","founded_year":1887,"stadiums":[{"stadium":"Q1138270","from_year":null,"to_year":null}]}
+{"qid":"Q19444","name":"Birmingham City F.C.","nation":"Q21","city":"Birmingham","founded_year":1875,"stadiums":[{"stadium":"Q819179","from_year":null,"to_year":null}]}
+{"qid":"Q19453","name":"Brighton & Hove Albion F.C.","nation":"Q21","city":"Brighton and Hove","founded_year":1901,"stadiums":[{"stadium":"Q619409","from_year":null,"to_year":null}]}
+{"qid":"Q19458","name":"Burnley F.C.","nation":"Q21","city":"Burnley","founded_year":1882,"stadiums":[{"stadium":"Q683112","from_year":null,"to_year":null}]}
+{"qid":"Q19462","name":"Charlton Athletic F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q958319","from_year":null,"to_year":null}]}
+{"qid":"Q19467","name":"Crystal Palace F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q1066373","from_year":1924,"to_year":null}]}
+{"qid":"Q19470","name":"Derby County F.C.","nation":"Q21","city":"Derby","founded_year":1884,"stadiums":[{"stadium":"Q201612","from_year":null,"to_year":null}]}
+{"qid":"Q19473","name":"Huddersfield Town A.F.C.","nation":"Q21","city":"Huddersfield","founded_year":1908,"stadiums":[{"stadium":"Q619407","from_year":null,"to_year":null}]}
+{"qid":"Q19481","name":"Leicester City F.C.","nation":"Q21","city":"Leicester","founded_year":1884,"stadiums":[{"stadium":"Q620031","from_year":null,"to_year":null}]}
+{"qid":"Q19487","name":"Millwall F.C.","nation":"Q21","city":"London","founded_year":1885,"stadiums":[{"stadium":"Q908481","from_year":null,"to_year":null}]}
+{"qid":"Q19490","name":"Nottingham Forest F.C.","nation":"Q21","city":"West Bridgford","founded_year":1865,"stadiums":[{"stadium":"Q593446","from_year":null,"to_year":null}]}
+{"qid":"Q19495","name":"Peterborough United F.C.","nation":"Q21","city":"Peterborough","founded_year":1934,"stadiums":[{"stadium":"Q1156350","from_year":null,"to_year":null}]}
+{"qid":"Q19500","name":"Wolverhampton Wanderers F.C.","nation":"Q21","city":"Wolverhampton","founded_year":1877,"stadiums":[{"stadium":"Q380823","from_year":null,"to_year":null}]}
+{"qid":"Q19509","name":"Stade Rennais F.C.","nation":"Q142","city":"Centre d'entraînement Henri-Guérin","founded_year":1901,"stadiums":[{"stadium":"Q1121760","from_year":null,"to_year":null}]}
+{"qid":"Q19512","name":"FC Sochaux-Montbéliard","nation":"Q142","city":"Montbéliard","founded_year":1928,"stadiums":[{"stadium":"Q1341629","from_year":null,"to_year":null}]}
+{"qid":"Q19516","name":"Lille OSC","nation":"Q142","city":null,"founded_year":1944,"stadiums":[{"stadium":"Q1410402","from_year":null,"to_year":null}]}
+{"qid":"Q19518","name":"Toulouse FC","nation":"Q142","city":"Toulouse","founded_year":1970,"stadiums":[{"stadium":"Q738044","from_year":null,"to_year":null}]}
+{"qid":"Q19568","name":"AFC Bournemouth","nation":"Q21","city":"Bournemouth","founded_year":1899,"stadiums":[{"stadium":"Q619094","from_year":null,"to_year":null}]}
+{"qid":"Q19571","name":"Brentford F.C.","nation":"Q21","city":"London","founded_year":1889,"stadiums":[{"stadium":"Q1546623","from_year":null,"to_year":null}]}
+{"qid":"Q19573","name":"Bury F.C.","nation":"Q21","city":"Bury","founded_year":1885,"stadiums":[{"stadium":"Q619863","from_year":null,"to_year":null}]}
+{"qid":"Q19575","name":"Carlisle United F.C.","nation":"Q21","city":"Carlisle","founded_year":1904,"stadiums":[{"stadium":"Q994219","from_year":null,"to_year":null}]}
+{"qid":"Q19580","name":"Coventry City F.C.","nation":"Q21","city":"Coventry","founded_year":1883,"stadiums":[{"stadium":"Q842077","from_year":null,"to_year":null}]}
+{"qid":"Q19593","name":"Celtic F.C.","nation":"Q145","city":"Glasgow","founded_year":1887,"stadiums":[{"stadium":"Q22097642","from_year":1888,"to_year":1892},{"stadium":"Q216037","from_year":1892,"to_year":null}]}
+{"qid":"Q19595","name":"Leyton Orient F.C.","nation":"Q21","city":"London","founded_year":1881,"stadiums":[{"stadium":"Q917727","from_year":null,"to_year":null}]}
+{"qid":"Q19598","name":"Notts County F.C.","nation":"Q21","city":"Nottingham","founded_year":1862,"stadiums":[{"stadium":"Q1192396","from_year":null,"to_year":null}]}
+{"qid":"Q19603","name":"FC Twente","nation":"Q55","city":"Enschede","founded_year":1965,"stadiums":[{"stadium":"Q727389","from_year":null,"to_year":null}]}
+{"qid":"Q19607","name":"Sheffield United F.C.","nation":"Q21","city":"Sheffield","founded_year":1889,"stadiums":[{"stadium":"Q897533","from_year":null,"to_year":null}]}
+{"qid":"Q19612","name":"Preston North End F.C.","nation":"Q21","city":"Preston","founded_year":1880,"stadiums":[{"stadium":"Q1141958","from_year":null,"to_year":null}]}
+{"qid":"Q19628","name":"Olympiacos F.C.","nation":"Q41","city":"Piraeus","founded_year":1925,"stadiums":[{"stadium":"Q213508","from_year":null,"to_year":null}]}
+{"qid":"Q22707","name":"TSG 1899 Hoffenheim","nation":"Q183","city":"Sinsheim","founded_year":1899,"stadiums":[{"stadium":"Q129870","from_year":null,"to_year":null}]}
+{"qid":"Q24680","name":"FC Utrecht","nation":"Q55","city":"Utrecht","founded_year":1970,"stadiums":[{"stadium":"Q1675996","from_year":1970,"to_year":null}]}
+{"qid":"Q24711","name":"FC Groningen","nation":"Q55","city":"Groningen","founded_year":1971,"stadiums":[{"stadium":"Q1374804","from_year":2006,"to_year":null},{"stadium":"Q1251370","from_year":null,"to_year":2005}]}
+{"qid":"Q29108","name":"FC Zenit Saint Petersburg","nation":"Q159","city":"Saint Petersburg","founded_year":1925,"stadiums":[{"stadium":"Q27622","from_year":null,"to_year":null},{"stadium":"Q722970","from_year":null,"to_year":null}]}
+{"qid":"Q32494","name":"Schalke 04","nation":"Q183","city":"Gelsenkirchen","founded_year":1904,"stadiums":[{"stadium":"Q150961","from_year":null,"to_year":null}]}
+{"qid":"Q33748","name":"Hannover 96","nation":"Q183","city":"Hanover","founded_year":1896,"stadiums":[{"stadium":"Q152633","from_year":null,"to_year":null}]}
+{"qid":"Q35933","name":"S.C. Corinthians Paulista","nation":"Q155","city":"São Paulo","founded_year":1910,"stadiums":[{"stadium":"Q655175","from_year":1940,"to_year":2014},{"stadium":"Q1362236","from_year":2020,"to_year":null}]}
+{"qid":"Q38245","name":"Eintracht Frankfurt","nation":"Q183","city":"Frankfurt","founded_year":1899,"stadiums":[{"stadium":"Q157273","from_year":1925,"to_year":null}]}
+{"qid":"Q41420","name":"Borussia Dortmund","nation":"Q183","city":"Dortmund","founded_year":1909,"stadiums":[{"stadium":"Q150928","from_year":null,"to_year":null}]}
+{"qid":"Q48851","name":"AFC Wimbledon","nation":"Q21","city":"London","founded_year":2002,"stadiums":[{"stadium":"Q1630338","from_year":2002,"to_year":2020},{"stadium":"Q31670","from_year":2020,"to_year":2020},{"stadium":"Q48699006","from_year":2020,"to_year":null}]}
+{"qid":"Q48862","name":"Aldershot Town F.C.","nation":"Q21","city":"Aldershot","founded_year":1992,"stadiums":[{"stadium":"Q325809","from_year":null,"to_year":null}]}
+{"qid":"Q48879","name":"Bradford City A.F.C.","nation":"Q21","city":null,"founded_year":1903,"stadiums":[{"stadium":"Q969279","from_year":null,"to_year":null}]}
+{"qid":"Q48929","name":"Burton Albion F.C.","nation":"Q21","city":"Burton upon Trent","founded_year":1950,"stadiums":[{"stadium":"Q619136","from_year":null,"to_year":null}]}
+{"qid":"Q48935","name":"Chesterfield F.C.","nation":"Q21","city":"Chesterfield","founded_year":1867,"stadiums":[{"stadium":"Q619112","from_year":null,"to_year":null}]}
+{"qid":"Q48941","name":"Fleetwood Town F.C.","nation":"Q21","city":"Fleetwood","founded_year":1997,"stadiums":[{"stadium":"Q619024","from_year":null,"to_year":null}]}
+{"qid":"Q48945","name":"Northampton Town F.C.","nation":"Q21","city":"Northampton","founded_year":1897,"stadiums":[{"stadium":"Q619615","from_year":null,"to_year":null}]}
+{"qid":"Q48954","name":"York City F.C.","nation":"Q21","city":"Huntington","founded_year":1922,"stadiums":[{"stadium":"Q20876317","from_year":null,"to_year":null}]}
+{"qid":"Q50602","name":"Manchester City F.C.","nation":"Q21","city":"Manchester","founded_year":1894,"stadiums":[{"stadium":"Q48159","from_year":null,"to_year":null}]}
+{"qid":"Q51974","name":"Hamburger SV","nation":"Q183","city":"Hamburg","founded_year":1887,"stadiums":[{"stadium":"Q150933","from_year":null,"to_year":null}]}
+{"qid":"Q51976","name":"SV Werder Bremen","nation":"Q183","city":"Bremen","founded_year":1899,"stadiums":[{"stadium":"Q154475","from_year":null,"to_year":null}]}
+{"qid":"Q72844","name":"Al-Ettifaq FC","nation":"Q851","city":"Dammam","founded_year":1945,"stadiums":[{"stadium":"Q126391645","from_year":null,"to_year":null}]}
+{"qid":"Q73965","name":"Al Hilal SFC","nation":"Q851","city":"Riyadh","founded_year":1957,"stadiums":[{"stadium":"Q763077","from_year":null,"to_year":null}]}
+{"qid":"Q75729","name":"Sporting CP","nation":"Q45","city":"Lisbon","founded_year":1906,"stadiums":[{"stadium":"Q3059094","from_year":1956,"to_year":2003},{"stadium":"Q287359","from_year":2003,"to_year":null}]}
+{"qid":"Q80845","name":"S.C. Internacional","nation":"Q155","city":"Porto Alegre","founded_year":1909,"stadiums":[{"stadium":"Q1050224","from_year":null,"to_year":null}]}
+{"qid":"Q80955","name":"Santos F.C.","nation":"Q155","city":"Santos","founded_year":1912,"stadiums":[{"stadium":"Q741755","from_year":1916,"to_year":null}]}
+{"qid":"Q80958","name":"Botafogo F.R.","nation":"Q155","city":"Rio de Janeiro","founded_year":1904,"stadiums":[{"stadium":"Q17489","from_year":null,"to_year":null}]}
+{"qid":"Q80987","name":"Fluminense F.C.","nation":"Q155","city":"Rio de Janeiro","founded_year":1902,"stadiums":[{"stadium":"Q155174","from_year":null,"to_year":null}]}
+{"qid":"Q81888","name":"AFC Ajax","nation":"Q55","city":"Amsterdam","founded_year":1900,"stadiums":[{"stadium":"Q2552609","from_year":1907,"to_year":1934},{"stadium":"Q1112724","from_year":1934,"to_year":1996},{"stadium":"Q207109","from_year":1996,"to_year":null}]}
+{"qid":"Q82429","name":"C.S. Herediano","nation":"Q800","city":"Heredia","founded_year":1918,"stadiums":[{"stadium":"Q1656772","from_year":null,"to_year":null}]}
+{"qid":"Q101859","name":"VfL Wolfsburg","nation":"Q183","city":"Wolfsburg","founded_year":1945,"stadiums":[{"stadium":"Q323718","from_year":null,"to_year":2002},{"stadium":"Q155603","from_year":null,"to_year":null}]}
+{"qid":"Q101959","name":"Borussia Mönchengladbach","nation":"Q183","city":"Mönchengladbach","founded_year":1900,"stadiums":[{"stadium":"Q154074","from_year":null,"to_year":null}]}
+{"qid":"Q104761","name":"Bayer 04 Leverkusen","nation":"Q183","city":"Leverkusen","founded_year":1904,"stadiums":[{"stadium":"Q156630","from_year":null,"to_year":null}]}
+{"qid":"Q105254","name":"1. FSV Mainz 05","nation":"Q183","city":"Mainz","founded_year":1905,"stadiums":[{"stadium":"Q392494","from_year":null,"to_year":null}]}
+{"qid":"Q118919","name":"Eyüpspor","nation":"Q43","city":"Istanbul","founded_year":1919,"stadiums":[]}
+{"qid":"Q128446","name":"FC Porto","nation":"Q45","city":"Porto","founded_year":1893,"stadiums":[{"stadium":"Q387691","from_year":1952,"to_year":2003},{"stadium":"Q271454","from_year":2003,"to_year":null}]}
+{"qid":"Q129673","name":"Ulsan HD FC","nation":"Q884","city":"Ulsan","founded_year":1983,"stadiums":[{"stadium":"Q482601","from_year":null,"to_year":null}]}
+{"qid":"Q131499","name":"S.L. Benfica","nation":"Q45","city":"Lisbon","founded_year":1904,"stadiums":[{"stadium":"Q7703316","from_year":1904,"to_year":1907},{"stadium":"Q5028461","from_year":1907,"to_year":1911},{"stadium":"Q5028478","from_year":1913,"to_year":1917},{"stadium":"Q5028467","from_year":1916,"to_year":1926},{"stadium":"Q5402203","from_year":1923,"to_year":1940},{"stadium":"Q5402218","from_year":1940,"to_year":1972},{"stadium":"Q2736585","from_year":1953,"to_year":2003},{"stadium":"Q7875112","from_year":2003,"to_year":null}]}
+{"qid":"Q132885","name":"Olympique de Marseille","nation":"Q142","city":"Centre d'entraînement Robert Louis-Dreyfus","founded_year":1899,"stadiums":[{"stadium":"Q202150","from_year":null,"to_year":null}]}
+{"qid":"Q134241","name":"Feyenoord Rotterdam","nation":"Q55","city":"Rotterdam","founded_year":1908,"stadiums":[{"stadium":"Q330298","from_year":null,"to_year":null}]}
+{"qid":"Q138248","name":"Sint-Truidense V.V.","nation":"Q31","city":"Sint-Truiden","founded_year":1924,"stadiums":[{"stadium":"Q515782","from_year":null,"to_year":null}]}
+{"qid":"Q141971","name":"1. FC Union Berlin","nation":"Q183","city":"Berlin","founded_year":1966,"stadiums":[{"stadium":"Q749172","from_year":null,"to_year":null}]}
+{"qid":"Q160532","name":"SC Paderborn 07","nation":"Q183","city":"Paderborn","founded_year":1907,"stadiums":[{"stadium":"Q567402","from_year":null,"to_year":null}]}
+{"qid":"Q170703","name":"Boca Juniors","nation":"Q414","city":"Buenos Aires","founded_year":1905,"stadiums":[{"stadium":"Q16604121","from_year":1916,"to_year":1924},{"stadium":"Q3733330","from_year":1924,"to_year":1938},{"stadium":"Q499855","from_year":1940,"to_year":null}]}
+{"qid":"Q172476","name":"FC Girondins de Bordeaux","nation":"Q142","city":"Bordeaux","founded_year":1881,"stadiums":[{"stadium":"Q386547","from_year":1938,"to_year":2015},{"stadium":"Q252481","from_year":2015,"to_year":null}]}
+{"qid":"Q172567","name":"Beşiktaş J.K.","nation":"Q43","city":"Istanbul","founded_year":1903,"stadiums":[{"stadium":"Q14914703","from_year":null,"to_year":null}]}
+{"qid":"Q172803","name":"GNK Dinamo Zagreb","nation":"Q224","city":"Zagreb","founded_year":1911,"stadiums":[{"stadium":"Q723603","from_year":null,"to_year":null}]}
+{"qid":"Q179658","name":"FCSB","nation":"Q218","city":"Bucharest","founded_year":1947,"stadiums":[{"stadium":"Q338602","from_year":null,"to_year":null}]}
+{"qid":"Q180305","name":"AS Monaco FC","nation":"Q235","city":"Commune of Monaco","founded_year":1924,"stadiums":[{"stadium":"Q318851","from_year":null,"to_year":null}]}
+{"qid":"Q180420","name":"Ross County F.C.","nation":"Q145","city":"Dingwall","founded_year":1929,"stadiums":[{"stadium":"Q1786202","from_year":null,"to_year":null}]}
+{"qid":"Q185163","name":"OGC Nice","nation":"Q142","city":"Nice","founded_year":1904,"stadiums":[{"stadium":"Q127372","from_year":null,"to_year":null}]}
+{"qid":"Q187326","name":"Aberdeen F.C.","nation":"Q145","city":"Aberdeen","founded_year":1903,"stadiums":[{"stadium":"Q1141259","from_year":null,"to_year":null}]}
+{"qid":"Q187528","name":"R.S.C. Anderlecht","nation":"Q31","city":"Anderlecht","founded_year":1908,"stadiums":[{"stadium":"Q262326","from_year":null,"to_year":null}]}
+{"qid":"Q188277","name":"Cruzeiro E.C.","nation":"Q155","city":"Belo Horizonte","founded_year":1921,"stadiums":[{"stadium":"Q910370","from_year":null,"to_year":null}]}
+{"qid":"Q189671","name":"FC Basel","nation":"Q39","city":"Basel","founded_year":1893,"stadiums":[{"stadium":"Q190010","from_year":null,"to_year":null}]}
+{"qid":"Q190526","name":"BSC Young Boys","nation":"Q39","city":"Bern","founded_year":1898,"stadiums":[{"stadium":"Q194479","from_year":null,"to_year":null}]}
+{"qid":"Q190561","name":"Standard Liège","nation":"Q31","city":"Liège","founded_year":1898,"stadiums":[{"stadium":"Q959934","from_year":null,"to_year":null}]}
+{"qid":"Q190916","name":"Club Brugge K.V.","nation":"Q31","city":"Bruges","founded_year":1891,"stadiums":[{"stadium":"Q1070150","from_year":null,"to_year":null}]}
+{"qid":"Q192071","name":"FC Nantes","nation":"Q142","city":null,"founded_year":1943,"stadiums":[{"stadium":"Q1053455","from_year":null,"to_year":null}]}
+{"qid":"Q192641","name":"Trabzonspor","nation":"Q43","city":"Trabzon","founded_year":1967,"stadiums":[{"stadium":"Q7012155","from_year":null,"to_year":null}]}
+{"qid":"Q192873","name":"Dundee United F.C.","nation":"Q145","city":"Dundee","founded_year":1909,"stadiums":[{"stadium":"Q777672","from_year":null,"to_year":null}]}
+{"qid":"Q200321","name":"SC Heerenveen","nation":"Q55","city":"Heerenveen","founded_year":1920,"stadiums":[{"stadium":"Q318125","from_year":1999,"to_year":null}]}
+{"qid":"Q201360","name":"Grasshopper Club Zürich","nation":"Q39","city":"Zurich","founded_year":1886,"stadiums":[{"stadium":"Q207623","from_year":null,"to_year":null}]}
+{"qid":"Q201969","name":"FC Winterthur","nation":"Q39","city":"Winterthur","founded_year":1896,"stadiums":[{"stadium":"Q495324","from_year":null,"to_year":null}]}
+{"qid":"Q204220","name":"Red Bull New York","nation":"Q30","city":"Harrison","founded_year":1995,"stadiums":[{"stadium":"Q375365","from_year":1996,"to_year":2009},{"stadium":"Q761682","from_year":2010,"to_year":null}]}
+{"qid":"Q206692","name":"FC Zürich","nation":"Q39","city":"Zurich","founded_year":1896,"stadiums":[{"stadium":"Q207623","from_year":null,"to_year":null}]}
+{"qid":"Q209509","name":"Grenoble Foot 38","nation":"Q142","city":"Stade des Alpes","founded_year":1892,"stadiums":[{"stadium":"Q2299298","from_year":null,"to_year":null}]}
+{"qid":"Q214940","name":"Estudiantes de La Plata","nation":"Q414","city":"La Plata","founded_year":1905,"stadiums":[{"stadium":"Q678824","from_year":null,"to_year":null}]}
+{"qid":"Q214978","name":"Club Atlético Independiente","nation":"Q414","city":"Avellaneda","founded_year":1905,"stadiums":[{"stadium":"Q1192458","from_year":null,"to_year":null}]}
+{"qid":"Q216032","name":"K.R.C. Genk","nation":"Q31","city":"Genk","founded_year":1923,"stadiums":[{"stadium":"Q925654","from_year":null,"to_year":null}]}
+{"qid":"Q216459","name":"C.D. Nacional","nation":"Q45","city":"Funchal","founded_year":1910,"stadiums":[{"stadium":"Q1370765","from_year":null,"to_year":null}]}
+{"qid":"Q218883","name":"Urawa Red Diamonds","nation":"Q17","city":"Saitama","founded_year":1950,"stadiums":[{"stadium":"Q482446","from_year":null,"to_year":null}]}
+{"qid":"Q219233","name":"SBV Vitesse","nation":"Q55","city":"Arnhem","founded_year":1892,"stadiums":[{"stadium":"Q14852091","from_year":1896,"to_year":1915},{"stadium":"Q1067235","from_year":1998,"to_year":null}]}
+{"qid":"Q219235","name":"Servette FC","nation":"Q39","city":"Geneva","founded_year":1890,"stadiums":[{"stadium":"Q215295","from_year":null,"to_year":null}]}
+{"qid":"Q220621","name":"Argentinos Juniors","nation":"Q414","city":"Buenos Aires","founded_year":1904,"stadiums":[{"stadium":"Q1369186","from_year":null,"to_year":null}]}
+{"qid":"Q221882","name":"Newell's Old Boys","nation":"Q414","city":"Rosario","founded_year":1903,"stadiums":[{"stadium":"Q1369357","from_year":null,"to_year":null}]}
+{"qid":"Q221940","name":"K.S.C. Lokeren Oost-Vlaanderen","nation":"Q31","city":"Lokeren","founded_year":1923,"stadiums":[{"stadium":"Q677582","from_year":null,"to_year":null}]}
+{"qid":"Q223262","name":"FC Luzern","nation":"Q39","city":"Lucerne","founded_year":1901,"stadiums":[{"stadium":"Q692534","from_year":null,"to_year":null}]}
+{"qid":"Q223620","name":"Deportivo Alavés","nation":"Q29","city":"Vitoria-Gasteiz","founded_year":1921,"stadiums":[{"stadium":"Q1369390","from_year":null,"to_year":null}]}
+{"qid":"Q242260","name":"Persepolis F.C.","nation":"Q794","city":"Tehran","founded_year":1963,"stadiums":[{"stadium":"Q653535","from_year":null,"to_year":null}]}
+{"qid":"Q270051","name":"A.C. Ajaccio","nation":"Q142","city":"Ajaccio","founded_year":1910,"stadiums":[{"stadium":"Q1807356","from_year":null,"to_year":null}]}
+{"qid":"Q283545","name":"Al Sadd Sports Club","nation":"Q846","city":"Doha","founded_year":1969,"stadiums":[{"stadium":"Q1073161","from_year":null,"to_year":null}]}
+{"qid":"Q283760","name":"Al-Arabi SC","nation":"Q846","city":"Doha","founded_year":1972,"stadiums":[{"stadium":"Q3271676","from_year":null,"to_year":null}]}
+{"qid":"Q284452","name":"Al Ahli SC","nation":"Q846","city":"Doha","founded_year":1950,"stadiums":[{"stadium":"Q424961","from_year":null,"to_year":null}]}
+{"qid":"Q289613","name":"Pisa SC","nation":"Q38","city":"Pisa","founded_year":1909,"stadiums":[{"stadium":"Q115970","from_year":null,"to_year":null}]}
+{"qid":"Q298285","name":"AS Corbeil","nation":"Q142","city":"Corbeil-Essonnes","founded_year":1951,"stadiums":[]}
+{"qid":"Q309400","name":"US Boulogne","nation":"Q142","city":null,"founded_year":1898,"stadiums":[{"stadium":"Q2067371","from_year":null,"to_year":null}]}
+{"qid":"Q311268","name":"Al-Rayyan","nation":"Q846","city":"Al Rayyan Municipality","founded_year":1967,"stadiums":[{"stadium":"Q401643","from_year":null,"to_year":null}]}
+{"qid":"Q318307","name":"Club Atlético Rosario Central","nation":"Q414","city":"Rosario","founded_year":1889,"stadiums":[{"stadium":"Q713597","from_year":null,"to_year":null}]}
+{"qid":"Q332532","name":"Deportes Tolima","nation":"Q739","city":"Ibagué","founded_year":1954,"stadiums":[{"stadium":"Q3495726","from_year":null,"to_year":null}]}
+{"qid":"Q338285","name":"América Futebol Clube","nation":"Q155","city":"Belo Horizonte","founded_year":1912,"stadiums":[{"stadium":"Q909851","from_year":null,"to_year":null}]}
+{"qid":"Q378368","name":"Ajman Club","nation":"Q878","city":"Emirate of Ajman","founded_year":1974,"stadiums":[{"stadium":"Q4699899","from_year":null,"to_year":null}]}
+{"qid":"Q391984","name":"Millonarios","nation":"Q739","city":"Bogotá","founded_year":1946,"stadiums":[{"stadium":"Q179027","from_year":null,"to_year":null}]}
+{"qid":"Q399282","name":"HŠK Zrinjski Mostar","nation":"Q225","city":"Mostar","founded_year":1905,"stadiums":[{"stadium":"Q859905","from_year":null,"to_year":null}]}
+{"qid":"Q428211","name":"Al-Gharafa SC","nation":"Q846","city":"Doha","founded_year":1979,"stadiums":[{"stadium":"Q428177","from_year":null,"to_year":null}]}
+{"qid":"Q429546","name":"El Jaish SC","nation":"Q846","city":"Al Rayyan Municipality","founded_year":2007,"stadiums":[{"stadium":"Q1151332","from_year":null,"to_year":null}]}
+{"qid":"Q459090","name":"Club América","nation":"Q96","city":"Mexico City","founded_year":1916,"stadiums":[{"stadium":"Q320454","from_year":null,"to_year":null}]}
+{"qid":"Q482764","name":"Al-Nassr","nation":"Q851","city":"Riyadh","founded_year":1955,"stadiums":[{"stadium":"Q20421103","from_year":null,"to_year":null}]}
+{"qid":"Q483020","name":"Paris Saint-Germain FC","nation":"Q142","city":"Paris","founded_year":1970,"stadiums":[{"stadium":"Q193431","from_year":null,"to_year":null}]}
+{"qid":"Q495299","name":"Galatasaray S.K.","nation":"Q43","city":"Istanbul","founded_year":1905,"stadiums":[{"stadium":"Q81492","from_year":null,"to_year":null}]}
+{"qid":"Q499616","name":"Club Nacional de Football","nation":"Q77","city":"Montevideo","founded_year":1899,"stadiums":[{"stadium":"Q786149","from_year":null,"to_year":null}]}
+{"qid":"Q503317","name":"Dijon FCO","nation":"Q142","city":"Dijon","founded_year":1998,"stadiums":[{"stadium":"Q1848312","from_year":null,"to_year":null}]}
+{"qid":"Q520066","name":"Al Wasl FC","nation":"Q878","city":"Dubai","founded_year":1974,"stadiums":[{"stadium":"Q2701976","from_year":null,"to_year":null}]}
+{"qid":"Q552880","name":"Tianjin Tianhai F.C.","nation":"Q148","city":"Tianjin","founded_year":2006,"stadiums":[{"stadium":"Q4390980","from_year":null,"to_year":null}]}
+{"qid":"Q603271","name":"FC Aarau","nation":"Q39","city":"Aarau","founded_year":1902,"stadiums":[{"stadium":"Q667174","from_year":null,"to_year":null}]}
+{"qid":"Q609926","name":"Sportfreunde Siegen","nation":"Q183","city":"Siegen","founded_year":1899,"stadiums":[{"stadium":"Q881513","from_year":null,"to_year":null}]}
+{"qid":"Q622432","name":"Rio Ave F.C.","nation":"Q45","city":"Vila do Conde","founded_year":1939,"stadiums":[{"stadium":"Q550041","from_year":null,"to_year":null}]}
+{"qid":"Q646596","name":"Puebla F.C.","nation":"Q96","city":"Heroica Puebla de Zaragoza","founded_year":1944,"stadiums":[{"stadium":"Q124769","from_year":null,"to_year":null}]}
+{"qid":"Q650917","name":"R.E. Virton","nation":"Q31","city":"Virton","founded_year":1922,"stadiums":[{"stadium":"Q3495908","from_year":null,"to_year":null}]}
+{"qid":"Q655551","name":"A.D. Belén","nation":"Q800","city":"Belén Canton","founded_year":1979,"stadiums":[]}
+{"qid":"Q692856","name":"Shonan Bellmare","nation":"Q17","city":"Hiratsuka","founded_year":1968,"stadiums":[{"stadium":"Q1071188","from_year":null,"to_year":null}]}
+{"qid":"Q702455","name":"RB Leipzig","nation":"Q183","city":"Leipzig","founded_year":2009,"stadiums":[{"stadium":"Q210466","from_year":null,"to_year":null}]}
+{"qid":"Q723644","name":"NK Inter Zaprešić","nation":"Q224","city":"Zaprešić","founded_year":1929,"stadiums":[{"stadium":"Q3442505","from_year":null,"to_year":null}]}
+{"qid":"Q727093","name":"CD Baskonia","nation":"Q29","city":"Basauri","founded_year":1913,"stadiums":[{"stadium":"Q108120921","from_year":null,"to_year":null}]}
+{"qid":"Q791128","name":"Aviron Bayonnais FC","nation":"Q142","city":"Bayonne","founded_year":1935,"stadiums":[{"stadium":"Q1421912","from_year":null,"to_year":null}]}
+{"qid":"Q791164","name":"Avispa Fukuoka","nation":"Q17","city":"Fukuoka","founded_year":1982,"stadiums":[{"stadium":"Q1366106","from_year":null,"to_year":null}]}
+{"qid":"Q844238","name":"Defensor Sporting Club","nation":"Q77","city":"Montevideo","founded_year":1913,"stadiums":[{"stadium":"Q32255","from_year":null,"to_year":null}]}
+{"qid":"Q844271","name":"Vissel Kobe","nation":"Q17","city":"Kobe","founded_year":1966,"stadiums":[{"stadium":"Q494766","from_year":null,"to_year":null}]}
+{"qid":"Q849544","name":"K.V.C. Westerlo","nation":"Q31","city":"Westerlo","founded_year":1933,"stadiums":[{"stadium":"Q606856","from_year":null,"to_year":null}]}
+{"qid":"Q855401","name":"Júbilo Iwata","nation":"Q17","city":"Iwata","founded_year":1972,"stadiums":[{"stadium":"Q1369275","from_year":null,"to_year":null}]}
+{"qid":"Q856073","name":"CD Aurrerá de Vitoria","nation":"Q29","city":"Vitoria-Gasteiz","founded_year":1935,"stadiums":[]}
+{"qid":"Q872702","name":"Montevideo Wanderers Fútbol Club","nation":"Q77","city":"Montevideo","founded_year":1902,"stadiums":[{"stadium":"Q73968","from_year":null,"to_year":null}]}
+{"qid":"Q874016","name":"Kawasaki Frontale","nation":"Q17","city":"Kawasaki","founded_year":1997,"stadiums":[{"stadium":"Q1190230","from_year":null,"to_year":null}]}
+{"qid":"Q874696","name":"VfL 93 Hamburg","nation":"Q183","city":"Hamburg","founded_year":1893,"stadiums":[]}
+{"qid":"Q909189","name":"Darlington F.C.","nation":"Q21","city":"Darlington","founded_year":1883,"stadiums":[{"stadium":"Q1581647","from_year":2003,"to_year":2012},{"stadium":"Q28605252","from_year":2016,"to_year":null}]}
+{"qid":"Q916199","name":"Oud-Heverlee Leuven","nation":"Q31","city":"Leuven","founded_year":1957,"stadiums":[{"stadium":"Q301760","from_year":null,"to_year":null}]}
+{"qid":"Q955872","name":"Welling United F.C.","nation":"Q21","city":null,"founded_year":1963,"stadiums":[{"stadium":"Q619082","from_year":null,"to_year":null}]}
+{"qid":"Q956779","name":"Club Deportivo Pamplona","nation":"Q29","city":null,"founded_year":1958,"stadiums":[]}
+{"qid":"Q982889","name":"Racing Club de France Football","nation":"Q142","city":"Paris","founded_year":1896,"stadiums":[{"stadium":"Q754502","from_year":null,"to_year":null}]}
+{"qid":"Q1024338","name":"Defensa y Justicia","nation":"Q414","city":"Florencio Varela","founded_year":1935,"stadiums":[{"stadium":"Q5400433","from_year":null,"to_year":null}]}
+{"qid":"Q1047535","name":"Kyoto Sanga FC","nation":"Q17","city":"Kyoto","founded_year":1922,"stadiums":[{"stadium":"Q7040605","from_year":null,"to_year":null}]}
+{"qid":"Q1056948","name":"Al-Duhail SC","nation":"Q846","city":"Doha","founded_year":2009,"stadiums":[{"stadium":"Q6181753","from_year":null,"to_year":null}]}
+{"qid":"Q1076147","name":"Chongqing Liangjiang Athletic F.C.","nation":"Q148","city":"Chongqing","founded_year":1994,"stadiums":[{"stadium":"Q5507938","from_year":null,"to_year":null}]}
+{"qid":"Q1128631","name":"Leeds United F.C.","nation":"Q21","city":"Leeds","founded_year":1919,"stadiums":[{"stadium":"Q619505","from_year":null,"to_year":null}]}
+{"qid":"Q1130849","name":"Liverpool F.C.","nation":"Q21","city":"Liverpool","founded_year":1892,"stadiums":[{"stadium":"Q45671","from_year":null,"to_year":null}]}
+{"qid":"Q1135735","name":"FC Corvinul Hunedoara","nation":"Q218","city":"Hunedoara","founded_year":1921,"stadiums":[{"stadium":"Q7596412","from_year":null,"to_year":null}]}
+{"qid":"Q1139095","name":"Wydad Athletic Club","nation":"Q1028","city":"Casablanca","founded_year":1937,"stadiums":[{"stadium":"Q1783824","from_year":null,"to_year":null}]}
+{"qid":"Q1140017","name":"Kataller Toyama","nation":"Q17","city":"Toyama","founded_year":2007,"stadiums":[{"stadium":"Q7830567","from_year":null,"to_year":null}]}
+{"qid":"Q1151909","name":"Sarpsborg 08 FF","nation":"Q20","city":"Sarpsborg","founded_year":2003,"stadiums":[{"stadium":"Q1632929","from_year":null,"to_year":null}]}
+{"qid":"Q1322654","name":"Liga Deportiva Alajuelense","nation":"Q800","city":"Alajuela","founded_year":1919,"stadiums":[{"stadium":"Q1369050","from_year":null,"to_year":null}]}
+{"qid":"Q1421829","name":"Instituto Atlético Central Córdoba","nation":"Q414","city":"Córdoba","founded_year":1918,"stadiums":[{"stadium":"Q3495828","from_year":null,"to_year":null}]}
+{"qid":"Q1423718","name":"K.A.S. Eupen","nation":"Q31","city":"Eupen","founded_year":1945,"stadiums":[{"stadium":"Q469079","from_year":null,"to_year":null}]}
+{"qid":"Q1513377","name":"Kettering Town F.C.","nation":"Q21","city":"Burton Latimer","founded_year":1872,"stadiums":[{"stadium":"Q619075","from_year":null,"to_year":null}]}
+{"qid":"Q1668203","name":"Lommel SK","nation":"Q31","city":"Lommel","founded_year":2003,"stadiums":[]}
+{"qid":"Q2027718","name":"Al-Khaleej FC","nation":"Q851","city":"Saihat","founded_year":1945,"stadiums":[{"stadium":"Q7244177","from_year":null,"to_year":null}]}
+{"qid":"Q2511257","name":"CF Rayo Majadahonda","nation":"Q29","city":"Madrid","founded_year":1976,"stadiums":[{"stadium":"Q5400130","from_year":null,"to_year":null}]}
+{"qid":"Q2613971","name":"Al-Taawon FC","nation":"Q851","city":"Burayda","founded_year":1956,"stadiums":[{"stadium":"Q4119060","from_year":null,"to_year":null}]}
+{"qid":"Q3119201","name":"Shahin Bushehr F.C.","nation":"Q794","city":"Bushehr","founded_year":1942,"stadiums":[{"stadium":"Q6587957","from_year":null,"to_year":null}]}
+{"qid":"Q3178121","name":"JSM Chéraga","nation":"Q262","city":"Algiers","founded_year":1940,"stadiums":[]}
+{"qid":"Q3434146","name":"CF Andorinha","nation":"Q45","city":null,"founded_year":1925,"stadiums":[]}
+{"qid":"Q3494142","name":"SU Agen Football","nation":"Q142","city":"Agen","founded_year":1922,"stadiums":[]}
+{"qid":"Q3592915","name":"Évreux FC 27","nation":"Q142","city":"Évreux","founded_year":2009,"stadiums":[]}
+{"qid":"Q3647488","name":"Bury Town F.C.","nation":"Q21","city":"Bury St Edmunds","founded_year":1872,"stadiums":[]}
+{"qid":"Q5010092","name":"CD Laguna de Tenerife","nation":"Q29","city":"San Cristóbal de La Laguna","founded_year":1984,"stadiums":[]}
+{"qid":"Q6138819","name":"Harrow Borough F.C.","nation":"Q21","city":null,"founded_year":1933,"stadiums":[{"stadium":"Q5326543","from_year":null,"to_year":null}]}
+{"qid":"Q6601875","name":"Fenerbahçe Istanbul","nation":"Q43","city":"Kadıköy","founded_year":1907,"stadiums":[{"stadium":"Q222865","from_year":null,"to_year":null}]}
+{"qid":"Q7069287","name":"Al-Diriyah Club","nation":"Q851","city":null,"founded_year":1976,"stadiums":[]}
+{"qid":"Q7864301","name":"UD Tegueste","nation":"Q29","city":null,"founded_year":1958,"stadiums":[]}
+{"qid":"Q9189031","name":"Iranjavan F.C.","nation":"Q794","city":null,"founded_year":1948,"stadiums":[{"stadium":"Q6587957","from_year":null,"to_year":null}]}
+{"qid":"Q15214308","name":"Orlando City SC","nation":"Q30","city":"Orlando","founded_year":2013,"stadiums":[{"stadium":"Q16846942","from_year":2017,"to_year":null},{"stadium":"Q199359","from_year":null,"to_year":2016}]}
+{"qid":"Q16836317","name":"Atlanta United FC","nation":"Q30","city":"Atlanta","founded_year":2014,"stadiums":[{"stadium":"Q2907951","from_year":2017,"to_year":2017},{"stadium":"Q7007552","from_year":2017,"to_year":null}]}
+{"qid":"Q16844931","name":"Inter Miami CF","nation":"Q30","city":"Miami","founded_year":2018,"stadiums":[{"stadium":"Q65240568","from_year":null,"to_year":null}]}
+{"qid":"Q18214766","name":"FC Fleury 91","nation":"Q142","city":"Fleury-Mérogis","founded_year":1991,"stadiums":[]}
+{"qid":"Q18380286","name":"Los Angeles FC","nation":"Q30","city":"Los Angeles","founded_year":2014,"stadiums":[{"stadium":"Q22096111","from_year":null,"to_year":null}]}
+{"qid":"Q20081435","name":"Al-Feiha FC","nation":"Q851","city":"Al Majma'ah","founded_year":1951,"stadiums":[{"stadium":"Q7244241","from_year":null,"to_year":null}]}
+{"qid":"Q97905916","name":"FC Augsburg","nation":"Q183","city":null,"founded_year":null,"stadiums":[{"stadium":"Q167418","from_year":null,"to_year":null}]}

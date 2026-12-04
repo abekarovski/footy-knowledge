@@ -81,14 +81,11 @@ final class StepByStepSync
             // Content and solution in the shape ContentSync gives a pack item's.
             $content = ['steps' => array_column($item['steps'], 'text')];
             $solution = ['answer' => ['text' => $item['name'], 'entity_id' => $ids[$item['answer']]], 'extra_aliases' => $item['extra_aliases']];
-            $tags = array_map(fn (string $qid) => $ids[$qid], $item['tags']);
-            sort($tags);
-            $meta = ['difficulty' => $item['difficulty'], 'tags' => $tags];
 
             $puzzle = $stored->get($item['key']);
-            $report->add(self::SECTION, $puzzle !== null && $this->same($puzzle, $content, $solution, $meta)
+            $report->add(self::SECTION, $puzzle !== null && $this->same($puzzle, $content, $solution, $item['difficulty'], $item['tags'])
                 ? SyncReport::UNCHANGED
-                : $this->sync->puzzle(Game::StepByStep, $item['key'], $content, $solution, null, null, $meta, PuzzleSource::Generated));
+                : $this->sync->puzzle(Game::StepByStep, $item['key'], $content, $solution, null, null, $item['difficulty'], $item['tags'], PuzzleSource::Generated));
         }
 
         // Selected first, so an unchanged file sends no UPDATE at all.
@@ -120,32 +117,25 @@ final class StepByStepSync
      *
      * @param  array<string, mixed>  $content
      * @param  array<string, mixed>  $solution
-     * @param  array{difficulty: int, tags: list<int>}  $meta
+     * @param  list<string>  $tags
      */
-    private function same(Puzzle $puzzle, array $content, array $solution, array $meta): bool
+    private function same(Puzzle $puzzle, array $content, array $solution, int $difficulty, array $tags): bool
     {
         return $puzzle->status === PuzzleStatus::Published
             && Puzzle::sameJson($puzzle->content, $content) && Puzzle::sameJson($puzzle->solution, $solution)
-            && $puzzle->difficulty === $meta['difficulty'] && $puzzle->tags === $meta['tags'];
+            && $puzzle->difficulty === $difficulty && Puzzle::sameJson($puzzle->tags, $tags);
     }
 
     /**
-     * The entity id of every answer and tag, by QID; checkDatabase() found them all.
+     * The entity id of every answer, by QID; checkDatabase() found them all.
      *
      * @param  list<array<string, mixed>>  $items
      * @return array<string, int>
      */
     private function entityIds(array $items): array
     {
-        $qids = [];
-        foreach ($items as $item) {
-            foreach ([$item['answer'], ...$item['tags']] as $qid) {
-                $qids[$qid] = true;
-            }
-        }
-
         $ids = [];
-        foreach (array_chunk(array_keys($qids), self::QID_CHUNK) as $chunk) {
+        foreach (array_chunk(array_unique(array_column($items, 'answer')), self::QID_CHUNK) as $chunk) {
             $ids += Entity::query()->whereIn('wikidata_qid', $chunk)->pluck('id', 'wikidata_qid')->all();
         }
 
