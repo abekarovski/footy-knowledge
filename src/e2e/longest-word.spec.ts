@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { bestWord, boardLetters, DATA, expect, kickOff, register, status, test } from './support';
+import { bestWord, boardLetters, canMake, DATA, expect, kickOff, nonWord, outOf, register, status, test } from './support';
 
 // The Longest Word board (issue #13): the ring clock, the rack of 12 letters (6 x 2) and the word slots in the stage,
 // Delete, Clear, No word and Lock in, the "Your word" input and the status line in the dock. The clock checks run
@@ -13,6 +13,15 @@ const REVEAL_MS = 250;
 const LETTERS = 12;
 const TO_GO = (n: number) => `${n} to go. The clock starts when the last one lands.`;
 const OFF_BOARD = 'That word uses letters that aren’t on the board.';
+const COUNT_IT = 'It’s a football word, count it';
+
+// Player surnames the catalogue gives (lexicon_words source `entity`, App\Lexicon\EntityLexicon), none of them in
+// words.json. A board holds the letters of a pack word of 7 to 10 letters (config game.longest_word), and each of
+// those words makes one of these, so every board makes one. Longest first.
+const SURNAMES = [
+    'FRASER', 'ARNOLD', 'FERRE', 'KOFFI', 'LEWIS', 'MANGA', 'STEIN', 'ADAM', 'BAIN', 'BEST', 'CARR', 'HART',
+    'KERR', 'LANE', 'MUSA', 'OSEI', 'PAGE', 'PINA', 'REED', 'REID', 'RICE', 'SALE', 'SOTO',
+];
 
 function dock(page: Page): Locator {
     return page.getByTestId('dock');
@@ -266,6 +275,47 @@ test.describe('Longest Word board', () => {
         });
     });
 
+    test.describe('words of the catalogue (real API)', () => {
+        test('every pack word that can seed a board makes one of the surnames, and the pack lists none of them', () => {
+            const seeds = DATA.words.filter((w) => w.length >= 7 && w.length <= 10);
+            expect(seeds.length).toBeGreaterThan(0);
+            expect(seeds.filter((seed) => !SURNAMES.some((s) => canMake(s, [...seed])))).toEqual([]);
+            expect(SURNAMES.filter((s) => DATA.words.includes(s))).toEqual([]);
+        });
+
+        test('a player surname that the board makes is a football word and scores 2 points a letter', async ({ page }) => {
+            const letters = await playing(page);
+            const surname = SURNAMES.find((s) => canMake(s, letters));
+            expect(surname, `a surname the board ${letters.join('')} makes`).toBeDefined();
+            const points = surname!.length * 2;
+
+            await wordInput(page).fill(surname!);
+            await dock(page).getByRole('button', { name: 'Lock in', exact: true }).click();
+
+            await expect(page.getByTestId('your-word')).toHaveText(surname!);
+            await expect(stage(page).getByText(`Your word · ${surname!.length} letters · Football word`)).toBeVisible();
+            await expect(status(page)).toHaveText(`+${points} points`);
+            await expect(dock(page).getByText('Nice one.')).toBeVisible();
+            await expect(page.getByTestId('score')).toHaveText(outOf(points, 194));
+            await expect(page.getByRole('button', { name: COUNT_IT })).toHaveCount(0);
+        });
+
+        test('letters of the board that form no word are not in the football list and score nothing', async ({ page }) => {
+            const letters = await playing(page);
+            const own = nonWord(letters);
+
+            await wordInput(page).fill(own);
+            await dock(page).getByRole('button', { name: 'Lock in', exact: true }).click();
+
+            await expect(page.getByTestId('your-word')).toHaveText(own);
+            await expect(stage(page).getByText(`Your word · ${own.length} letters · Not in the football list`)).toBeVisible();
+            await expect(status(page)).toHaveText('No points');
+            await expect(dock(page).getByText('Better luck in the next round.')).toBeVisible();
+            await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+            await expect(page.getByRole('button', { name: COUNT_IT })).toBeVisible();
+        });
+    });
+
     test.describe('the clock (page clock, real API)', () => {
         test('the letters land one every 250 ms; the clock and Lock in come when the last one has landed', async ({ page }) => {
             test.setTimeout(180_000);
@@ -341,8 +391,7 @@ test.describe('Longest Word board', () => {
             await page.clock.runFor(3125);
             await expect(status(page)).toHaveText('Make your word');
             const letters = (await rack(page).allTextContents()).map((t) => t.trim());
-            const own = `${letters[0]}${letters[1]}`;
-            expect(DATA.words).not.toContain(own);
+            const own = nonWord(letters);
             await wordInput(page).fill(own);
 
             await page.clock.runFor(60_000);

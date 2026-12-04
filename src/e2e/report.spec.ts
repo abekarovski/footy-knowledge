@@ -1,5 +1,5 @@
-import type { Page, Request } from '@playwright/test';
-import { boardLetters, DATA, expect, kickOff, register, status, tab, test } from './support';
+import type { Page, Request, Response } from '@playwright/test';
+import { boardLetters, expect, kickOff, nonWord, register, status, tab, test } from './support';
 
 // "Report a problem" on every round page (issue #12, on the boards of issue #13): a button in the match HUD opens the
 // form in a sheet; the thanks show in the toast (a polite live region). The board on screen decides what a report is
@@ -17,16 +17,27 @@ function questionNumber(page: Page) {
     return page.getByTestId('question').getByTestId('question-number');
 }
 
-/** Opens the form, sends a note and returns what the request carried; the API must answer 204. */
-async function sendReport(page: Page, note: string): Promise<{ round: string; target: string; note: string }> {
-    await page.getByRole('button', { name: LINK }).click();
-    await page.getByLabel(/^What’s wrong with /).fill(note);
+/**
+ * Sends the filled form; the API must answer 204 and this report's own thanks must show. An earlier report's thanks
+ * (4 s on screen, then fading out) are gone first: still up, they would be restarted instead of a new one shown, and
+ * fading out, they would be a second one next to it.
+ */
+async function submitReport(page: Page): Promise<Response> {
+    await expect(page.getByText(THANKS)).toHaveCount(0);
     const [response] = await Promise.all([
         page.waitForResponse((r) => isReport(r.request())),
         page.getByRole('button', { name: 'Send report' }).click(),
     ]);
     expect(response.status()).toBe(204);
     await expect(page.getByText(THANKS)).toBeVisible();
+    return response;
+}
+
+/** Opens the form, sends a note and returns what the request carried. */
+async function sendReport(page: Page, note: string): Promise<{ round: string; target: string; note: string }> {
+    await page.getByRole('button', { name: LINK }).click();
+    await page.getByLabel(/^What’s wrong with /).fill(note);
+    const response = await submitReport(page);
     await expect(page.getByLabel(/^What’s wrong with /)).toHaveCount(0);
     return response.request().postDataJSON();
 }
@@ -62,13 +73,8 @@ test('every round page has a Report a problem link that sends a report', async (
     await expect(page.getByLabel('What’s wrong with question 2?')).toBeVisible();
     await expect(questionNumber(page)).toHaveText('Question 3 of 10', { timeout: 15_000 });
     await page.getByLabel('What’s wrong with question 2?').fill('The answer is out of date.');
-    const [second] = await Promise.all([
-        page.waitForResponse((r) => isReport(r.request())),
-        page.getByRole('button', { name: 'Send report' }).click(),
-    ]);
-    expect(second.status()).toBe(204);
+    const second = await submitReport(page);
     expect(second.request().postDataJSON().target).toBe('q:2');
-    await expect(page.getByText(THANKS)).toBeVisible();
 
     await tab(page, 'Step by Step');
     expect(await sendReport(page, 'Clue 3 is wrong.')).toEqual({ round: 'steps', target: 'round', note: 'Clue 3 is wrong.' });
@@ -144,8 +150,7 @@ test('with a word locked in, Longest Word lets the player report the computer’
     await register(page);
     await kickOff(page);
     const letters = await boardLetters(page);
-    const own = `${letters[0]}${letters[1]}`;
-    expect(DATA.words).not.toContain(own);
+    const own = nonWord(letters);
     await page.getByTestId('dock').getByLabel('Your word').fill(own);
     await page.getByRole('button', { name: 'Lock in' }).click();
     await expect(status(page)).toHaveText('No points');
