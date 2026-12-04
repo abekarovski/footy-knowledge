@@ -479,7 +479,8 @@ class EntityWriter
      * with $keepName false a new name renames
      * the entity and its name alias (another alias with the new name's norm() is deleted first). With $keepName
      * true (an entity of the content pack, which owns names and aliases) the name and aliases are never touched.
-     * Other aliases are never touched either. An entity already in line is not written.
+     * Other aliases are never touched either. $sitelinks (the Wikidata sitelink count) is written whatever $keepName
+     * is; null leaves the stored count as it is. An entity already in line is not written.
      *
      * @param  array<string, mixed>  $attributes  child-table columns
      *
@@ -487,7 +488,7 @@ class EntityWriter
      *                                  more than CatalogueSnapshot::NAME_NORM_MAX
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
-    public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
+    public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName, ?int $sitelinks = null): Entity
     {
         // The name alias needs an alias_norm of 1 to NAME_NORM_MAX characters; CatalogueSnapshot refuses such a
         // name first. Checked before any write: strict MySQL would only reject the alias write ("Data too long").
@@ -496,10 +497,10 @@ class EntityWriter
         }
         self::assertNormFits($name, [], $qid);
 
-        return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {
+        return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName, $sitelinks) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity === null) {
-                return $this->insert($kind, $name, $attributes, [], $qid);
+                return $this->insert($kind, $name, $attributes, [], $qid, $sitelinks);
             }
             if ($entity->kind !== $kind) {
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
@@ -508,6 +509,10 @@ class EntityWriter
             $this->syncChild($kind, $entity, $attributes);
             if (! $keepName && $entity->name !== $name) {
                 $this->rename($entity, $name);
+            }
+            if ($sitelinks !== null) {
+                // Eloquent writes nothing when the count is the stored one.
+                $entity->update(['sitelinks' => $sitelinks]);
             }
 
             return $entity;
@@ -1116,10 +1121,10 @@ class EntityWriter
      * @param  array<string, mixed>  $attributes
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
      */
-    private function insert(EntityKind $kind, string $name, array $attributes, array $aliases, ?string $qid = null): Entity
+    private function insert(EntityKind $kind, string $name, array $attributes, array $aliases, ?string $qid = null, ?int $sitelinks = null): Entity
     {
-        return DB::transaction(function () use ($kind, $name, $attributes, $aliases, $qid) {
-            $entity = Entity::query()->create(['kind' => $kind, 'name' => $name, 'wikidata_qid' => $qid]);
+        return DB::transaction(function () use ($kind, $name, $attributes, $aliases, $qid, $sitelinks) {
+            $entity = Entity::query()->create(['kind' => $kind, 'name' => $name, 'wikidata_qid' => $qid, 'sitelinks' => $sitelinks]);
             $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
             $this->addAliases($entity, [['alias' => $name, 'type' => AliasType::Name], ...$aliases], []);
 

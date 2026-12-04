@@ -33,7 +33,8 @@ abstract class PuzzleSchema
     public function after(array $content, array $solution, Validator $validator): void {}
 
     /**
-     * The entities the solution uses, with their role. puzzle_entities is rebuilt from this and the context (links()).
+     * The entities the solution uses, with their role. puzzle_entities is rebuilt from this, the context and the tags
+     * (links()).
      *
      * @param  array<string, mixed>  $solution
      * @return list<array{int, PuzzleEntityRole}>
@@ -44,17 +45,21 @@ abstract class PuzzleSchema
     }
 
     /**
-     * Every link of a puzzle: entityLinks() of its solution, plus its context with role context. puzzle_entities is
-     * rebuilt from this; the same entity may be the context and have another role.
+     * Every link of a puzzle: entityLinks() of its solution, plus its context with role context and each tag with role
+     * tag. puzzle_entities is rebuilt from this; the same entity may be the context, a tag and have another role.
      *
      * @param  array<string, mixed>  $solution
+     * @param  list<int>  $tags  entity ids
      * @return list<array{int, PuzzleEntityRole}>
      */
-    final public function links(array $solution, ?int $contextId): array
+    final public function links(array $solution, ?int $contextId, array $tags = []): array
     {
         $links = $this->entityLinks($solution);
         if ($contextId !== null) {
             $links[] = [$contextId, PuzzleEntityRole::Context];
+        }
+        foreach ($tags as $entityId) {
+            $links[] = [$entityId, PuzzleEntityRole::Tag];
         }
 
         return $links;

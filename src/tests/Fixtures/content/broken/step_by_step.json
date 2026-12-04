@@ -5,6 +5,11 @@
     "extra_aliases": [
       "fixture fc"
     ],
+    "difficulty": 2,
+    "tags": [
+      "Q700001",
+      "Q800001"
+    ],
     "steps": [
       {
         "text": "Fixture clue 1",

@@ -1,8 +1,8 @@
-{"qid":"Q9448","name":"Premier League","type":"league","nation":"Q21"}
-{"qid":"Q13394","name":"Ligue 1","type":"league","nation":"Q142"}
-{"qid":"Q15804","name":"Serie A","type":"league","nation":"Q38"}
-{"qid":"Q18756","name":"UEFA Champions League","type":"continental","nation":null}
-{"qid":"Q19317","name":"FIFA World Cup","type":"international","nation":null}
-{"qid":"Q82595","name":"Bundesliga","type":"league","nation":"Q183"}
-{"qid":"Q260858","name":"UEFA European Championship","type":"international","nation":null}
-{"qid":"Q324867","name":"La Liga","type":"league","nation":"Q29"}
+{"qid":"Q9448","name":"Premier League","type":"league","nation":"Q21","sitelinks":115}
+{"qid":"Q13394","name":"Ligue 1","type":"league","nation":"Q142","sitelinks":86}
+{"qid":"Q15804","name":"Serie A","type":"league","nation":"Q38","sitelinks":107}
+{"qid":"Q18756","name":"UEFA Champions League","type":"continental","nation":null,"sitelinks":126}
+{"qid":"Q19317","name":"FIFA World Cup","type":"international","nation":null,"sitelinks":176}
+{"qid":"Q82595","name":"Bundesliga","type":"league","nation":"Q183","sitelinks":102}
+{"qid":"Q260858","name":"UEFA European Championship","type":"international","nation":null,"sitelinks":108}
+{"qid":"Q324867","name":"La Liga","type":"league","nation":"Q29","sitelinks":107}

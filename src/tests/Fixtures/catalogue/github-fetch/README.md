@@ -20,6 +20,8 @@ read from the live API on 2026-12-02 (`wbgetentities`, labels, aliases and P569/
   (Q326159), İlkay Gündoğan (Q161089), Cho Gue-sung (Q69696822), Saleh Al-Shehri (Q7403894), with their real birth
   dates, aliases and national team spell (real statement ids). The people.jsonl keys plus `names`, as the Wikidata
   fetch writes them.
+- `sitelinks` (issue #88): every line of the entity files and of `candidates.jsonl` (before `names`) carries
+  `"sitelinks":40`, added by hand; it is no Wikidata count.
 - `identity-overrides.jsonl`: empty (the source's "USA" resolves through the team's alias "USA men's national soccer
   team" without its team phrase; every 2022 name resolves).
 - The other files (`people`, `clubs`, `competitions`) are the wc2022 ones; no `stadiums.jsonl` (not read).

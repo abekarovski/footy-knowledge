@@ -23,6 +23,7 @@ import {
     routerPush,
     sendChallenge,
     startBattle,
+    stepPuzzle,
     stubApi,
     tab,
     test,
@@ -401,6 +402,22 @@ test('the scoreboard: A scores and B sees A\'s total and finished round live, on
             await expect(p.page.getByTestId('opponent-score')).toBeVisible();
             await expect(p.page.getByTestId('score')).toBeVisible();
         }
+    }
+});
+
+test('both players of a battle get the same Step by Step puzzle', async ({ page, newPlayerPage }) => {
+    const a = await firstPlayer(page);
+    const b = await newPlayerPage();
+    await startBattle(a, b);
+    for (const p of [a, b]) await tab(p.page, 'Step by Step');
+
+    // A puzzle of the pack or the generated file, known by its first clue, which no two share.
+    const mine = await stepPuzzle(a.page);
+    await expect(b.page.getByTestId('clue')).toHaveText(mine.steps.slice(0, 1));
+
+    for (const p of [a, b]) {
+        await p.page.getByRole('button', { name: 'Next step' }).click();
+        await expect(p.page.getByTestId('clue')).toHaveText(mine.steps.slice(0, 2));
     }
 });
 

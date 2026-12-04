@@ -3,23 +3,25 @@
 The live quiz content: every question, puzzle, catalogue entity and Longest Word word that is published. It is
 synced into the database by `content:sync` (and by `db:seed`, which runs it through `ContentPackSeeder` on every
 deploy). Content changes go only through this directory and a reviewed pull request; never edit puzzles in the
-database by hand.
+database by hand. The generated Step by Step puzzles are here too (`step-by-step-generated.json`,
+[below](#generated-step-by-step-puzzles)): `db:seed` syncs them, `content:sync` does not.
 
 ## Files
 
-All files are UTF-8 JSON, 2-space indent, one top-level array. `content:sync` reads only the seven JSON files below;
-it never reads `drafts/`.
+All files are UTF-8 JSON, one top-level array, 2-space indent (the generated file: 1 space). `content:sync` reads only
+the seven pack files: not `step-by-step-generated.json`, and never `drafts/`.
 
 | File | One entry is |
 |------|--------------|
 | `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
 | `quickfire.json` | a question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `sources` |
 | `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
-| `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, 7 `steps` (`text`, `sources`), `facts_as_of` |
+| `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, `difficulty`, `tags`, 7 `steps` (`text`, `sources`), `facts_as_of` |
+| `step-by-step-generated.json` | a generated Step by Step puzzle; written by `content:generate-step-by-step`, never by hand |
 | `associations.json` | a puzzle: `key`, `context`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
 | `words.json` | a Longest Word word, e.g. `"GOAL"` |
 | `scopes.json` | a scope: `slug`, `name`, `kind`, `entity`, `from_year` and `to_year` (era only) |
-| `drafts/` | Phase 2 output of `content:draft-*`; not live |
+| `drafts/` | Phase 2 output of `content:draft-*` and the hand-written Step by Step drafts; not live |
 
 ### Rules the sync enforces
 
@@ -35,11 +37,12 @@ it never reads `drafts/`.
   `src/database/catalogue/` (`catalogue:sync`, run by `db:seed` after this sync), which never renames a pack entity
   or touches its aliases. `catalogue:fetch` puts every person, club, nation and stadium QID here into the snapshot
   under the same kind, and `LiveCatalogueTest` fails until it does: a new entity of those kinds needs a
-  `catalogue:fetch` run in the same pull request. Competitions have no snapshot file; the pack is their only source.
+  `catalogue:fetch` run in the same pull request. The snapshot's `competitions.jsonl` holds only the eight
+  competitions of `App\Catalogue\Fetch\Competitions`; for any other (the Ballon d'Or) the pack is the only source.
 - Puzzle `key`: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), at most 150 characters, unique within its file. The key is
   the puzzle's identity in the database (`puzzles.label`): renaming a key retires the old puzzle and creates a new
   one.
-- Every QID used in a puzzle file or in `scopes.json` exists in `entities.json`.
+- Every QID used in a puzzle file of the pack (tags included) or in `scopes.json` exists in `entities.json`.
 - `context` (optional, every puzzle file): the QID of what the puzzle is about, e.g.
   `"context": "Q19317"` (FIFA World Cup) on a World Cup question. Its entity is a `competition` or a `club` (a
   context may also be an edition or a national team, which the pack cannot hold); a person, nation or stadium is an
@@ -57,6 +60,18 @@ it never reads `drafts/`.
   sync stores the option's index.
 - Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
   the column keys A to D follow the order in the file.
+- Step by Step items: `difficulty` is 1 (easy), 2 (medium) or 3 (hard), set by the reviewer. `tags` is a non-empty
+  list of the QIDs of the entities the puzzle involves, each once, the answer among them. No two steps of an item are
+  equal after `TextNormalizer::norm()`. A key of the form `<kind>-q<number>`, the kind `player`, `club`, `nation`,
+  `stadium` or `competition`, is reserved for generated puzzles. The errors name the item: `needs a difficulty`,
+  `difficulty <value> is not 1, 2 or 3`, `needs tags`, `tags must include the answer "<QID>"`, `lists tag "<QID>"
+  twice`, `steps <n> and <m> are the same after normalising`, `uses a key reserved for generated puzzles`, `needs
+  exactly 7 steps`. Neither `difficulty` nor `tags` is ever sent to the browser.
+- Tags decide the scopes of a Step by Step puzzle: each is stored as a `puzzle_entities` row with role `tag`. A
+  person, club or national team tag puts the puzzle into every scope that holds that entity; a competition tag only
+  into the competition scope of that competition (never an era, club or nation scope); nation, stadium and edition
+  tags decide nothing, and the puzzle's other links don't count. A puzzle with a `context` is only in scopes that hold
+  the context too.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`), at least 1 puzzle in
@@ -68,7 +83,7 @@ it never reads `drafts/`.
 ### What a change does in the database
 
 - New key: a published puzzle is created.
-- Only `facts_as_of` or `context` changed: the row is updated in place, also on a played puzzle.
+- Only `facts_as_of`, `context`, `difficulty` or `tags` changed: the row is updated in place, also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another
@@ -78,7 +93,8 @@ it never reads `drafts/`.
 
 ## Sources
 
-Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2).
+Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2). The one
+exception is the [generated Step by Step puzzles](#generated-step-by-step-puzzles).
 
 - Tier 1, the organiser: FIFA, UEFA, the league bodies, France Football (Ballon d'Or).
 - Tier 2: the club or the national federation.
@@ -126,6 +142,173 @@ Every content pull request is approved by a second person, who checks each chang
 5. Move the item into the live file under a new kebab-case key, add any new entity to `entities.json`, and delete
    it from the draft.
 6. Run `content:sync --dry-run`, then open a pull request (the template has the checklist).
+
+### Moving a Step by Step draft
+
+`drafts/step-by-step-players.json` (players) and `drafts/step-by-step-teams.json` (clubs, nations, stadiums,
+competitions) hold hand-written puzzles that wait for their tier 1 or tier 2 sources: their `sources` are catalogue
+pages only, and each step has a `check` note that says what to confirm. An item also has `kind`, `name` and
+`entities`, the `entities.json` entries the move needs. To move one:
+
+1. Read the tier 1 or tier 2 page for each step yourself, confirm the `check` note and add the page's URL to the
+   step's `sources`. Rewrite or replace a clue the page doesn't bear out. Review `difficulty`, `tags` and
+   `extra_aliases`.
+2. Drop `kind`, `name` and `entities` from the item and `check` from every step, and move the item into
+   `step_by_step.json`.
+3. Add its `entities` to `entities.json`, skipping a QID that is already there (another draft may have added it).
+   National teams cannot be tagged: the pack cannot hold them.
+4. Run `content:sync --dry-run`, then `content:sync`, `catalogue:sync` and `content:generate-step-by-step`, and
+   review the diff: the generator skips a hand-written answer, so the generated puzzle of that answer leaves the
+   file, and the next `db:seed` retires it.
+5. Open a pull request. `src/tests/Feature/Content/StepByStepPlayerDraftsTest.php` and
+   `StepByStepTeamDraftsTest.php` are temporary: they check the number of drafts in each file and the drafts'
+   `entities` against `entities.json`, so a partial move changes them, and each goes with its drafts file.
+
+## Generated Step by Step puzzles
+
+`step-by-step-generated.json` is written by `content:generate-step-by-step` from the synced catalogue tables and the
+content pack, committed, and never edited by hand. Nothing is generated at runtime, the command sends no request, and
+the same database and pack give a byte-identical file. It is a JSON list sorted by kind (player, club, nation,
+stadium, competition), then QID number. An item has `key` (`<kind>-q<QID number>`, so a regeneration keeps the key of
+every puzzle that stays), `kind`, `answer` (QID), `name` (the stored entity name, the round's answer),
+`extra_aliases`, `difficulty`, `tags` and 7 `steps` (`text`, `sources` of `url` and `note`); no `context` and no
+`facts_as_of`.
+
+Regenerate in the same pull request after a change to the catalogue snapshot, `entities.json`, `step_by_step.json`,
+the generator (`src/app/Content/Generation/`) or `content.step_by_step`:
+
+```bash
+docker compose run --rm artisan content:sync                      # the pack's names and aliases
+docker compose run --rm artisan catalogue:sync                    # the snapshot's facts
+docker compose run --rm artisan content:generate-step-by-step     # --path=<dir> writes the file elsewhere
+```
+
+Then review the git diff and commit. The command refuses (non-zero exit, no file) a database whose last catalogue sync
+was not of the current snapshot, `entities.json` and sync code, and a pack with errors. It prints the puzzles per kind
+and the candidates it skipped per reason.
+
+`db:seed` syncs the file (`StepByStepGeneratedSeeder`, after the pack and catalogue syncs). A format error, an answer
+or tag that is not a stored entity, or an answer whose kind or name differs from the stored one stops the seed before
+any generated puzzle is written. Puzzles are matched by key among those of source `generated`: a new key is published,
+a change is applied as for a pack puzzle (above), a key that left the file is retired. Pack puzzles are not touched,
+and `content:sync` never touches generated ones.
+
+### Two exceptions, for generated puzzles only
+
+- Sources: a clue needs one source, built from the catalogue's source references. No second source and no tier 1 or
+  tier 2.
+- Entities: an answer and its tags may name any entity of `entities.json` or of the catalogue snapshot.
+
+### Facts and sources
+
+- A clue uses only facts with confirmation `single` or `confirmed`, or catalogue columns that carry none. A
+  `conflicting` fact is never used, nor a fact a conflicting row contradicts.
+- A fact row cites its source and its second source when it has one: a Wikidata statement as the item's page, an
+  openfootball or martj42 line as the file at the pinned commit. A plain column (born, founded, city, capacity...)
+  cites the subject's Wikidata page, and the note names the property. A count over several rows cites one of them and
+  says `(1 of <N> rows)`. A clue nothing can be cited for is dropped.
+- A "played for" clue needs a spell with a start and an end year; goals and caps need an ended spell. A clue names an
+  edition only when the edition's last year is before the newest retrieval year of the spells, honours, edition teams
+  and goals.
+- Spells longer than 30 years are not used. Player and club clues also leave out a spell that started before the
+  person was born.
+- A league or national team goal count is stated only when the row has appearances, the goals do not exceed them, a
+  goalkeeper has at most 5 and a defender or midfielder at most half the appearances. A goalkeeper's tournament count
+  over 5 is not stated.
+- A club's founding year is not given when it is later than an edition the club won or reached the final or
+  semi-finals of.
+- No clue states a number of titles or a total over a competition's editions: the snapshot misses the 1999-2000
+  Champions League.
+- A stadium is an answer only with a capacity above 0 or an opened year (some stadium entities are cities).
+
+### Popularity threshold and difficulty
+
+Popularity is the Wikidata sitelink count of the snapshot (`sitelinks`); a nation uses the count of its men's national
+team. An answer below its kind's threshold gets no puzzle. The difficulty of the others is 1 plus the number of its
+kind's tiers the count is below. Both are `content.step_by_step` (`src/config/content.php`, `min_sitelinks` and
+`tiers`). The player threshold also decides which people a club or nation clue may name.
+
+| Kind | Threshold | 1 (easy) | 2 (medium) | 3 (hard) |
+|------|-----------|----------|------------|----------|
+| player | 50 | 100 or more | 70 to 99 | 50 to 69 |
+| club | 50 | 100 or more | 70 to 99 | 50 to 69 |
+| nation | 60 | 90 or more | 75 to 89 | 60 to 74 |
+| stadium | 30 | 60 or more | 45 to 59 | 30 to 44 |
+| competition | 80 | 100 or more | 80 to 99 | none |
+
+### Clues, hardest first
+
+Every kind has a ladder; rank 1 is the hardest. "Least known" and "best known" mean the fewest or most sitelinks of
+the entity the clue names (ties: lower QID number, then earlier year); where several facts fit a rank, the least known
+one is taken unless the table says best known. A national team is named by its nation, a spell of one year reads
+`in <year>`.
+
+| Rank | Player | Club | Nation (its men's national team) | Stadium | Competition |
+|------|--------|------|----------------------------------|---------|-------------|
+| 1 | `Played for <club> from <a> to <b>`: least known club, never the best known one | `<person> played for them from <a> to <b>`: least known person | `<person> won <n> caps for them`: least known person with one spell at the team | `Holds <n> spectators` | `<team> were runners-up in <season>`: up to 2 |
+| 2 | `Born in <year>` | `Founded in <year>` | `Played at the <season> <competition>`: up to 2 it did not win | `Opened in <year>` | `Won by <team> in <season>`: each team's first win, up to 6 together with rank 1 |
+| 3 | as rank 1: another club | `Reached the final of the <season> <competition>` (or `semi-finals`): up to 2 it did not win | `Won the <season> <competition>`: up to 2 | `Home of a club founded in <year>`: up to 2 | by type: `Contested by national teams`, `Contested by clubs from across a continent`, `Contested by clubs from <nation>` (league), `A knockout competition for clubs from <nation>` (cup) |
+| 4 | `Wore number <n> at the <season> <competition>` | `Won the <season> <competition>`: up to 2 | `A member of <confederation>` | `Located in a <confederation> country` (`an AFC`, `an OFC`) | |
+| 5 | `Scored <n> goals at the <season> <competition>`: up to 2, own goals aside | `Based in <city>` | `Home of <club>`: best known | `Located in <nation>`: the stored one, else the one all its clubs share | |
+| 6 | `Scored <n> league goals for <club>`: a club with one spell only | `A club from <nation>` | as rank 1: best known, another person | `Located in <city>` | |
+| 7 | `Played as a <position>` | `Plays its home games at <stadium>`: current, best known | `Its FIFA code is <code>` | `Home of <club>`: up to 2, best known | |
+| 8 | `Scored <n> goals for <nation>` | as rank 1: best known, another person | | | |
+| 9 | `Won <n> caps for <nation>` | | | | |
+| 10 | as rank 1: best known club | | | | |
+
+A player's goals and caps for a nation (ranks 8 and 9) come from the national team with the most caps, only when the
+player has one spell there. The competition type clue's nation is the competition's nation (`competitions.nation_id`;
+a league or cup without one has no such clue, an award none at all). The catalogue stores no stage of an edition
+(`edition_teams.stage` is null), so the final, semi-final and runners-up clues stay empty; nothing is derived in their
+place.
+
+Clues are ordered by rank, then the sitelinks of the entity they name (fewest first), then text; of clues with the
+same words after `TextNormalizer::norm()` one stays. Of more than 7 the first four and the last three are kept; a
+candidate with fewer than 7 gets no puzzle.
+
+### Accepted answers
+
+A guess is matched as in every Step by Step round (`AnswerMatcher::isName()`), against the name, the stored aliases
+and the item's `extra_aliases`:
+
+- player: the family name, also when another player shares it: the last word of the name with the particles right
+  before it (`da das de del della den der di do dos du la le ten ter van von`), never the first word; a trailing
+  `Júnior`, `Junior`, `Jr`, `Filho`, `Neto` or `Sobrinho` is dropped first. For a player of China, North or South
+  Korea, Vietnam, Taiwan, Hong Kong or Macau the first word. A name of one word adds nothing.
+- club: the name without legal forms (`FC`, `AC`...), numbers, initials and words such as `Football Club`, at least
+  4 letters.
+- stadium: the name without stadium words, connectors and particles at its ends: two or more words, or one of at least
+  5 letters.
+- competition: `World Cup`; `Euro`, `Euros`, `European Championship`; `Champions League`, `European Cup`;
+  `English Premier League`; `LaLiga`.
+- nation: nothing more.
+
+No short form is added that is accepted already or is a nation's name (club, stadium), nor a club or stadium short
+form that is generic: made of generic words only, or taken by a guess of one such as `City` or `Park` (the lists are
+in `App\Content\Generation\StepPuzzles`). A short form two clubs or two stadiums share goes to the better known one.
+Stored aliases stay accepted as they are, generic words many clubs share (`City`, `United`) included.
+
+A clue never gives the answer away: it is dropped when it shares a word with the answer's name, stored aliases or
+extra aliases, or when 1 to 4 words in a row of it would be accepted as the answer (`Seville` for Sevilla). Exempt
+from the shared word rule:
+
+- connectors `a an and at by for from in of on the to with`;
+- particles and articles `da das de del della der di do dos du e el i la las le les los van von y`;
+- club legal forms (`NameForms::CLUB_FORMS`) `fc afc cf fk sk sc ac as ss ssc pfc pae sfp cd sd ud rc rcd us usd asd
+  ssd`, and `club`, `football`;
+- stadium words `stadium stadion stadio estadio estade stade arena park ground field national nacional olympic
+  olimpico olympique municipal`.
+
+A candidate is skipped when the answer is already in `step_by_step.json` (`hand_written`), its first clue is the first
+clue of another puzzle (`same_first_step`), it has too few clues (`too_few_clues`), a player's given name alone would
+be accepted (`given_name`), a club's or stadium's stored spellings would accept `FC` or `Stadium` (`generic_word`), or
+every accepted spelling has more than 4 words, so no guess could be taken (`long_name`).
+
+### Tags
+
+The generator tags the answer, a nation's men's national team, and what the kept clues name: a club, stadium, nation or
+national team, and the competition of an edition (a national team goals or caps clue: the national team and its
+nation). No person is tagged but the answer.
 
 ## Commands
 

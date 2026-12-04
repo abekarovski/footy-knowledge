@@ -922,3 +922,188 @@ it('creates the scopes of scopes.json, updates a changed one by slug and keeps o
         ->and($after['fixture-league-90s']->only(['name', 'from_year', 'to_year']))->toBe(['name' => 'Fixture League since 1990', 'from_year' => 1990, 'to_year' => null])
         ->and($after['fixture-club']->only(['id', 'name', 'kind', 'entity_id']))->toBe($scopes['fixture-club']->only(['id', 'name', 'kind', 'entity_id']));
 });
+
+/**
+ * Changes to the fixture pack: its one Step by Step item with $fields replaced.
+ *
+ * @param  array<string, mixed>  $fields
+ * @return array<string, Closure>
+ */
+function stepFields(array $fields): array
+{
+    return ['step_by_step' => function (array $puzzles) use ($fields) {
+        $puzzles[0] = [...$puzzles[0], ...$fields];
+
+        return $puzzles;
+    }];
+}
+
+/**
+ * The entity ids of the puzzle's tag rows in puzzle_entities, ascending.
+ *
+ * @return list<int>
+ */
+function tagLinks(Puzzle $puzzle): array
+{
+    return PuzzleEntity::query()->where('puzzle_id', $puzzle->id)->where('role', PuzzleEntityRole::Tag)
+        ->orderBy('entity_id')->pluck('entity_id')->all();
+}
+
+/**
+ * The fixture entities' ids, ascending.
+ *
+ * @param  list<string>  $qids
+ * @return list<int>
+ */
+function entityIds(array $qids): array
+{
+    $ids = array_map(entityId(...), $qids);
+    sort($ids);
+
+    return $ids;
+}
+
+it('writes a Step by Step item\'s difficulty, its tags as entity ids ascending and a tag row per tag', function () {
+    // The tags are listed in the reverse of the order the entities are created in.
+    syncFixturePack(stepFields(['difficulty' => 3, 'tags' => ['Q700001', 'Q800001', 'Q900001']]));
+
+    $puzzle = seededPuzzle(Game::StepByStep, 'fixture-club');
+    $ids = entityIds(['Q700001', 'Q800001', 'Q900001']);
+    expect($puzzle->difficulty)->toBe(3)
+        ->and($puzzle->tags)->toBe($ids)
+        ->and(tagLinks($puzzle))->toBe($ids)
+        ->and(PuzzleEntity::query()->where('puzzle_id', $puzzle->id)->where('role', PuzzleEntityRole::Answer)->pluck('entity_id')->all())
+        ->toBe([entityId('Q700001')])
+        ->and(PuzzleEntity::query()->where('role', PuzzleEntityRole::Tag)->count())->toBe(3)
+        ->and(Puzzle::query()->where('game', '!=', Game::StepByStep)
+            ->where(fn ($query) => $query->whereNotNull('difficulty')->orWhereNotNull('tags'))->count())->toBe(0);
+});
+
+it('updates the difficulty or tags of a played Step by Step puzzle in place', function (array $fields, int $difficulty, array $tags) {
+    syncFixturePack();
+    $played = seededPuzzle(Game::StepByStep, 'fixture-club');
+    playPuzzle($played);
+
+    $report = syncFixturePack(stepFields($fields));
+
+    $current = seededPuzzle(Game::StepByStep, 'fixture-club');
+    expect($current->id)->toBe($played->id)
+        ->and($current->status)->toBe(PuzzleStatus::Published)
+        ->and($current->difficulty)->toBe($difficulty)
+        ->and($current->tags)->toBe(entityIds($tags))
+        ->and(tagLinks($current))->toBe(entityIds($tags))
+        ->and(Puzzle::query()->where('game', Game::StepByStep)->count())->toBe(1)
+        ->and($report->lines())->toContain('step_by_step: 1 updated');
+
+    $again = null;
+    $writes = contentWrites(function () use (&$again, $fields) {
+        $again = syncFixturePack(stepFields($fields));
+    });
+    expect($writes)->toBe([])
+        ->and($again?->lines())->toContain('step_by_step: 1 unchanged');
+})->with([
+    'difficulty' => [['difficulty' => 3], 3, ['Q700001', 'Q800001']],
+    'tags' => [['tags' => ['Q700001', 'Q900002', 'Q800002']], 2, ['Q700001', 'Q900002', 'Q800002']],
+]);
+
+it('supersedes a played Step by Step puzzle whose clues changed, with the new difficulty and tags', function () {
+    syncFixturePack();
+    $played = seededPuzzle(Game::StepByStep, 'fixture-club');
+    playPuzzle($played);
+
+    $report = syncFixturePack(['step_by_step' => function (array $puzzles) {
+        $puzzles[0]['steps'][0]['text'] = 'Another fixture clue';
+        $puzzles[0]['difficulty'] = 1;
+        $puzzles[0]['tags'] = ['Q700001'];
+
+        return $puzzles;
+    }]);
+
+    $new = seededPuzzle(Game::StepByStep, 'fixture-club');
+    expect($new->id)->not->toBe($played->id)
+        ->and($new->supersedes_id)->toBe($played->id)
+        ->and($new->difficulty)->toBe(1)
+        ->and(tagLinks($new))->toBe(entityIds(['Q700001']))
+        ->and($played->fresh()?->difficulty)->toBe(2)
+        ->and(tagLinks($played))->toBe(entityIds(['Q700001', 'Q800001']))
+        ->and($report->count('step_by_step', SyncReport::SUPERSEDED))->toBe(1);
+});
+
+it('leaves a generated puzzle with a pack item\'s key alone', function () {
+    $generated = Puzzle::query()->create([
+        'game' => Game::StepByStep, 'source' => PuzzleSource::Generated, 'status' => PuzzleStatus::Published,
+        'label' => 'fixture-club', 'difficulty' => 3,
+        'content' => ['steps' => array_map(fn (int $i) => "Generated clue $i", range(1, 7))],
+        'solution' => ['answer' => ['text' => 'Generated answer', 'entity_id' => null], 'extra_aliases' => []],
+    ]);
+    $before = $generated->fresh()?->getAttributes();
+
+    $report = syncFixturePack();
+
+    expect($generated->fresh()?->getAttributes())->toBe($before)
+        ->and(seededPuzzle(Game::StepByStep, 'fixture-club')->id)->not->toBe($generated->id)
+        ->and($report->lines())->toContain('step_by_step: 1 created');
+
+    // The key leaves the pack: only the seeded puzzle is retired.
+    $report = syncFixturePack(stepFields(['key' => 'fixture-other']));
+
+    expect($generated->fresh()?->getAttributes())->toBe($before)
+        ->and($report->count('step_by_step', SyncReport::RETIRED))->toBe(1);
+});
+
+it('creates and updates a puzzle of another source with puzzle(), and leaves difficulty and tags alone without them', function () {
+    syncFixturePack();
+    $seed = seededPuzzle(Game::StepByStep, 'fixture-club');
+    $before = $seed->getAttributes();
+    $content = $seed->content;
+    $changed = ['steps' => array_map(fn (int $i) => "Generated clue $i", range(1, 7))];
+    $tags = entityIds(['Q700001']);
+    $run = fn (array $content, array $meta = []): string => app(ContentSync::class)->puzzle(
+        Game::StepByStep, 'fixture-club', $content, $seed->solution, null, null, $meta, PuzzleSource::Generated,
+    );
+    $generated = fn () => Puzzle::query()->where('source', PuzzleSource::Generated)->sole();
+
+    expect($run($content, ['difficulty' => 3, 'tags' => $tags]))->toBe(SyncReport::CREATED)
+        ->and($generated()->only(['label', 'difficulty', 'tags']))->toBe(['label' => 'fixture-club', 'difficulty' => 3, 'tags' => $tags])
+        ->and($run($content))->toBe(SyncReport::UNCHANGED)
+        ->and($run($changed))->toBe(SyncReport::UPDATED)
+        ->and($generated()->only(['difficulty', 'tags']))->toBe(['difficulty' => 3, 'tags' => $tags])
+        ->and($run($changed, ['difficulty' => 1, 'tags' => $tags]))->toBe(SyncReport::UPDATED)
+        ->and($generated()->difficulty)->toBe(1)
+        ->and($seed->fresh()?->getAttributes())->toBe($before);
+});
+
+it('content:sync --dry-run fails on a Step by Step item and writes nothing', function (Closure $change, string $error) {
+    $dir = ContentPackFixture::make(['step_by_step' => function (array $puzzles) use ($change) {
+        $puzzles[0] = $change($puzzles[0]);
+
+        return $puzzles;
+    }]);
+
+    $this->artisan('content:sync', ['--dry-run' => true, '--path' => $dir])->expectsOutputToContain($error)->assertFailed();
+
+    expect(array_sum(contentRowCounts()))->toBe(0);
+})->with([
+    'no difficulty' => [fn (array $item) => array_diff_key($item, ['difficulty' => true]), 'step_by_step.json: "fixture-club" needs a difficulty'],
+    'difficulty 4' => [fn (array $item) => [...$item, 'difficulty' => 4], 'step_by_step.json: "fixture-club" difficulty 4 is not 1, 2 or 3'],
+    'no tags' => [fn (array $item) => array_diff_key($item, ['tags' => true]), 'step_by_step.json: "fixture-club" needs tags'],
+    '6 steps' => [fn (array $item) => [...$item, 'steps' => array_slice($item['steps'], 0, 6)], 'step_by_step.json: "fixture-club" needs exactly 7 steps'],
+]);
+
+it('content:sync --dry-run passes on the committed pack and writes nothing', function () {
+    $this->artisan('content:sync', ['--dry-run' => true])->expectsOutputToContain('Dry run')->assertSuccessful();
+
+    expect(array_sum(contentRowCounts()))->toBe(0);
+});
+
+it('gives the Zidane and Ajax puzzles of the committed pack their difficulty and tags', function (string $key, array $tags) {
+    app(ContentSync::class)->run(ContentPack::load(config('content.path')));
+
+    $puzzle = seededPuzzle(Game::StepByStep, $key);
+    expect($puzzle->difficulty)->toBe(1)
+        ->and($puzzle->tags)->toBe(entityIds($tags))
+        ->and(tagLinks($puzzle))->toBe(entityIds($tags));
+})->with([
+    'zinedine-zidane' => ['zinedine-zidane', ['Q1835', 'Q142', 'Q8682', 'Q19317', 'Q18756']],
+    'ajax' => ['ajax', ['Q81888', 'Q55', 'Q18756']],
+]);

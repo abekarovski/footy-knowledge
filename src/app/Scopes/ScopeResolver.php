@@ -4,6 +4,7 @@ namespace App\Scopes;
 
 use App\Content\SyncReport;
 use App\Enums\EntityKind;
+use App\Enums\PuzzleEntityRole;
 use App\Enums\ScopeKind;
 use App\Enums\TeamGender;
 use App\Models\Puzzle;
@@ -23,9 +24,13 @@ use Illuminate\Support\Facades\DB;
  *   editions those teams played (edition_teams) with their competitions.
  * - club: X, the people with a spell at it (any role, any years), and the editions it played with their competitions.
  *
- * puzzle_scopes: a puzzle (of any status) belongs to a scope when it links at least one entity of a MEMBERSHIP_KINDS
- * kind (any role, context included) and every such entity is in the scope's scope_entities. Nation and stadium
- * links never decide.
+ * puzzle_scopes, for puzzles of any status:
+ * - a puzzle without a tag link belongs to a scope when it links at least one entity of a MEMBERSHIP_KINDS kind (any
+ *   role, context included) and every such entity is in the scope's scope_entities.
+ * - a puzzle with tag links belongs to a scope when one of its tags decides it and its context, if it has one, is in
+ *   the scope's scope_entities. A TAG_KINDS tag decides every scope whose scope_entities hold it; a competition tag
+ *   decides only the competition scope of that competition. Its other links never count.
+ * Nation and stadium links never decide, nor do edition tags.
  */
 class ScopeResolver
 {
@@ -33,13 +38,21 @@ class ScopeResolver
     public const array SECTIONS = ['scope_entities', 'puzzle_scopes'];
 
     /**
-     * The kinds whose puzzle links decide scope membership.
+     * The kinds whose links decide the scopes of a puzzle without tags.
      *
      * @var list<EntityKind>
      */
     public const array MEMBERSHIP_KINDS = [
         EntityKind::Person, EntityKind::Club, EntityKind::NationalTeam, EntityKind::Competition, EntityKind::Edition,
     ];
+
+    /**
+     * The kinds whose tags put a puzzle into every scope that holds the tagged entity; a competition tag has its own
+     * rule.
+     *
+     * @var list<EntityKind>
+     */
+    public const array TAG_KINDS = [EntityKind::Person, EntityKind::Club, EntityKind::NationalTeam];
 
     /** Rows per insert or delete statement. */
     private const int CHUNK = 1000;
@@ -162,27 +175,68 @@ class ScopeResolver
         return $wanted;
     }
 
-    /**
-     * Every (scope_id, puzzle_id) where the puzzle links an entity of a MEMBERSHIP_KINDS kind in the scope and none
-     * outside it; with $puzzleId, only that puzzle's.
-     */
+    /** Every (scope_id, puzzle_id) the rules for puzzles give, without duplicates; with $puzzleId, only that puzzle's. */
     private function wantedPuzzleScopes(?int $puzzleId = null): Builder
+    {
+        return $this->untaggedPuzzleScopes($puzzleId)->union($this->taggedPuzzleScopes($puzzleId));
+    }
+
+    /**
+     * Every (scope_id, puzzle_id) where the puzzle has no tag, links an entity of a MEMBERSHIP_KINDS kind in the scope
+     * and none outside it.
+     */
+    private function untaggedPuzzleScopes(?int $puzzleId): Builder
     {
         $kinds = array_map(fn (EntityKind $kind) => $kind->value, self::MEMBERSHIP_KINDS);
 
+        return $this->scopedLinks($puzzleId)
+            ->whereIn('en.kind', $kinds)
+            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('puzzle_entities as tag')
+                ->whereColumn('tag.puzzle_id', 'pe.puzzle_id')
+                ->where('tag.role', PuzzleEntityRole::Tag->value))
+            ->whereNotExists(fn (Builder $q) => $this->linkOutsideScope($q)
+                ->join('entities as en2', 'en2.id', '=', 'pe2.entity_id')
+                ->whereIn('en2.kind', $kinds));
+    }
+
+    /**
+     * Every (scope_id, puzzle_id) where a tag of the puzzle decides the scope and its context is not outside it.
+     */
+    private function taggedPuzzleScopes(?int $puzzleId): Builder
+    {
+        $kinds = array_map(fn (EntityKind $kind) => $kind->value, self::TAG_KINDS);
+
+        return $this->scopedLinks($puzzleId)
+            ->join('scopes as s', 's.id', '=', 'se.scope_id')
+            ->where('pe.role', PuzzleEntityRole::Tag->value)
+            ->where(fn (Builder $q) => $q->whereIn('en.kind', $kinds)->orWhere(fn (Builder $q) => $q
+                ->where('s.kind', ScopeKind::Competition->value)
+                ->whereColumn('s.entity_id', 'pe.entity_id')))
+            ->whereNotExists(fn (Builder $q) => $this->linkOutsideScope($q)
+                ->where('pe2.role', PuzzleEntityRole::Context->value));
+    }
+
+    /**
+     * The (scope_id, puzzle_id) of every puzzle link (pe, its entity en) to an entity in a scope's scope_entities (se),
+     * without duplicates; with $puzzleId, only that puzzle's links.
+     */
+    private function scopedLinks(?int $puzzleId): Builder
+    {
         return DB::table('scope_entities as se')
             ->join('puzzle_entities as pe', 'pe.entity_id', '=', 'se.entity_id')
             ->join('entities as en', 'en.id', '=', 'pe.entity_id')
-            ->whereIn('en.kind', $kinds)
             ->when($puzzleId !== null, fn (Builder $q) => $q->where('pe.puzzle_id', $puzzleId))
-            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('puzzle_entities as pe2')
-                ->join('entities as en2', 'en2.id', '=', 'pe2.entity_id')
-                ->whereColumn('pe2.puzzle_id', 'pe.puzzle_id')
-                ->whereIn('en2.kind', $kinds)
-                ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('scope_entities as se2')
-                    ->whereColumn('se2.scope_id', 'se.scope_id')
-                    ->whereColumn('se2.entity_id', 'pe2.entity_id')))
             ->distinct()
             ->select('se.scope_id', 'pe.puzzle_id');
+    }
+
+    /** Makes $query find the links (pe2) of the outer puzzle (pe) to an entity the outer scope (se) does not hold. */
+    private function linkOutsideScope(Builder $query): Builder
+    {
+        return $query->selectRaw('1')->from('puzzle_entities as pe2')
+            ->whereColumn('pe2.puzzle_id', 'pe.puzzle_id')
+            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('scope_entities as se2')
+                ->whereColumn('se2.scope_id', 'se.scope_id')
+                ->whereColumn('se2.entity_id', 'pe2.entity_id'));
     }
 }

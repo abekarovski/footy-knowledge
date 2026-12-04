@@ -1,284 +1,284 @@
-{"qid":"Q1980","name":"Stade de Gerland","nation":"Q142","city":"7th arrondissement of Lyon","capacity":35029,"opened_year":1926}
-{"qid":"Q8507","name":"Parc Olympique Lyonnais","nation":"Q142","city":"Décines-Charpieu","capacity":59286,"opened_year":2016}
-{"qid":"Q10626","name":"Vicarage Road","nation":"Q21","city":"Watford","capacity":22000,"opened_year":1922}
-{"qid":"Q17489","name":"Estádio Nilton Santos","nation":"Q155","city":"Rio de Janeiro","capacity":46931,"opened_year":2007}
-{"qid":"Q22130","name":"Estadio Municipal de Abanca Riazor","nation":"Q29","city":"A Coruña","capacity":32490,"opened_year":1944}
-{"qid":"Q27622","name":"Petrovsky Stadium","nation":"Q159","city":"Saint Petersburg","capacity":21504,"opened_year":1925}
-{"qid":"Q28500","name":"Stadio Renzo Barbera","nation":"Q38","city":"Palermo","capacity":36365,"opened_year":1932}
-{"qid":"Q31670","name":"Kiyan Prince Foundation Stadium","nation":"Q21","city":"London","capacity":18439,"opened_year":1904}
-{"qid":"Q31678","name":"The Hawthorns","nation":"Q21","city":"West Bromwich","capacity":26445,"opened_year":1900}
-{"qid":"Q31969","name":"Stadium of Light","nation":"Q21","city":"Sunderland","capacity":48339,"opened_year":1997}
-{"qid":"Q32255","name":"Estadio Luis Franzini","nation":"Q77","city":"Parque Rodó","capacity":18000,"opened_year":null}
-{"qid":"Q45671","name":"Anfield","nation":"Q21","city":"Anfield","capacity":61276,"opened_year":1885}
-{"qid":"Q48159","name":"Etihad Stadium","nation":"Q21","city":"Manchester","capacity":52900,"opened_year":2002}
-{"qid":"Q62149","name":"Juventus Stadium","nation":"Q38","city":"Turin","capacity":41700,"opened_year":2011}
-{"qid":"Q73968","name":"Estadio Viera","nation":"Q77","city":"Montevideo","capacity":11000,"opened_year":1933}
-{"qid":"Q81492","name":"Rams Park","nation":"Q43","city":"Sarıyer","capacity":52652,"opened_year":2011}
-{"qid":"Q82709","name":"Stadio Diego Armando Maradona","nation":"Q38","city":"Naples","capacity":54726,"opened_year":1959}
-{"qid":"Q83457","name":"Old Trafford","nation":"Q21","city":"Trafford","capacity":75731,"opened_year":1910}
-{"qid":"Q94591","name":"Stadio Cino e Lillo Del Duca","nation":"Q38","city":"Ascoli Piceno","capacity":13708,"opened_year":1962}
-{"qid":"Q115970","name":"Arena Garibaldi – Stadio Romeo Anconetani","nation":"Q38","city":"Pisa","capacity":10442,"opened_year":1919}
-{"qid":"Q123017","name":"Carrow Road","nation":"Q21","city":"Norwich","capacity":27244,"opened_year":1935}
-{"qid":"Q124769","name":"Estadio Cuauhtémoc","nation":"Q96","city":"Heroica Puebla de Zaragoza","capacity":47417,"opened_year":1968}
-{"qid":"Q126844","name":"Estadio Benito Villamarín","nation":"Q29","city":"Seville","capacity":60721,"opened_year":1929}
-{"qid":"Q127372","name":"Allianz Riviera","nation":"Q142","city":"Nice","capacity":36178,"opened_year":2013}
-{"qid":"Q127429","name":"Allianz Arena","nation":"Q183","city":"Schwabing-Freimann","capacity":75024,"opened_year":2005}
-{"qid":"Q129870","name":"SNP Arena","nation":"Q183","city":"Sinsheim","capacity":30150,"opened_year":2009}
-{"qid":"Q131610","name":"Munich Olympic Stadium","nation":"Q183","city":"Munich","capacity":63118,"opened_year":1972}
-{"qid":"Q133566","name":"Giuseppe Meazza Stadium","nation":"Q38","city":"Milan","capacity":75817,"opened_year":1926}
-{"qid":"Q150928","name":"Westfalenstadion","nation":"Q183","city":"Dortmund","capacity":81359,"opened_year":1974}
-{"qid":"Q150933","name":"Volksparkstadion","nation":"Q183","city":"Altona","capacity":57000,"opened_year":1953}
-{"qid":"Q150961","name":"Arena AufSchalke","nation":"Q183","city":"Gelsenkirchen-Nord","capacity":62271,"opened_year":2001}
-{"qid":"Q151816","name":"Estadio Nuevo José Zorrilla","nation":"Q29","city":"Valladolid","capacity":27618,"opened_year":1982}
-{"qid":"Q152349","name":"MHPArena","nation":"Q183","city":"Bad Cannstatt","capacity":60058,"opened_year":1933}
-{"qid":"Q152599","name":"Max-Morlock-Stadion","nation":"Q183","city":"Nuremberg","capacity":50000,"opened_year":1928}
-{"qid":"Q152633","name":"Niedersachsenstadion","nation":"Q183","city":"Mitte","capacity":49000,"opened_year":1954}
-{"qid":"Q154074","name":"ista-Borussia-Park","nation":"Q183","city":"Mönchengladbach","capacity":59749,"opened_year":2004}
-{"qid":"Q154475","name":"Weserstadion","nation":"Q183","city":"Östliche Vorstadt","capacity":42500,"opened_year":1947}
-{"qid":"Q155174","name":"Maracanã Stadium","nation":"Q155","city":"Maracanã District","capacity":78838,"opened_year":1950}
-{"qid":"Q155603","name":"Volkswagen Arena","nation":"Q183","city":"Wolfsburg","capacity":30000,"opened_year":2002}
-{"qid":"Q156630","name":"BayArena","nation":"Q183","city":"Leverkusen","capacity":30210,"opened_year":1932}
-{"qid":"Q157273","name":"Waldstadion","nation":"Q183","city":"Frankfurt-Süd","capacity":51500,"opened_year":1925}
-{"qid":"Q159848","name":"Camp Nou","nation":"Q5705","city":"La Maternitat i Sant Ramon","capacity":105000,"opened_year":1957}
-{"qid":"Q159884","name":"Stadio Olimpico","nation":"Q38","city":"Rome","capacity":70634,"opened_year":1953}
-{"qid":"Q163995","name":"Emirates Stadium","nation":"Q21","city":"London Borough of Islington","capacity":60338,"opened_year":2006}
-{"qid":"Q164027","name":"Bernabéu","nation":"Q29","city":"Madrid","capacity":83186,"opened_year":1947}
-{"qid":"Q167418","name":"WWK Arena","nation":"Q183","city":"Augsburg","capacity":30660,"opened_year":2009}
-{"qid":"Q171458","name":"Stamford Bridge","nation":"Q21","city":"Fulham","capacity":41875,"opened_year":1877}
-{"qid":"Q172190","name":"London Stadium","nation":"Q21","city":"Stratford","capacity":62500,"opened_year":2012}
-{"qid":"Q175339","name":"Villa Park","nation":"Q21","city":"Birmingham","capacity":42640,"opened_year":1897}
-{"qid":"Q179027","name":"Estadio El Campín","nation":"Q739","city":"Bogotá","capacity":39512,"opened_year":1938}
-{"qid":"Q182864","name":"San Mamés Stadium","nation":"Q29","city":"Bilbao","capacity":53289,"opened_year":2013}
-{"qid":"Q186425","name":"White Hart Lane","nation":"Q21","city":"Tottenham","capacity":36284,"opened_year":1899}
-{"qid":"Q190010","name":"St. Jakob-Park","nation":"Q39","city":"Basel","capacity":38512,"opened_year":2001}
-{"qid":"Q191774","name":"St James’ Park","nation":"Q21","city":"Newcastle upon Tyne","capacity":52305,"opened_year":1880}
-{"qid":"Q193431","name":"Parc des Princes","nation":"Q142","city":"16th arrondissement of Paris","capacity":47930,"opened_year":1972}
-{"qid":"Q194479","name":"Stadion Wankdorf","nation":"Q39","city":"Bern","capacity":32000,"opened_year":2005}
-{"qid":"Q195391","name":"Campos de Sport de El Sardinero","nation":"Q29","city":"Santander","capacity":null,"opened_year":1988}
-{"qid":"Q199359","name":"Camping World Stadium","nation":"Q30","city":"Orlando","capacity":65438,"opened_year":1936}
-{"qid":"Q201612","name":"Pride Park Stadium","nation":"Q21","city":"Derby","capacity":33597,"opened_year":1997}
-{"qid":"Q202150","name":"Stade Vélodrome","nation":"Q142","city":"8th arrondissement of Marseille","capacity":67394,"opened_year":1937}
-{"qid":"Q202762","name":"Mestalla Stadium","nation":"Q29","city":null,"capacity":49430,"opened_year":1923}
-{"qid":"Q205309","name":"Arsenal Stadium","nation":"Q21","city":"London Borough of Islington","capacity":38419,"opened_year":1913}
-{"qid":"Q207109","name":"Johan Cruyff Arena","nation":"Q55","city":"Amsterdam","capacity":54990,"opened_year":1996}
-{"qid":"Q207623","name":"Letzigrund","nation":"Q39","city":"Canton of Zurich","capacity":25000,"opened_year":1925}
-{"qid":"Q207626","name":"Vicente Calderón Stadium","nation":"Q29","city":"Arganzuela","capacity":54960,"opened_year":1966}
-{"qid":"Q210466","name":"Red Bull Arena","nation":"Q183","city":"Leipzig","capacity":42000,"opened_year":1956}
-{"qid":"Q213508","name":"Karaiskakis Stadium","nation":"Q41","city":"Piraeus Municipality","capacity":33334,"opened_year":1896}
-{"qid":"Q214629","name":"Stadio Olimpico Grande Torino","nation":"Q38","city":"Turin","capacity":28177,"opened_year":1933}
-{"qid":"Q215295","name":"Stade de Genève","nation":"Q39","city":"Canton of Geneva","capacity":30084,"opened_year":2003}
-{"qid":"Q215493","name":"Stadio delle Alpi","nation":"Q38","city":"Turin","capacity":69295,"opened_year":1990}
-{"qid":"Q216037","name":"Celtic Park","nation":"Q145","city":"Glasgow City","capacity":60355,"opened_year":1892}
-{"qid":"Q222865","name":"Şükrü Saracoğlu Stadium","nation":"Q43","city":"Kadıköy","capacity":50530,"opened_year":1908}
-{"qid":"Q252481","name":"Stade Atlantique","nation":"Q142","city":"Bordeaux","capacity":42566,"opened_year":2015}
-{"qid":"Q254903","name":"Grünwalder Stadion","nation":"Q183","city":"Munich","capacity":15000,"opened_year":1911}
-{"qid":"Q262326","name":"Lotto Park","nation":"Q31","city":"Anderlecht","capacity":21500,"opened_year":1918}
-{"qid":"Q270474","name":"Stadio Artemio Franchi","nation":"Q38","city":"Florence","capacity":43325,"opened_year":1931}
-{"qid":"Q271454","name":"Estádio do Dragão","nation":"Q45","city":"Campanhã","capacity":50033,"opened_year":2003}
-{"qid":"Q271568","name":"Stadio Luigi Ferraris","nation":"Q38","city":"Genoa","capacity":33205,"opened_year":1911}
-{"qid":"Q275429","name":"Ramón Sánchez Pizjuán Stadium","nation":"Q29","city":"Seville","capacity":43751,"opened_year":1958}
-{"qid":"Q275715","name":"Lluís Companys Olympic Stadium","nation":"Q5705","city":"Montjuïc","capacity":55926,"opened_year":1929}
-{"qid":"Q276163","name":"Estadi Mallorca Son Moix","nation":"Q29","city":"Palma","capacity":25736,"opened_year":1999}
-{"qid":"Q276354","name":"Monumental Stadium, Buenos Aires","nation":"Q414","city":"Buenos Aires","capacity":84567,"opened_year":1938}
-{"qid":"Q287359","name":"Estádio José Alvalade","nation":"Q45","city":"Lumiar","capacity":52095,"opened_year":2003}
-{"qid":"Q301760","name":"Den Dreef","nation":"Q31","city":"Leuven","capacity":9493,"opened_year":2002}
-{"qid":"Q318043","name":"Craven Cottage","nation":"Q21","city":"Fulham","capacity":25700,"opened_year":1896}
-{"qid":"Q318125","name":"Abe Lenstra Stadion","nation":"Q55","city":"Heerenveen","capacity":26100,"opened_year":1994}
-{"qid":"Q318851","name":"Stade Louis II","nation":"Q235","city":"Fontvieille","capacity":18523,"opened_year":1985}
-{"qid":"Q320454","name":"Estadio Azteca","nation":"Q96","city":"Coyoacán","capacity":115000,"opened_year":1966}
-{"qid":"Q323718","name":"VfL-Stadion am Elsterweg","nation":"Q183","city":"Wolfsburg","capacity":17600,"opened_year":1947}
-{"qid":"Q325809","name":"Recreation Ground","nation":"Q21","city":"Aldershot","capacity":7100,"opened_year":1927}
-{"qid":"Q330298","name":"De Kuip","nation":"Q55","city":"Rotterdam","capacity":51577,"opened_year":1937}
-{"qid":"Q338602","name":"National Arena","nation":"Q218","city":"Sector 2","capacity":55634,"opened_year":2011}
-{"qid":"Q375365","name":"Giants Stadium","nation":"Q30","city":"East Rutherford","capacity":80242,"opened_year":1976}
-{"qid":"Q380823","name":"Molineux Stadium","nation":"Q21","city":"Wolverhampton","capacity":30852,"opened_year":1889}
-{"qid":"Q386547","name":"Stade Chaban-Delmas","nation":"Q142","city":"Bordeaux","capacity":33290,"opened_year":1938}
-{"qid":"Q387691","name":"Estádio das Antas","nation":"Q45","city":"Campanhã","capacity":50000,"opened_year":1952}
-{"qid":"Q392494","name":"Mewa Arena","nation":"Q183","city":"Mainz","capacity":34034,"opened_year":2011}
-{"qid":"Q401643","name":"Ahmad bin Ali Stadium","nation":"Q846","city":"Al Rayyan Municipality","capacity":44740,"opened_year":2003}
-{"qid":"Q424961","name":"Hamad bin Khalifa Stadium","nation":"Q846","city":"Doha","capacity":20000,"opened_year":null}
-{"qid":"Q428177","name":"Thani bin Jassim Stadium","nation":"Q846","city":"Doha","capacity":44740,"opened_year":2003}
-{"qid":"Q469079","name":"Kehrweg Stadion","nation":"Q31","city":"Eupen","capacity":8000,"opened_year":1947}
-{"qid":"Q473223","name":"RCDE Stadium","nation":"Q5705","city":"Cornellà de Llobregat","capacity":40500,"opened_year":2009}
-{"qid":"Q482446","name":"Saitama Stadium 2002","nation":"Q17","city":"Misono","capacity":63700,"opened_year":2001}
-{"qid":"Q482601","name":"Ulsan Munsu Football Stadium","nation":"Q884","city":"Ok-dong","capacity":44102,"opened_year":2001}
-{"qid":"Q494766","name":"Wing Stadium Kobe","nation":"Q17","city":"Kobe","capacity":30132,"opened_year":2001}
-{"qid":"Q495324","name":"Stadion Schützenwiese","nation":"Q39","city":"Canton of Zurich","capacity":8700,"opened_year":1922}
-{"qid":"Q499855","name":"La Bombonera","nation":"Q414","city":"Buenos Aires","capacity":58840,"opened_year":1940}
-{"qid":"Q500922","name":"Britannia Stadium","nation":"Q21","city":"City of Stoke-on-Trent","capacity":27740,"opened_year":1997}
-{"qid":"Q500972","name":"Philips Stadion","nation":"Q55","city":"Eindhoven","capacity":36500,"opened_year":1913}
-{"qid":"Q515782","name":"Stayen","nation":"Q31","city":"Sint-Truiden","capacity":11250,"opened_year":1927}
-{"qid":"Q550041","name":"Estádio do Rio Ave FC","nation":"Q45","city":"Vila do Conde","capacity":5300,"opened_year":1985}
-{"qid":"Q567339","name":"St Mary's Stadium","nation":"Q21","city":"Southampton","capacity":32589,"opened_year":2001}
-{"qid":"Q567402","name":"Home Deluxe Arena","nation":"Q183","city":"Paderborn","capacity":15000,"opened_year":2008}
-{"qid":"Q574565","name":"Estadio Nuevo Los Cármeness","nation":"Q29","city":"Granada","capacity":19436,"opened_year":1995}
-{"qid":"Q580480","name":"Liberty Stadium","nation":"Q25","city":"Swansea","capacity":20750,"opened_year":2005}
-{"qid":"Q593446","name":"City Ground","nation":"Q21","city":"Rushcliffe","capacity":30404,"opened_year":1898}
-{"qid":"Q606856","name":"Het Kuipje","nation":"Q31","city":"Westerlo","capacity":7982,"opened_year":1933}
-{"qid":"Q619024","name":"Highbury Stadium","nation":"Q21","city":"Fleetwood","capacity":5327,"opened_year":1939}
-{"qid":"Q619075","name":"Nene Park","nation":"Q21","city":"Irthlingborough","capacity":6441,"opened_year":1969}
-{"qid":"Q619082","name":"Park View Road","nation":"Q21","city":"London Borough of Bexley","capacity":null,"opened_year":1925}
-{"qid":"Q619094","name":"Dean Court","nation":"Q21","city":"Bournemouth","capacity":12000,"opened_year":1910}
-{"qid":"Q619112","name":"Proact Stadium","nation":"Q21","city":"Chesterfield","capacity":10504,"opened_year":2010}
-{"qid":"Q619114","name":"North Street","nation":"Q21","city":"Alfreton","capacity":3600,"opened_year":1959}
-{"qid":"Q619136","name":"Pirelli Stadium","nation":"Q21","city":"Burton upon Trent","capacity":6912,"opened_year":2005}
-{"qid":"Q619407","name":"Kirklees Stadium","nation":"Q21","city":"Kirklees","capacity":24500,"opened_year":1994}
-{"qid":"Q619409","name":"Brighton Community Stadium","nation":"Q21","city":"Moulsecoomb and Bevendean","capacity":31800,"opened_year":2011}
-{"qid":"Q619505","name":"Elland Road","nation":"Q21","city":"Leeds","capacity":37792,"opened_year":1897}
-{"qid":"Q619558","name":"Portman Road","nation":"Q21","city":"Ipswich","capacity":30311,"opened_year":1884}
-{"qid":"Q619615","name":"Sixfields Stadium","nation":"Q21","city":"Northampton","capacity":7653,"opened_year":1994}
-{"qid":"Q619863","name":"Gigg Lane","nation":"Q21","city":"Bury","capacity":11840,"opened_year":1885}
-{"qid":"Q620031","name":"Leicester City Stadium","nation":"Q21","city":"City of Leicester","capacity":32261,"opened_year":2002}
-{"qid":"Q640031","name":"Stadio Friuli","nation":"Q38","city":"Udine","capacity":25312,"opened_year":1976}
-{"qid":"Q653535","name":"Azadi Stadium","nation":"Q794","city":"District 22","capacity":84412,"opened_year":1971}
-{"qid":"Q655175","name":"Estádio do Pacaembu","nation":"Q155","city":"Consolação District","capacity":37730,"opened_year":1940}
-{"qid":"Q667174","name":"Stadion Brügglifeld","nation":"Q39","city":"Suhr","capacity":9249,"opened_year":1924}
-{"qid":"Q677582","name":"Daknamstadion","nation":"Q31","city":"Lokeren","capacity":9560,"opened_year":1956}
-{"qid":"Q678824","name":"Estadio Jorge Luis Hirschi","nation":"Q414","city":"La Plata Partido","capacity":30018,"opened_year":1907}
-{"qid":"Q683112","name":"Turf Moor","nation":"Q21","city":"Burnley","capacity":22546,"opened_year":1883}
-{"qid":"Q692534","name":"thermoplan arena","nation":"Q39","city":"Lucerne","capacity":16800,"opened_year":2011}
-{"qid":"Q713597","name":"Gigante de Arroyito Stadium","nation":"Q414","city":"Rosario Department","capacity":46000,"opened_year":1926}
-{"qid":"Q722970","name":"Gazprom Arena","nation":"Q159","city":"Saint Petersburg","capacity":68134,"opened_year":2017}
-{"qid":"Q723603","name":"Stadion Maksimir","nation":"Q224","city":"Maksimir","capacity":60000,"opened_year":1912}
-{"qid":"Q727389","name":"De Grolsch Veste","nation":"Q55","city":null,"capacity":30000,"opened_year":1998}
-{"qid":"Q735783","name":"El Sadar Stadium","nation":"Q29","city":"Pamplona","capacity":23576,"opened_year":1967}
-{"qid":"Q737093","name":"Stadio Marcantonio Bentegodi","nation":"Q38","city":"Verona","capacity":31045,"opened_year":1963}
-{"qid":"Q738044","name":"Stadium Municipal","nation":"Q142","city":"Toulouse","capacity":33150,"opened_year":1949}
-{"qid":"Q741157","name":"Estadio de la Cerámica","nation":"Q29","city":"Vila-real","capacity":24891,"opened_year":1923}
-{"qid":"Q741755","name":"Estádio Urbano Caldeira","nation":"Q155","city":"Vila Belmiro","capacity":16068,"opened_year":1916}
-{"qid":"Q749172","name":"Stadion An der Alten Försterei","nation":"Q183","city":"Treptow-Köpenick","capacity":21704,"opened_year":1920}
-{"qid":"Q754502","name":"Yves du Manoir Stadium","nation":"Q142","city":"Colombes","capacity":14000,"opened_year":1907}
-{"qid":"Q757182","name":"Stadio Renato Dall'Ara","nation":"Q38","city":"Bologna","capacity":36462,"opened_year":1927}
-{"qid":"Q761682","name":"Sports Illustrated Stadium","nation":"Q30","city":"Harrison","capacity":25189,"opened_year":2010}
-{"qid":"Q763077","name":"King Fahd Sports City","nation":"Q851","city":"Riyadh","capacity":70200,"opened_year":1987}
-{"qid":"Q777672","name":"Tannadice Park","nation":"Q145","city":"Dundee City","capacity":14229,"opened_year":1882}
-{"qid":"Q780526","name":"Stadio Atleti Azzurri d'Italia","nation":"Q38","city":"Bergamo","capacity":24950,"opened_year":1928}
-{"qid":"Q786149","name":"Estadio Gran Parque Central","nation":"Q77","city":"Municipality CH","capacity":37000,"opened_year":1947}
-{"qid":"Q819179","name":"St Andrew's","nation":"Q21","city":"Birmingham","capacity":30016,"opened_year":1906}
-{"qid":"Q842077","name":"Coventry Building Society Arena","nation":"Q21","city":"Coventry","capacity":32609,"opened_year":2005}
-{"qid":"Q859905","name":"Stadion pod Bijelim Brijegom","nation":"Q225","city":"City of Mostar","capacity":9000,"opened_year":1958}
-{"qid":"Q881513","name":"Leimbachstadion","nation":"Q183","city":"Siegen","capacity":19400,"opened_year":1957}
-{"qid":"Q897533","name":"Bramall Lane","nation":"Q21","city":"Sheffield","capacity":32702,"opened_year":1855}
-{"qid":"Q908481","name":"The Den","nation":"Q21","city":"Bermondsey","capacity":20146,"opened_year":1993}
-{"qid":"Q909851","name":"Estádio Independência","nation":"Q155","city":"Belo Horizonte","capacity":23018,"opened_year":1950}
-{"qid":"Q910370","name":"Mineirão","nation":"Q155","city":"Belo Horizonte","capacity":66658,"opened_year":1965}
-{"qid":"Q917727","name":"Brisbane Road","nation":"Q21","city":"Leyton","capacity":9271,"opened_year":1937}
-{"qid":"Q917845","name":"Anoeta Stadium","nation":"Q29","city":"San Sebastián","capacity":40000,"opened_year":1993}
-{"qid":"Q918580","name":"Camp de Les Corts","nation":"Q5705","city":"Les Corts","capacity":60000,"opened_year":1922}
-{"qid":"Q925654","name":"Cegeka Arena","nation":"Q31","city":"Genk","capacity":25000,"opened_year":1990}
-{"qid":"Q929315","name":"El Molinón-Enrique Castro Quini","nation":"Q29","city":"Gijón","capacity":29371,"opened_year":1908}
-{"qid":"Q958319","name":"The Valley","nation":"Q21","city":"Charlton","capacity":27111,"opened_year":1919}
-{"qid":"Q959934","name":"Stade Maurice Dufrasne","nation":"Q31","city":"Liège","capacity":30023,"opened_year":1909}
-{"qid":"Q969279","name":"Valley Parade","nation":"Q21","city":null,"capacity":25136,"opened_year":1886}
-{"qid":"Q991419","name":"Gran Canaria Stadium","nation":"Q29","city":"Las Palmas de Gran Canaria","capacity":32392,"opened_year":2003}
-{"qid":"Q994219","name":"Brunton Park","nation":"Q21","city":"Carlisle","capacity":18202,"opened_year":1909}
-{"qid":"Q1030045","name":"Camp del Carrer Indústria","nation":"Q5705","city":"L'Antiga Esquerra de l'Eixample","capacity":6000,"opened_year":1909}
-{"qid":"Q1050224","name":"Estádio Beira-Rio","nation":"Q155","city":"Praia de Belas","capacity":49055,"opened_year":1969}
-{"qid":"Q1053455","name":"Stade de la Beaujoire","nation":"Q142","city":"Nantes","capacity":35318,"opened_year":1984}
-{"qid":"Q1066373","name":"Selhurst Park","nation":"Q21","city":"South Norwood","capacity":26255,"opened_year":1924}
-{"qid":"Q1067235","name":"GelreDome","nation":"Q55","city":"Arnhem","capacity":21000,"opened_year":1998}
-{"qid":"Q1070150","name":"Jan Breydel Stadium","nation":"Q31","city":"Bruges","capacity":29062,"opened_year":1975}
-{"qid":"Q1071188","name":"Shonan BMW Stadium Hiratsuka","nation":"Q17","city":"Hiratsuka","capacity":15200,"opened_year":1987}
-{"qid":"Q1073161","name":"Jassim Bin Hamad Stadium","nation":"Q846","city":"Doha","capacity":12946,"opened_year":1975}
-{"qid":"Q1112724","name":"De Meer Stadion","nation":"Q55","city":"Amsterdam","capacity":19000,"opened_year":1934}
-{"qid":"Q1121760","name":"Roazhon Park","nation":"Q142","city":"Rennes","capacity":31127,"opened_year":1912}
-{"qid":"Q1130617","name":"Estadio de los Juegos Mediterraneos","nation":"Q29","city":null,"capacity":22000,"opened_year":2004}
-{"qid":"Q1138270","name":"Oakwell","nation":"Q21","city":"Barnsley","capacity":23009,"opened_year":1888}
-{"qid":"Q1141259","name":"Pittodrie Stadium","nation":"Q145","city":"Aberdeen City","capacity":21421,"opened_year":1899}
-{"qid":"Q1141958","name":"Deepdale","nation":"Q21","city":"Preston","capacity":24500,"opened_year":1878}
-{"qid":"Q1151332","name":"Qatar SC Stadium","nation":"Q846","city":"Doha","capacity":12000,"opened_year":1984}
-{"qid":"Q1156350","name":"London Road Stadium","nation":"Q21","city":"City of Peterborough","capacity":15315,"opened_year":1913}
-{"qid":"Q1190230","name":"Kawasaki Todoroki Stadium","nation":"Q17","city":"Todoroki","capacity":25000,"opened_year":1962}
-{"qid":"Q1192396","name":"Meadow Lane","nation":"Q21","city":"City of Nottingham","capacity":20229,"opened_year":1910}
-{"qid":"Q1192458","name":"Libertadores de América Stadium","nation":"Q414","city":"Avellaneda","capacity":43364,"opened_year":2009}
-{"qid":"Q1202579","name":"Racecourse Ground","nation":"Q145","city":null,"capacity":13341,"opened_year":1807}
-{"qid":"Q1251370","name":"Oosterpark Stadion","nation":"Q55","city":"Groningen","capacity":12500,"opened_year":null}
-{"qid":"Q1325234","name":"Estadi de Sarrià","nation":"Q5705","city":"Sarrià-Sant Gervasi","capacity":43667,"opened_year":null}
-{"qid":"Q1341629","name":"Stade Auguste Bonal","nation":"Q142","city":"Montbéliard","capacity":20025,"opened_year":1931}
-{"qid":"Q1362236","name":"Neo Química Arena","nation":"Q155","city":"Itaquera District","capacity":47252,"opened_year":2014}
-{"qid":"Q1366106","name":"Hakatanomori Football Stadium","nation":"Q17","city":"Hakata-ku","capacity":21562,"opened_year":1995}
-{"qid":"Q1369050","name":"Estadio Alejandro Morera Soto","nation":"Q800","city":"Alajuela","capacity":17700,"opened_year":1942}
-{"qid":"Q1369186","name":"Diego Armando Maradona Stadium","nation":"Q414","city":"Buenos Aires","capacity":24000,"opened_year":2003}
-{"qid":"Q1369275","name":"Yamaha Stadium","nation":"Q17","city":"Iwata","capacity":15165,"opened_year":1978}
-{"qid":"Q1369357","name":"Marcelo Bielsa Stadium","nation":"Q414","city":"Rosario Department","capacity":49000,"opened_year":1911}
-{"qid":"Q1369390","name":"Mendizorrotza Stadium","nation":"Q29","city":"Vitoria-Gasteiz","capacity":19840,"opened_year":1924}
-{"qid":"Q1369687","name":"Metropolitano Stadium","nation":"Q29","city":"Madrid","capacity":70813,"opened_year":1994}
-{"qid":"Q1370765","name":"Estádio da Madeira","nation":"Q45","city":"Madeira","capacity":5200,"opened_year":1999}
-{"qid":"Q1374804","name":"Euroborg","nation":"Q55","city":"Groningen","capacity":22550,"opened_year":2006}
-{"qid":"Q1410402","name":"Pierre Mauroy Stadium","nation":"Q142","city":"Villeneuve-d'Ascq","capacity":50000,"opened_year":2012}
-{"qid":"Q1421912","name":"Stade Didier Deschamps","nation":"Q142","city":"Bayonne","capacity":3500,"opened_year":null}
-{"qid":"Q1546623","name":"Griffin Park","nation":"Q21","city":"Brentford","capacity":14863,"opened_year":1904}
-{"qid":"Q1581647","name":"The Darlington Arena","nation":"Q21","city":"Darlington","capacity":25000,"opened_year":2003}
-{"qid":"Q1630338","name":"Kingsmeadow","nation":"Q21","city":"Norbiton","capacity":4850,"opened_year":1989}
-{"qid":"Q1632929","name":"Sarpsborg Stadion","nation":"Q20","city":"Sarpsborg","capacity":4700,"opened_year":1930}
-{"qid":"Q1656772","name":"Estadio Eladio Rosabal Cordero","nation":"Q800","city":"Heredia","capacity":8068,"opened_year":1951}
-{"qid":"Q1675996","name":"Stadion Galgenwaard","nation":"Q55","city":"Utrecht","capacity":23750,"opened_year":1936}
-{"qid":"Q1711746","name":"Jules Ottenstadion","nation":"Q31","city":"Ghent","capacity":12919,"opened_year":1920}
-{"qid":"Q1783824","name":"Mohammed V Stadium","nation":"Q1028","city":"Maârif","capacity":67000,"opened_year":1955}
-{"qid":"Q1786202","name":"Victoria Park","nation":"Q145","city":"Highland","capacity":6541,"opened_year":1929}
-{"qid":"Q1807356","name":"Stade Michel Moretti","nation":"Q142","city":"Ajaccio","capacity":10660,"opened_year":1962}
-{"qid":"Q1848312","name":"Stade Gaston Gérard","nation":"Q142","city":"Dijon","capacity":15995,"opened_year":1934}
-{"qid":"Q1857355","name":"Estadio Metropolitano de Madrid","nation":"Q29","city":"Madrid","capacity":35800,"opened_year":1923}
-{"qid":"Q2067371","name":"Stade de la Libération","nation":"Q142","city":null,"capacity":6600,"opened_year":1956}
-{"qid":"Q2097709","name":"Montilivi Stadium","nation":"Q5705","city":"Girona","capacity":14624,"opened_year":1970}
-{"qid":"Q2299298","name":"Stade des Alpes","nation":"Q142","city":"Grenoble","capacity":20068,"opened_year":2008}
-{"qid":"Q2343802","name":"Rodney Parade","nation":"Q25","city":"Newport","capacity":9097,"opened_year":1877}
-{"qid":"Q2444574","name":"Abbey Stadium","nation":"Q21","city":"Cambridge","capacity":9617,"opened_year":1932}
-{"qid":"Q2552609","name":"Het Houten Stadion","nation":"Q55","city":"Amsterdam","capacity":15000,"opened_year":1907}
-{"qid":"Q2701976","name":"Za'abeel Stadium","nation":"Q878","city":"Emirate of Dubai","capacity":18000,"opened_year":1975}
-{"qid":"Q2736585","name":"Estádio da Luz (1954)","nation":"Q45","city":"Lisbon","capacity":120000,"opened_year":1954}
-{"qid":"Q2907951","name":"Bobby Dodd Stadium","nation":"Q30","city":"Atlanta","capacity":55000,"opened_year":1913}
-{"qid":"Q3059094","name":"Estádio José Alvalade (1956)","nation":"Q45","city":"Lisbon","capacity":75200,"opened_year":1956}
-{"qid":"Q3271676","name":"Grand Hamad Stadium","nation":"Q846","city":"Doha","capacity":13000,"opened_year":null}
-{"qid":"Q3442505","name":"Stadion ŠRC Zaprešić","nation":"Q224","city":"Zaprešić","capacity":5528,"opened_year":1987}
-{"qid":"Q3495726","name":"Estadio Manuel Murillo Toro","nation":"Q739","city":"Ibagué","capacity":30279,"opened_year":1955}
-{"qid":"Q3495828","name":"Juan Domingo Perón Stadium","nation":"Q414","city":"Córdoba Province","capacity":32535,"opened_year":1951}
-{"qid":"Q3495908","name":"Stade Yvan Georges","nation":"Q31","city":"Virton","capacity":4000,"opened_year":null}
-{"qid":"Q3733326","name":"Alvear y Tagle Stadium","nation":"Q414","city":"Buenos Aires","capacity":40000,"opened_year":1923}
-{"qid":"Q3733330","name":"Estadio Brandsen y Del Crucero","nation":"Q414","city":"Buenos Aires","capacity":null,"opened_year":1924}
-{"qid":"Q3813479","name":"Lluís Sitjar stadium","nation":"Q29","city":"Palma","capacity":18000,"opened_year":1945}
-{"qid":"Q4119060","name":"King Abdullah Sport City Stadium","nation":"Q851","city":"Burayda","capacity":25000,"opened_year":1983}
-{"qid":"Q4390980","name":"Tianjin Tuanbo Football Stadium","nation":"Q148","city":"Jinghai District","capacity":30320,"opened_year":2012}
-{"qid":"Q4699899","name":"Ajman Stadium","nation":"Q878","city":null,"capacity":null,"opened_year":null}
-{"qid":"Q5028461","name":"Campo da Feiteira","nation":"Q45","city":"Lisbon","capacity":null,"opened_year":null}
-{"qid":"Q5028467","name":"Campo de Benfica","nation":"Q45","city":"Lisbon","capacity":10000,"opened_year":1917}
-{"qid":"Q5028478","name":"Campo de Sete Rios","nation":"Q45","city":"Lisbon","capacity":10000,"opened_year":1913}
-{"qid":"Q5326543","name":"Earlsmead Stadium","nation":"Q21","city":"London Borough of Harrow","capacity":3070,"opened_year":1934}
-{"qid":"Q5400130","name":"Estadio Cerro del Espino","nation":"Q29","city":"Majadahonda","capacity":3376,"opened_year":1995}
-{"qid":"Q5400433","name":"Norberto Tomaghello Stadium","nation":"Q414","city":"Gobernador Costa","capacity":18700,"opened_year":1978}
-{"qid":"Q5402203","name":"Estádio das Amoreiras","nation":"Q45","city":"Lisbon","capacity":20000,"opened_year":1925}
-{"qid":"Q5402218","name":"Estádio do Campo Grande","nation":"Q45","city":"Lisbon","capacity":25000,"opened_year":1912}
-{"qid":"Q5507938","name":"Fuling Stadium","nation":"Q148","city":"Chongqing","capacity":22000,"opened_year":null}
-{"qid":"Q6181753","name":"Lekhwiya Sports Stadium","nation":"Q846","city":"Doha","capacity":9000,"opened_year":2013}
-{"qid":"Q6587957","name":"Shahid Beheshti Stadium","nation":"Q794","city":"Bushehr","capacity":20000,"opened_year":null}
-{"qid":"Q7007552","name":"Mercedes-Benz Stadium","nation":"Q30","city":"Atlanta","capacity":71000,"opened_year":2017}
-{"qid":"Q7012155","name":"Papara Park","nation":"Q43","city":"Trabzon","capacity":41500,"opened_year":2016}
-{"qid":"Q7040605","name":"Nishikyogoku Athletic Stadium","nation":"Q17","city":"Ukyō Ward","capacity":20588,"opened_year":1942}
-{"qid":"Q7244177","name":"Prince Nayef bin Abdulaziz Stadium","nation":"Q851","city":"Qatif governorate","capacity":12000,"opened_year":null}
-{"qid":"Q7244241","name":"Prince Salman Bin Abdulaziz Sport City Stadium","nation":"Q851","city":"Al Majma'ah","capacity":7000,"opened_year":1980}
-{"qid":"Q7596412","name":"Stadionul Michael Klein","nation":"Q218","city":"Hunedoara","capacity":null,"opened_year":1960}
-{"qid":"Q7703316","name":"Terras do Desembargador","nation":"Q45","city":"Lisbon","capacity":null,"opened_year":null}
-{"qid":"Q7745279","name":"The Lamb Ground","nation":"Q21","city":"Tamworth","capacity":4000,"opened_year":1934}
-{"qid":"Q7830567","name":"Toyama Athletic Stadium","nation":"Q17","city":"Toyama","capacity":28494,"opened_year":1993}
-{"qid":"Q7875112","name":"Estádio da Luz","nation":"Q45","city":"São Domingos de Benfica","capacity":68100,"opened_year":2003}
-{"qid":"Q9008639","name":"Lezama Facilities","nation":"Q29","city":"Lezama","capacity":3250,"opened_year":null}
-{"qid":"Q9368373","name":"Velòdrom de la Bonanova","nation":"Q5705","city":"Sant Gervasi-Galvany","capacity":null,"opened_year":null}
-{"qid":"Q12305087","name":"camp de l’Hotel Casanovas","nation":"Q5705","city":"Horta-Guinardó","capacity":null,"opened_year":null}
-{"qid":"Q12305089","name":"Camp del carrer Muntaner","nation":"Q5705","city":"Barcelona","capacity":null,"opened_year":null}
-{"qid":"Q14852091","name":"Klarenbeek","nation":"Q55","city":"Arnhem","capacity":10000,"opened_year":null}
-{"qid":"Q14914703","name":"Beşiktaş Stadium","nation":"Q43","city":"Beşiktaş","capacity":41903,"opened_year":2016}
-{"qid":"Q16564746","name":"Estadio Campeón del Siglo","nation":"Q77","city":"Montevideo","capacity":45000,"opened_year":2016}
-{"qid":"Q16604121","name":"Estadio Ministro Brin y Senguel","nation":"Q414","city":"Buenos Aires","capacity":25000,"opened_year":1916}
-{"qid":"Q16846942","name":"Inter&Co Stadium","nation":"Q30","city":"Florida","capacity":25500,"opened_year":2017}
-{"qid":"Q20421103","name":"KSU Stadium","nation":"Q851","city":"Riyadh","capacity":25000,"opened_year":1982}
-{"qid":"Q20876317","name":"York Community Stadium","nation":"Q21","city":"City of York","capacity":8500,"opened_year":2021}
-{"qid":"Q22096111","name":"BMO Stadium","nation":"Q30","city":"Los Angeles","capacity":22000,"opened_year":2018}
-{"qid":"Q22097642","name":"Celtic Park","nation":"Q145","city":"Glasgow City","capacity":null,"opened_year":1888}
-{"qid":"Q28605252","name":"Blackwell Meadows","nation":"Q21","city":"Darlington","capacity":3000,"opened_year":null}
-{"qid":"Q29043488","name":"Johan Cruijff Stadium","nation":"Q5705","city":"Sant Joan Despí","capacity":6000,"opened_year":2019}
-{"qid":"Q29347805","name":"Hill Dickinson Stadium","nation":"Q145","city":null,"capacity":52769,"opened_year":2025}
-{"qid":"Q48699006","name":"Plough Lane","nation":"Q21","city":"London Borough of Merton","capacity":null,"opened_year":null}
-{"qid":"Q55074091","name":"Tottenham Hotspur Stadium","nation":"Q21","city":"Tottenham","capacity":62850,"opened_year":2019}
-{"qid":"Q65240568","name":"Inter Miami CF Stadium","nation":"Q30","city":"Fort Lauderdale","capacity":18000,"opened_year":2020}
-{"qid":"Q108120921","name":"Artunduaga","nation":"Q29","city":"Basauri","capacity":null,"opened_year":null}
-{"qid":"Q126391645","name":"Al-Ettifaq Club Stadium","nation":"Q851","city":"Eastern Province","capacity":15000,"opened_year":null}
+{"qid":"Q1980","name":"Stade de Gerland","nation":"Q142","city":"7th arrondissement of Lyon","capacity":35029,"opened_year":1926,"sitelinks":40}
+{"qid":"Q8507","name":"Parc Olympique Lyonnais","nation":"Q142","city":"Décines-Charpieu","capacity":59286,"opened_year":2016,"sitelinks":40}
+{"qid":"Q10626","name":"Vicarage Road","nation":"Q21","city":"Watford","capacity":22000,"opened_year":1922,"sitelinks":40}
+{"qid":"Q17489","name":"Estádio Nilton Santos","nation":"Q155","city":"Rio de Janeiro","capacity":46931,"opened_year":2007,"sitelinks":40}
+{"qid":"Q22130","name":"Estadio Municipal de Abanca Riazor","nation":"Q29","city":"A Coruña","capacity":32490,"opened_year":1944,"sitelinks":40}
+{"qid":"Q27622","name":"Petrovsky Stadium","nation":"Q159","city":"Saint Petersburg","capacity":21504,"opened_year":1925,"sitelinks":40}
+{"qid":"Q28500","name":"Stadio Renzo Barbera","nation":"Q38","city":"Palermo","capacity":36365,"opened_year":1932,"sitelinks":40}
+{"qid":"Q31670","name":"Kiyan Prince Foundation Stadium","nation":"Q21","city":"London","capacity":18439,"opened_year":1904,"sitelinks":40}
+{"qid":"Q31678","name":"The Hawthorns","nation":"Q21","city":"West Bromwich","capacity":26445,"opened_year":1900,"sitelinks":40}
+{"qid":"Q31969","name":"Stadium of Light","nation":"Q21","city":"Sunderland","capacity":48339,"opened_year":1997,"sitelinks":40}
+{"qid":"Q32255","name":"Estadio Luis Franzini","nation":"Q77","city":"Parque Rodó","capacity":18000,"opened_year":null,"sitelinks":40}
+{"qid":"Q45671","name":"Anfield","nation":"Q21","city":"Anfield","capacity":61276,"opened_year":1885,"sitelinks":40}
+{"qid":"Q48159","name":"Etihad Stadium","nation":"Q21","city":"Manchester","capacity":52900,"opened_year":2002,"sitelinks":40}
+{"qid":"Q62149","name":"Juventus Stadium","nation":"Q38","city":"Turin","capacity":41700,"opened_year":2011,"sitelinks":40}
+{"qid":"Q73968","name":"Estadio Viera","nation":"Q77","city":"Montevideo","capacity":11000,"opened_year":1933,"sitelinks":40}
+{"qid":"Q81492","name":"Rams Park","nation":"Q43","city":"Sarıyer","capacity":52652,"opened_year":2011,"sitelinks":40}
+{"qid":"Q82709","name":"Stadio Diego Armando Maradona","nation":"Q38","city":"Naples","capacity":54726,"opened_year":1959,"sitelinks":40}
+{"qid":"Q83457","name":"Old Trafford","nation":"Q21","city":"Trafford","capacity":75731,"opened_year":1910,"sitelinks":40}
+{"qid":"Q94591","name":"Stadio Cino e Lillo Del Duca","nation":"Q38","city":"Ascoli Piceno","capacity":13708,"opened_year":1962,"sitelinks":40}
+{"qid":"Q115970","name":"Arena Garibaldi – Stadio Romeo Anconetani","nation":"Q38","city":"Pisa","capacity":10442,"opened_year":1919,"sitelinks":40}
+{"qid":"Q123017","name":"Carrow Road","nation":"Q21","city":"Norwich","capacity":27244,"opened_year":1935,"sitelinks":40}
+{"qid":"Q124769","name":"Estadio Cuauhtémoc","nation":"Q96","city":"Heroica Puebla de Zaragoza","capacity":47417,"opened_year":1968,"sitelinks":40}
+{"qid":"Q126844","name":"Estadio Benito Villamarín","nation":"Q29","city":"Seville","capacity":60721,"opened_year":1929,"sitelinks":40}
+{"qid":"Q127372","name":"Allianz Riviera","nation":"Q142","city":"Nice","capacity":36178,"opened_year":2013,"sitelinks":40}
+{"qid":"Q127429","name":"Allianz Arena","nation":"Q183","city":"Schwabing-Freimann","capacity":75024,"opened_year":2005,"sitelinks":40}
+{"qid":"Q129870","name":"SNP Arena","nation":"Q183","city":"Sinsheim","capacity":30150,"opened_year":2009,"sitelinks":40}
+{"qid":"Q131610","name":"Munich Olympic Stadium","nation":"Q183","city":"Munich","capacity":63118,"opened_year":1972,"sitelinks":40}
+{"qid":"Q133566","name":"Giuseppe Meazza Stadium","nation":"Q38","city":"Milan","capacity":75817,"opened_year":1926,"sitelinks":40}
+{"qid":"Q150928","name":"Westfalenstadion","nation":"Q183","city":"Dortmund","capacity":81359,"opened_year":1974,"sitelinks":40}
+{"qid":"Q150933","name":"Volksparkstadion","nation":"Q183","city":"Altona","capacity":57000,"opened_year":1953,"sitelinks":40}
+{"qid":"Q150961","name":"Arena AufSchalke","nation":"Q183","city":"Gelsenkirchen-Nord","capacity":62271,"opened_year":2001,"sitelinks":40}
+{"qid":"Q151816","name":"Estadio Nuevo José Zorrilla","nation":"Q29","city":"Valladolid","capacity":27618,"opened_year":1982,"sitelinks":40}
+{"qid":"Q152349","name":"MHPArena","nation":"Q183","city":"Bad Cannstatt","capacity":60058,"opened_year":1933,"sitelinks":40}
+{"qid":"Q152599","name":"Max-Morlock-Stadion","nation":"Q183","city":"Nuremberg","capacity":50000,"opened_year":1928,"sitelinks":40}
+{"qid":"Q152633","name":"Niedersachsenstadion","nation":"Q183","city":"Mitte","capacity":49000,"opened_year":1954,"sitelinks":40}
+{"qid":"Q154074","name":"ista-Borussia-Park","nation":"Q183","city":"Mönchengladbach","capacity":59749,"opened_year":2004,"sitelinks":40}
+{"qid":"Q154475","name":"Weserstadion","nation":"Q183","city":"Östliche Vorstadt","capacity":42500,"opened_year":1947,"sitelinks":40}
+{"qid":"Q155174","name":"Maracanã Stadium","nation":"Q155","city":"Maracanã District","capacity":78838,"opened_year":1950,"sitelinks":40}
+{"qid":"Q155603","name":"Volkswagen Arena","nation":"Q183","city":"Wolfsburg","capacity":30000,"opened_year":2002,"sitelinks":40}
+{"qid":"Q156630","name":"BayArena","nation":"Q183","city":"Leverkusen","capacity":30210,"opened_year":1932,"sitelinks":40}
+{"qid":"Q157273","name":"Waldstadion","nation":"Q183","city":"Frankfurt-Süd","capacity":51500,"opened_year":1925,"sitelinks":40}
+{"qid":"Q159848","name":"Camp Nou","nation":"Q5705","city":"La Maternitat i Sant Ramon","capacity":105000,"opened_year":1957,"sitelinks":40}
+{"qid":"Q159884","name":"Stadio Olimpico","nation":"Q38","city":"Rome","capacity":70634,"opened_year":1953,"sitelinks":40}
+{"qid":"Q163995","name":"Emirates Stadium","nation":"Q21","city":"London Borough of Islington","capacity":60338,"opened_year":2006,"sitelinks":40}
+{"qid":"Q164027","name":"Bernabéu","nation":"Q29","city":"Madrid","capacity":83186,"opened_year":1947,"sitelinks":40}
+{"qid":"Q167418","name":"WWK Arena","nation":"Q183","city":"Augsburg","capacity":30660,"opened_year":2009,"sitelinks":40}
+{"qid":"Q171458","name":"Stamford Bridge","nation":"Q21","city":"Fulham","capacity":41875,"opened_year":1877,"sitelinks":40}
+{"qid":"Q172190","name":"London Stadium","nation":"Q21","city":"Stratford","capacity":62500,"opened_year":2012,"sitelinks":40}
+{"qid":"Q175339","name":"Villa Park","nation":"Q21","city":"Birmingham","capacity":42640,"opened_year":1897,"sitelinks":40}
+{"qid":"Q179027","name":"Estadio El Campín","nation":"Q739","city":"Bogotá","capacity":39512,"opened_year":1938,"sitelinks":40}
+{"qid":"Q182864","name":"San Mamés Stadium","nation":"Q29","city":"Bilbao","capacity":53289,"opened_year":2013,"sitelinks":40}
+{"qid":"Q186425","name":"White Hart Lane","nation":"Q21","city":"Tottenham","capacity":36284,"opened_year":1899,"sitelinks":40}
+{"qid":"Q190010","name":"St. Jakob-Park","nation":"Q39","city":"Basel","capacity":38512,"opened_year":2001,"sitelinks":40}
+{"qid":"Q191774","name":"St James’ Park","nation":"Q21","city":"Newcastle upon Tyne","capacity":52305,"opened_year":1880,"sitelinks":40}
+{"qid":"Q193431","name":"Parc des Princes","nation":"Q142","city":"16th arrondissement of Paris","capacity":47930,"opened_year":1972,"sitelinks":40}
+{"qid":"Q194479","name":"Stadion Wankdorf","nation":"Q39","city":"Bern","capacity":32000,"opened_year":2005,"sitelinks":40}
+{"qid":"Q195391","name":"Campos de Sport de El Sardinero","nation":"Q29","city":"Santander","capacity":null,"opened_year":1988,"sitelinks":40}
+{"qid":"Q199359","name":"Camping World Stadium","nation":"Q30","city":"Orlando","capacity":65438,"opened_year":1936,"sitelinks":40}
+{"qid":"Q201612","name":"Pride Park Stadium","nation":"Q21","city":"Derby","capacity":33597,"opened_year":1997,"sitelinks":40}
+{"qid":"Q202150","name":"Stade Vélodrome","nation":"Q142","city":"8th arrondissement of Marseille","capacity":67394,"opened_year":1937,"sitelinks":40}
+{"qid":"Q202762","name":"Mestalla Stadium","nation":"Q29","city":null,"capacity":49430,"opened_year":1923,"sitelinks":40}
+{"qid":"Q205309","name":"Arsenal Stadium","nation":"Q21","city":"London Borough of Islington","capacity":38419,"opened_year":1913,"sitelinks":40}
+{"qid":"Q207109","name":"Johan Cruyff Arena","nation":"Q55","city":"Amsterdam","capacity":54990,"opened_year":1996,"sitelinks":40}
+{"qid":"Q207623","name":"Letzigrund","nation":"Q39","city":"Canton of Zurich","capacity":25000,"opened_year":1925,"sitelinks":40}
+{"qid":"Q207626","name":"Vicente Calderón Stadium","nation":"Q29","city":"Arganzuela","capacity":54960,"opened_year":1966,"sitelinks":40}
+{"qid":"Q210466","name":"Red Bull Arena","nation":"Q183","city":"Leipzig","capacity":42000,"opened_year":1956,"sitelinks":40}
+{"qid":"Q213508","name":"Karaiskakis Stadium","nation":"Q41","city":"Piraeus Municipality","capacity":33334,"opened_year":1896,"sitelinks":40}
+{"qid":"Q214629","name":"Stadio Olimpico Grande Torino","nation":"Q38","city":"Turin","capacity":28177,"opened_year":1933,"sitelinks":40}
+{"qid":"Q215295","name":"Stade de Genève","nation":"Q39","city":"Canton of Geneva","capacity":30084,"opened_year":2003,"sitelinks":40}
+{"qid":"Q215493","name":"Stadio delle Alpi","nation":"Q38","city":"Turin","capacity":69295,"opened_year":1990,"sitelinks":40}
+{"qid":"Q216037","name":"Celtic Park","nation":"Q145","city":"Glasgow City","capacity":60355,"opened_year":1892,"sitelinks":40}
+{"qid":"Q222865","name":"Şükrü Saracoğlu Stadium","nation":"Q43","city":"Kadıköy","capacity":50530,"opened_year":1908,"sitelinks":40}
+{"qid":"Q252481","name":"Stade Atlantique","nation":"Q142","city":"Bordeaux","capacity":42566,"opened_year":2015,"sitelinks":40}
+{"qid":"Q254903","name":"Grünwalder Stadion","nation":"Q183","city":"Munich","capacity":15000,"opened_year":1911,"sitelinks":40}
+{"qid":"Q262326","name":"Lotto Park","nation":"Q31","city":"Anderlecht","capacity":21500,"opened_year":1918,"sitelinks":40}
+{"qid":"Q270474","name":"Stadio Artemio Franchi","nation":"Q38","city":"Florence","capacity":43325,"opened_year":1931,"sitelinks":40}
+{"qid":"Q271454","name":"Estádio do Dragão","nation":"Q45","city":"Campanhã","capacity":50033,"opened_year":2003,"sitelinks":40}
+{"qid":"Q271568","name":"Stadio Luigi Ferraris","nation":"Q38","city":"Genoa","capacity":33205,"opened_year":1911,"sitelinks":40}
+{"qid":"Q275429","name":"Ramón Sánchez Pizjuán Stadium","nation":"Q29","city":"Seville","capacity":43751,"opened_year":1958,"sitelinks":40}
+{"qid":"Q275715","name":"Lluís Companys Olympic Stadium","nation":"Q5705","city":"Montjuïc","capacity":55926,"opened_year":1929,"sitelinks":40}
+{"qid":"Q276163","name":"Estadi Mallorca Son Moix","nation":"Q29","city":"Palma","capacity":25736,"opened_year":1999,"sitelinks":40}
+{"qid":"Q276354","name":"Monumental Stadium, Buenos Aires","nation":"Q414","city":"Buenos Aires","capacity":84567,"opened_year":1938,"sitelinks":40}
+{"qid":"Q287359","name":"Estádio José Alvalade","nation":"Q45","city":"Lumiar","capacity":52095,"opened_year":2003,"sitelinks":40}
+{"qid":"Q301760","name":"Den Dreef","nation":"Q31","city":"Leuven","capacity":9493,"opened_year":2002,"sitelinks":40}
+{"qid":"Q318043","name":"Craven Cottage","nation":"Q21","city":"Fulham","capacity":25700,"opened_year":1896,"sitelinks":40}
+{"qid":"Q318125","name":"Abe Lenstra Stadion","nation":"Q55","city":"Heerenveen","capacity":26100,"opened_year":1994,"sitelinks":40}
+{"qid":"Q318851","name":"Stade Louis II","nation":"Q235","city":"Fontvieille","capacity":18523,"opened_year":1985,"sitelinks":40}
+{"qid":"Q320454","name":"Estadio Azteca","nation":"Q96","city":"Coyoacán","capacity":115000,"opened_year":1966,"sitelinks":40}
+{"qid":"Q323718","name":"VfL-Stadion am Elsterweg","nation":"Q183","city":"Wolfsburg","capacity":17600,"opened_year":1947,"sitelinks":40}
+{"qid":"Q325809","name":"Recreation Ground","nation":"Q21","city":"Aldershot","capacity":7100,"opened_year":1927,"sitelinks":40}
+{"qid":"Q330298","name":"De Kuip","nation":"Q55","city":"Rotterdam","capacity":51577,"opened_year":1937,"sitelinks":40}
+{"qid":"Q338602","name":"National Arena","nation":"Q218","city":"Sector 2","capacity":55634,"opened_year":2011,"sitelinks":40}
+{"qid":"Q375365","name":"Giants Stadium","nation":"Q30","city":"East Rutherford","capacity":80242,"opened_year":1976,"sitelinks":40}
+{"qid":"Q380823","name":"Molineux Stadium","nation":"Q21","city":"Wolverhampton","capacity":30852,"opened_year":1889,"sitelinks":40}
+{"qid":"Q386547","name":"Stade Chaban-Delmas","nation":"Q142","city":"Bordeaux","capacity":33290,"opened_year":1938,"sitelinks":40}
+{"qid":"Q387691","name":"Estádio das Antas","nation":"Q45","city":"Campanhã","capacity":50000,"opened_year":1952,"sitelinks":40}
+{"qid":"Q392494","name":"Mewa Arena","nation":"Q183","city":"Mainz","capacity":34034,"opened_year":2011,"sitelinks":40}
+{"qid":"Q401643","name":"Ahmad bin Ali Stadium","nation":"Q846","city":"Al Rayyan Municipality","capacity":44740,"opened_year":2003,"sitelinks":40}
+{"qid":"Q424961","name":"Hamad bin Khalifa Stadium","nation":"Q846","city":"Doha","capacity":20000,"opened_year":null,"sitelinks":40}
+{"qid":"Q428177","name":"Thani bin Jassim Stadium","nation":"Q846","city":"Doha","capacity":44740,"opened_year":2003,"sitelinks":40}
+{"qid":"Q469079","name":"Kehrweg Stadion","nation":"Q31","city":"Eupen","capacity":8000,"opened_year":1947,"sitelinks":40}
+{"qid":"Q473223","name":"RCDE Stadium","nation":"Q5705","city":"Cornellà de Llobregat","capacity":40500,"opened_year":2009,"sitelinks":40}
+{"qid":"Q482446","name":"Saitama Stadium 2002","nation":"Q17","city":"Misono","capacity":63700,"opened_year":2001,"sitelinks":40}
+{"qid":"Q482601","name":"Ulsan Munsu Football Stadium","nation":"Q884","city":"Ok-dong","capacity":44102,"opened_year":2001,"sitelinks":40}
+{"qid":"Q494766","name":"Wing Stadium Kobe","nation":"Q17","city":"Kobe","capacity":30132,"opened_year":2001,"sitelinks":40}
+{"qid":"Q495324","name":"Stadion Schützenwiese","nation":"Q39","city":"Canton of Zurich","capacity":8700,"opened_year":1922,"sitelinks":40}
+{"qid":"Q499855","name":"La Bombonera","nation":"Q414","city":"Buenos Aires","capacity":58840,"opened_year":1940,"sitelinks":40}
+{"qid":"Q500922","name":"Britannia Stadium","nation":"Q21","city":"City of Stoke-on-Trent","capacity":27740,"opened_year":1997,"sitelinks":40}
+{"qid":"Q500972","name":"Philips Stadion","nation":"Q55","city":"Eindhoven","capacity":36500,"opened_year":1913,"sitelinks":40}
+{"qid":"Q515782","name":"Stayen","nation":"Q31","city":"Sint-Truiden","capacity":11250,"opened_year":1927,"sitelinks":40}
+{"qid":"Q550041","name":"Estádio do Rio Ave FC","nation":"Q45","city":"Vila do Conde","capacity":5300,"opened_year":1985,"sitelinks":40}
+{"qid":"Q567339","name":"St Mary's Stadium","nation":"Q21","city":"Southampton","capacity":32589,"opened_year":2001,"sitelinks":40}
+{"qid":"Q567402","name":"Home Deluxe Arena","nation":"Q183","city":"Paderborn","capacity":15000,"opened_year":2008,"sitelinks":40}
+{"qid":"Q574565","name":"Estadio Nuevo Los Cármeness","nation":"Q29","city":"Granada","capacity":19436,"opened_year":1995,"sitelinks":40}
+{"qid":"Q580480","name":"Liberty Stadium","nation":"Q25","city":"Swansea","capacity":20750,"opened_year":2005,"sitelinks":40}
+{"qid":"Q593446","name":"City Ground","nation":"Q21","city":"Rushcliffe","capacity":30404,"opened_year":1898,"sitelinks":40}
+{"qid":"Q606856","name":"Het Kuipje","nation":"Q31","city":"Westerlo","capacity":7982,"opened_year":1933,"sitelinks":40}
+{"qid":"Q619024","name":"Highbury Stadium","nation":"Q21","city":"Fleetwood","capacity":5327,"opened_year":1939,"sitelinks":40}
+{"qid":"Q619075","name":"Nene Park","nation":"Q21","city":"Irthlingborough","capacity":6441,"opened_year":1969,"sitelinks":40}
+{"qid":"Q619082","name":"Park View Road","nation":"Q21","city":"London Borough of Bexley","capacity":null,"opened_year":1925,"sitelinks":40}
+{"qid":"Q619094","name":"Dean Court","nation":"Q21","city":"Bournemouth","capacity":12000,"opened_year":1910,"sitelinks":40}
+{"qid":"Q619112","name":"Proact Stadium","nation":"Q21","city":"Chesterfield","capacity":10504,"opened_year":2010,"sitelinks":40}
+{"qid":"Q619114","name":"North Street","nation":"Q21","city":"Alfreton","capacity":3600,"opened_year":1959,"sitelinks":40}
+{"qid":"Q619136","name":"Pirelli Stadium","nation":"Q21","city":"Burton upon Trent","capacity":6912,"opened_year":2005,"sitelinks":40}
+{"qid":"Q619407","name":"Kirklees Stadium","nation":"Q21","city":"Kirklees","capacity":24500,"opened_year":1994,"sitelinks":40}
+{"qid":"Q619409","name":"Brighton Community Stadium","nation":"Q21","city":"Moulsecoomb and Bevendean","capacity":31800,"opened_year":2011,"sitelinks":40}
+{"qid":"Q619505","name":"Elland Road","nation":"Q21","city":"Leeds","capacity":37792,"opened_year":1897,"sitelinks":40}
+{"qid":"Q619558","name":"Portman Road","nation":"Q21","city":"Ipswich","capacity":30311,"opened_year":1884,"sitelinks":40}
+{"qid":"Q619615","name":"Sixfields Stadium","nation":"Q21","city":"Northampton","capacity":7653,"opened_year":1994,"sitelinks":40}
+{"qid":"Q619863","name":"Gigg Lane","nation":"Q21","city":"Bury","capacity":11840,"opened_year":1885,"sitelinks":40}
+{"qid":"Q620031","name":"Leicester City Stadium","nation":"Q21","city":"City of Leicester","capacity":32261,"opened_year":2002,"sitelinks":40}
+{"qid":"Q640031","name":"Stadio Friuli","nation":"Q38","city":"Udine","capacity":25312,"opened_year":1976,"sitelinks":40}
+{"qid":"Q653535","name":"Azadi Stadium","nation":"Q794","city":"District 22","capacity":84412,"opened_year":1971,"sitelinks":40}
+{"qid":"Q655175","name":"Estádio do Pacaembu","nation":"Q155","city":"Consolação District","capacity":37730,"opened_year":1940,"sitelinks":40}
+{"qid":"Q667174","name":"Stadion Brügglifeld","nation":"Q39","city":"Suhr","capacity":9249,"opened_year":1924,"sitelinks":40}
+{"qid":"Q677582","name":"Daknamstadion","nation":"Q31","city":"Lokeren","capacity":9560,"opened_year":1956,"sitelinks":40}
+{"qid":"Q678824","name":"Estadio Jorge Luis Hirschi","nation":"Q414","city":"La Plata Partido","capacity":30018,"opened_year":1907,"sitelinks":40}
+{"qid":"Q683112","name":"Turf Moor","nation":"Q21","city":"Burnley","capacity":22546,"opened_year":1883,"sitelinks":40}
+{"qid":"Q692534","name":"thermoplan arena","nation":"Q39","city":"Lucerne","capacity":16800,"opened_year":2011,"sitelinks":40}
+{"qid":"Q713597","name":"Gigante de Arroyito Stadium","nation":"Q414","city":"Rosario Department","capacity":46000,"opened_year":1926,"sitelinks":40}
+{"qid":"Q722970","name":"Gazprom Arena","nation":"Q159","city":"Saint Petersburg","capacity":68134,"opened_year":2017,"sitelinks":40}
+{"qid":"Q723603","name":"Stadion Maksimir","nation":"Q224","city":"Maksimir","capacity":60000,"opened_year":1912,"sitelinks":40}
+{"qid":"Q727389","name":"De Grolsch Veste","nation":"Q55","city":null,"capacity":30000,"opened_year":1998,"sitelinks":40}
+{"qid":"Q735783","name":"El Sadar Stadium","nation":"Q29","city":"Pamplona","capacity":23576,"opened_year":1967,"sitelinks":40}
+{"qid":"Q737093","name":"Stadio Marcantonio Bentegodi","nation":"Q38","city":"Verona","capacity":31045,"opened_year":1963,"sitelinks":40}
+{"qid":"Q738044","name":"Stadium Municipal","nation":"Q142","city":"Toulouse","capacity":33150,"opened_year":1949,"sitelinks":40}
+{"qid":"Q741157","name":"Estadio de la Cerámica","nation":"Q29","city":"Vila-real","capacity":24891,"opened_year":1923,"sitelinks":40}
+{"qid":"Q741755","name":"Estádio Urbano Caldeira","nation":"Q155","city":"Vila Belmiro","capacity":16068,"opened_year":1916,"sitelinks":40}
+{"qid":"Q749172","name":"Stadion An der Alten Försterei","nation":"Q183","city":"Treptow-Köpenick","capacity":21704,"opened_year":1920,"sitelinks":40}
+{"qid":"Q754502","name":"Yves du Manoir Stadium","nation":"Q142","city":"Colombes","capacity":14000,"opened_year":1907,"sitelinks":40}
+{"qid":"Q757182","name":"Stadio Renato Dall'Ara","nation":"Q38","city":"Bologna","capacity":36462,"opened_year":1927,"sitelinks":40}
+{"qid":"Q761682","name":"Sports Illustrated Stadium","nation":"Q30","city":"Harrison","capacity":25189,"opened_year":2010,"sitelinks":40}
+{"qid":"Q763077","name":"King Fahd Sports City","nation":"Q851","city":"Riyadh","capacity":70200,"opened_year":1987,"sitelinks":40}
+{"qid":"Q777672","name":"Tannadice Park","nation":"Q145","city":"Dundee City","capacity":14229,"opened_year":1882,"sitelinks":40}
+{"qid":"Q780526","name":"Stadio Atleti Azzurri d'Italia","nation":"Q38","city":"Bergamo","capacity":24950,"opened_year":1928,"sitelinks":40}
+{"qid":"Q786149","name":"Estadio Gran Parque Central","nation":"Q77","city":"Municipality CH","capacity":37000,"opened_year":1947,"sitelinks":40}
+{"qid":"Q819179","name":"St Andrew's","nation":"Q21","city":"Birmingham","capacity":30016,"opened_year":1906,"sitelinks":40}
+{"qid":"Q842077","name":"Coventry Building Society Arena","nation":"Q21","city":"Coventry","capacity":32609,"opened_year":2005,"sitelinks":40}
+{"qid":"Q859905","name":"Stadion pod Bijelim Brijegom","nation":"Q225","city":"City of Mostar","capacity":9000,"opened_year":1958,"sitelinks":40}
+{"qid":"Q881513","name":"Leimbachstadion","nation":"Q183","city":"Siegen","capacity":19400,"opened_year":1957,"sitelinks":40}
+{"qid":"Q897533","name":"Bramall Lane","nation":"Q21","city":"Sheffield","capacity":32702,"opened_year":1855,"sitelinks":40}
+{"qid":"Q908481","name":"The Den","nation":"Q21","city":"Bermondsey","capacity":20146,"opened_year":1993,"sitelinks":40}
+{"qid":"Q909851","name":"Estádio Independência","nation":"Q155","city":"Belo Horizonte","capacity":23018,"opened_year":1950,"sitelinks":40}
+{"qid":"Q910370","name":"Mineirão","nation":"Q155","city":"Belo Horizonte","capacity":66658,"opened_year":1965,"sitelinks":40}
+{"qid":"Q917727","name":"Brisbane Road","nation":"Q21","city":"Leyton","capacity":9271,"opened_year":1937,"sitelinks":40}
+{"qid":"Q917845","name":"Anoeta Stadium","nation":"Q29","city":"San Sebastián","capacity":40000,"opened_year":1993,"sitelinks":40}
+{"qid":"Q918580","name":"Camp de Les Corts","nation":"Q5705","city":"Les Corts","capacity":60000,"opened_year":1922,"sitelinks":40}
+{"qid":"Q925654","name":"Cegeka Arena","nation":"Q31","city":"Genk","capacity":25000,"opened_year":1990,"sitelinks":40}
+{"qid":"Q929315","name":"El Molinón-Enrique Castro Quini","nation":"Q29","city":"Gijón","capacity":29371,"opened_year":1908,"sitelinks":40}
+{"qid":"Q958319","name":"The Valley","nation":"Q21","city":"Charlton","capacity":27111,"opened_year":1919,"sitelinks":40}
+{"qid":"Q959934","name":"Stade Maurice Dufrasne","nation":"Q31","city":"Liège","capacity":30023,"opened_year":1909,"sitelinks":40}
+{"qid":"Q969279","name":"Valley Parade","nation":"Q21","city":null,"capacity":25136,"opened_year":1886,"sitelinks":40}
+{"qid":"Q991419","name":"Gran Canaria Stadium","nation":"Q29","city":"Las Palmas de Gran Canaria","capacity":32392,"opened_year":2003,"sitelinks":40}
+{"qid":"Q994219","name":"Brunton Park","nation":"Q21","city":"Carlisle","capacity":18202,"opened_year":1909,"sitelinks":40}
+{"qid":"Q1030045","name":"Camp del Carrer Indústria","nation":"Q5705","city":"L'Antiga Esquerra de l'Eixample","capacity":6000,"opened_year":1909,"sitelinks":40}
+{"qid":"Q1050224","name":"Estádio Beira-Rio","nation":"Q155","city":"Praia de Belas","capacity":49055,"opened_year":1969,"sitelinks":40}
+{"qid":"Q1053455","name":"Stade de la Beaujoire","nation":"Q142","city":"Nantes","capacity":35318,"opened_year":1984,"sitelinks":40}
+{"qid":"Q1066373","name":"Selhurst Park","nation":"Q21","city":"South Norwood","capacity":26255,"opened_year":1924,"sitelinks":40}
+{"qid":"Q1067235","name":"GelreDome","nation":"Q55","city":"Arnhem","capacity":21000,"opened_year":1998,"sitelinks":40}
+{"qid":"Q1070150","name":"Jan Breydel Stadium","nation":"Q31","city":"Bruges","capacity":29062,"opened_year":1975,"sitelinks":40}
+{"qid":"Q1071188","name":"Shonan BMW Stadium Hiratsuka","nation":"Q17","city":"Hiratsuka","capacity":15200,"opened_year":1987,"sitelinks":40}
+{"qid":"Q1073161","name":"Jassim Bin Hamad Stadium","nation":"Q846","city":"Doha","capacity":12946,"opened_year":1975,"sitelinks":40}
+{"qid":"Q1112724","name":"De Meer Stadion","nation":"Q55","city":"Amsterdam","capacity":19000,"opened_year":1934,"sitelinks":40}
+{"qid":"Q1121760","name":"Roazhon Park","nation":"Q142","city":"Rennes","capacity":31127,"opened_year":1912,"sitelinks":40}
+{"qid":"Q1130617","name":"Estadio de los Juegos Mediterraneos","nation":"Q29","city":null,"capacity":22000,"opened_year":2004,"sitelinks":40}
+{"qid":"Q1138270","name":"Oakwell","nation":"Q21","city":"Barnsley","capacity":23009,"opened_year":1888,"sitelinks":40}
+{"qid":"Q1141259","name":"Pittodrie Stadium","nation":"Q145","city":"Aberdeen City","capacity":21421,"opened_year":1899,"sitelinks":40}
+{"qid":"Q1141958","name":"Deepdale","nation":"Q21","city":"Preston","capacity":24500,"opened_year":1878,"sitelinks":40}
+{"qid":"Q1151332","name":"Qatar SC Stadium","nation":"Q846","city":"Doha","capacity":12000,"opened_year":1984,"sitelinks":40}
+{"qid":"Q1156350","name":"London Road Stadium","nation":"Q21","city":"City of Peterborough","capacity":15315,"opened_year":1913,"sitelinks":40}
+{"qid":"Q1190230","name":"Kawasaki Todoroki Stadium","nation":"Q17","city":"Todoroki","capacity":25000,"opened_year":1962,"sitelinks":40}
+{"qid":"Q1192396","name":"Meadow Lane","nation":"Q21","city":"City of Nottingham","capacity":20229,"opened_year":1910,"sitelinks":40}
+{"qid":"Q1192458","name":"Libertadores de América Stadium","nation":"Q414","city":"Avellaneda","capacity":43364,"opened_year":2009,"sitelinks":40}
+{"qid":"Q1202579","name":"Racecourse Ground","nation":"Q145","city":null,"capacity":13341,"opened_year":1807,"sitelinks":40}
+{"qid":"Q1251370","name":"Oosterpark Stadion","nation":"Q55","city":"Groningen","capacity":12500,"opened_year":null,"sitelinks":40}
+{"qid":"Q1325234","name":"Estadi de Sarrià","nation":"Q5705","city":"Sarrià-Sant Gervasi","capacity":43667,"opened_year":null,"sitelinks":40}
+{"qid":"Q1341629","name":"Stade Auguste Bonal","nation":"Q142","city":"Montbéliard","capacity":20025,"opened_year":1931,"sitelinks":40}
+{"qid":"Q1362236","name":"Neo Química Arena","nation":"Q155","city":"Itaquera District","capacity":47252,"opened_year":2014,"sitelinks":40}
+{"qid":"Q1366106","name":"Hakatanomori Football Stadium","nation":"Q17","city":"Hakata-ku","capacity":21562,"opened_year":1995,"sitelinks":40}
+{"qid":"Q1369050","name":"Estadio Alejandro Morera Soto","nation":"Q800","city":"Alajuela","capacity":17700,"opened_year":1942,"sitelinks":40}
+{"qid":"Q1369186","name":"Diego Armando Maradona Stadium","nation":"Q414","city":"Buenos Aires","capacity":24000,"opened_year":2003,"sitelinks":40}
+{"qid":"Q1369275","name":"Yamaha Stadium","nation":"Q17","city":"Iwata","capacity":15165,"opened_year":1978,"sitelinks":40}
+{"qid":"Q1369357","name":"Marcelo Bielsa Stadium","nation":"Q414","city":"Rosario Department","capacity":49000,"opened_year":1911,"sitelinks":40}
+{"qid":"Q1369390","name":"Mendizorrotza Stadium","nation":"Q29","city":"Vitoria-Gasteiz","capacity":19840,"opened_year":1924,"sitelinks":40}
+{"qid":"Q1369687","name":"Metropolitano Stadium","nation":"Q29","city":"Madrid","capacity":70813,"opened_year":1994,"sitelinks":40}
+{"qid":"Q1370765","name":"Estádio da Madeira","nation":"Q45","city":"Madeira","capacity":5200,"opened_year":1999,"sitelinks":40}
+{"qid":"Q1374804","name":"Euroborg","nation":"Q55","city":"Groningen","capacity":22550,"opened_year":2006,"sitelinks":40}
+{"qid":"Q1410402","name":"Pierre Mauroy Stadium","nation":"Q142","city":"Villeneuve-d'Ascq","capacity":50000,"opened_year":2012,"sitelinks":40}
+{"qid":"Q1421912","name":"Stade Didier Deschamps","nation":"Q142","city":"Bayonne","capacity":3500,"opened_year":null,"sitelinks":40}
+{"qid":"Q1546623","name":"Griffin Park","nation":"Q21","city":"Brentford","capacity":14863,"opened_year":1904,"sitelinks":40}
+{"qid":"Q1581647","name":"The Darlington Arena","nation":"Q21","city":"Darlington","capacity":25000,"opened_year":2003,"sitelinks":40}
+{"qid":"Q1630338","name":"Kingsmeadow","nation":"Q21","city":"Norbiton","capacity":4850,"opened_year":1989,"sitelinks":40}
+{"qid":"Q1632929","name":"Sarpsborg Stadion","nation":"Q20","city":"Sarpsborg","capacity":4700,"opened_year":1930,"sitelinks":40}
+{"qid":"Q1656772","name":"Estadio Eladio Rosabal Cordero","nation":"Q800","city":"Heredia","capacity":8068,"opened_year":1951,"sitelinks":40}
+{"qid":"Q1675996","name":"Stadion Galgenwaard","nation":"Q55","city":"Utrecht","capacity":23750,"opened_year":1936,"sitelinks":40}
+{"qid":"Q1711746","name":"Jules Ottenstadion","nation":"Q31","city":"Ghent","capacity":12919,"opened_year":1920,"sitelinks":40}
+{"qid":"Q1783824","name":"Mohammed V Stadium","nation":"Q1028","city":"Maârif","capacity":67000,"opened_year":1955,"sitelinks":40}
+{"qid":"Q1786202","name":"Victoria Park","nation":"Q145","city":"Highland","capacity":6541,"opened_year":1929,"sitelinks":40}
+{"qid":"Q1807356","name":"Stade Michel Moretti","nation":"Q142","city":"Ajaccio","capacity":10660,"opened_year":1962,"sitelinks":40}
+{"qid":"Q1848312","name":"Stade Gaston Gérard","nation":"Q142","city":"Dijon","capacity":15995,"opened_year":1934,"sitelinks":40}
+{"qid":"Q1857355","name":"Estadio Metropolitano de Madrid","nation":"Q29","city":"Madrid","capacity":35800,"opened_year":1923,"sitelinks":40}
+{"qid":"Q2067371","name":"Stade de la Libération","nation":"Q142","city":null,"capacity":6600,"opened_year":1956,"sitelinks":40}
+{"qid":"Q2097709","name":"Montilivi Stadium","nation":"Q5705","city":"Girona","capacity":14624,"opened_year":1970,"sitelinks":40}
+{"qid":"Q2299298","name":"Stade des Alpes","nation":"Q142","city":"Grenoble","capacity":20068,"opened_year":2008,"sitelinks":40}
+{"qid":"Q2343802","name":"Rodney Parade","nation":"Q25","city":"Newport","capacity":9097,"opened_year":1877,"sitelinks":40}
+{"qid":"Q2444574","name":"Abbey Stadium","nation":"Q21","city":"Cambridge","capacity":9617,"opened_year":1932,"sitelinks":40}
+{"qid":"Q2552609","name":"Het Houten Stadion","nation":"Q55","city":"Amsterdam","capacity":15000,"opened_year":1907,"sitelinks":40}
+{"qid":"Q2701976","name":"Za'abeel Stadium","nation":"Q878","city":"Emirate of Dubai","capacity":18000,"opened_year":1975,"sitelinks":40}
+{"qid":"Q2736585","name":"Estádio da Luz (1954)","nation":"Q45","city":"Lisbon","capacity":120000,"opened_year":1954,"sitelinks":40}
+{"qid":"Q2907951","name":"Bobby Dodd Stadium","nation":"Q30","city":"Atlanta","capacity":55000,"opened_year":1913,"sitelinks":40}
+{"qid":"Q3059094","name":"Estádio José Alvalade (1956)","nation":"Q45","city":"Lisbon","capacity":75200,"opened_year":1956,"sitelinks":40}
+{"qid":"Q3271676","name":"Grand Hamad Stadium","nation":"Q846","city":"Doha","capacity":13000,"opened_year":null,"sitelinks":40}
+{"qid":"Q3442505","name":"Stadion ŠRC Zaprešić","nation":"Q224","city":"Zaprešić","capacity":5528,"opened_year":1987,"sitelinks":40}
+{"qid":"Q3495726","name":"Estadio Manuel Murillo Toro","nation":"Q739","city":"Ibagué","capacity":30279,"opened_year":1955,"sitelinks":40}
+{"qid":"Q3495828","name":"Juan Domingo Perón Stadium","nation":"Q414","city":"Córdoba Province","capacity":32535,"opened_year":1951,"sitelinks":40}
+{"qid":"Q3495908","name":"Stade Yvan Georges","nation":"Q31","city":"Virton","capacity":4000,"opened_year":null,"sitelinks":40}
+{"qid":"Q3733326","name":"Alvear y Tagle Stadium","nation":"Q414","city":"Buenos Aires","capacity":40000,"opened_year":1923,"sitelinks":40}
+{"qid":"Q3733330","name":"Estadio Brandsen y Del Crucero","nation":"Q414","city":"Buenos Aires","capacity":null,"opened_year":1924,"sitelinks":40}
+{"qid":"Q3813479","name":"Lluís Sitjar stadium","nation":"Q29","city":"Palma","capacity":18000,"opened_year":1945,"sitelinks":40}
+{"qid":"Q4119060","name":"King Abdullah Sport City Stadium","nation":"Q851","city":"Burayda","capacity":25000,"opened_year":1983,"sitelinks":40}
+{"qid":"Q4390980","name":"Tianjin Tuanbo Football Stadium","nation":"Q148","city":"Jinghai District","capacity":30320,"opened_year":2012,"sitelinks":40}
+{"qid":"Q4699899","name":"Ajman Stadium","nation":"Q878","city":null,"capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q5028461","name":"Campo da Feiteira","nation":"Q45","city":"Lisbon","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q5028467","name":"Campo de Benfica","nation":"Q45","city":"Lisbon","capacity":10000,"opened_year":1917,"sitelinks":40}
+{"qid":"Q5028478","name":"Campo de Sete Rios","nation":"Q45","city":"Lisbon","capacity":10000,"opened_year":1913,"sitelinks":40}
+{"qid":"Q5326543","name":"Earlsmead Stadium","nation":"Q21","city":"London Borough of Harrow","capacity":3070,"opened_year":1934,"sitelinks":40}
+{"qid":"Q5400130","name":"Estadio Cerro del Espino","nation":"Q29","city":"Majadahonda","capacity":3376,"opened_year":1995,"sitelinks":40}
+{"qid":"Q5400433","name":"Norberto Tomaghello Stadium","nation":"Q414","city":"Gobernador Costa","capacity":18700,"opened_year":1978,"sitelinks":40}
+{"qid":"Q5402203","name":"Estádio das Amoreiras","nation":"Q45","city":"Lisbon","capacity":20000,"opened_year":1925,"sitelinks":40}
+{"qid":"Q5402218","name":"Estádio do Campo Grande","nation":"Q45","city":"Lisbon","capacity":25000,"opened_year":1912,"sitelinks":40}
+{"qid":"Q5507938","name":"Fuling Stadium","nation":"Q148","city":"Chongqing","capacity":22000,"opened_year":null,"sitelinks":40}
+{"qid":"Q6181753","name":"Lekhwiya Sports Stadium","nation":"Q846","city":"Doha","capacity":9000,"opened_year":2013,"sitelinks":40}
+{"qid":"Q6587957","name":"Shahid Beheshti Stadium","nation":"Q794","city":"Bushehr","capacity":20000,"opened_year":null,"sitelinks":40}
+{"qid":"Q7007552","name":"Mercedes-Benz Stadium","nation":"Q30","city":"Atlanta","capacity":71000,"opened_year":2017,"sitelinks":40}
+{"qid":"Q7012155","name":"Papara Park","nation":"Q43","city":"Trabzon","capacity":41500,"opened_year":2016,"sitelinks":40}
+{"qid":"Q7040605","name":"Nishikyogoku Athletic Stadium","nation":"Q17","city":"Ukyō Ward","capacity":20588,"opened_year":1942,"sitelinks":40}
+{"qid":"Q7244177","name":"Prince Nayef bin Abdulaziz Stadium","nation":"Q851","city":"Qatif governorate","capacity":12000,"opened_year":null,"sitelinks":40}
+{"qid":"Q7244241","name":"Prince Salman Bin Abdulaziz Sport City Stadium","nation":"Q851","city":"Al Majma'ah","capacity":7000,"opened_year":1980,"sitelinks":40}
+{"qid":"Q7596412","name":"Stadionul Michael Klein","nation":"Q218","city":"Hunedoara","capacity":null,"opened_year":1960,"sitelinks":40}
+{"qid":"Q7703316","name":"Terras do Desembargador","nation":"Q45","city":"Lisbon","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q7745279","name":"The Lamb Ground","nation":"Q21","city":"Tamworth","capacity":4000,"opened_year":1934,"sitelinks":40}
+{"qid":"Q7830567","name":"Toyama Athletic Stadium","nation":"Q17","city":"Toyama","capacity":28494,"opened_year":1993,"sitelinks":40}
+{"qid":"Q7875112","name":"Estádio da Luz","nation":"Q45","city":"São Domingos de Benfica","capacity":68100,"opened_year":2003,"sitelinks":40}
+{"qid":"Q9008639","name":"Lezama Facilities","nation":"Q29","city":"Lezama","capacity":3250,"opened_year":null,"sitelinks":40}
+{"qid":"Q9368373","name":"Velòdrom de la Bonanova","nation":"Q5705","city":"Sant Gervasi-Galvany","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q12305087","name":"camp de l’Hotel Casanovas","nation":"Q5705","city":"Horta-Guinardó","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q12305089","name":"Camp del carrer Muntaner","nation":"Q5705","city":"Barcelona","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q14852091","name":"Klarenbeek","nation":"Q55","city":"Arnhem","capacity":10000,"opened_year":null,"sitelinks":40}
+{"qid":"Q14914703","name":"Beşiktaş Stadium","nation":"Q43","city":"Beşiktaş","capacity":41903,"opened_year":2016,"sitelinks":40}
+{"qid":"Q16564746","name":"Estadio Campeón del Siglo","nation":"Q77","city":"Montevideo","capacity":45000,"opened_year":2016,"sitelinks":40}
+{"qid":"Q16604121","name":"Estadio Ministro Brin y Senguel","nation":"Q414","city":"Buenos Aires","capacity":25000,"opened_year":1916,"sitelinks":40}
+{"qid":"Q16846942","name":"Inter&Co Stadium","nation":"Q30","city":"Florida","capacity":25500,"opened_year":2017,"sitelinks":40}
+{"qid":"Q20421103","name":"KSU Stadium","nation":"Q851","city":"Riyadh","capacity":25000,"opened_year":1982,"sitelinks":40}
+{"qid":"Q20876317","name":"York Community Stadium","nation":"Q21","city":"City of York","capacity":8500,"opened_year":2021,"sitelinks":40}
+{"qid":"Q22096111","name":"BMO Stadium","nation":"Q30","city":"Los Angeles","capacity":22000,"opened_year":2018,"sitelinks":40}
+{"qid":"Q22097642","name":"Celtic Park","nation":"Q145","city":"Glasgow City","capacity":null,"opened_year":1888,"sitelinks":40}
+{"qid":"Q28605252","name":"Blackwell Meadows","nation":"Q21","city":"Darlington","capacity":3000,"opened_year":null,"sitelinks":40}
+{"qid":"Q29043488","name":"Johan Cruijff Stadium","nation":"Q5705","city":"Sant Joan Despí","capacity":6000,"opened_year":2019,"sitelinks":40}
+{"qid":"Q29347805","name":"Hill Dickinson Stadium","nation":"Q145","city":null,"capacity":52769,"opened_year":2025,"sitelinks":40}
+{"qid":"Q48699006","name":"Plough Lane","nation":"Q21","city":"London Borough of Merton","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q55074091","name":"Tottenham Hotspur Stadium","nation":"Q21","city":"Tottenham","capacity":62850,"opened_year":2019,"sitelinks":40}
+{"qid":"Q65240568","name":"Inter Miami CF Stadium","nation":"Q30","city":"Fort Lauderdale","capacity":18000,"opened_year":2020,"sitelinks":40}
+{"qid":"Q108120921","name":"Artunduaga","nation":"Q29","city":"Basauri","capacity":null,"opened_year":null,"sitelinks":40}
+{"qid":"Q126391645","name":"Al-Ettifaq Club Stadium","nation":"Q851","city":"Eastern Province","capacity":15000,"opened_year":null,"sitelinks":40}

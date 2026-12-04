@@ -12,9 +12,10 @@ use App\Models\Scope;
 use App\Scopes\ScopeResolver;
 use Illuminate\Support\Facades\Artisan;
 
-// scopes:coverage: published puzzles per scope and game, and every combination below what one round of that game
-// needs (Round::puzzlesNeeded()). Club scopes; a Quickfire puzzle's only link is its context, so the scope's club
-// puts it inside. puzzle_scopes is derived by ScopeResolver, never written here.
+// scopes:coverage: published puzzles per scope and game, every combination below what one round of that game needs
+// (Round::puzzlesNeeded()), and the published Step by Step puzzles per difficulty, overall and per scope. Club
+// scopes; a puzzle's only link is its context, so the scope's club puts it inside. puzzle_scopes is derived by
+// ScopeResolver, never written here.
 
 function covScope(string $slug): Entity
 {
@@ -24,8 +25,8 @@ function covScope(string $slug): Entity
     return $club;
 }
 
-/** $count puzzles of $game with $context as their only link. */
-function covPuzzles(Game $game, Entity $context, int $count, PuzzleStatus $status = PuzzleStatus::Published): void
+/** $count puzzles of $game with $context as their only link; without a context they link nothing. */
+function covPuzzles(Game $game, ?Entity $context, int $count, PuzzleStatus $status = PuzzleStatus::Published, ?int $difficulty = null): void
 {
     static $n = 0;
     $answer = fn (string $text) => ['text' => $text, 'entity_id' => null];
@@ -54,8 +55,8 @@ function covPuzzles(Game $game, Entity $context, int $count, PuzzleStatus $statu
             Game::LongestWord => throw new LogicException('Longest Word has no puzzles.'),
         };
         Puzzle::query()->create([
-            'game' => $game, 'source' => PuzzleSource::Authored, 'status' => $status, 'context_id' => $context->id,
-            'content' => $content, 'solution' => $solution,
+            'game' => $game, 'source' => PuzzleSource::Authored, 'status' => $status, 'context_id' => $context?->id,
+            'difficulty' => $difficulty, 'content' => $content, 'solution' => $solution,
         ]);
     }
 }
@@ -105,6 +106,11 @@ it('prints the published puzzles per scope and game, and every combination below
         '  ten connections: 0 of 1',
         '  ten step_by_step: 0 of 1',
         '  ten associations: 0 of 1',
+        'step_by_step by difficulty:',
+        '  all: easy 0, medium 0, hard 0, none 0',
+        '  empty: easy 0, medium 0, hard 0, none 0',
+        '  nine: easy 0, medium 0, hard 0, none 0',
+        '  ten: easy 0, medium 0, hard 0, none 0',
     ])."\n");
 });
 
@@ -160,6 +166,9 @@ it('prints none below the minimum when every scope covers every game, never a Lo
         'covered step_by_step: 2 published, minimum 1',
         'covered associations: 1 published, minimum 1',
         'Below the minimum: none',
+        'step_by_step by difficulty:',
+        '  all: easy 0, medium 0, hard 0, none 2',
+        '  covered: easy 0, medium 0, hard 0, none 2',
     ])."\n");
     $this->artisan('scopes:coverage')
         ->doesntExpectOutputToContain('longest_word')
@@ -170,5 +179,42 @@ it('says so when there is no scope', function () {
     $this->artisan('scopes:coverage')
         ->expectsOutput('No scopes.')
         ->expectsOutput('Below the minimum: none')
+        ->expectsOutput('step_by_step by difficulty:')
+        ->expectsOutput('  all: easy 0, medium 0, hard 0, none 0')
         ->assertExitCode(0);
+});
+
+it('counts the published Step by Step puzzles per difficulty, overall and for each scope by slug', function () {
+    $beta = covScope('beta');
+    $alpha = covScope('alpha');
+    // A second scope around the same club: a puzzle in two scopes is still one puzzle in the overall line.
+    Scope::query()->create(['slug' => 'alpha-again', 'name' => 'Scope alpha again', 'kind' => ScopeKind::Club, 'entity_id' => $alpha->id]);
+    covScope('empty');
+
+    covPuzzles(Game::StepByStep, $alpha, 3, difficulty: 1);
+    covPuzzles(Game::StepByStep, $alpha, 2, difficulty: 2);
+    covPuzzles(Game::StepByStep, $alpha, 1);
+    covPuzzles(Game::StepByStep, $beta, 4, difficulty: 3);
+    covPuzzles(Game::StepByStep, $beta, 1, difficulty: 2);
+    // In no scope: only the overall line counts it.
+    covPuzzles(Game::StepByStep, null, 5, difficulty: 1);
+    // Neither another game nor an unpublished puzzle counts.
+    covPuzzles(Game::Quickfire, $alpha, 2, difficulty: 1);
+    covPuzzles(Game::Connections, $beta, 1, difficulty: 2);
+    covPuzzles(Game::StepByStep, $alpha, 2, PuzzleStatus::Retired, 1);
+    covPuzzles(Game::StepByStep, $beta, 2, PuzzleStatus::Draft, 2);
+    covPuzzles(Game::StepByStep, $beta, 2, PuzzleStatus::Review, 3);
+    covPuzzles(Game::StepByStep, null, 1, PuzzleStatus::Retired);
+
+    $output = covRun();
+
+    expect($output)->toContain("alpha step_by_step: 6 published, minimum 1\n")
+        ->and(mb_strstr($output, 'step_by_step by difficulty:'))->toBe(implode("\n", [
+            'step_by_step by difficulty:',
+            '  all: easy 8, medium 3, hard 4, none 1',
+            '  alpha: easy 3, medium 2, hard 0, none 1',
+            '  alpha-again: easy 3, medium 2, hard 0, none 1',
+            '  beta: easy 0, medium 1, hard 4, none 0',
+            '  empty: easy 0, medium 0, hard 0, none 0',
+        ])."\n");
 });

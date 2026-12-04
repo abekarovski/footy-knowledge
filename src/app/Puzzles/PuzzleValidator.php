@@ -11,8 +11,8 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 /**
- * Validates a puzzle's content and solution against its game's schema, and its context against
- * PuzzleSchema::CONTEXT_KINDS; runs on every save.
+ * Validates a puzzle's content and solution against its game's schema, its context against
+ * PuzzleSchema::CONTEXT_KINDS, and the shape of its difficulty and tags; runs on every save.
  */
 class PuzzleValidator
 {
@@ -31,10 +31,13 @@ class PuzzleValidator
             'content' => $puzzle->getAttributeValue('content'),
             'solution' => $puzzle->getAttributeValue('solution'),
             'difficulty' => $puzzle->getAttributeValue('difficulty'),
+            'tags' => $puzzle->getAttributeValue('tags'),
             'context_id' => $puzzle->getAttributeValue('context_id'),
         ];
         $rules = [
             'difficulty' => ['nullable', 'integer', 'between:1,5'],
+            'tags' => ['nullable', 'array', 'list'],
+            'tags.*' => ['integer', 'distinct'],
             'context_id' => [
                 'nullable', 'integer',
                 Rule::exists('entities', 'id')->whereIn('kind', array_map(fn (EntityKind $kind) => $kind->value, PuzzleSchema::CONTEXT_KINDS)),

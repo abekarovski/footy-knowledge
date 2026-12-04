@@ -71,6 +71,11 @@ The answer of `SELECT ?item ?sitelinks WHERE { VALUES ?item { <the eight players
 wd:Q937857 ; wikibase:sitelinks ?sitelinks . }`. Anja Andersen is not in it: she is not a P106 Q937857 item. The
 `sitelinks` column lets the fake answer each sitelink shard of the fetch's people queries with the rows inside it.
 
+## Sitelinks queries
+
+`SitelinkCounts::query()` (marked `#footy:sitelinks`) is not recorded: `fakeCatalogueWikidata()` answers every QID it
+asks for with 40, or with what its `$sitelinks` argument gives (null leaves the QID out of the answer).
+
 ## pack/entities.json
 
 A content pack entities file with two pack people, a pack club, two pack nations and a pack stadium; the other pack

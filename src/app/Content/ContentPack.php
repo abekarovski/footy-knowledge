@@ -44,6 +44,12 @@ final class ContentPack
 
     private const string QID = '/^Q[1-9][0-9]*$/';
 
+    /** Keys of the generated Step by Step puzzles (<kind>-q<QID number>), which no hand-written item may use. */
+    private const string GENERATED_KEY = '/^(player|club|nation|stadium|competition)-q[1-9][0-9]*$/';
+
+    /** The difficulties of a Step by Step item: easy, medium, hard. */
+    private const array STEP_DIFFICULTIES = [1, 2, 3];
+
     /** Longest scope slug (scopes.slug). */
     private const int SLUG_MAX = 60;
 
@@ -452,7 +458,13 @@ final class ContentPack
     {
         $steps = count((array) config('game.points.steps'));
         foreach ($this->puzzles('step_by_step') as [$label, $item]) {
-            $this->checkQidRef('step_by_step', $label, $item['answer'] ?? null, "$label answer");
+            $key = $item['key'] ?? null;
+            if (is_string($key) && preg_match(self::GENERATED_KEY, $key) === 1) {
+                $this->error('step_by_step', "$label uses a key reserved for generated puzzles");
+            }
+            $answer = $this->checkQidRef('step_by_step', $label, $item['answer'] ?? null, "$label answer");
+            $this->checkDifficulty($label, $item['difficulty'] ?? null);
+            $this->checkTags($label, $item['tags'] ?? null, $answer);
             $this->checkContext('step_by_step', $label, $item);
             $this->checkTextList('step_by_step', "$label extra_aliases", $item['extra_aliases'] ?? []);
 
@@ -469,6 +481,67 @@ final class ContentPack
                 }
                 $this->checkSources('step_by_step', $where, $step['sources'] ?? null);
             }
+            $this->checkDistinctSteps($label, is_array($list) ? array_values($list) : []);
+        }
+    }
+
+    private function checkDifficulty(string $label, mixed $difficulty): void
+    {
+        if ($difficulty === null) {
+            $this->error('step_by_step', "$label needs a difficulty");
+        } elseif (! in_array($difficulty, self::STEP_DIFFICULTIES, true)) {
+            $this->error('step_by_step', "$label difficulty ".json_encode($difficulty).' is not 1, 2 or 3');
+        }
+    }
+
+    /**
+     * The tags of a Step by Step item: the QIDs in entities.json of what the puzzle involves, each once, the answer
+     * among them. $answer is null when the item's answer has its own error.
+     */
+    private function checkTags(string $label, mixed $tags, ?string $answer): void
+    {
+        if (! is_array($tags) || ! array_is_list($tags) || $tags === []) {
+            $this->error('step_by_step', "$label needs tags");
+
+            return;
+        }
+
+        $seen = [];
+        foreach ($tags as $i => $tag) {
+            $qid = $this->checkQidRef('step_by_step', $label, $tag, "$label tag ".($i + 1));
+            if ($qid === null) {
+                continue;
+            }
+            if (isset($seen[$qid])) {
+                $this->error('step_by_step', "$label lists tag \"$qid\" twice");
+            }
+            $seen[$qid] = true;
+        }
+        if ($answer !== null && ! isset($seen[$answer])) {
+            $this->error('step_by_step', "$label tags must include the answer \"$answer\"");
+        }
+    }
+
+    /**
+     * No two clues of an item read the same after TextNormalizer::norm(); only the first such pair is named.
+     *
+     * @param  list<mixed>  $steps
+     */
+    private function checkDistinctSteps(string $label, array $steps): void
+    {
+        $seen = [];
+        foreach ($steps as $i => $step) {
+            $text = is_array($step) ? ($step['text'] ?? null) : null;
+            if (! $this->isText($text)) {
+                continue;
+            }
+            $norm = TextNormalizer::norm($text);
+            if (isset($seen[$norm])) {
+                $this->error('step_by_step', "$label steps {$seen[$norm]} and ".($i + 1).' are the same after normalising');
+
+                return;
+            }
+            $seen[$norm] = $i + 1;
         }
     }
 

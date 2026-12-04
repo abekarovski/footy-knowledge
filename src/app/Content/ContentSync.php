@@ -27,7 +27,8 @@ use LogicException;
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
  * back), run again from the start after a deadlock (ATTEMPTS). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
  * case-sensitively), the current one being the newest row. A puzzle a round used keeps its content and solution: a change to them is a
- * new row that supersedes it, and it is retired. Its context (puzzles.context_id) is metadata and changes in place.
+ * new row that supersedes it, and it is retired. Its context (puzzles.context_id) and, in Step by Step, its difficulty
+ * and tags are metadata and change in place.
  * Seeded puzzles and words that left the pack are retired or disabled, never deleted; other sources are never
  * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
@@ -98,6 +99,60 @@ class ContentSync
         }
     }
 
+    /**
+     * Creates, updates or supersedes the puzzle of $source labelled $key; returns the SyncReport action. Only content
+     * and solution are frozen on a played puzzle: facts_as_of, the context, the difficulty and the tags are updated
+     * in place. $meta holds the difficulty and tags (entity ids, ascending) to store; what it leaves out is not
+     * touched. Run it inside a transaction (it locks the row); it needs nothing run() sets up.
+     *
+     * @param  array<string, mixed>  $content
+     * @param  array<string, mixed>  $solution
+     * @param  array{difficulty?: int, tags?: list<int>}  $meta
+     */
+    public function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId, array $meta = [], PuzzleSource $source = PuzzleSource::Seed): string
+    {
+        // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
+        // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
+        // shared lock on this row) until the sync commits.
+        $current = Puzzle::query()->where('game', $game)->where('source', $source)->where('label', $key)
+            ->orderByDesc('id')->lockForUpdate()->get()
+            ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
+        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId, ...$meta];
+
+        if ($current === null) {
+            $this->create($game, $source, $key, $content, $solution, $published);
+
+            return SyncReport::CREATED;
+        }
+
+        $sameData = Puzzle::sameJson($current->content, $content) && Puzzle::sameJson($current->solution, $solution);
+        if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf
+            && $current->context_id === $contextId && $this->sameMeta($current, $meta)) {
+            return SyncReport::UNCHANGED;
+        }
+
+        if ($sameData || ! $this->played($current)) {
+            $current->fill($published);
+            $current->published_at ??= now()->toImmutable();
+            if (! $sameData) {
+                $current->fill(['content' => $content, 'solution' => $solution]);
+            }
+            try {
+                $current->save();
+
+                return SyncReport::UPDATED;
+            } catch (PuzzleLockedException) {
+                // A round started using it after all (Puzzle::updating checks again): supersede it instead.
+                $current->discardChanges();
+            }
+        }
+
+        $this->create($game, $source, $key, $content, $solution, [...$published, 'supersedes_id' => $current->id]);
+        $current->update(['status' => PuzzleStatus::Retired]);
+
+        return SyncReport::SUPERSEDED;
+    }
+
     private function entities(ContentPack $pack, SyncReport $report): void
     {
         foreach ($pack->entities() as $item) {
@@ -147,7 +202,7 @@ class ContentSync
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, array{}}
      */
     private function quickfire(array $item): array
     {
@@ -156,39 +211,43 @@ class ContentSync
 
         return [
             $item['key'], ['question' => $item['question'], 'options' => $item['options']], ['answer_index' => $index],
-            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null),
+            $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), [],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, array{}}
      */
     private function connections(array $item): array
     {
         $pairs = array_map(fn (array $pair) => ['left' => $this->answers[$pair['left']], 'right' => $this->answers[$pair['right']]], $item['pairs']);
 
-        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
+        return [$item['key'], ['title' => $item['title']], ['pairs' => $pairs], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), []];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, array{difficulty: int, tags: list<int>}}
      */
     private function stepByStep(array $item): array
     {
+        $tags = array_map(fn (string $qid) => $this->answers[$qid]['entity_id'], array_values($item['tags']));
+        sort($tags);
+
         return [
             $item['key'],
             ['steps' => array_column($item['steps'], 'text')],
             ['answer' => $this->answers[$item['answer']], 'extra_aliases' => $item['extra_aliases'] ?? []],
             $item['facts_as_of'] ?? null,
             $this->context($item['context'] ?? null),
+            ['difficulty' => $item['difficulty'], 'tags' => $tags],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, array{}}
      */
     private function associations(array $item): array
     {
@@ -205,17 +264,17 @@ class ContentSync
             'keyword_groups' => $item['final']['keyword_groups'] ?? [],
         ];
 
-        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null)];
+        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null), []];
     }
 
     /**
-     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int}>  $puzzles  key, content, solution, facts_as_of, context entity id
+     * @param  list<array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, array{difficulty?: int, tags?: list<int>}}>  $puzzles  key, content, solution, facts_as_of, context entity id, meta (see puzzle())
      */
     private function puzzles(string $section, array $puzzles, SyncReport $report): void
     {
         $game = self::GAMES[$section];
-        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId]) {
-            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId));
+        foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $meta]) {
+            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId, $meta));
         }
 
         // Labels are compared in PHP: MySQL's collation would match the key "ajax" to the label "Ajax". Selected
@@ -235,54 +294,13 @@ class ContentSync
     }
 
     /**
-     * Creates, updates or supersedes one puzzle; returns the SyncReport action. Only content and solution are frozen
-     * on a played puzzle: facts_as_of and the context are updated in place.
+     * Whether the puzzle already has every value $meta names.
      *
-     * @param  array<string, mixed>  $content
-     * @param  array<string, mixed>  $solution
+     * @param  array{difficulty?: int, tags?: list<int>}  $meta
      */
-    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId): string
+    private function sameMeta(Puzzle $puzzle, array $meta): bool
     {
-        // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
-        // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
-        // shared lock on this row) until the sync commits.
-        $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key)
-            ->orderByDesc('id')->lockForUpdate()->get()
-            ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
-        $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId];
-
-        if ($current === null) {
-            $this->create($game, $key, $content, $solution, $published);
-
-            return SyncReport::CREATED;
-        }
-
-        $sameData = Puzzle::sameJson($current->content, $content) && Puzzle::sameJson($current->solution, $solution);
-        if ($sameData && $current->status === PuzzleStatus::Published && $current->facts_as_of?->format('Y-m-d') === $factsAsOf
-            && $current->context_id === $contextId) {
-            return SyncReport::UNCHANGED;
-        }
-
-        if ($sameData || ! $this->played($current)) {
-            $current->fill($published);
-            $current->published_at ??= now()->toImmutable();
-            if (! $sameData) {
-                $current->fill(['content' => $content, 'solution' => $solution]);
-            }
-            try {
-                $current->save();
-
-                return SyncReport::UPDATED;
-            } catch (PuzzleLockedException) {
-                // A round started using it after all (Puzzle::updating checks again): supersede it instead.
-                $current->discardChanges();
-            }
-        }
-
-        $this->create($game, $key, $content, $solution, [...$published, 'supersedes_id' => $current->id]);
-        $current->update(['status' => PuzzleStatus::Retired]);
-
-        return SyncReport::SUPERSEDED;
+        return array_all($meta, fn (mixed $value, string $attribute) => $puzzle->getAttribute($attribute) === $value);
     }
 
     /**
@@ -299,10 +317,10 @@ class ContentSync
      * @param  array<string, mixed>  $solution
      * @param  array<string, mixed>  $attributes
      */
-    private function create(Game $game, string $key, array $content, array $solution, array $attributes): void
+    private function create(Game $game, PuzzleSource $source, string $key, array $content, array $solution, array $attributes): void
     {
         Puzzle::query()->create([
-            'game' => $game, 'source' => PuzzleSource::Seed, 'label' => $key, 'content' => $content, 'solution' => $solution,
+            'game' => $game, 'source' => $source, 'label' => $key, 'content' => $content, 'solution' => $solution,
             'published_at' => now(), ...$attributes,
         ]);
     }

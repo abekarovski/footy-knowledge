@@ -3,6 +3,7 @@
 namespace App\Catalogue\Fetch;
 
 use App\Catalogue\CatalogueSnapshot;
+use App\Catalogue\JsonLines;
 use App\Content\Drafting\PeopleDrafter;
 use App\Content\Drafting\WikidataItems;
 use App\Content\Wikidata\WikidataClient;
@@ -21,7 +22,9 @@ use RuntimeException;
  * sitelinks plus the people of the content pack plus every person with a P54 at a club of a kept league edition (and
  * the candidates of the national teams of kept World Cup and Euro editions, kept only when a committed openfootball or
  * martj42 file references them), the clubs and senior national teams of their spells, the clubs' home venues, the
- * nations all of them name, the competitions of Competitions with their editions, and the team names.
+ * nations all of them name, the competitions of Competitions with their editions, and the team names. Every entity and
+ * candidate gets its sitelink count, from one more query (SitelinkCounts) per LOOKUP_BATCH of them once the set is
+ * final; an item the query does not return gets 0 and is reported.
  *
  * The QID lists come from SPARQL (one query per sitelink range, so each finishes well inside the query service's 60 s
  * limit; one per competition for its editions, one per team for its members), everything else from wbgetentities
@@ -162,8 +165,8 @@ final class CatalogueFetcher
     ];
 
     /**
-     * Nations per national-team lookup query. The query for the 156 nations of the snapshot of 2026-11-29 took 10.2 s
-     * (1,423 rows), well inside the query service's 60 s limit.
+     * Nations per national-team lookup query, and items per sitelinks query. The national-team query for the 156 nations
+     * of the snapshot of 2026-11-29 took 10.2 s (1,423 rows), well inside the query service's 60 s limit.
      */
     public const int LOOKUP_BATCH = 100;
 
@@ -429,6 +432,65 @@ final class CatalogueFetcher
     {
         return 'SELECT DISTINCT ?person WHERE { ?person p:'.self::MEMBER_OF_SPORTS_TEAM.' ?statement . ?statement ps:'
             .self::MEMBER_OF_SPORTS_TEAM." wd:{$team} ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }";
+    }
+
+    /**
+     * The entity files (CatalogueSnapshot::FILES) of a committed snapshot with the sitelink count of every line asked
+     * for again and nothing else changed (catalogue:fetch --sitelinks-only): each line keeps its bytes and gets
+     * `sitelinks` as its last key (SitelinkCounts::withCount()). An optional file that is not there stays away. Every
+     * line is checked before the first query; nothing is written here.
+     *
+     * @return array{files: array<string, string>, skipped: list<string>} the new content of each file by its id, and the
+     *                                                                    QIDs written as 0 because no query returned them
+     *
+     * @throws RuntimeException when a required file is missing, a line cannot be rewritten or a query fails
+     */
+    public function fetchSitelinks(string $catalogueDir, FetchRun $run): array
+    {
+        $this->run = $run;
+        $this->wikidata = $this->plain->recordingTo($run->answers);
+        $this->requests = 0;
+        $this->queries = [];
+        $this->phase = '';
+        $this->skipped = [];
+
+        $this->phase('committed entity files');
+        $files = [];
+        $newline = [];
+        $qids = [];
+        foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+            $path = "{$catalogueDir}/{$file}.jsonl";
+            if (! is_file($path)) {
+                if (in_array($file, CatalogueSnapshot::REQUIRED, true)) {
+                    throw new RuntimeException("{$path}: missing");
+                }
+
+                continue;
+            }
+            $files[$file] = [];
+            $lines = JsonLines::lines($path);
+            foreach ($lines as $number => $line) {
+                try {
+                    $qid = SitelinkCounts::lineQid($line);
+                } catch (RuntimeException $e) {
+                    throw new RuntimeException("{$file}.jsonl line {$number}: {$e->getMessage()}", previous: $e);
+                }
+                $files[$file][] = [$qid, $line];
+                $qids[] = $qid;
+            }
+            $newline[$file] = $lines->getReturn() && $files[$file] !== [];
+        }
+
+        $this->phase('sitelinks');
+        $counts = $this->sitelinkCounts($this->sorted($qids));
+
+        $contents = [];
+        foreach ($files as $file => $rows) {
+            $contents[$file] = implode("\n", array_map(fn (array $row) => SitelinkCounts::withCount($row[1], $counts[$row[0]]), $rows))
+                .($newline[$file] ? "\n" : '');
+        }
+
+        return ['files' => $contents, 'skipped' => $this->skipped];
     }
 
     /**
@@ -726,6 +788,8 @@ final class CatalogueFetcher
         ], $pack);
         $names = $this->namesRows($snapshot['people'], $snapshot['national_teams'], $snapshot['clubs'], $snapshot['nations']);
         $candidateRows = $this->restrict($candidateRows, $snapshot);
+        $this->phase('sitelinks');
+        [$snapshot, $candidateRows] = $this->withSitelinks($snapshot, $candidateRows);
         $this->reportWrongStatements();
 
         $candidateOut = [];
@@ -949,6 +1013,54 @@ final class CatalogueFetcher
         }
 
         return $codes;
+    }
+
+    /**
+     * Gives every row of the entity files (CatalogueSnapshot::FILES) and every candidate its sitelink count, the last
+     * key of the row (sitelinkCounts()).
+     *
+     * @param  array<string, array<array-key, array<string, mixed>>>  $snapshot
+     * @param  array<string, array<string, mixed>>  $candidates
+     * @return array{0: array<string, array<array-key, array<string, mixed>>>, 1: array<string, array<string, mixed>>}
+     */
+    private function withSitelinks(array $snapshot, array $candidates): array
+    {
+        $files = array_keys(CatalogueSnapshot::FILES);
+        $qids = array_column($candidates, 'qid');
+        foreach ($files as $file) {
+            array_push($qids, ...array_column($snapshot[$file], 'qid'));
+        }
+        $counts = $this->sitelinkCounts($this->sorted($qids));
+
+        $counted = fn (array $row): array => [...$row, 'sitelinks' => $counts[$row['qid']]];
+        foreach ($files as $file) {
+            $snapshot[$file] = array_map($counted, $snapshot[$file]);
+        }
+
+        return [$snapshot, array_map($counted, $candidates)];
+    }
+
+    /**
+     * The sitelink count of every QID, LOOKUP_BATCH a query. An item no query returns gets 0 and is reported.
+     *
+     * @param  list<string>  $qids  each once, sorted
+     * @return array<string, int>
+     */
+    private function sitelinkCounts(array $qids): array
+    {
+        $counts = [];
+        $chunks = array_chunk($qids, self::LOOKUP_BATCH);
+        foreach ($chunks as $i => $chunk) {
+            $counts += SitelinkCounts::counts($this->sparql(SitelinkCounts::query($chunk), ($i + 1).'/'.count($chunks)));
+        }
+        foreach ($qids as $qid) {
+            if (! isset($counts[$qid])) {
+                $this->skipped[] = "sitelinks of {$qid}: not returned, written as 0";
+                $counts[$qid] = 0;
+            }
+        }
+
+        return $counts;
     }
 
     /**

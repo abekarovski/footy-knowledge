@@ -603,7 +603,8 @@ Five layers of tables (migrations in `src/database/migrations/`):
   per kind (`people`, `clubs`, `nations`, `stadiums`, `competitions`, `editions`, `national_teams`). A child row can
   only point at an entity of its kind: its `kind` column is a stored generated constant inside a composite foreign
   key to `entities (id, kind)`. `entity_aliases` holds every accepted spelling of an entity (one alias of type `name`
-  per entity), shared by all games. Nothing in the catalogue cascades on delete.
+  per entity), shared by all games. `entities.sitelinks` is the Wikidata sitelink count of the catalogue snapshot, the
+  popularity measure. Nothing in the catalogue cascades on delete.
   - `editions`: one season of a competition (`competition_id`, `season` "2022" or "2022-23" with `first_year` and
     `last_year` derived from it, unique per competition; nullable host nation, start and end date). Its QID is
     `entities.wikidata_qid`. `national_teams`: nullable `nation_id`, `gender` (`men`, `women`).
@@ -619,9 +620,10 @@ Five layers of tables (migrations in `src/database/migrations/`):
   - No importer fills `editions` (other than from `honours`), `edition_teams`, `squads`, `national_teams` or
     national team spells yet.
 - **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
-  `content` (what a player sees), `solution` and `context_id` (the competition, edition, club or national team the
-  puzzle is about), both never serialised; `puzzle_entities` is derived from the solution and the context on every
-  save (the context with role `context`). `lexicon_words` is the Longest Word word list; `word_suggestions` are
+  `content` (what a player sees), `solution`, `context_id` (the competition, edition, club or national team the
+  puzzle is about), `difficulty` and `tags` (the ids of the entities the puzzle involves), none of them serialised;
+  `puzzle_entities` is derived from the solution, the context and the tags on every save (the context with role
+  `context`, each tag with role `tag`). `lexicon_words` is the Longest Word word list; `word_suggestions` are
   player-suggested words for review.
 - **Scopes**: `scopes` (`slug`, `name`, `kind` competition, nation, club or era, the anchor `entity_id`, whose kind
   the database checks against `kind`, and an era's `from_year`/`to_year`), from the pack's `scopes.json`.
@@ -663,9 +665,12 @@ Rules enforced in code:
   - nation: the nation, its men's national teams, the people with a spell at one of them, and the editions those
     teams played with their competitions (`people.nation_id` does not count);
   - club: the club, the people with a spell at it, and the editions it played with their competitions.
-- A puzzle (of any status) belongs to a scope when it links at least one person, club, national team, competition
-  or edition (any role, `context` included) and every one of them is in the scope. Nation and stadium links never
-  decide. A game with a `scope_id` picks only published puzzles of that scope; no player can choose a scope yet.
+- A puzzle (of any status) without tags belongs to a scope when it links at least one person, club, national team,
+  competition or edition (any role, `context` included) and every one of them is in the scope. A puzzle with tags
+  belongs to a scope when a person, club or national team tag is in the scope, or a competition tag is the competition
+  of that competition scope, and its context, if it has one, is in the scope; its other links don't count. Nation and
+  stadium links never decide. A game with a `scope_id` picks only published puzzles of that scope; no player can
+  choose a scope yet.
 
 ### Account deletion
 
@@ -698,7 +703,15 @@ may name a `context` (the QID of the competition or club it is about). Its `READ
 source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
 edit puzzles or words in the database by hand.
 
+Step by Step puzzles are also generated from the catalogue: `content:generate-step-by-step` writes
+`src/database/content/step-by-step-generated.json`, which is reviewed as a git diff, committed and synced by `db:seed`,
+not by `content:sync`. Run `content:sync` and `catalogue:sync` first; it refuses a database that was not synced with the
+current catalogue snapshot. The pack `README.md` has the clue order, the accepted short forms, the popularity threshold,
+the difficulty formula, the two exceptions to the source and entity rules for generated puzzles, and how to move a
+hand-written Step by Step draft from `drafts/` into the pack.
+
 ```bash
+docker compose run --rm artisan content:generate-step-by-step         # rewrite the generated Step by Step file
 docker compose run --rm artisan content:sync --dry-run                # validate, print what would change, write nothing
 docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare every entity with Wikidata
 docker compose run --rm artisan content:sync                          # write the changes
@@ -715,10 +728,10 @@ section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`,
 scope resolution (not on a dry run):
 
 - entities are matched by `wikidata_qid` (`EntityWriter::syncByQid()`): created, or name and aliases updated;
-- a new puzzle key is created and published; a changed `facts_as_of` or `context`, or a changed content or answer
-  of a puzzle no round has used, updates the row in place; a changed content or answer of a played puzzle creates a
-  new published row with `supersedes_id` and retires the old one; a key that left the pack is retired, never
-  deleted;
+- a new puzzle key is created and published; a changed `facts_as_of`, `context`, `difficulty` or `tags`, or a
+  changed content or answer of a puzzle no round has used, updates the row in place; a changed content or answer of
+  a played puzzle creates a new published row with `supersedes_id` and retires the old one; a key that left the pack
+  is retired, never deleted;
 - scopes are matched by `slug`: created or updated, never deleted (a round set may reference one);
 - a new word is created (`source` `seed`), a disabled one that is back in the pack is enabled, a word that left the
   pack is disabled and its row kept.
@@ -730,8 +743,9 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ScopeSeeder` (the scope resolution, below); a
-pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `StepByStepGeneratedSeeder` (the generated Step by
+Step file, printed as `step_by_step_generated`), then `ScopeSeeder` (the scope resolution, below); a pack, snapshot or
+generated file with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
 catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
 `entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it
 uses and the migrations, table `catalogue_fingerprints`) is skipped with one line, so a deploy that changes
@@ -741,7 +755,7 @@ regardless.
 ### Scopes
 
 A scope ("World Cup", "Spain", "Premier League since 1992") is a rule over the catalogue, defined in `scopes.json`.
-Which entities and puzzles are in it is derived (Data layer, above), never tagged by hand. `db:seed` seeds
+Which entities and puzzles are in it is derived (Data layer, above), never listed by hand. `db:seed` seeds
 `premier-league`, `world-cup`, `spain-nt` and `pl-since-1992`.
 
 ```bash
@@ -754,7 +768,9 @@ docker compose run --rm artisan scopes:coverage    # published puzzles per scope
   `puzzle_scopes` rows updated on save. A second run writes nothing.
 - `scopes:coverage` prints one line per scope and game (`world-cup quickfire: 3 published, minimum 10`) for every
   game but Longest Word, then `Below the minimum:` with every scope and game that has fewer published puzzles than
-  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). It is a report and always exits 0.
+  one round needs (Quickfire 10, Connections, Step by Step and Associations 1), then `step_by_step by difficulty:`
+  with the published Step by Step puzzles per easy, medium, hard and none, for `all` and each scope. It is a report and
+  always exits 0.
 
 ### Report a problem
 
@@ -823,6 +839,7 @@ docker compose run --rm artisan catalogue:sync --dry-run    # validate, print wh
 docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too); skipped when unchanged since the last sync
 docker compose run --rm artisan catalogue:sync --force      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
+docker compose run --rm artisan catalogue:fetch --source=wikidata --sitelinks-only   # local only: refresh only the sitelinks
 ```
 
 - `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then

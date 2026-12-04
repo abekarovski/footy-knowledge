@@ -44,7 +44,7 @@ function scopeSeedRows(): array
     return $rows;
 }
 
-it('db:seed seeds the four scopes and puts the World Cup Quickfire questions into world-cup', function () {
+it('db:seed seeds the four scopes and puts the World Cup questions and the tagged Zidane puzzle into world-cup', function () {
     config(['content.catalogue_path' => CatalogueFixture::make()]);
 
     $this->seed();
@@ -56,11 +56,21 @@ it('db:seed seeds the four scopes and puts the World Cup Quickfire questions int
         ->orderBy('puzzles.label')
         ->pluck('puzzles.label')->all();
 
+    $scopesOf = fn (string $label) => DB::table('puzzle_scopes')
+        ->join('scopes', 'scopes.id', '=', 'puzzle_scopes.scope_id')
+        ->join('puzzles', 'puzzles.id', '=', 'puzzle_scopes.puzzle_id')
+        ->where('puzzles.label', $label)
+        ->orderBy('scopes.slug')
+        ->pluck('scopes.slug')->all();
+
     expect(Scope::query()->orderBy('slug')->pluck('slug')->all())
         ->toBe(['pl-since-1992', 'premier-league', 'spain-nt', 'world-cup'])
-        ->and($puzzles('world-cup'))->toBe(['world-cup-1930-winner', 'world-cup-2014-host', 'world-cup-2022-winner'])
-        ->and(DB::table('puzzles')->whereIn('label', $puzzles('world-cup'))->pluck('game')->unique()->values()->all())
-        ->toBe(['quickfire']);
+        ->and($puzzles('world-cup'))
+        ->toBe(['world-cup-1930-winner', 'world-cup-2014-host', 'world-cup-2022-winner', 'zinedine-zidane'])
+        ->and(DB::table('puzzles')->whereIn('label', $puzzles('world-cup'))->orderBy('game')->pluck('game')->unique()->values()->all())
+        ->toBe(['quickfire', 'step_by_step'])
+        ->and($scopesOf('zinedine-zidane'))->toBe(['world-cup'])
+        ->and($scopesOf('ajax'))->toBe([]);
 });
 
 it('a second db:seed and content:sync change no row of the puzzles, their links, the scopes and the spells', function () {
