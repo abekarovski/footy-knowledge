@@ -26,12 +26,12 @@ function cn(array $game): array
     return $game['rounds']['connections'];
 }
 
-/** A published puzzle of ten pairs, the size before #86: saved quietly, because the validator now refuses it. */
-function cnLegacyPuzzle(): Puzzle
+/** A puzzle of ten pairs, the size before #86: saved quietly, because the validator now refuses it. */
+function cnLegacyPuzzle(PuzzleStatus $status = PuzzleStatus::Published): Puzzle
 {
     $answer = fn (string $text) => ['text' => $text, 'entity_id' => null];
     $puzzle = new Puzzle([
-        'game' => Game::Connections, 'source' => PuzzleSource::Authored, 'status' => PuzzleStatus::Published,
+        'game' => Game::Connections, 'source' => PuzzleSource::Authored, 'status' => $status,
         'content' => ['title' => 'Ten old pairs'],
         'solution' => ['pairs' => array_map(fn (int $i) => ['left' => $answer("Old left $i"), 'right' => $answer("Old right $i")], range(0, 9))],
     ]);
@@ -41,7 +41,8 @@ function cnLegacyPuzzle(): Puzzle
 }
 
 /**
- * Turns the play's Connections round into one started before #86: ten pairs, ten tokens, ten right positions.
+ * Turns the play's Connections round into one started before #86: ten pairs, ten tokens, ten right positions. Its
+ * puzzle is retired, so no later draw in the test can pick it.
  *
  * @return list<string> the tokens in pair order
  */
@@ -53,7 +54,7 @@ function cnLegacyRound(int $playId): array
         'payload' => ['right_order' => (new Randomizer)->shuffleArray(range(0, 9))],
         'secret' => ['tokens' => $tokens],
     ])->saveQuietly();
-    $round->roundPuzzles()->update(['puzzle_id' => cnLegacyPuzzle()->id]);
+    $round->roundPuzzles()->update(['puzzle_id' => cnLegacyPuzzle(PuzzleStatus::Retired)->id]);
 
     return $tokens;
 }
