@@ -2,12 +2,12 @@ import type { Page, Response } from '@playwright/test';
 import {
     boardLetters,
     currentRound,
-    DATA,
     expect,
     GAME_KEYS,
     type GameTitle,
     gamesLink,
     kickOff,
+    nonWord,
     outOf,
     playAssociations,
     playConnections,
@@ -64,17 +64,6 @@ async function expectFullTime(page: Page, title: GameTitle, total: number, max: 
     await expect(rows.nth(1).locator('th, td')).toHaveText([title, String(total), String(max)]);
     await expect(rows.nth(2).locator('th, td')).toHaveText(['Total', String(total), String(max)]);
     await expect(page.getByRole('tab', { name: 'Full Time', exact: true })).toHaveAttribute('data-done', 'true');
-}
-
-/** Two letters of the board that make no word of the list (Longest Word's "count it" case). */
-function wordOutsideTheList(letters: string[]): string {
-    for (let i = 0; i < letters.length; i++) {
-        for (let j = 0; j < letters.length; j++) {
-            const word = `${letters[i]}${letters[j]}`;
-            if (i !== j && !DATA.words.includes(word)) return word;
-        }
-    }
-    throw new Error(`every pair of ${letters.join('')} is a listed word`);
 }
 
 test.describe('each game on its own, from the Games tab to Full Time', () => {
@@ -153,7 +142,8 @@ test('Longest Word on its own: a word outside the list can be counted, then "See
     const game = await startSingle(page, 'Longest Word');
     const max = expectSinglePlay(game, 'Longest Word');
 
-    const own = wordOutsideTheList(await boardLetters(page));
+    const own = nonWord(await boardLetters(page));
+    const points = own.length * 2;
     await page.getByLabel('Your word').fill(own);
     await page.getByRole('button', { name: 'Lock in' }).click();
     await expect(status(page)).toHaveText('No points');
@@ -161,19 +151,19 @@ test('Longest Word on its own: a word outside the list can be counted, then "See
 
     // The round is done, the play is not: "count it" still scores.
     await page.getByRole('button', { name: 'It’s a football word, count it' }).click();
-    await expect(status(page)).toHaveText('+4 points');
-    await expect(page.getByTestId('score')).toHaveText(outOf(4, max));
+    await expect(status(page)).toHaveText(`+${points} points`);
+    await expect(page.getByTestId('score')).toHaveText(outOf(points, max));
     await expect(page.getByTestId('finished-banner')).toHaveCount(0);
 
     // The round has nothing left to play, so Full Time finishes the play without a confirm.
     const finished = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/games/${game.id}/finish`);
     await page.getByRole('button', { name: 'See your result' }).click();
     expect((await finished).status()).toBe(200);
-    await expectFullTime(page, 'Longest Word', 4, max);
+    await expectFullTime(page, 'Longest Word', points, max);
 
     await page.goto('/games/longest_word');
     await expect(page.getByTestId('single-history-row')).toHaveCount(1);
-    await expect(page.getByTestId('single-history-row')).toContainText(new RegExp(`(^|\\D)4\\s*/\\s*${max}(\\D|$)`));
+    await expect(page.getByTestId('single-history-row')).toContainText(new RegExp(`(^|\\D)${points}\\s*/\\s*${max}(\\D|$)`));
 });
 
 test('Home offers "Kick off" with only a single play in progress, and "Continue match" once a match is', async ({ page }) => {

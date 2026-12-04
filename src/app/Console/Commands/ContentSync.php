@@ -6,6 +6,7 @@ use App\Content\ContentPack;
 use App\Content\ContentSync as Sync;
 use App\Content\Wikidata\WikidataClient;
 use App\Content\Wikidata\WikidataException;
+use App\Lexicon\EntityLexicon;
 use App\Scopes\ScopeResolver;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -18,13 +19,15 @@ use Illuminate\Support\Str;
  * are printed and the sync goes on. db:seed runs the same sync (ContentPackSeeder) on every deploy. A Wikidata failure
  * of --check-qids after the client's retries (a WikidataException) ends the command with one error line, before
  * anything is written; any other exception is a bug and propagates with its stack trace. After a sync that is not a
- * dry run, it resolves the scopes (App\Scopes\ScopeResolver) and prints their report lines too.
+ * dry run, it resolves the scopes (App\Scopes\ScopeResolver) and derives the entity words of Longest Word
+ * (App\Lexicon\EntityLexicon) from the catalogue snapshot (config content.catalogue_path), and prints their report
+ * lines too.
  */
 #[Signature('content:sync {--dry-run : Validate and report what would change, write nothing} {--path= : Pack directory instead of config content.path} {--check-qids : Also compare every entity with Wikidata (label and instance of); the User-Agent contact is CONTENT_CONTACT_EMAIL, else the repo URL}')]
 #[Description('Validate the content pack and sync it into the database')]
 class ContentSync extends Command
 {
-    public function handle(Sync $sync, ScopeResolver $resolver): int
+    public function handle(Sync $sync, ScopeResolver $resolver, EntityLexicon $lexicon): int
     {
         $path = $this->option('path');
         $path = is_string($path) && $path !== '' ? $path : (string) config('content.path');
@@ -59,8 +62,9 @@ class ContentSync extends Command
         $this->info($dryRun ? 'Dry run: nothing was written. The sync would do:' : 'Content synced from '.$path.':');
         $lines = $report->lines();
         if (! $dryRun) {
-            // Scope membership is derived from the content and the catalogue; a dry run wrote neither.
-            $lines = [...$lines, ...$resolver->resolve()->lines()];
+            // Scope membership and the entity words are derived from the content and the catalogue; a dry run wrote
+            // neither. A word that left the pack stays as an entity word when the catalogue derives it.
+            $lines = [...$lines, ...$resolver->resolve()->lines(), ...$lexicon->derive((string) config('content.catalogue_path'))->lines()];
         }
         foreach ($lines as $line) {
             $this->line("  $line");

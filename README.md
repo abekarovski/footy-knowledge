@@ -730,7 +730,9 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ScopeSeeder` (the scope resolution, below); a
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ConnectionsGeneratorSeeder` (the generated
+Connections puzzles), then `LexiconSeeder` (the entity words of Longest Word), then `ScopeSeeder` (the scope
+resolution, below); a
 pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
 catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
 `entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it

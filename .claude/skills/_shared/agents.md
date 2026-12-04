@@ -5,7 +5,7 @@ the work, dispatches, judges the results, walks the browser and talks to the use
 
 | Work | `subagent_type` | Model |
 |---|---|---|
-| The implementation and work plan of an issue | `footy-planner` | Opus 5.5, max effort |
+| The implementation and work plan of an issue | `footy-planner` | Fable 5.2, high effort, 30 minutes of planning time (`agent-clock.py`) |
 | Finding out why something fails or how something behaves, when the output at hand doesn't show it | `footy-investigator` | Opus 5.5 |
 | Code review | `footy-reviewer` | Opus 5.5 |
 | Writing or fixing code and tests, resolving merge conflicts | `footy-coder` | Sonnet 5.5 |
@@ -24,11 +24,13 @@ agent type that isn't in the table.
 ## Cheap
 
 - No agent for what one or two tool calls of your own settle (a `git` or `gh` read, one status script).
-- Opus only for the three Opus rows. A failure whose cause is in its output goes straight to a coder.
+- Opus only for the two Opus rows. A failure whose cause is in its output goes straight to a coder.
 - Prompts point to files (`issue.md`, `followups.md`, `plan.md`, a log) instead of pasting them. Name the sections the
   agent needs.
 - Don't read into your own context what only an agent needs: not the whole plan, not full test logs, not the diff
   before the review.
+- The planner plans only and has 30 minutes; a plan that did not get written is not planned a second time in the same
+  run (`footy-work-issue` step 4a).
 - A follow-up on an agent's own work (a fix in its files, a re-review of the fix, a revised plan) goes to that agent
   with SendMessage, which keeps its context. A new agent only when it is gone or the work is another's.
 - Never two agents on the same file, never the same job twice, one runner per set of commands that can run side by
