@@ -15,9 +15,9 @@ const POOL_BUNDESLIGA = 'Q82595';
 /** Italy and Germany, each with a men's club, its women's section or department item, and a club in no edition. */
 function clubPoolData(): CatalogueData
 {
-    $club = fn (string $qid, string $name, string $nation) => ['qid' => $qid, 'name' => $name, 'nation' => $nation, 'city' => null, 'founded_year' => null, 'stadiums' => [], 'sitelinks' => 40];
+    $club = fn (string $qid, string $name, string $nation) => ['qid' => $qid, 'name' => $name, 'nation' => $nation, 'city' => null, 'founded_year' => null, 'stadiums' => []];
     $team = fn (string $qid) => ['team' => $qid, 'ref' => 'x'];
-    $edition = fn (string $qid, string $competition, string $season, array $teams) => ['qid' => $qid, 'competition' => $competition, 'season' => $season, 'start' => null, 'end' => null, 'winner' => null, 'teams' => array_map($team, $teams), 'ref' => null, 'retrieved' => '2026-12-02', 'sitelinks' => 40];
+    $edition = fn (string $qid, string $competition, string $season, array $teams) => ['qid' => $qid, 'competition' => $competition, 'season' => $season, 'start' => null, 'end' => null, 'winner' => null, 'teams' => array_map($team, $teams), 'ref' => null, 'retrieved' => '2026-12-02'];
 
     return new CatalogueData(
         dir: '/nowhere',
@@ -32,10 +32,10 @@ function clubPoolData(): CatalogueData
         ],
         nationalTeams: [],
         nations: [
-            ['qid' => 'Q38', 'name' => 'Italy', 'fifa_code' => 'ITA', 'confederation' => 'UEFA', 'sitelinks' => 40],
-            ['qid' => 'Q183', 'name' => 'Germany', 'fifa_code' => 'GER', 'confederation' => 'UEFA', 'sitelinks' => 40],
-            ['qid' => 'Q29', 'name' => 'Spain', 'fifa_code' => 'ESP', 'confederation' => 'UEFA', 'sitelinks' => 40],
-            ['qid' => 'Q5705', 'name' => 'Catalonia', 'fifa_code' => null, 'confederation' => null, 'sitelinks' => 40],
+            ['qid' => 'Q38', 'name' => 'Italy', 'fifa_code' => 'ITA', 'confederation' => 'UEFA'],
+            ['qid' => 'Q183', 'name' => 'Germany', 'fifa_code' => 'GER', 'confederation' => 'UEFA'],
+            ['qid' => 'Q29', 'name' => 'Spain', 'fifa_code' => 'ESP', 'confederation' => 'UEFA'],
+            ['qid' => 'Q5705', 'name' => 'Catalonia', 'fifa_code' => null, 'confederation' => null],
         ],
         clubs: [
             $club('Q1543', 'AC Milan', 'Q38'),

@@ -133,20 +133,58 @@ it('is byte for byte what SnapshotWriter writes: keys in order, lines, spells an
     }
 });
 
-it('gives every line of the seven entity files its Wikidata sitelink count', function () {
-    foreach (LIVE_CATALOGUE_FILES as $file) {
-        $lines = 0;
-        $without = [];
-        // The raw lines: CatalogueSnapshot::stream() gives only the lines it accepts.
-        foreach (JsonLines::read(database_path("catalogue/{$file}.jsonl")) as $row) {
-            $lines++;
-            if (! is_int($row['sitelinks'] ?? null) || $row['sitelinks'] < 0) {
-                $without[] = $row['qid'];
-            }
+// sitelinks.jsonl, the popularity signal of the Quickfire difficulty, is no file of CatalogueSnapshot (catalogue:sync
+// does not load it), so it is read here with JsonLines.
+
+/** @return Generator<int, array<string, mixed>> the lines of the committed sitelinks.jsonl */
+function liveSitelinks(): Generator
+{
+    yield from JsonLines::read(database_path('catalogue/sitelinks.jsonl'));
+}
+
+it('holds sitelinks.jsonl: a count of 0 or more per QID, sorted, byte for byte what SnapshotWriter writes', function () {
+    expect(is_file(database_path('catalogue/sitelinks.jsonl')))->toBeTrue('sitelinks.jsonl is missing');
+    $rows = 0;
+    $last = 0;
+    $broken = [];
+    foreach (liveSitelinks() as $number => $row) {
+        $qid = $row['qid'] ?? null;
+        if (array_keys($row) !== SnapshotWriter::KEYS['sitelinks'] || ! is_string($qid) || preg_match('/^Q[1-9]\d*$/', $qid) !== 1
+            || ! is_int($row['sitelinks']) || $row['sitelinks'] < 0 || SnapshotWriter::number($qid) <= $last) {
+            $broken[] = "line {$number}";
+
+            continue;
         }
-        expect($lines)->toBeGreaterThan(0, $file)
-            ->and(array_slice($without, 0, 10))->toBe([], "{$file} lines without a sitelink count");
+        $last = SnapshotWriter::number($qid);
+        $rows++;
     }
+
+    expect($broken)->toBe([])
+        ->and($rows)->toBeGreaterThan(0)
+        ->and(hash('sha256', SnapshotWriter::encode('sitelinks', liveSitelinks())))
+        ->toBe(hash_file('sha256', database_path('catalogue/sitelinks.jsonl')));
+});
+
+it('holds a sitelink count for at least 99 % of the entities, and none for an item outside the entity files and the pack', function () {
+    $entities = [];
+    foreach (LIVE_CATALOGUE_FILES as $file) {
+        foreach (liveRows($file) as $row) {
+            $entities[$row['qid']] = true;
+        }
+    }
+    $pack = CatalogueFetcher::packEntities((string) config('content.path'));
+    $counted = [];
+    foreach (liveSitelinks() as $row) {
+        $counted[$row['qid']] = true;
+    }
+
+    expect(array_keys(array_diff_key($counted, $entities, $pack)))->toBe([])
+        ->and(count(array_intersect_key($entities, $counted)) / count($entities))->toBeGreaterThanOrEqual(0.99);
+});
+
+it('takes the sitelink counts from a CC0 source', function () {
+    expect(config('catalogue.sources.wikidata.licence'))->toBe('CC0-1.0')
+        ->and(SnapshotWriter::filesOf('wikidata'))->toContain('sitelinks');
 });
 
 it('gives every person, club and national team a row in names.jsonl', function () {

@@ -7,6 +7,7 @@ use App\Enums\EntityKind;
 use App\Enums\ScopeKind;
 use App\Enums\TeamGender;
 use App\Models\Puzzle;
+use App\Puzzles\PuzzleTags;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -24,8 +25,8 @@ use Illuminate\Support\Facades\DB;
  * - club: X, the people with a spell at it (any role, any years), and the editions it played with their competitions.
  *
  * puzzle_scopes: a puzzle (of any status) belongs to a scope when it links at least one entity of a MEMBERSHIP_KINDS
- * kind (any role, context and tags included) and every such entity is in the scope's scope_entities. Nation and
- * stadium links never decide.
+ * kind (any role, context and tag included) and every such entity is in the scope's scope_entities. Nation and stadium
+ * links never decide. resolve() first brings the tag links in line with puzzles.tags (App\Puzzles\PuzzleTags).
  */
 class ScopeResolver
 {
@@ -44,13 +45,16 @@ class ScopeResolver
     /** Rows per insert or delete statement. */
     private const int CHUNK = 1000;
 
+    public function __construct(private readonly PuzzleTags $tags = new PuzzleTags) {}
+
     /**
-     * Brings scope_entities and then puzzle_scopes in line with the scopes' rules, in one transaction: inserts only
-     * the missing rows and deletes only the stale ones, so a second run writes nothing.
+     * Brings the tag links (not in the report), scope_entities and then puzzle_scopes in line with their sources, in
+     * one transaction: inserts only the missing rows and deletes only the stale ones, so a second run writes nothing.
      */
     public function resolve(): SyncReport
     {
         return DB::transaction(function (): SyncReport {
+            $this->tags->sync();
             $report = new SyncReport(self::SECTIONS);
             $this->apply('scope_entities', 'entity_id', $this->wantedScopeEntities(), $report);
             $this->apply('puzzle_scopes', 'puzzle_id', $this->wantedPuzzleScopes(), $report);

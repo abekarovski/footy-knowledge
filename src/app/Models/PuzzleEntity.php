@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Link between a puzzle and an entity its solution, context or tags name. Rebuilt when the puzzle is created or its
- * solution, context or tags change; never written by hand.
+ * Link between a puzzle and an entity of its solution, its context or its tags. Derived by Puzzle::syncEntities() on a
+ * save and, for tag links, by App\Puzzles\PuzzleTags::sync(); never written by hand.
  *
  * @property int $id
  * @property int $puzzle_id

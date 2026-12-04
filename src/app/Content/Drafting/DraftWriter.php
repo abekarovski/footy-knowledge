@@ -9,18 +9,17 @@ use InvalidArgumentException;
 class DraftWriter
 {
     /**
-     * Pack-format JSON of a list of items: 2-space indent, unescaped slashes and unicode, a trailing newline.
+     * The items as the pack files write them: a JSON array with a 2-space indent and a trailing newline.
      *
      * @param  list<array<string, mixed>>  $items
      */
     public static function encode(array $items): string
     {
         $json = json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
         // JSON_PRETTY_PRINT indents by 4; the pack files use 2. Strings never hold a raw newline, so every leading
         // run of spaces is indentation.
-        $json = (string) preg_replace_callback('/^( +)/m', fn (array $m) => str_repeat(' ', intdiv(mb_strlen($m[1]), 2)), $json);
-
-        return $json."\n";
+        return preg_replace_callback('/^( +)/m', fn (array $m) => str_repeat(' ', intdiv(mb_strlen($m[1]), 2)), $json)."\n";
     }
 
     /**

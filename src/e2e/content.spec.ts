@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { bestWord, boardLetters, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test, wholeWord } from './support';
+import { bestWord, boardLetters, containsPhrase, DATA, expect, expectComputerWord, kickOff, PACK_TEXTS, register, RETIRED_TEXTS, status, test } from './support';
 
 // What a player sees comes from the content pack (database/content) that db:seed syncs, and nothing from the
 // prototype puzzles the sync retired. The one exception is Longest Word's computer word, which may be a name derived
@@ -28,7 +28,7 @@ function expectFromPack(shown: string[], what: string): void {
 /** No prototype text that the pack dropped is anywhere on the page (as a whole word or phrase). */
 async function expectNoRetiredText(page: Page, where: string): Promise<void> {
     const body = await page.locator('body').innerText();
-    const found = RETIRED_TEXTS.filter((t) => wholeWord(t).test(body));
+    const found = RETIRED_TEXTS.filter((t) => containsPhrase(body, t));
     expect(found, `retired prototype texts on ${where}`).toEqual([]);
 }
 

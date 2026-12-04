@@ -106,6 +106,15 @@ function qidEntity(string $qid): Entity
     return Entity::query()->where('wikidata_qid', $qid)->firstOrFail();
 }
 
+/** The sitelink count of a QID in the fixture snapshot's sitelinks.jsonl (0 when the file lacks it). */
+function sitelinksOf(string $qid): int
+{
+    static $counts = null;
+    $counts ??= array_column(CatalogueFixture::lines('sitelinks', 'associations'), 'sitelinks', 'qid');
+
+    return $counts[$qid] ?? 0;
+}
+
 /** @return list<string> the four answers, by QID number (clue A1 decides which column is shown first) */
 function answersOf(array $item): array
 {
@@ -307,7 +316,7 @@ it('writes four distinct answers that satisfy the link, with four short distinct
 
         $tags = array_values(array_unique([...answersOf($item), ...$links]));
         usort($tags, fn (string $a, string $b) => (int) mb_substr($a, 1) <=> (int) mb_substr($b, 1));
-        $lowest = min(array_map(fn (string $qid) => qidEntity($qid)->sitelinks, $tags));
+        $lowest = min(array_map(sitelinksOf(...), $tags));
         expect($item['tags'])->toBe($tags, $key)
             ->and($item['difficulty'])->toBe($lowest >= 60 ? 1 : ($lowest >= 40 ? 2 : 3), $key);
     }
@@ -337,8 +346,10 @@ it('gives clues that fit no second entity of the answer kind', function () {
     $items = generateAssociations($this->snapshot, $this->out);
 
     $texts = [];
-    foreach (Entity::query()->where('sitelinks', '>=', 30)
-        ->whereIn('kind', [EntityKind::Person, EntityKind::Club, EntityKind::Stadium, EntityKind::NationalTeam])->get() as $entity) {
+    foreach (Entity::query()->whereIn('kind', [EntityKind::Person, EntityKind::Club, EntityKind::Stadium, EntityKind::NationalTeam])->get() as $entity) {
+        if (sitelinksOf((string) $entity->wikidata_qid) < 30) {
+            continue;
+        }
         $texts[$entity->kind->value][$entity->wikidata_qid] = clueableTexts($entity);
     }
     foreach ($items as $item) {
@@ -553,7 +564,7 @@ it('keeps a written puzzle when better known answers appear', function () {
     $before = generateAssociations($this->snapshot, $this->out);
 
     // Wren becomes the best known of the five.
-    $changed = CatalogueFixture::make(['people' => fn (array $lines) => array_map(
+    $changed = CatalogueFixture::make(['sitelinks' => fn (array $lines) => array_map(
         fn (array $line) => $line['qid'] === 'Q9800106' ? [...$line, 'sitelinks' => 99] : $line, $lines,
     )], [], 'associations');
     syncCatalogueSnapshot($changed);

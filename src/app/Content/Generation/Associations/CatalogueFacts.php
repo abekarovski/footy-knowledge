@@ -2,6 +2,7 @@
 
 namespace App\Content\Generation\Associations;
 
+use App\Catalogue\JsonLines;
 use App\Enums\Confirmation;
 use App\Enums\EntityKind;
 use App\Enums\SpellRole;
@@ -9,12 +10,15 @@ use App\Enums\TeamGender;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Everything content:generate-associations reads from the database, loaded once and read only: the entities at or
- * above the popularity threshold (`sitelinks`; NULL is below) with their aliases and catalogue columns, and the fact
- * rows between two such entities, never a `conflicting` one. It also names them: what an entity is shown as and what
- * else it is called.
+ * above the popularity threshold with their aliases and catalogue columns, and the fact rows between two such
+ * entities, never a `conflicting` one. The popularity of an entity is its Wikidata sitelink count from
+ * `sitelinks.jsonl` of the snapshot directory (written by catalogue:fetch, not loaded by catalogue:sync); an entity the
+ * file lacks counts 0, so it is below any threshold. It also names them: what an entity is shown as and what else it is
+ * called.
  *
  * Nothing depends on the order the database answers in or on a row id, so the same facts give the same puzzles.
  *
@@ -36,6 +40,9 @@ final class CatalogueFacts
 
     /** The start of a nation's formal name, dropped when football calls the nation by the rest ("Kingdom of the Netherlands"). */
     private const string FORMAL = '/^(?:Kingdom of the|Kingdom of|People[\'’]s Republic of|Republic of the|The) (.+)$/u';
+
+    /** QIDs per entity lookup. */
+    private const int CHUNK = 1000;
 
     /** @var array<int, EntityRow> the eligible entities by id */
     public array $entities = [];
@@ -82,13 +89,22 @@ final class CatalogueFacts
     /** @var array<string, array<int, true>> alias_norm => the eligible entities that have it */
     private array $owners = [];
 
-    public static function load(int $minSitelinks): self
+    /** @var array<string, int> sitelinks.jsonl: QID => Wikidata sitelink count */
+    private array $counts = [];
+
+    /**
+     * @param  string  $snapshot  the snapshot directory the database was synced from; its sitelinks.jsonl gives the popularity
+     *
+     * @throws RuntimeException when the snapshot has no sitelinks.jsonl: without it no entity is popular
+     */
+    public static function load(int $minSitelinks, string $snapshot): self
     {
         $facts = new self;
+        $facts->readSitelinks($snapshot);
         $facts->loadEntities($minSitelinks);
-        $facts->loadColumns($minSitelinks);
+        $facts->loadColumns();
         $facts->loadFootballNames();
-        $facts->loadFacts($minSitelinks);
+        $facts->loadFacts();
 
         return $facts;
     }
@@ -204,20 +220,33 @@ final class CatalogueFacts
         return $this->teamNation[$team] ?? null;
     }
 
+    private function readSitelinks(string $snapshot): void
+    {
+        $path = mb_rtrim($snapshot, '/').'/sitelinks.jsonl';
+        if (! is_file($path)) {
+            throw new RuntimeException("{$path} is missing: the popularity of an entity comes from it (catalogue:fetch writes it).");
+        }
+        foreach (JsonLines::read($path) as $line) {
+            $this->counts[(string) $line['qid']] = (int) $line['sitelinks'];
+        }
+    }
+
     private function loadEntities(int $minSitelinks): void
     {
-        $rows = DB::table('entities')->where('sitelinks', '>=', $minSitelinks)->whereNotNull('wikidata_qid')
-            ->select(['id', 'kind', 'name', 'wikidata_qid', 'sitelinks'])->orderBy('id')->cursor();
-        foreach ($rows as $row) {
-            $this->entities[(int) $row->id] = [
-                'kind' => EntityKind::from($row->kind), 'qid' => (string) $row->wikidata_qid,
-                'number' => (int) mb_substr((string) $row->wikidata_qid, 1), 'name' => (string) $row->name, 'sitelinks' => (int) $row->sitelinks,
-            ];
+        $popular = array_keys(array_filter($this->counts, fn (int $count) => $count >= $minSitelinks));
+        foreach (array_chunk($popular, self::CHUNK) as $qids) {
+            foreach (DB::table('entities')->whereIn('wikidata_qid', $qids)->get(['id', 'kind', 'name', 'wikidata_qid']) as $row) {
+                $qid = (string) $row->wikidata_qid;
+                $this->entities[(int) $row->id] = [
+                    'kind' => EntityKind::from($row->kind), 'qid' => $qid,
+                    'number' => (int) mb_substr($qid, 1), 'name' => (string) $row->name, 'sitelinks' => $this->counts[$qid],
+                ];
+            }
         }
+        ksort($this->entities);
 
-        $aliases = DB::table('entity_aliases')->join('entities', 'entities.id', '=', 'entity_aliases.entity_id')
-            ->where('entities.sitelinks', '>=', $minSitelinks)->whereNotNull('entities.wikidata_qid')
-            ->select(['entity_aliases.entity_id', 'entity_aliases.alias', 'entity_aliases.alias_norm'])->orderBy('entity_aliases.id')->cursor();
+        $aliases = DB::table('entity_aliases')->whereIntegerInRaw('entity_id', array_keys($this->entities))
+            ->select(['entity_id', 'alias', 'alias_norm'])->orderBy('id')->cursor();
         foreach ($aliases as $row) {
             $id = (int) $row->entity_id;
             $this->aliases[$id][(string) $row->alias_norm] = (string) $row->alias;
@@ -228,14 +257,13 @@ final class CatalogueFacts
         }
     }
 
-    private function loadColumns(int $minSitelinks): void
+    private function loadColumns(): void
     {
         $int = fn (mixed $value) => $value === null ? null : (int) $value;
         // An entity a column points at counts only when it is eligible itself.
         $eligible = fn (mixed $id) => $id !== null && isset($this->entities[(int) $id]) ? (int) $id : null;
-        $children = fn (string $table) => DB::table($table)->join('entities', 'entities.id', '=', "{$table}.entity_id")
-            ->where('entities.sitelinks', '>=', $minSitelinks)->whereNotNull('entities.wikidata_qid')
-            ->select("{$table}.*")->orderBy("{$table}.entity_id")->cursor();
+        $children = fn (string $table) => DB::table($table)->whereIntegerInRaw('entity_id', array_keys($this->entities))
+            ->orderBy('entity_id')->cursor();
 
         foreach ($children('people') as $row) {
             $this->people[(int) $row->entity_id] = [
@@ -277,8 +305,9 @@ final class CatalogueFacts
     {
         $teams = DB::table('national_teams')->join('entities', 'entities.id', '=', 'national_teams.entity_id')
             ->where('national_teams.gender', TeamGender::Men->value)->whereNotNull('national_teams.nation_id')
-            ->select(['national_teams.nation_id', 'entities.name', 'entities.sitelinks'])->get()->all();
-        usort($teams, fn (object $a, object $b) => [(int) $b->sitelinks, (string) $a->name] <=> [(int) $a->sitelinks, (string) $b->name]);
+            ->select(['national_teams.nation_id', 'entities.name', 'entities.wikidata_qid'])->get()->all();
+        $count = fn (object $team) => $this->counts[(string) $team->wikidata_qid] ?? 0;
+        usort($teams, fn (object $a, object $b) => [$count($b), (string) $a->name] <=> [$count($a), (string) $b->name]);
         foreach ($teams as $team) {
             if (preg_match(self::NATIONAL_TEAM, (string) $team->name, $m) === 1 && TextNormalizer::norm($m[1]) !== '') {
                 $this->footballNames[(int) $team->nation_id][] = $m[1];
@@ -286,17 +315,16 @@ final class CatalogueFacts
         }
     }
 
-    private function loadFacts(int $minSitelinks): void
+    private function loadFacts(): void
     {
         $int = fn (mixed $value) => $value === null ? null : (int) $value;
         $day = fn (mixed $value) => $value === null ? null : mb_substr((string) $value, 0, 10);
         // A fact table's rows whose entity columns are all eligible, without the conflicting ones.
-        $rows = function (string $table, array $columns) use ($minSitelinks): Builder {
+        $rows = function (string $table, array $columns): Builder {
             $query = DB::table($table)->where(fn (Builder $where) => $where->whereNull("{$table}.confirmation")
                 ->orWhereIn("{$table}.confirmation", [Confirmation::Single->value, Confirmation::Confirmed->value]));
             foreach ($columns as $column) {
-                $query->join("entities as {$column}_entity", "{$column}_entity.id", '=', "{$table}.{$column}")
-                    ->where("{$column}_entity.sitelinks", '>=', $minSitelinks)->whereNotNull("{$column}_entity.wikidata_qid");
+                $query->whereIntegerInRaw("{$table}.{$column}", array_keys($this->entities));
             }
 
             return $query->select("{$table}.*")->orderBy("{$table}.id");

@@ -12,10 +12,9 @@ use App\Models\Scope;
 use App\Scopes\ScopeResolver;
 use Illuminate\Support\Facades\Artisan;
 
-// scopes:coverage: published puzzles per scope and game, every combination below what one round of that game
-// needs (Round::puzzlesNeeded()), and the published puzzles per difficulty (1, 2, 3 and none). Club scopes; a
-// Quickfire puzzle's only link is its context, so the scope's club puts it inside. puzzle_scopes is derived by
-// ScopeResolver, never written here.
+// scopes:coverage: published puzzles per scope and game, Quickfire's and Associations' per difficulty too, and every combination below
+// what one round of that game needs (Round::puzzlesNeeded()). Club scopes; a Quickfire puzzle's only link is its context, so the scope's club
+// puts it inside. puzzle_scopes is derived by ScopeResolver, never written here.
 
 function covScope(string $slug): Entity
 {
@@ -26,13 +25,8 @@ function covScope(string $slug): Entity
 }
 
 /** $count puzzles of $game with $context as their only link. */
-function covPuzzles(
-    Game $game,
-    Entity $context,
-    int $count,
-    PuzzleStatus $status = PuzzleStatus::Published,
-    ?int $difficulty = null,
-): void {
+function covPuzzles(Game $game, Entity $context, int $count, PuzzleStatus $status = PuzzleStatus::Published, ?int $difficulty = null): void
+{
     static $n = 0;
     $answer = fn (string $text) => ['text' => $text, 'entity_id' => null];
     for ($i = 0; $i < $count; $i++) {
@@ -61,14 +55,15 @@ function covPuzzles(
         };
         Puzzle::query()->create([
             'game' => $game, 'source' => PuzzleSource::Authored, 'status' => $status, 'context_id' => $context->id,
-            'content' => $content, 'solution' => $solution, 'difficulty' => $difficulty,
+            'difficulty' => $difficulty,
+            'content' => $content, 'solution' => $solution,
         ]);
     }
 }
 
-function covQuickfire(Entity $context, int $count, PuzzleStatus $status = PuzzleStatus::Published): void
+function covQuickfire(Entity $context, int $count, PuzzleStatus $status = PuzzleStatus::Published, ?int $difficulty = null): void
 {
-    covPuzzles(Game::Quickfire, $context, $count, $status);
+    covPuzzles(Game::Quickfire, $context, $count, $status, $difficulty);
 }
 
 function covRun(): string
@@ -89,16 +84,24 @@ it('prints the published puzzles per scope and game, and every combination below
     expect(covRun())->toBe(implode("\n", [
         'empty connections: 0 published, minimum 1',
         'empty quickfire: 0 published, minimum 10',
+        'empty quickfire by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'empty step_by_step: 0 published, minimum 1',
         'empty associations: 0 published, minimum 1',
+        'empty associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'nine connections: 0 published, minimum 1',
         'nine quickfire: 9 published, minimum 10',
+        'nine quickfire by difficulty: easy 0, medium 0, hard 0, unrated 9',
         'nine step_by_step: 0 published, minimum 1',
         'nine associations: 0 published, minimum 1',
+        'nine associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'ten connections: 0 published, minimum 1',
         'ten quickfire: 10 published, minimum 10',
+        'ten quickfire by difficulty: easy 0, medium 0, hard 0, unrated 10',
         'ten step_by_step: 0 published, minimum 1',
         'ten associations: 0 published, minimum 1',
+        'ten associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
+        'all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 19',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
         'Below the minimum:',
         '  empty connections: 0 of 1',
         '  empty quickfire: 0 of 10',
@@ -111,9 +114,6 @@ it('prints the published puzzles per scope and game, and every combination below
         '  ten connections: 0 of 1',
         '  ten step_by_step: 0 of 1',
         '  ten associations: 0 of 1',
-        'By difficulty (published):',
-        '  nine quickfire: 1: 0, 2: 0, 3: 0, none: 9',
-        '  ten quickfire: 1: 0, 2: 0, 3: 0, none: 10',
     ])."\n");
 });
 
@@ -166,56 +166,74 @@ it('prints none below the minimum when every scope covers every game, never a Lo
     expect(covRun())->toBe(implode("\n", [
         'covered connections: 1 published, minimum 1',
         'covered quickfire: 10 published, minimum 10',
+        'covered quickfire by difficulty: easy 0, medium 0, hard 0, unrated 10',
         'covered step_by_step: 2 published, minimum 1',
         'covered associations: 1 published, minimum 1',
+        'covered associations by difficulty: easy 0, medium 0, hard 0, unrated 1',
+        'all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 10',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 1',
         'Below the minimum: none',
-        'By difficulty (published):',
-        '  covered connections: 1: 0, 2: 0, 3: 0, none: 1',
-        '  covered quickfire: 1: 0, 2: 0, 3: 0, none: 10',
-        '  covered step_by_step: 1: 0, 2: 0, 3: 0, none: 2',
-        '  covered associations: 1: 0, 2: 0, 3: 0, none: 1',
     ])."\n");
     $this->artisan('scopes:coverage')
         ->doesntExpectOutputToContain('longest_word')
         ->assertExitCode(0);
 });
 
+it('counts the published Quickfire puzzles per difficulty for each scope and for all of them, and exits 0', function () {
+    $club = covScope('rated');
+    foreach ([1, 1, 2, 3, null] as $difficulty) {
+        covQuickfire($club, 1, difficulty: $difficulty);
+    }
+    // Only published Quickfire puzzles count.
+    covQuickfire($club, 1, PuzzleStatus::Draft, 1);
+    covQuickfire($club, 1, PuzzleStatus::Review, 2);
+    covQuickfire($club, 1, PuzzleStatus::Retired, 3);
+    covPuzzles(Game::Connections, $club, 1, difficulty: 1);
+    // In no scope: in the pool of an unscoped round only.
+    covQuickfire(app(EntityWriter::class)->create(EntityKind::Club, 'Club of no scope'), 2, difficulty: 3);
+
+    expect(covRun())->toBe(implode("\n", [
+        'rated connections: 1 published, minimum 1',
+        'rated quickfire: 5 published, minimum 10',
+        'rated quickfire by difficulty: easy 2, medium 1, hard 1, unrated 1',
+        'rated step_by_step: 0 published, minimum 1',
+        'rated associations: 0 published, minimum 1',
+        'rated associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
+        'all quickfire by difficulty: easy 2, medium 1, hard 3, unrated 1',
+        'all associations by difficulty: easy 0, medium 0, hard 0, unrated 0',
+        'Below the minimum:',
+        '  rated quickfire: 5 of 10',
+        '  rated step_by_step: 0 of 1',
+        '  rated associations: 0 of 1',
+    ])."\n");
+});
+
 it('says so when there is no scope', function () {
     $this->artisan('scopes:coverage')
         ->expectsOutput('No scopes.')
+        ->expectsOutput('all quickfire by difficulty: easy 0, medium 0, hard 0, unrated 0')
+        ->expectsOutput('all associations by difficulty: easy 0, medium 0, hard 0, unrated 0')
         ->expectsOutput('Below the minimum: none')
-        ->expectsOutput('By difficulty (published): none')
         ->assertExitCode(0);
 });
 
-it('counts the published puzzles of each difficulty per scope and game, scopes by slug and games in play order', function () {
+it('counts the published Associations puzzles per difficulty for each scope and for all of them', function () {
     $zeta = covScope('zeta');
     $alpha = covScope('alpha');
-    covScope('empty');
     covPuzzles(Game::Associations, $zeta, 1, difficulty: 3);
     covPuzzles(Game::Associations, $alpha, 1, difficulty: 1);
     covPuzzles(Game::Associations, $alpha, 2, difficulty: 2);
     covPuzzles(Game::Associations, $alpha, 3, difficulty: 3);
     covPuzzles(Game::Associations, $alpha, 4);
-    covPuzzles(Game::Connections, $alpha, 1, difficulty: 2);
-    covPuzzles(Game::Quickfire, $alpha, 2, difficulty: 1);
-    // Retired and draft puzzles never count.
+    // Retired and draft puzzles never count; another game's difficulty is its own line.
     covPuzzles(Game::Associations, $alpha, 2, PuzzleStatus::Retired, 1);
-    covPuzzles(Game::StepByStep, $alpha, 1, PuzzleStatus::Draft, 1);
+    covPuzzles(Game::Associations, $alpha, 1, PuzzleStatus::Draft, 1);
+    covPuzzles(Game::Connections, $alpha, 1, difficulty: 2);
+    // In no scope: in the pool of an unscoped round only.
+    covPuzzles(Game::Associations, app(EntityWriter::class)->create(EntityKind::Club, 'Club of no scope'), 2, difficulty: 1);
 
-    expect(covRun())->toEndWith(implode("\n", [
-        '  zeta step_by_step: 0 of 1',
-        'By difficulty (published):',
-        '  alpha connections: 1: 0, 2: 1, 3: 0, none: 0',
-        '  alpha quickfire: 1: 2, 2: 0, 3: 0, none: 0',
-        '  alpha associations: 1: 1, 2: 2, 3: 3, none: 4',
-        '  zeta associations: 1: 0, 2: 0, 3: 1, none: 0',
-    ])."\n");
-});
-
-it('prints no difficulty line when no scope has a published puzzle', function () {
-    $club = covScope('drafts-only');
-    covPuzzles(Game::Associations, $club, 2, PuzzleStatus::Draft, 1);
-
-    expect(covRun())->toEndWith("  drafts-only associations: 0 of 1\nBy difficulty (published): none\n");
+    $output = covRun();
+    expect($output)->toContain("alpha associations: 10 published, minimum 1\nalpha associations by difficulty: easy 1, medium 2, hard 3, unrated 4\n")
+        ->toContain("zeta associations: 1 published, minimum 1\nzeta associations by difficulty: easy 0, medium 0, hard 1, unrated 0\n")
+        ->toContain("all associations by difficulty: easy 3, medium 2, hard 4, unrated 4\n");
 });

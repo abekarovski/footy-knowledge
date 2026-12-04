@@ -11,6 +11,7 @@ use App\Models\Play;
 use App\Models\Puzzle;
 use App\Models\RoundSet;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('starts a game with five rounds', function () {
     seedContent();
@@ -239,15 +240,11 @@ it('never sends an answer of an unrevealed round', function () {
         ->and(json_encode($game))->not->toContain('best_word');
 });
 
-it('never sends a puzzle\'s context, difficulty or tags', function () {
+it('never sends a puzzle\'s context', function () {
     seedContent();
     $context = app(EntityWriter::class)->create(EntityKind::Competition, 'Qzx Context Trophy', ['type' => CompetitionType::Cup]);
     Puzzle::query()->get()->each(fn (Puzzle $puzzle) => $puzzle->update(['context_id' => $context->id]));
     expect(Puzzle::query()->whereNull('context_id')->count())->toBe(0);
-    $tag = app(EntityWriter::class)->create(EntityKind::Club, 'Qzx Tag Club');
-    $associations = fn () => Puzzle::query()->where('game', Game::Associations)->get();
-    $associations()->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => [$tag->id]]));
-    expect($associations()->every(fn (Puzzle $puzzle) => $puzzle->difficulty === 3 && $puzzle->tags === [$tag->id]))->toBeTrue();
 
     $game = startGame();
     $id = $game['id'];
@@ -255,6 +252,51 @@ it('never sends a puzzle\'s context, difficulty or tags', function () {
     foreach (range(0, 9) as $i) {
         $bodies[] = play($id, 'quickfire/answer', ['index' => $i, 'option' => 0])->assertOk()->getContent();
     }
+    $bodies[] = test()->getJson('/api/games/current')->assertOk()->getContent();
+    $bodies[] = play($id, 'finish')->assertOk()->getContent();
+
+    foreach ($bodies as $body) {
+        expect($body)->not->toContain('context')
+            ->and($body)->not->toContain('Qzx Context Trophy');
+    }
+});
+
+it('never sends a Quickfire puzzle\'s difficulty or tags', function () {
+    seedContent();
+    app(EntityWriter::class)->syncByQid(EntityKind::Competition, 'Q990001', 'Qzx Tag Trophy', [], ['type' => CompetitionType::Cup]);
+    Puzzle::query()->where('game', Game::Quickfire)->get()
+        ->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 1, 'tags' => ['Q990001']]));
+    expect(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBeGreaterThan(0);
+
+    $id = startGame()['id'];
+    $bodies = [test()->getJson('/api/games/current')->assertOk()->getContent()];
+    foreach (range(0, 9) as $i) {
+        $bodies[] = play($id, 'quickfire/answer', ['index' => $i, 'option' => 0])->assertOk()->getContent();
+    }
+    $bodies[] = play($id, 'finish')->assertOk()->getContent();
+
+    foreach ($bodies as $body) {
+        // Other games have a "solution" key of their own (null until revealed): only Quickfire's round is checked for it.
+        $quickfire = json_encode(json_decode($body, true, flags: JSON_THROW_ON_ERROR)['rounds']['quickfire'], JSON_THROW_ON_ERROR);
+
+        expect($body)->not->toContain('"difficulty"')
+            ->and($body)->not->toContain('"tags"')
+            ->and($body)->not->toContain('Q990001')
+            ->and($body)->not->toContain('Qzx Tag Trophy')
+            ->and($body)->not->toContain('answer_index')
+            ->and($quickfire)->not->toContain('"solution"');
+    }
+});
+
+it('never sends an Associations puzzle\'s difficulty or tags', function () {
+    seedContent();
+    app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q990002', 'Qzx Tag Club', [], []);
+    Puzzle::query()->where('game', Game::Associations)->get()
+        ->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => ['Q990002']]));
+    expect(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBeGreaterThan(0);
+
+    $id = startGame()['id'];
+    $bodies = [test()->getJson('/api/games/current')->assertOk()->getContent()];
     $bodies[] = play($id, 'associations/open', ['field' => 'A1'])->assertOk()->getContent();
     $bodies[] = play($id, 'associations/guess', ['target' => 'A', 'guess' => 'wrong'])->assertOk()->getContent();
     $bodies[] = test()->getJson('/api/games/current')->assertOk()->getContent();
@@ -262,10 +304,9 @@ it('never sends a puzzle\'s context, difficulty or tags', function () {
     $bodies[] = play($id, 'finish')->assertOk()->getContent();
 
     foreach ($bodies as $body) {
-        expect($body)->not->toContain('context')
-            ->and($body)->not->toContain('Qzx Context Trophy')
-            ->and($body)->not->toContain('"difficulty"')
+        expect($body)->not->toContain('"difficulty"')
             ->and($body)->not->toContain('"tags"')
+            ->and($body)->not->toContain('Q990002')
             ->and($body)->not->toContain('Qzx Tag Club');
     }
 });

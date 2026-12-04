@@ -14,6 +14,8 @@ interface PackQuickfire {
     question: string;
     options: string[];
     answer: string;
+    difficulty: number;
+    tags: string[];
 }
 interface PackConnections {
     key: string;
@@ -52,12 +54,12 @@ export interface AssociationsColumn {
 const PEOPLE_KINDS = ['club-', 'nation-players-', 'born-', 'two-clubs-', 'squad-', 'shirt-'];
 
 /**
- * The content db:seed syncs (the pack in database/content, the generated Associations puzzles included), with QIDs
- * resolved to entity names.
+ * The content db:seed syncs (the pack in database/content, the generated Quickfire questions and Associations puzzles
+ * included), with QIDs resolved to entity names.
  */
 export interface Content {
     words: string[];
-    quickfire: { key: string; question: string; options: string[]; answer: number }[];
+    quickfire: { key: string; question: string; options: string[]; answer: number; difficulty: number; tags: string[] }[];
     connections: { key: string; title: string; pairs: [string, string][] }[];
     steps: { key: string; answer: string; steps: string[] }[];
     associations: { key: string; columns: AssociationsColumn[]; final: string }[];
@@ -69,6 +71,12 @@ function readJson<T>(path: string): T {
 
 function readPack<T>(file: string): T[] {
     return readJson<T[]>(`../database/content/${file}.json`);
+}
+
+/** The Quickfire items of the pack: the hand-written ones, then the generated ones when the pack has that file. */
+function readQuickfire(): PackQuickfire[] {
+    const generated = existsSync(fileURLToPath(new URL('../database/content/quickfire-generated.json', import.meta.url)));
+    return [...readPack<PackQuickfire>('quickfire'), ...(generated ? readPack<PackQuickfire>('quickfire-generated') : [])];
 }
 
 /**
@@ -97,6 +105,7 @@ function typedForm(name: string, extras: string[]): string {
     return extras.filter(fits).sort((a, b) => b.length - a.length)[0] ?? name;
 }
 
+/** The generated Associations items when the pack has that file. */
 function generatedAssociations(): Content['associations'] {
     const file = 'associations-generated';
     if (!existsSync(fileURLToPath(new URL(`../database/content/${file}.json`, import.meta.url)))) return [];
@@ -124,10 +133,10 @@ function loadContent(): Content {
     };
     return {
         words: readPack<string>('words'),
-        quickfire: readPack<PackQuickfire>('quickfire').map((q) => {
+        quickfire: readQuickfire().map((q) => {
             const answer = q.options.findIndex((o) => norm(o) === norm(q.answer));
-            if (answer < 0) throw new Error(`quickfire.json "${q.key}": the answer matches no option`);
-            return { key: q.key, question: q.question, options: q.options, answer };
+            if (answer < 0) throw new Error(`Quickfire "${q.key}": the answer matches no option`);
+            return { key: q.key, question: q.question, options: q.options, answer, difficulty: q.difficulty, tags: q.tags };
         }),
         connections: readPack<PackConnections>('connections').map((c) => ({
             key: c.key,
@@ -166,9 +175,17 @@ interface Prototype {
     asoc: { cols: [string, string, string, string, string, string[]][]; conn: string }[];
 }
 
+/** True when `phrase` stands in `text` as a whole word or phrase: no letter or digit right before or after it. */
+export function containsPhrase(text: string, phrase: string): boolean {
+    // The plain search first: most phrases are nowhere in the text, and it is much faster than the pattern.
+    if (!text.includes(phrase)) return false;
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(text);
+}
+
 /**
- * Prototype texts the pack dropped (rewritten or replaced) and no pack text holds as a word or phrase: none of them may
- * reach a round page.
+ * Prototype texts the pack dropped (rewritten or replaced): none of them may reach a round page. A text that stands in
+ * a pack text as a word or phrase (a name in a longer question or clue) can't be told apart on a page and is left out.
  */
 export const RETIRED_TEXTS: readonly string[] = (() => {
     const p = readJson<Prototype>('../database/seeders/data/prototype.json');
@@ -180,13 +197,8 @@ export const RETIRED_TEXTS: readonly string[] = (() => {
         ...p.asoc.flatMap((a) => [a.conn, ...a.cols.flatMap((c) => c.slice(0, 5) as string[])]),
     ];
     const pack = [...PACK_TEXTS].join('\n');
-    return [...new Set(texts)].filter((t) => !wholeWord(t).test(pack));
+    return [...new Set(texts)].filter((t) => !containsPhrase(pack, t));
 })();
-
-/** `text` as a whole word or phrase: no letter or digit right before or after it. */
-export function wholeWord(text: string): RegExp {
-    return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(text)}($|[^\\p{L}\\p{N}])`, 'u');
-}
 
 /** Every e2e account uses this domain; ../e2e.sh deletes them afterwards (artisan e2e:prune). */
 export const E2E_DOMAIN = 'e2e.test';
@@ -836,12 +848,17 @@ export async function playConnections(page: Page): Promise<void> {
     await expect(status(page)).toHaveText('+20 points');
 }
 
-/** Quickfire: answers all 10 questions; `pick` gives the option index to press, or null to skip. */
-export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<void> {
+/**
+ * Quickfire: answers all 10 questions; `pick` gives the option index to press, or null to skip. Returns the texts of the
+ * questions in the order they were asked.
+ */
+export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][number]) => number | null): Promise<string[]> {
+    const asked: string[] = [];
     for (let i = 0; i < 10; i++) {
         const box = page.getByTestId('question');
         await expect(box.getByTestId('question-number')).toHaveText(`Question ${i + 1} of 10`, { timeout: 15_000 });
         const q = await quickfireQuestion(page);
+        asked.push(q.question);
         const option = pick(q);
         if (option === null) {
             await page.getByRole('button', { name: 'Skip' }).click();
@@ -850,6 +867,7 @@ export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][n
         }
         await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
     }
+    return asked;
 }
 
 /** Step by Step: guesses the answer on the first step (20 points). */

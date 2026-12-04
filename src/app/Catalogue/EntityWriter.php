@@ -436,8 +436,7 @@ class EntityWriter
      * and its one name alias. Aliases not given any more are deleted (never the name alias), missing ones are
      * added, and one whose norm() is already there takes the given spelling and type. Given child columns are
      * written to the child row (created when missing) when they differ; without any the child row is not touched.
-     * A given sitelink count is written to entities.sitelinks; null leaves the stored one. An entity already in line
-     * is not written.
+     * An entity already in line is not written.
      *
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases  without the name alias
      * @param  array<string, mixed>  $attributes  child-table columns the pack sets (a competition's type)
@@ -445,11 +444,11 @@ class EntityWriter
      * @throws InvalidArgumentException when the name or an alias is too long after TextNormalizer::norm()
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
-    public function syncByQid(EntityKind $kind, string $qid, string $name, array $aliases, array $attributes = [], ?int $sitelinks = null): Entity
+    public function syncByQid(EntityKind $kind, string $qid, string $name, array $aliases, array $attributes = []): Entity
     {
         self::assertNormFits($name, $aliases, $qid);
 
-        return DB::transaction(function () use ($kind, $qid, $name, $aliases, $attributes, $sitelinks) {
+        return DB::transaction(function () use ($kind, $qid, $name, $aliases, $attributes) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity !== null && $entity->kind !== $kind) {
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
@@ -457,10 +456,10 @@ class EntityWriter
             $entity ??= Entity::query()->where('kind', $kind)->where('name', $name)->whereNull('wikidata_qid')
                 ->orderBy('id')->lockForUpdate()->first();
             if ($entity === null) {
-                return $this->insert($kind, $name, $attributes, $aliases, $qid, $sitelinks);
+                return $this->insert($kind, $name, $attributes, $aliases, $qid);
             }
 
-            $entity->fill(['wikidata_qid' => $qid, 'name' => $name, ...self::countColumn($sitelinks)]);
+            $entity->fill(['wikidata_qid' => $qid, 'name' => $name]);
             if ($entity->isDirty()) {
                 $entity->save();
             }
@@ -480,8 +479,7 @@ class EntityWriter
      * with $keepName false a new name renames
      * the entity and its name alias (another alias with the new name's norm() is deleted first). With $keepName
      * true (an entity of the content pack, which owns names and aliases) the name and aliases are never touched.
-     * Other aliases are never touched either. A given sitelink count is written to entities.sitelinks whatever
-     * $keepName is; null leaves the stored one. An entity already in line is not written.
+     * Other aliases are never touched either. An entity already in line is not written.
      *
      * @param  array<string, mixed>  $attributes  child-table columns
      *
@@ -489,7 +487,7 @@ class EntityWriter
      *                                  more than CatalogueSnapshot::NAME_NORM_MAX
      * @throws RuntimeException when the QID belongs to an entity of another kind
      */
-    public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName, ?int $sitelinks = null): Entity
+    public function syncCatalogue(EntityKind $kind, string $qid, string $name, array $attributes, bool $keepName): Entity
     {
         // The name alias needs an alias_norm of 1 to NAME_NORM_MAX characters; CatalogueSnapshot refuses such a
         // name first. Checked before any write: strict MySQL would only reject the alias write ("Data too long").
@@ -498,20 +496,16 @@ class EntityWriter
         }
         self::assertNormFits($name, [], $qid);
 
-        return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName, $sitelinks) {
+        return DB::transaction(function () use ($kind, $qid, $name, $attributes, $keepName) {
             $entity = Entity::query()->where('wikidata_qid', $qid)->lockForUpdate()->first();
             if ($entity === null) {
-                return $this->insert($kind, $name, $attributes, [], $qid, $sitelinks);
+                return $this->insert($kind, $name, $attributes, [], $qid);
             }
             if ($entity->kind !== $kind) {
                 throw new RuntimeException("$qid is a {$entity->kind->value}, not a {$kind->value}.");
             }
 
             $this->syncChild($kind, $entity, $attributes);
-            $entity->fill(self::countColumn($sitelinks));
-            if ($entity->isDirty()) {
-                $entity->save();
-            }
             if (! $keepName && $entity->name !== $name) {
                 $this->rename($entity, $name);
             }
@@ -934,16 +928,6 @@ class EntityWriter
     }
 
     /**
-     * The entities.sitelinks column to fill: none without a count, so the stored one stays.
-     *
-     * @return array{sitelinks?: int}
-     */
-    private static function countColumn(?int $sitelinks): array
-    {
-        return $sitelinks === null ? [] : ['sitelinks' => $sitelinks];
-    }
-
-    /**
      * Refuses a name or alias whose TextNormalizer::norm() is longer than CatalogueSnapshot::NAME_NORM_MAX, the
      * length of entity_aliases.alias_norm: norm() can lengthen a text (ß to ss, æ to ae, љ to lj), and strict MySQL
      * would only reject the alias write ("Data too long"). Called before any write.
@@ -1132,10 +1116,10 @@ class EntityWriter
      * @param  array<string, mixed>  $attributes
      * @param  list<string|array{alias: string, type: AliasType}>  $aliases
      */
-    private function insert(EntityKind $kind, string $name, array $attributes, array $aliases, ?string $qid = null, ?int $sitelinks = null): Entity
+    private function insert(EntityKind $kind, string $name, array $attributes, array $aliases, ?string $qid = null): Entity
     {
-        return DB::transaction(function () use ($kind, $name, $attributes, $aliases, $qid, $sitelinks) {
-            $entity = Entity::query()->create(['kind' => $kind, 'name' => $name, 'wikidata_qid' => $qid, 'sitelinks' => $sitelinks]);
+        return DB::transaction(function () use ($kind, $name, $attributes, $aliases, $qid) {
+            $entity = Entity::query()->create(['kind' => $kind, 'name' => $name, 'wikidata_qid' => $qid]);
             $this->childClass($kind)::query()->create(['entity_id' => $entity->id, ...$attributes]);
             $this->addAliases($entity, [['alias' => $name, 'type' => AliasType::Name], ...$aliases], []);
 

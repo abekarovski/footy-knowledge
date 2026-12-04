@@ -19,8 +19,9 @@ use RuntimeException;
  * Writes the generated Associations puzzles (App\Content\Generation\Associations\AssociationsGenerator) to
  * associations-generated.json of the content pack, for a reviewed PR; content:sync publishes them. It runs on a
  * developer machine after catalogue:sync, and refuses a database that was not synced from the snapshot (--snapshot,
- * else config content.catalogue_path). It reads the database, the current output file (its puzzles keep their keys) and
- * the clue A1 of the hand-written puzzles and drafts. It writes nothing to the database and sends no request. The same
+ * else config content.catalogue_path). It reads the database, the popularity of every entity from the snapshot's
+ * sitelinks.jsonl, the current output file (its puzzles keep their keys) and the clue A1 of the hand-written puzzles
+ * and drafts. It writes nothing to the database and sends no request. The same
  * database and files give the same bytes.
  */
 #[Signature('content:generate-associations {--snapshot= : Snapshot directory the database was synced from, instead of config content.catalogue_path} {--out= : Output file instead of <content.path>/associations-generated.json}')]
@@ -58,7 +59,13 @@ class ContentGenerateAssociations extends Command
             config('content.associations.caps'),
             config('content.associations.per_anchor'),
         );
-        $facts = CatalogueFacts::load((int) config('content.associations.min_sitelinks'));
+        try {
+            $facts = CatalogueFacts::load((int) config('content.associations.min_sitelinks'), $snapshot);
+        } catch (RuntimeException $e) {
+            $this->error("{$e->getMessage()} Nothing was written.");
+
+            return self::FAILURE;
+        }
         $items = $generator->generate($facts, $previous, $usedA1);
 
         File::ensureDirectoryExists(dirname($out));

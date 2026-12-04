@@ -17,21 +17,28 @@ use Carbon\CarbonImmutable;
 use JsonException;
 
 /**
- * The content pack (database/content, format in its README.md): seven hand-written JSON files and, when they exist,
- * the generated ones (GENERATED_FILES), each one top-level array. load() reads them and checks everything in one
- * pass, so errors() lists every problem of the pack at once; warnings() are reported but don't stop a sync. drafts/ is
- * never read. checkDatabase() adds the errors that depend on what is stored; content:sync, ContentPackSeeder,
- * GeneratedContentSeeder (through ContentSync) and ContentSync call it before a sync.
+ * The content pack (database/content, format in its README.md): seven JSON files (FILES), the optional generated
+ * Quickfire file (GENERATED) and the optional generated Associations file (GENERATED_FILES), each one top-level array.
+ * load() reads them and checks everything in one pass, so errors() lists every problem of the pack at once;
+ * warnings() are reported but don't stop a sync. drafts/ is never read. checkDatabase() adds the errors that depend on
+ * what is stored; content:sync, ContentPackSeeder, GeneratedContentSeeder (through ContentSync) and ContentSync::run()
+ * call it before a sync.
  *
- * A generated item differs from a hand-written one: a column needs 1 source (a catalogue ref, not held to
- * content.primary_domains) and carries the name of its answer, and its answers and tags are QIDs of the catalogue,
- * not necessarily of entities.json. It has no context.
+ * A generated Associations item differs from a hand-written one: a column needs 1 source (a catalogue ref, not held to
+ * content.primary_domains) and carries the name of its answer, and its answers and tags are QIDs of the catalogue, not
+ * necessarily of entities.json. It has no context.
  */
 final class ContentPack
 {
     public const array FILES = ['entities', 'quickfire', 'connections', 'step_by_step', 'associations', 'words', 'scopes'];
 
-    /** The files a command writes and their game; a pack may lack them. */
+    /** The Quickfire file content:generate-quickfire writes; a pack directory without it is valid. */
+    public const string GENERATED = 'quickfire-generated';
+
+    /**
+     * The generated Associations files a command writes and their game; a pack may lack them. Unlike GENERATED they are
+     * synced after the catalogue (ContentSync::runGenerated()), because their answers and tags are catalogue entities.
+     */
     public const array GENERATED_FILES = ['associations-generated' => Game::Associations];
 
     /** Alias types a pack may give; the name alias comes from the entity's name. */
@@ -49,12 +56,15 @@ final class ContentPack
         'competition' => ['Q13406554' => 'sports competition', 'Q618779' => 'award'],
     ];
 
-    /** The values of the difficulty of an Associations item: easy, medium, hard. */
-    private const array DIFFICULTIES = [1, 2, 3];
-
     private const string KEY = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
     private const string QID = '/^Q[1-9][0-9]*$/';
+
+    /** Every key of the generated Quickfire file starts with it, and no key of quickfire.json does. */
+    private const string GENERATED_PREFIX = 'gen-';
+
+    /** The difficulty of a Quickfire question or an Associations puzzle: easy, medium, hard. */
+    private const array DIFFICULTIES = [1, 2, 3];
 
     /** Longest scope slug (scopes.slug). */
     private const int SLUG_MAX = 60;
@@ -99,11 +109,14 @@ final class ContentPack
     public static function load(string $dir): self
     {
         $pack = new self;
+        $dir = mb_rtrim($dir, '/');
         foreach (self::FILES as $name) {
-            $pack->files[$name] = $pack->read(mb_rtrim($dir, '/')."/$name.json", $name);
+            $pack->files[$name] = $pack->read("$dir/$name.json", $name);
         }
+        $generated = "$dir/".self::GENERATED.'.json';
+        $pack->files[self::GENERATED] = is_file($generated) ? $pack->read($generated, self::GENERATED) : [];
         foreach (array_keys(self::GENERATED_FILES) as $name) {
-            $path = mb_rtrim($dir, '/')."/$name.json";
+            $path = "$dir/$name.json";
             if (is_file($path)) {
                 $pack->files[$name] = $pack->read($path, $name);
             }
@@ -151,11 +164,13 @@ final class ContentPack
     }
 
     /**
+     * The hand-written questions, then the generated ones.
+     *
      * @return list<array<string, mixed>>
      */
     public function quickfire(): array
     {
-        return $this->items('quickfire');
+        return [...$this->items('quickfire'), ...$this->items(self::GENERATED)];
     }
 
     /**
@@ -423,34 +438,103 @@ final class ContentPack
         }
     }
 
+    /**
+     * The hand-written and the generated questions: one set of keys and of questions across the two files, and a
+     * problem is reported on the file of the (later) item.
+     */
     private function checkQuickfire(): void
     {
-        foreach ($this->puzzles('quickfire') as [$label, $item]) {
-            if (! $this->isText($item['question'] ?? null, 255)) {
-                $this->error('quickfire', "$label needs a question of at most 255 characters");
-            }
+        $keys = [];
+        /** @var array<string, string> $questions label of the first item that asks each question, by its norm() */
+        $questions = [];
+        foreach (['quickfire', self::GENERATED] as $file) {
+            foreach ($this->puzzles($file, $keys) as [$label, $item]) {
+                $this->checkKeyPrefix($file, $label, $item['key'] ?? null);
 
-            $options = $item['options'] ?? null;
-            if (! $this->isTextList($options, QuickfireSchema::OPTIONS)) {
-                $this->error('quickfire', "$label needs exactly ".QuickfireSchema::OPTIONS.' options');
-            } elseif (count(array_unique($options)) !== count($options)) {
-                $this->error('quickfire', "$label has the same option twice");
-            }
-
-            $answer = $item['answer'] ?? null;
-            if (! is_string($answer)) {
-                $this->error('quickfire', "$label needs an answer");
-            } elseif (is_array($options)) {
-                $matches = count(array_filter($options, fn (mixed $o) => is_string($o) && TextNormalizer::norm($o) === TextNormalizer::norm($answer)));
-                if ($matches === 0) {
-                    $this->error('quickfire', "$label answer \"$answer\" matches no option");
-                } elseif ($matches > 1) {
-                    $this->error('quickfire', "$label answer \"$answer\" matches $matches options");
+                $question = $item['question'] ?? null;
+                if (! $this->isText($question, 255)) {
+                    $this->error($file, "$label needs a question of at most 255 characters");
+                } else {
+                    $norm = TextNormalizer::norm($question);
+                    if (isset($questions[$norm])) {
+                        $this->error($file, "$label asks the same question as {$questions[$norm]}");
+                    }
+                    $questions[$norm] ??= $label;
                 }
-            }
 
-            $this->checkSources('quickfire', $label, $item['sources'] ?? null);
-            $this->checkContext('quickfire', $label, $item);
+                $options = $item['options'] ?? null;
+                if (! $this->isTextList($options, QuickfireSchema::OPTIONS)) {
+                    $this->error($file, "$label needs exactly ".QuickfireSchema::OPTIONS.' options');
+                } elseif (count(array_unique($options)) !== count($options)) {
+                    $this->error($file, "$label has the same option twice");
+                }
+
+                $answer = $item['answer'] ?? null;
+                if (! is_string($answer)) {
+                    $this->error($file, "$label needs an answer");
+                } elseif (is_array($options)) {
+                    $matches = count(array_filter($options, fn (mixed $o) => is_string($o) && TextNormalizer::norm($o) === TextNormalizer::norm($answer)));
+                    if ($matches === 0) {
+                        $this->error($file, "$label answer \"$answer\" matches no option");
+                    } elseif ($matches > 1) {
+                        $this->error($file, "$label answer \"$answer\" matches $matches options");
+                    }
+                }
+
+                $this->checkDifficulty($file, $label, $item['difficulty'] ?? null);
+                $this->checkTags($file, $label, $item['tags'] ?? null);
+                $this->checkSources($file, $label, $item['sources'] ?? null);
+                $this->checkContext($file, $label, $item);
+            }
+        }
+    }
+
+    private function checkKeyPrefix(string $file, string $label, mixed $key): void
+    {
+        if (! is_string($key)) {
+            return;
+        }
+
+        $prefixed = str_starts_with($key, self::GENERATED_PREFIX);
+        if ($file === self::GENERATED && ! $prefixed) {
+            $this->error($file, "$label needs a key starting with \"".self::GENERATED_PREFIX.'"');
+        } elseif ($file !== self::GENERATED && $prefixed) {
+            $this->error($file, "$label uses the prefix \"".self::GENERATED_PREFIX.'", kept for '.self::GENERATED.'.json');
+        }
+    }
+
+    private function checkDifficulty(string $file, string $label, mixed $difficulty): void
+    {
+        if ($difficulty === null) {
+            $this->error($file, "$label needs a difficulty");
+        } elseif (! in_array($difficulty, self::DIFFICULTIES, true)) {
+            $this->error($file, "$label difficulty must be 1, 2 or 3");
+        }
+    }
+
+    /**
+     * The tags of a Quickfire item: Wikidata QIDs, checked for their format only. A tag may name an entity of the
+     * catalogue snapshot, which is never read here.
+     */
+    private function checkTags(string $file, string $label, mixed $tags): void
+    {
+        if (! is_array($tags) || ! array_is_list($tags) || $tags === []) {
+            $this->error($file, "$label needs tags");
+
+            return;
+        }
+
+        $seen = [];
+        foreach ($tags as $tag) {
+            if (! is_string($tag) || preg_match(self::QID, $tag) !== 1) {
+                $this->error($file, "$label tag ".$this->show($tag).' is not a QID');
+
+                continue;
+            }
+            if (isset($seen[$tag])) {
+                $this->error($file, "$label has the tag \"$tag\" twice");
+            }
+            $seen[$tag] = true;
         }
     }
 
@@ -523,7 +607,8 @@ final class ContentPack
         $keys = AssociationsSchema::KEYS;
         $handWritten = $generated ? array_flip(array_filter(array_column($this->items('associations'), 'key'), is_string(...))) : [];
         // The generated facts_as_of is the catalogue's: its age is no reviewer's task.
-        foreach ($this->puzzles($file, ! $generated) as [$label, $item]) {
+        $taken = [];
+        foreach ($this->puzzles($file, $taken, ! $generated) as [$label, $item]) {
             if (! $generated) {
                 $this->checkContext($file, $label, $item);
             } else {
@@ -534,8 +619,16 @@ final class ContentPack
                     $this->error($file, "$label is also a key in associations.json");
                 }
             }
-            $this->checkDifficulty($file, $label, $item);
-            $this->checkTags($file, $label, $item, $generated);
+            $this->checkDifficulty($file, $label, $item['difficulty'] ?? null);
+            $this->checkTags($file, $label, $item['tags'] ?? null);
+            if (! $generated && is_array($item['tags'] ?? null)) {
+                // A hand-written item names pack entities only; a generated one names any entity of the catalogue.
+                foreach (array_values($item['tags']) as $i => $tag) {
+                    if (is_string($tag) && preg_match(self::QID, $tag) === 1) {
+                        $this->checkQidRef($file, $label, $tag, "$label tag ".($i + 1));
+                    }
+                }
+            }
 
             $columns = $item['columns'] ?? null;
             if (! is_array($columns) || ! array_is_list($columns) || count($columns) !== count($keys)) {
@@ -581,53 +674,6 @@ final class ContentPack
                 || array_filter($groups, fn (mixed $g) => ! is_array($g) || $g === [] || ! $this->isTextList($g)) !== []) {
                 $this->error($file, "$label final keyword_groups must be a list of non-empty lists of text");
             }
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $item
-     */
-    private function checkDifficulty(string $file, string $label, array $item): void
-    {
-        $difficulty = $item['difficulty'] ?? null;
-        if ($difficulty === null) {
-            $this->error($file, "$label needs a difficulty (1 easy, 2 medium, 3 hard)");
-        } elseif (! in_array($difficulty, self::DIFFICULTIES, true)) {
-            $this->error($file, "$label difficulty must be 1, 2 or 3, got ".$this->show($difficulty));
-        }
-    }
-
-    /**
-     * A non-empty list of QIDs, none twice: of entities.json in a hand-written item, of any entity in a generated one.
-     *
-     * @param  array<string, mixed>  $item
-     */
-    private function checkTags(string $file, string $label, array $item, bool $generated): void
-    {
-        $tags = $item['tags'] ?? null;
-        if (! is_array($tags) || ! array_is_list($tags) || $tags === []) {
-            $this->error($file, "$label needs tags: a non-empty list of QIDs");
-
-            return;
-        }
-
-        $seen = [];
-        foreach ($tags as $i => $tag) {
-            if (! $generated) {
-                $qid = $this->checkQidRef($file, $label, $tag, "$label tag ".($i + 1));
-            } elseif ($this->isQid($tag)) {
-                $qid = $tag;
-            } else {
-                $this->error($file, "$label tag ".$this->show($tag).' is not a QID');
-                $qid = null;
-            }
-            if ($qid === null) {
-                continue;
-            }
-            if (isset($seen[$qid])) {
-                $this->error($file, "$label has the tag \"$qid\" twice");
-            }
-            $seen[$qid] = true;
         }
     }
 
@@ -727,8 +773,8 @@ final class ContentPack
     private function checkMinimums(): void
     {
         $questions = (int) config('game.quickfire.questions');
-        $count = count($this->items('quickfire'));
-        if (! isset($this->unreadable['quickfire']) && $count < $questions) {
+        $count = count($this->quickfire());
+        if (! isset($this->unreadable['quickfire']) && ! isset($this->unreadable[self::GENERATED]) && $count < $questions) {
             $this->error('quickfire', "has $count questions, a Quickfire round needs at least $questions");
         }
 
@@ -751,12 +797,12 @@ final class ContentPack
      * The puzzle file's objects with a label for messages ("key", or item n when the key is unusable), after
      * checking the key and facts_as_of; with $warnStale an old facts_as_of is a warning.
      *
+     * @param  array<string, true>  $keys  the keys already taken, which those of the file are added to
      * @return list<array{string, array<string, mixed>}>
      */
-    private function puzzles(string $file, bool $warnStale = true): array
+    private function puzzles(string $file, array &$keys = [], bool $warnStale = true): array
     {
         $puzzles = [];
-        $keys = [];
         $staleAfter = (int) config('content.stale_after_days');
         foreach ($this->files[$file] as $i => $item) {
             if (! is_array($item)) {

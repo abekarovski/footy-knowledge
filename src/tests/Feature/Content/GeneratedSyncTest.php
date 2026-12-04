@@ -147,7 +147,7 @@ it('creates published generated puzzles with the column names, entity ids, diffi
         ->and($puzzle->difficulty)->toBe(2)
         ->and($puzzle->context_id)->toBeNull()
         ->and($puzzle->facts_as_of?->format('Y-m-d'))->toBe('2026-12-01')
-        ->and($puzzle->tags)->toBe($ids)
+        ->and($puzzle->tags)->toBe(['Q615', 'Q1835', 'Q17499', 'Q20110', 'Q7156'])
         ->and($puzzle->content['columns'][1])->toEqual(['key' => 'B', 'clues' => ['club-one 1 one', 'club-one 1 two', 'club-one 1 three', 'club-one 1 four']])
         ->and($puzzle->solution['columns'][1])->toEqual(['key' => 'B', 'answer' => ['text' => 'Shown Q1835', 'entity_id' => generatedSyncId('Q1835')], 'extra_aliases' => ['Short Q1835']])
         ->and($puzzle->solution['final'])->toEqual(['text' => 'Shown Club', 'accept' => ['The Shown'], 'keyword_groups' => [[' shown club ']]])
@@ -177,7 +177,7 @@ it('locks and reads the stored generated puzzles in one query, however many item
     $items = [generatedSyncItem('club-one'), generatedSyncItem('club-two'), generatedSyncItem('club-three')];
     generatedSync($items);
 
-    // One locking read per item scans the whole puzzles table each time (no index on label).
+    // One locking read for the whole file, not one per item of a file that holds hundreds.
     $reads = [];
     DB::listen(function ($query) use (&$reads) {
         if (preg_match('/^select .*from `puzzles`.* for update$/is', $query->sql) === 1) {
@@ -252,12 +252,12 @@ it('changes difficulty and tags of a played generated puzzle in place', function
     $report = generatedSync([[...generatedSyncItem('club-one'), ...$change]]);
 
     $current = generatedPuzzle('club-one');
-    $tags = array_map(generatedSyncId(...), $change['tags'] ?? generatedSyncItem('club-one')['tags']);
+    $tags = $change['tags'] ?? generatedSyncItem('club-one')['tags'];
     expect($report->lines())->toBe(['associations-generated: 1 updated'])
         ->and($current->id)->toBe($played->id)
         ->and($current->difficulty)->toBe($change['difficulty'] ?? 2)
         ->and($current->tags)->toBe($tags)
-        ->and(generatedSyncLinks($current, PuzzleEntityRole::Tag))->toBe(collect($tags)->sort()->values()->all());
+        ->and(generatedSyncLinks($current, PuzzleEntityRole::Tag))->toBe(collect($tags)->map(generatedSyncId(...))->sort()->values()->all());
 })->with([
     'difficulty' => [['difficulty' => 3]],
     'tags' => [['tags' => ['Q615', 'Q7156']]],

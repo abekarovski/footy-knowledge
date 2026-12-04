@@ -84,19 +84,19 @@ it('refuses an Associations item with a missing or wrong difficulty, tags, colum
         unset($item['difficulty']);
 
         return $item;
-    }, '"fixture-association" needs a difficulty (1 easy, 2 medium, 3 hard)'],
-    'difficulty 0' => [fn (array $item) => [...$item, 'difficulty' => 0], '"fixture-association" difficulty must be 1, 2 or 3, got 0'],
-    'difficulty 4' => [fn (array $item) => [...$item, 'difficulty' => 4], '"fixture-association" difficulty must be 1, 2 or 3, got 4'],
-    'difficulty "2"' => [fn (array $item) => [...$item, 'difficulty' => '2'], '"fixture-association" difficulty must be 1, 2 or 3, got "2"'],
+    }, '"fixture-association" needs a difficulty'],
+    'difficulty 0' => [fn (array $item) => [...$item, 'difficulty' => 0], '"fixture-association" difficulty must be 1, 2 or 3'],
+    'difficulty 4' => [fn (array $item) => [...$item, 'difficulty' => 4], '"fixture-association" difficulty must be 1, 2 or 3'],
+    'difficulty "2"' => [fn (array $item) => [...$item, 'difficulty' => '2'], '"fixture-association" difficulty must be 1, 2 or 3'],
     'no tags' => [function (array $item) {
         unset($item['tags']);
 
         return $item;
-    }, '"fixture-association" needs tags: a non-empty list of QIDs'],
-    'empty tags' => [fn (array $item) => [...$item, 'tags' => []], '"fixture-association" needs tags: a non-empty list of QIDs'],
-    'tags that are no list' => [fn (array $item) => [...$item, 'tags' => ['a' => 'Q900001']], '"fixture-association" needs tags: a non-empty list of QIDs'],
+    }, '"fixture-association" needs tags'],
+    'empty tags' => [fn (array $item) => [...$item, 'tags' => []], '"fixture-association" needs tags'],
+    'tags that are no list' => [fn (array $item) => [...$item, 'tags' => ['a' => 'Q900001']], '"fixture-association" needs tags'],
     'unknown tag' => [fn (array $item) => [...$item, 'tags' => ['Q900001', 'Q123456789']], '"fixture-association" uses unknown qid "Q123456789"'],
-    'tag that is no text' => [fn (array $item) => [...$item, 'tags' => [7]], '"fixture-association" tag 1 needs a qid'],
+    'tag that is no text' => [fn (array $item) => [...$item, 'tags' => [7]], '"fixture-association" tag 7 is not a QID'],
     'tag twice' => [fn (array $item) => [...$item, 'tags' => ['Q900001', 'Q900002', 'Q900001']], '"fixture-association" has the tag "Q900001" twice'],
     '3 columns' => [fn (array $item) => [...$item, 'columns' => array_slice($item['columns'], 0, 3)], '"fixture-association" needs exactly 4 columns'],
     '5 clues' => [function (array $item) {
@@ -145,8 +145,8 @@ it('refuses a generated item that breaks a rule of the generated file', function
         unset($item['difficulty']);
 
         return $item;
-    }, '"club-q7156-q615-q1835-q17499-q20110" needs a difficulty (1 easy, 2 medium, 3 hard)'],
-    'no tags' => [fn (array $item) => [...$item, 'tags' => []], '"club-q7156-q615-q1835-q17499-q20110" needs tags: a non-empty list of QIDs'],
+    }, '"club-q7156-q615-q1835-q17499-q20110" needs a difficulty'],
+    'no tags' => [fn (array $item) => [...$item, 'tags' => []], '"club-q7156-q615-q1835-q17499-q20110" needs tags'],
     'a tag that is no QID' => [fn (array $item) => [...$item, 'tags' => ['Q615', 'Messi']], '"club-q7156-q615-q1835-q17499-q20110" tag "Messi" is not a QID'],
     'a tag twice' => [fn (array $item) => [...$item, 'tags' => ['Q615', 'Q615']], '"club-q7156-q615-q1835-q17499-q20110" has the tag "Q615" twice'],
     'an answer that is no QID' => [function (array $item) {

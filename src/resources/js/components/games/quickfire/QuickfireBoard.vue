@@ -1,3 +1,13 @@
+<script lang="ts">
+/** The latin-ext faces the board sets pack texts in: the options, the question and the dock's answer. */
+const LATIN_EXT_FACES = ['italic 800 1em "Barlow Condensed"', '600 1em Barlow', '400 1em Barlow'];
+
+// Asked for as soon as the board's code arrives (Play fetches it ahead of the round): a face fetched only when a later
+// question first needs a letter such as š comes in after that question shows and moves its text. A failed load is left
+// to the CSS, which asks again when the letter shows.
+for (const face of LATIN_EXT_FACES) void document.fonts.load(face, 'š').catch(() => undefined);
+</script>
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useReportSubject } from '../../../kit/report';
@@ -163,7 +173,7 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
                 <BaseButton @click="emit('next', nextRound(store.game, 'quickfire'))">{{ nextLabel(store.game, 'quickfire') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else :head="head" :state="state">
+        <StatusLine v-else class="qf-status" :head="head" :state="state">
             <template v-if="shown.revealed">
                 The answer is <b>{{ shown.options[shown.correct] }}</b
                 >. {{ shown.i < view.count - 1 ? 'Next question coming up…' : 'That was the last one…' }}
@@ -258,11 +268,11 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         font-size: var(--fs-14);
     }
 
-    /* Two lines reserved: every seeded question fits in two from 360 px wide, so the card, and the options under it,
-       keep their place from one question to the next. */
+    /* Four lines reserved: the longest pack questions take four on a phone (e2e/layout.spec.ts asks them), so the card,
+       and the options under it, keep their place from one question to the next. */
     .qf-text {
-        min-height: calc(2 * 1.2em);
-        font-size: clamp(16px, 5.2cqw, 22px);
+        min-height: calc(4 * 1.2em);
+        font-size: clamp(var(--fs-16), 5cqw, var(--fs-22));
         font-weight: 600;
         line-height: 1.2;
         overflow-wrap: anywhere;
@@ -314,6 +324,65 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         flex: 1;
         place-items: center;
         color: var(--kit);
+    }
+
+    /* On a wide board (a tablet, the match at 1280 px) three lines hold every question. */
+    @container board (min-width: 552px) {
+        .qf-text {
+            min-height: calc(3 * 1.2em);
+        }
+    }
+
+    /* A board under 320 px (the match at 1024 px, between the rail and the side panel): four lines at 14 px. */
+    @container board (max-width: 319.98px) {
+        .qf-text {
+            font-size: var(--fs-14);
+        }
+    }
+
+    /* A short and narrow stage (a 360x640 phone): an option of two lines still fits its 48 px tile. */
+    @container stage (max-height: 479.98px) and (max-width: 479.98px) {
+        .qf-option {
+            --tile-fs: var(--fs-16);
+        }
+
+        .qf-option :deep(.kit-tile-card) {
+            padding-block: 2px;
+        }
+    }
+
+    /* Shorter still: smaller dots, card padding and question text make room for the four lines. */
+    @container stage (max-height: 429.98px) {
+        .qf-board {
+            gap: 6px;
+        }
+
+        .qf-dot {
+            max-width: 16px;
+        }
+
+        .qf-card {
+            gap: 0;
+            padding: 6px 14px 8px;
+        }
+
+        .qf-text {
+            font-size: var(--fs-14);
+        }
+    }
+
+    @container stage (max-height: 429.98px) and (min-width: 480px) {
+        .qf-text {
+            font-size: var(--fs-16);
+        }
+    }
+
+    /* The narrowest docks (a phone under 360 px, the match from 1024 px up to 1048 px): the longest answers stay within
+       the status line's two reserved lines, so the dock keeps its height. */
+    @media (max-width: 359.98px), (min-width: 1024px) and (max-width: 1047.98px) {
+        .qf-status :deep(.kit-status-detail) {
+            font-size: var(--fs-12);
+        }
     }
 }
 </style>

@@ -5,7 +5,6 @@ use App\Content\SyncReport;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
 use App\Enums\Game;
-use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\ScopeKind;
@@ -508,30 +507,6 @@ describe('puzzle_scopes', function () {
 
         $puzzle->update(['context_id' => srCompetition('Serie A')->id]);
         expect(srScopesOf($puzzle))->toBe([]);
-    });
-
-    it('puts a puzzle into every scope all its tags are in, with the tags as its only links', function () {
-        $l = srLeague();
-        $clubScope = srScope(ScopeKind::Club, $l['club']);
-        $puzzle = srPuzzle([]);
-        $puzzle->update(['tags' => [$l['in']->id, $l['club']->id]]);
-
-        srResolve();
-
-        expect(srScopesOf($puzzle))->toBe([$l['scope']->id, $clubScope->id])
-            ->and($puzzle->entityLinks()->orderBy('entity_id')->get()->map(fn ($link) => [$link->entity_id, $link->role])->all())
-            ->toBe(array_map(fn (int $id) => [$id, PuzzleEntityRole::Tag], srIds($l['in'], $l['club'])));
-    });
-
-    it('keeps a puzzle with one tag outside a scope out of it', function () {
-        $l = srLeague();
-        $puzzle = srPuzzle([]);
-        $puzzle->update(['tags' => [$l['in']->id, $l['out']->id]]);
-
-        srResolve();
-
-        expect(srScopesOf($puzzle))->toBe([])
-            ->and($puzzle->entityLinks()->count())->toBe(2);
     });
 
 });

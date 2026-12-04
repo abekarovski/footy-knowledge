@@ -19,17 +19,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Hand-written or generated content for one game. content is what a player sees; solution, context_id (the
- * competition, edition, club or national team the puzzle is about), difficulty and tags (entity ids) never
- * serialise. Every save validates content, solution, context_id, difficulty and tags (App\Puzzles); puzzle_entities
- * is rebuilt from the solution, the context and the tags. Once a round uses the puzzle, content and solution are
- * frozen: an edit is a new puzzle with supersedes_id, and the old one is retired. The context, difficulty and tags
- * are metadata and may change on a played puzzle.
+ * competition, edition, club or national team the puzzle is about), difficulty (1 easy to 3 hard) and tags (the
+ * Wikidata QIDs of the entities it involves) never serialise. Every save validates content, solution, context_id,
+ * difficulty and tags (App\Puzzles) and rebuilds puzzle_entities from the solution, the context and the tags. Once a
+ * round uses the puzzle, content and solution are frozen: an edit is a new puzzle with supersedes_id, and the old one
+ * is retired. The context, difficulty and tags are metadata and may change on a played puzzle.
  *
  * @property int $id
  * @property Game $game
  * @property PuzzleStatus $status
  * @property int|null $difficulty
- * @property list<int>|null $tags
+ * @property list<string>|null $tags
  * @property string|null $label
  * @property array<string, mixed> $content
  * @property array<string, mixed> $solution
@@ -59,16 +59,20 @@ class Puzzle extends Model
         return self::canonical($a) === self::canonical($b);
     }
 
-    /** Rebuilds puzzle_entities from the entity_ids in the solution, the context and the tags. */
+    /**
+     * Rebuilds puzzle_entities from the entity_ids in the solution, the context and the tags. A tag with no entity yet
+     * gives no row until App\Puzzles\PuzzleTags::sync() finds one.
+     */
     public function syncEntities(): void
     {
         $links = [];
-        $wanted = PuzzleSchemas::for($this->game)->links($this->solution, $this->context_id);
-        foreach ($this->tags ?? [] as $entityId) {
-            $wanted[] = [$entityId, PuzzleEntityRole::Tag];
-        }
-        foreach ($wanted as [$entityId, $role]) {
+        foreach (PuzzleSchemas::for($this->game)->links($this->solution, $this->context_id) as [$entityId, $role]) {
             $links[$entityId.'|'.$role->value] = ['puzzle_id' => $this->id, 'entity_id' => $entityId, 'role' => $role];
+        }
+        if ($this->tags !== null && $this->tags !== []) {
+            foreach (Entity::query()->whereIn('wikidata_qid', $this->tags)->pluck('id') as $entityId) {
+                $links[$entityId.'|'.PuzzleEntityRole::Tag->value] = ['puzzle_id' => $this->id, 'entity_id' => $entityId, 'role' => PuzzleEntityRole::Tag];
+            }
         }
 
         $this->entityLinks()->delete();
