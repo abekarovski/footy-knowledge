@@ -296,7 +296,7 @@ test.describe('Longest Word board', () => {
             await expect(stage(page).getByText(`Your word · ${surname!.length} letters · Football word`)).toBeVisible();
             await expect(status(page)).toHaveText(`+${points} points`);
             await expect(dock(page).getByText('Nice one.')).toBeVisible();
-            await expect(page.getByTestId('score')).toHaveText(outOf(points, 194));
+            await expect(page.getByTestId('score')).toHaveText(outOf(points, 190));
             await expect(page.getByRole('button', { name: COUNT_IT })).toHaveCount(0);
         });
 
@@ -311,7 +311,7 @@ test.describe('Longest Word board', () => {
             await expect(stage(page).getByText(`Your word · ${own.length} letters · Not in the football list`)).toBeVisible();
             await expect(status(page)).toHaveText('No points');
             await expect(dock(page).getByText('Better luck in the next round.')).toBeVisible();
-            await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+            await expect(page.getByTestId('score')).toHaveText(outOf(0, 190));
             await expect(page.getByRole('button', { name: COUNT_IT })).toBeVisible();
         });
     });

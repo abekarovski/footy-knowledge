@@ -706,10 +706,10 @@ edit puzzles or words in the database by hand.
 Step by Step puzzles are also generated from the catalogue: `content:generate-step-by-step` writes
 `src/database/content/step-by-step-generated.json`, which is reviewed as a git diff, committed and synced by `db:seed`,
 not by `content:sync`. Run `content:sync` and `catalogue:sync` first; it refuses a database that was not synced with the
-current catalogue snapshot. The popularity of an answer is its Wikidata sitelink count in
-`src/database/catalogue/sitelinks.jsonl`, which the command reads itself. The pack `README.md` has the clue order, the accepted short forms, the popularity threshold,
-the difficulty formula, the two exceptions to the source and entity rules for generated puzzles, and how to move a
-hand-written Step by Step draft from `drafts/` into the pack.
+current catalogue snapshot. The popularity of an answer is its Wikidata sitelink count, `entities.sitelinks`, which
+`catalogue:sync` loads from the snapshot's entity lines. The pack `README.md` has the clue order, the accepted short
+forms, the popularity threshold, the difficulty formula, the two exceptions to the source and entity rules for
+generated puzzles, and how to move a hand-written Step by Step draft from `drafts/` into the pack.
 
 ```bash
 docker compose run --rm artisan content:generate-step-by-step         # rewrite the generated Step by Step file
@@ -745,10 +745,11 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then the entity words of Longest Word, then
-`StepByStepGeneratedSeeder` (the generated Step by Step file, printed as `step_by_step_generated`), then `ScopeSeeder`
-(the scope resolution, below); a pack, snapshot or generated file with errors stops the seed, and a pack error stops it
-before the catalogue writes anything. A
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ConnectionsGeneratorSeeder` (the generated
+Connections puzzles), then `LexiconSeeder` (the entity words of Longest Word), then `StepByStepGeneratedSeeder` (the
+generated Step by Step file, printed as `step_by_step_generated`), then `ScopeSeeder` (the scope resolution, below); a
+pack, snapshot or generated file with errors stops the seed, and a pack error stops it before the catalogue writes
+anything. A
 catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
 `entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it
 uses and the migrations, table `catalogue_fingerprints`) is skipped with one line, so a deploy that changes

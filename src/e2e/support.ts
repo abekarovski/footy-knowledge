@@ -553,7 +553,7 @@ export function exact(text: string): RegExp {
     return new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`);
 }
 
-/** A score "total / max", whatever the whitespace around the slash ("0/ 194", "0 / 194"). */
+/** A score "total / max", whatever the whitespace around the slash ("0/ 190", "0 / 190"). */
 export function outOf(total: number, max: number): RegExp {
     return new RegExp(`^\\s*${escapeRegExp(String(total))}\\s*/\\s*${max}\\s*$`);
 }
@@ -849,12 +849,38 @@ export function stepTagNames(puzzle: StepPuzzle): string[] {
     });
 }
 
-/** Connections: the seeded set on screen (matched by its title). */
+/** The titles a Connections board can carry (App\Enums\PuzzleCategory): one per category, a winners one per competition. */
+export const CONNECTIONS_TITLES: readonly RegExp[] = [
+    ...[
+        'Match the stadium to its club',
+        'Match the club to its city',
+        'Match the club to the year it was founded',
+        'Match the player to his country',
+        'Match the player to his current club',
+    ].map(exact),
+    /^Match the .+ winner to the (season|year)$/,
+];
+
+/** GET /api/dev/connections (local only): the Connections pairs of the caller's newest plays, newest first. */
+interface DevConnections {
+    data: { game_id: number; title: string; pairs: [string, string][] }[];
+}
+
+/**
+ * Connections: the puzzle on screen. A round gets any puzzle of the pool (the pack's and the ones generated from the
+ * catalogue), so its pairs come from the local-only dev read: the player's newest play with the title and the left
+ * items on the board.
+ */
 export async function connectionsSet(page: Page): Promise<Content['connections'][number]> {
-    const title = (await page.getByTestId('connections-title').textContent())?.trim();
-    const set = DATA.connections.find((s) => s.title === title);
-    expect(set, `Connections set "${title}"`).toBeTruthy();
-    return set!;
+    const lefts = page.getByTestId('connections-left').locator('.cn-text');
+    await expect(lefts.first()).toBeVisible();
+    const title = ((await page.getByTestId('connections-title').textContent()) ?? '').trim();
+    const shown = JSON.stringify((await lefts.allTextContents()).map((t) => t.trim()).sort());
+    const answer = await apiCall<DevConnections>(page, 'GET', '/dev/connections');
+    expect(answer.status, 'GET /api/dev/connections').toBe(200);
+    const set = answer.json.data.find((s) => s.title === title && JSON.stringify(s.pairs.map(([left]) => left).sort()) === shown);
+    expect(set, `Connections set "${title}" with the left items ${shown}`).toBeTruthy();
+    return { key: `game-${set!.game_id}`, title: set!.title, pairs: set!.pairs };
 }
 
 /** Connections: links one pair, the item on the left, then its match on the right. */
@@ -865,14 +891,16 @@ export async function link(page: Page, left: string, right: string): Promise<voi
     await item('right', right).click();
 }
 
-/** Connections: links every pair of the set. */
-export async function playConnections(page: Page): Promise<void> {
+/** Connections: links every pair of the puzzle on screen and returns the points (2 a link). */
+export async function playConnections(page: Page): Promise<number> {
     const set = await connectionsSet(page);
     for (const [k, [left, right]] of set.pairs.entries()) {
         await link(page, left, right);
         await expect(page.getByTestId('connections-left').getByTestId('connections-linked')).toHaveCount(k + 1);
     }
-    await expect(status(page)).toHaveText('+20 points');
+    const points = set.pairs.length * 2;
+    await expect(status(page)).toHaveText(`+${points} points`);
+    return points;
 }
 
 /**
@@ -938,13 +966,13 @@ export async function playAssociations(page: Page): Promise<number> {
 
 /**
  * Plays a whole game from the match page (after `kickOff`) with every answer right, opens Full Time and returns the
- * total (as game.spec.ts's perfect game: Longest Word's best word, 20, 100, 20 and 30).
+ * total (as game.spec.ts's perfect game: Longest Word's best word, 16, 100, 20 and 30).
  */
 export async function playPerfectGame(page: Page): Promise<number> {
     const longest = await playLongestWord(page);
 
     await page.getByRole('button', { name: 'Next: Connections' }).click();
-    await playConnections(page);
+    const connections = await playConnections(page);
 
     await page.getByRole('button', { name: 'Next: Quickfire' }).click();
     await playQuickfire(page, (q) => q.answer);
@@ -961,9 +989,9 @@ export async function playPerfectGame(page: Page): Promise<number> {
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
 
-    const total = longest + 20 + 100 + 20 + 30;
+    const total = longest + connections + 100 + 20 + 30;
     await page.getByRole('button', { name: 'See your result' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 190));
     return total;
 }
 

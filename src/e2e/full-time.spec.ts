@@ -12,7 +12,7 @@ interface PlayedGame {
     rounds: Record<string, { score: number; max: number }>;
 }
 
-// finished-game-played.json: a finished game with a score in every round (118 of 194), as it loads (no sequence).
+// finished-game-played.json: a finished game with a score in every round (118 of 190), as it loads (no sequence).
 const PLAYED = fixture<PlayedGame>('finished-game-played.json');
 
 // The play order of the five rounds, their rail titles, the token of their kit colour and their key in the API.

@@ -85,7 +85,7 @@ final class StepByStepSync
             $puzzle = $stored->get($item['key']);
             $report->add(self::SECTION, $puzzle !== null && $this->same($puzzle, $content, $solution, $item['difficulty'], $item['tags'])
                 ? SyncReport::UNCHANGED
-                : $this->sync->puzzle(Game::StepByStep, $item['key'], $content, $solution, null, null, $item['difficulty'], $item['tags'], PuzzleSource::Generated));
+                : $this->sync->puzzle(Game::StepByStep, $item['key'], $content, $solution, null, null, $item['difficulty'], $item['tags'], source: PuzzleSource::Generated));
         }
 
         // Selected first, so an unchanged file sends no UPDATE at all.

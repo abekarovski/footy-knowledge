@@ -83,9 +83,11 @@ test.describe('each game on its own, from the Games tab to Full Time', () => {
         const game = await startSingle(page, 'Connections');
         const max = expectSinglePlay(game, 'Connections');
 
-        await playConnections(page);
+        expect(max, 'the max of eight pairs').toBe(16);
+
+        const points = await playConnections(page);
         await page.getByRole('button', { name: 'See your result' }).click();
-        await expectFullTime(page, 'Connections', 20, max);
+        await expectFullTime(page, 'Connections', points, max);
     });
 
     test('Quickfire', async ({ page }) => {
@@ -181,7 +183,7 @@ test('Home offers "Kick off" with only a single play in progress, and "Continue 
     await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Kick off' })).toHaveCount(0);
     await expect(page.getByTestId('home-rounds-done')).toHaveText(/^\s*0 of 5 rounds\s*$/);
-    await expect(page.getByTestId('home-score')).toHaveText(outOf(0, 194));
+    await expect(page.getByTestId('home-score')).toHaveText(outOf(0, 190));
 });
 
 test('Home’s last results, stats and top three count only matches', async ({ page }) => {
@@ -211,14 +213,14 @@ test('Home’s last results, stats and top three count only matches', async ({ p
     await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText(FINISH_NOW);
     await page.getByRole('button', { name: 'Finish game' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 190));
 
     board = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/leaderboard');
     await goHome(page);
     rows = ((await (await board).json()) as { data: { game_id: number }[] }).data;
     expect(rows.map((r) => r.game_id), 'the leaderboard Home reads').not.toContain(single.id);
     await expect(page.getByTestId('recent-result')).toHaveCount(1);
-    await expect(page.getByTestId('recent-result')).toContainText('0 / 194');
+    await expect(page.getByTestId('recent-result')).toContainText('0 / 190');
     await expect(page.getByTestId('stat-played').locator('dd')).toHaveText('1');
     await expect(page.getByTestId('stat-best').locator('dd')).toHaveText('0');
 });
@@ -233,7 +235,7 @@ test('a match and a single play of the same game live side by side', async ({ pa
     const first = await quickfireQuestion(page);
     await quickfireOption(page, first.options[first.answer]).click();
     await expect(page.getByText(`The answer is ${first.options[first.answer]}.`)).toBeVisible();
-    await expect(page.getByTestId('score')).toHaveText(outOf(10, 194));
+    await expect(page.getByTestId('score')).toHaveText(outOf(10, 190));
 
     // A single Quickfire play: one question wrong.
     await goHome(page);
@@ -252,7 +254,7 @@ test('a match and a single play of the same game live side by side', async ({ pa
     await expect(page).toHaveURL(/\/play$/);
     await expect(page.getByRole('tab')).toHaveCount(6);
     await expect(currentRound(page, 'Quickfire')).toBeVisible();
-    await expect(page.getByTestId('score')).toHaveText(outOf(10, 194));
+    await expect(page.getByTestId('score')).toHaveText(outOf(10, 190));
     await expect(page.getByTestId('question').getByTestId('question-number')).toHaveText('Question 2 of 10', { timeout: 15_000 });
 
     // The single play is still in progress on its game page, and opens where it was.

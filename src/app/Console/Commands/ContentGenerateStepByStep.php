@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\File;
 
 /**
  * Writes the generated Step by Step puzzles (database/content/step-by-step-generated.json, or into --path) from the
- * synced catalogue, the snapshot's sitelink counts (sitelinks.jsonl) and the content pack. A developer runs it,
- * reviews the diff and commits the file; db:seed syncs it.
+ * synced catalogue and the content pack. A developer runs it, reviews the diff and commits the file; db:seed syncs it.
  * It refuses a database whose last catalogue sync was not of the committed snapshot (CatalogueSync::unchanged()),
  * since the file has to follow from what is committed, and a content pack with errors. It sends no request.
  */

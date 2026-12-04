@@ -9,6 +9,7 @@ use App\Enums\ScopeKind;
 use App\Models\Entity;
 use App\Models\Puzzle;
 use App\Models\Scope;
+use App\Puzzles\ConnectionsSchema;
 use App\Scopes\ScopeResolver;
 use Illuminate\Support\Facades\Artisan;
 
@@ -39,7 +40,7 @@ function covPuzzles(Game $game, ?Entity $context, int $count, PuzzleStatus $stat
             ],
             Game::Connections => [
                 ['title' => "Coverage connections $n"],
-                ['pairs' => array_map(fn (int $i) => ['left' => $answer("Left $i"), 'right' => $answer("Right $i")], range(0, 9))],
+                ['pairs' => array_map(fn (int $i) => ['left' => $answer("Left $i"), 'right' => $answer("Right $i")], range(0, ConnectionsSchema::PAIRS - 1))],
             ],
             Game::StepByStep => [
                 ['steps' => array_map(fn (int $i) => "Step $i", range(1, 7))],

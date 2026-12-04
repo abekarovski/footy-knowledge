@@ -400,7 +400,7 @@ test.describe('stage 3', () => {
             });
 
             test('the stage scrolls inside itself, the document does not', async ({ page }) => {
-                // Connections is the tallest old board: ten items a side.
+                // Connections is the tallest old board: eight items a side at 48 px.
                 await openMatchWith(page);
                 await tab(page, 'Connections');
                 await expect(page.getByTestId('connections-title')).toBeVisible();
@@ -461,9 +461,9 @@ test.describe('stage 3', () => {
         });
 
         test('the round list shows the scores of finished rounds', async ({ page }) => {
-            await openMatchWith(page, gameWithRoundsDone({ longest_word: 14, connections: 18 }));
+            await openMatchWith(page, gameWithRoundsDone({ longest_word: 14, connections: 12 }));
             const list = page.getByTestId('round-list');
-            await expect(list.getByTestId('pip-score')).toHaveText(['14', '18']);
+            await expect(list.getByTestId('pip-score')).toHaveText(['14', '12']);
             await expect(list.getByRole('tab', { name: 'Longest Word', exact: true })).toContainText('24');
             await expect(list.getByRole('tab', { name: 'Quickfire', exact: true })).toContainText('100');
         });
@@ -869,7 +869,7 @@ test.describe('stage 4', () => {
             test.use(viewport(v));
 
             test('the round list shows every round name in full', async ({ page }) => {
-                await openMatchWith(page, gameWithRoundsDone({ longest_word: 24, connections: 20, quickfire: 100, steps: 20, associations: 30 }));
+                await openMatchWith(page, gameWithRoundsDone({ longest_word: 24, connections: 16, quickfire: 100, steps: 20, associations: 30 }));
                 const list = page.getByTestId('round-list');
                 await expect(list.getByRole('tab')).toHaveCount(6);
                 const problems: string[] = [];
@@ -1398,7 +1398,7 @@ interface ResultDuel {
 async function openBattleResult(page: Page, extra: Stubs = {}, tweak?: (duel: ResultDuel) => void): Promise<void> {
     const current = fixture<{ duel: Record<string, unknown> }>('versus-current.json');
     const duel = structuredClone(current.duel) as unknown as ResultDuel;
-    const mine: Record<string, number> = { longest_word: 14, connections: 20, quickfire: 40, steps: 20, associations: 30 };
+    const mine: Record<string, number> = { longest_word: 14, connections: 16, quickfire: 40, steps: 20, associations: 30 };
     for (const [key, score] of Object.entries(mine)) Object.assign(duel.me.rounds[key], { score, completed: true });
     duel.me.total = Object.values(mine).reduce((sum, n) => sum + n, 0);
     duel.me.finished = true;
@@ -1463,7 +1463,7 @@ for (const v of VERSUS_VIEWPORTS) {
             await openBattle(page);
             await expect(page.getByTestId('player-name')).toHaveText('Sam Keeper');
             await expect(page.getByTestId('opponent-name')).toHaveText('Jo Striker');
-            await expect(page.getByTestId('opponent-score')).toHaveText('34');
+            await expect(page.getByTestId('opponent-score')).toHaveText('30');
             await expect(page.getByTestId('opponent-round-longest_word')).toHaveAttribute('data-done', 'true');
             await expect(page.getByTestId('opponent-round-quickfire')).toHaveAttribute('data-done', 'false');
             await noOverflow(page, 'a battle');

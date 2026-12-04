@@ -26,7 +26,7 @@ return [
     ],
 
     'connections' => [
-        'pairs' => 10,
+        'pairs' => 8,
     ],
 
     'quickfire' => [

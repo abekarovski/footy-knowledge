@@ -2,7 +2,6 @@
 
 use App\Catalogue\EntityWriter;
 use App\Content\Generation\Clue;
-use App\Content\Generation\Sitelinks;
 use App\Content\Generation\StadiumClues;
 use App\Content\Generation\StepCandidate;
 use App\Enums\Confirmation;
@@ -72,15 +71,14 @@ function stcSync(): void
         ],
     ];
 
-    $dir = CatalogueFixture::counted(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
-    config(['content.catalogue_path' => $dir]);
+    $dir = CatalogueFixture::make(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
     test()->artisan('catalogue:sync', ['--path' => $dir, '--force' => true])->assertSuccessful();
 }
 
 /** @return list<StepCandidate> */
 function stcCandidates(int $min = 30): array
 {
-    return app(StadiumClues::class)->candidates(['stadium' => $min], 2026, Sitelinks::read((string) config('content.catalogue_path')));
+    return app(StadiumClues::class)->candidates(['stadium' => $min], 2026);
 }
 
 function stcCandidate(string $qid = 'Q990600'): StepCandidate
@@ -141,7 +139,7 @@ it('gives every stadium that reaches the threshold, by QID number', function () 
 it('makes no answer of a stadium with neither a capacity nor an opened year', function () {
     stcSync();
 
-    expect(Sitelinks::read((string) config('content.catalogue_path'))->of('Q990605'))->toBe(300)
+    expect(Entity::query()->where('wikidata_qid', 'Q990605')->value('sitelinks'))->toBe(300)
         ->and(array_map(fn (StepCandidate $candidate) => $candidate->qid, stcCandidates()))->not->toContain('Q990605');
 });
 

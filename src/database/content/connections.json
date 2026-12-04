@@ -2,6 +2,7 @@
   {
     "key": "player-national-team-1",
     "title": "Match the player to his country",
+    "category": "player_national_team",
     "facts_as_of": null,
     "pairs": [
       {
@@ -107,38 +108,13 @@
             "note": "The FA: Kane capped for England"
           }
         ]
-      },
-      {
-        "left": "Q455462",
-        "right": "Q142",
-        "sources": [
-          {
-            "url": "https://en.wikipedia.org/w/index.php?title=Antoine_Griezmann&oldid=1388481997"
-          },
-          {
-            "url": "https://www.fff.fr/equipe-nationale/joueur/8656-griezmann-antoine/fiche.html",
-            "note": "FFF: Griezmann capped for France"
-          }
-        ]
-      },
-      {
-        "left": "Q66606355",
-        "right": "Q29",
-        "sources": [
-          {
-            "url": "https://en.wikipedia.org/w/index.php?title=Pedri&oldid=1388153195"
-          },
-          {
-            "url": "https://rfef.es/es/noticias/el-truco-50-de-pedri",
-            "note": "RFEF: Pedri capped for Spain"
-          }
-        ]
       }
     ]
   },
   {
     "key": "stadium-club-1",
     "title": "Match the stadium to its club",
+    "category": "club_stadium",
     "facts_as_of": "2026-11-28",
     "pairs": [
       {
@@ -242,32 +218,6 @@
           {
             "url": "https://www.psg.fr/en/the-club/facilities/parc-des-princes",
             "note": "PSG: Parc des Princes, the club's stadium"
-          }
-        ]
-      },
-      {
-        "left": "Q163995",
-        "right": "Q9617",
-        "sources": [
-          {
-            "url": "https://en.wikipedia.org/w/index.php?title=Emirates_Stadium&oldid=1379957033"
-          },
-          {
-            "url": "https://www.arsenal.com/news/when-did-arsenal-move-emirates-stadium",
-            "note": "Arsenal: at Emirates Stadium since 2006"
-          }
-        ]
-      },
-      {
-        "left": "Q478000",
-        "right": "Q173009",
-        "sources": [
-          {
-            "url": "https://en.wikipedia.org/w/index.php?title=Red_Star_Stadium&oldid=1381794029"
-          },
-          {
-            "url": "https://www.crvenazvezdafk.com/en/klub/stadion-rajko-mitic",
-            "note": "Red Star Belgrade: Stadium Rajko Mitić"
           }
         ]
       }

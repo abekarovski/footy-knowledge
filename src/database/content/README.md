@@ -16,7 +16,7 @@ reads only the eight pack files below: not `step-by-step-generated.json`, and ne
 | `entities.json` | a catalogue entity: `qid`, `kind`, `type` (competitions only), `name`, `aliases` |
 | `quickfire.json` | a hand-written question: `key`, `context`, `question`, 4 `options`, `answer`, `facts_as_of`, `difficulty`, `tags`, `sources` |
 | `quickfire-generated.json` | a generated question with the same fields, written only by a command ([Generated Quickfire items](#generated-quickfire-items)) |
-| `connections.json` | a set: `key`, `context`, `title`, 10 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
+| `connections.json` | a set: `key`, `context`, `title`, `category`, 8 `pairs` (`left`, `right`, `sources`), `facts_as_of` |
 | `step_by_step.json` | a puzzle: `key`, `context`, `answer`, `extra_aliases`, `difficulty`, `tags`, 7 `steps` (`text`, `sources`), `facts_as_of` |
 | `step-by-step-generated.json` | a generated Step by Step puzzle; written by `content:generate-step-by-step`, never by hand |
 | `associations.json` | a puzzle: `key`, `context`, 4 `columns` (`clues`, `answer`, `extra_aliases`, `sources`), `final`, `facts_as_of` |
@@ -47,9 +47,9 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
   the puzzle's identity in the database (`puzzles.label`): renaming a key retires the old puzzle and creates a new
   one. The two Quickfire files share one set of keys: a key in both is an error. The prefix `gen-` belongs to
   `quickfire-generated.json`: every key there starts with it, and no key in `quickfire.json` does.
-- Every QID used in a puzzle file of the pack (tags included) or in `scopes.json` exists in `entities.json`. The one
-  exception is a Quickfire item's `tags`, which may also name an entity of the catalogue snapshot ([Quickfire
-  difficulty and tags](#quickfire-difficulty-and-tags)).
+- Every QID used in a puzzle file of the pack or in `scopes.json` exists in `entities.json`. The one exception is
+  `tags` (Quickfire and Step by Step), which may also name an entity of the catalogue snapshot ([Quickfire difficulty
+  and tags](#quickfire-difficulty-and-tags)); a Step by Step item's `answer` is in `entities.json`.
 - `context` (optional, every puzzle file): the QID of what the puzzle is about, e.g.
   `"context": "Q19317"` (FIFA World Cup) on a World Cup question. Its entity is a `competition` or a `club` (a
   context may also be an edition or a national team, which the pack cannot hold); a person, nation or stadium is an
@@ -70,20 +70,27 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 - Quickfire `tags` (required): a non-empty list of QIDs, none twice. The sync checks their format only, because it
   does not read the catalogue; `LivePackTest` checks that every live tag is in `entities.json` or in a snapshot
   entity file.
-- Connections: exactly 10 pairs. Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues;
-  the column keys A to D follow the order in the file.
+- Connections: exactly 8 pairs and a `category` (one of the six generator categories: `club_stadium`, `club_city`,
+  `club_founded`, `player_national_team`, `player_club`, `winner_year`).
+- Step by Step: exactly 7 steps. Associations: exactly 4 columns of exactly 4 clues; the column keys A to D follow the
+  order in the file.
 - Step by Step items: `difficulty` is 1 (easy), 2 (medium) or 3 (hard), set by the reviewer. `tags` is a non-empty
-  list of the QIDs of the entities the puzzle involves, each once, the answer among them. No two steps of an item are
+  list of the QIDs of the entities the puzzle involves, each once, the answer among them. The sync checks the tags'
+  format only, as for Quickfire; the `answer` and the `context` are in `entities.json`. No two steps of an item are
   equal after `TextNormalizer::norm()`. A key of the form `<kind>-q<number>`, the kind `player`, `club`, `nation`,
   `stadium` or `competition`, is reserved for generated puzzles. The errors name the item: `needs a difficulty`,
-  `difficulty <value> is not 1, 2 or 3`, `needs tags`, `tags must include the answer "<QID>"`, `lists tag "<QID>"
-  twice`, `steps <n> and <m> are the same after normalising`, `uses a key reserved for generated puzzles`, `needs
-  exactly 7 steps`. Neither `difficulty` nor `tags` is ever sent to the browser.
-- Tags decide the scopes of a Step by Step puzzle: each is stored as a `puzzle_entities` row with role `tag`. A
-  person, club or national team tag puts the puzzle into every scope that holds that entity; a competition tag only
-  into the competition scope of that competition (never an era, club or nation scope); nation, stadium and edition
-  tags decide nothing, and the puzzle's other links don't count. A puzzle with a `context` is only in scopes that hold
-  the context too.
+  `difficulty must be 1, 2 or 3`, `needs tags`, `tag <value> is not a QID`, `has the tag "<QID>" twice`, `tags must
+  include the answer "<QID>"`, `steps <n> and <m> are the same after normalising`, `uses a key reserved for generated
+  puzzles`, `needs exactly 7 steps`. Neither `difficulty` nor `tags` is ever sent to the browser.
+- Tags decide the scopes of a Step by Step puzzle: each is stored as a `puzzle_entities` row with role `tag`, derived
+  from the QIDs in `puzzles.tags` (`App\Puzzles\PuzzleTags`; a tag whose entity is not in the database yet gets its row
+  from a later scope resolution). A person, club or national team tag puts the puzzle into every scope that holds that
+  entity; a competition tag only into the competition scope of that competition (never an era, club or nation scope);
+  nation, stadium and edition tags decide nothing, and the puzzle's other links don't count. A puzzle with a `context`
+  is only in scopes that hold the context too. This rule is Step by Step's alone
+  (`App\Scopes\ScopeResolver::TAG_DECIDED_GAMES`): a puzzle of another game, tagged or not, and a Step by Step puzzle
+  without a tag link is in a scope when it links at least one person, club, national team, competition or edition and
+  every one of them is in the scope ([Quickfire tags](#tags)).
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`, counted over both
@@ -96,8 +103,8 @@ The rules for a Quickfire item hold in both Quickfire files unless one is named.
 ### What a change does in the database
 
 - New key: a published puzzle is created.
-- Only `facts_as_of`, `context`, `difficulty` or `tags` changed: the row is updated in place, also on a played
-  puzzle.
+- Only `facts_as_of`, `context`, `difficulty`, `tags` or (Connections) `category` changed: the row is updated in place,
+  also on a played puzzle.
 - Content or answer changed on a puzzle nobody has played: updated in place. On a played puzzle: a new published row
   supersedes the old one, which is retired.
 - Key removed: the puzzle is retired, never deleted. Word removed: disabled, row kept. A disabled word of another
@@ -271,7 +278,8 @@ How a source may be used:
 Every content pull request is approved by a second person, who checks each changed item:
 
 - [ ] Two independent sources, one of them tier 1 or tier 2. Open the tier 1 or 2 page yourself and confirm it says
-      what the item claims; Wikidata and Wikipedia together are one source. (Not for generated Quickfire items.)
+      what the item claims; Wikidata and Wikipedia together are one source. (Not for generated Quickfire items or
+      generated Step by Step puzzles.)
 - [ ] Quickfire: the answer is right and the other three options are wrong.
 - [ ] Quickfire: `difficulty` fits the [guidance](#difficulty).
 - [ ] Quickfire: `tags` name every entity of the question and the answer, each with the right QID, and no wrong option.
@@ -313,7 +321,8 @@ pages only, and each step has a `check` note that says what to confirm. An item 
 2. Drop `kind`, `name` and `entities` from the item and `check` from every step, and move the item into
    `step_by_step.json`.
 3. Add its `entities` to `entities.json`, skipping a QID that is already there (another draft may have added it).
-   National teams cannot be tagged: the pack cannot hold them.
+   The answer has to be there; a tag may also name an entity that is only in the catalogue snapshot, such as a
+   national team, which the pack cannot hold.
 4. Run `content:sync --dry-run`, then `content:sync`, `catalogue:sync` and `content:generate-step-by-step`, and
    review the diff: the generator skips a hand-written answer, so the generated puzzle of that answer leaves the
    file, and the next `db:seed` retires it.
@@ -380,10 +389,12 @@ and `content:sync` never touches generated ones.
 
 ### Popularity threshold and difficulty
 
-Popularity is the Wikidata sitelink count of the snapshot (`sitelinks`); a nation uses the count of its men's national
-team. An answer below its kind's threshold gets no puzzle. The difficulty of the others is 1 plus the number of its
-kind's tiers the count is below. Both are `content.step_by_step` (`src/config/content.php`, `min_sitelinks` and
-`tiers`). The player threshold also decides which people a club or nation clue may name.
+Popularity is the Wikidata sitelink count in `entities.sitelinks`, which `catalogue:sync` loads from the `sitelinks`
+key of the snapshot's entity lines (not from `sitelinks.jsonl`, the signal of the Quickfire difficulty); a nation uses
+the count of its men's national team. An answer below its kind's threshold, or without a count, gets no puzzle. The
+difficulty of the others is 1 plus the number of its kind's tiers the count is below. Both are `content.step_by_step`
+(`src/config/content.php`, `min_sitelinks` and `tiers`). The player threshold also decides which people a club or
+nation clue may name.
 
 | Kind | Threshold | 1 (easy) | 2 (medium) | 3 (hard) |
 |------|-----------|----------|------------|----------|

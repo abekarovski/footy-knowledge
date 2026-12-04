@@ -34,10 +34,11 @@ class GameResource extends JsonResource
             if ($round === null) {
                 continue;
             }
-            $max += $handler->max();
+            $roundMax = $handler->maxFor($round);
+            $max += $roundMax;
             $rounds[$handler->key()] = [
                 'score' => $round->score,
-                'max' => $handler->max(),
+                'max' => $roundMax,
                 'completed' => $round->finished_at !== null,
                 'view' => $handler->view($round),
             ];

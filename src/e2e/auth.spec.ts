@@ -38,7 +38,7 @@ test('a new player registers, lands on Home and kicks off a game right away', as
 
     await expect(page).toHaveURL(/\/play$/);
     await expect(page.getByTestId('player-name')).toHaveText(player.name);
-    await expect(page.getByTestId('score')).toHaveText(outOf(0, 194));
+    await expect(page.getByTestId('score')).toHaveText(outOf(0, 190));
     await expect(currentRound(page, 'Longest Word')).toBeVisible();
     await expect(status(page)).toHaveText('Pick the letters');
 });

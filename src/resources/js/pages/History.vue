@@ -18,6 +18,7 @@ interface Item {
     max: number;
     finished_at: string | null;
     rounds: Partial<Record<RoundKey, number>>;
+    rounds_max: Record<RoundKey, number>;
 }
 interface Page {
     data: Item[];
@@ -25,11 +26,6 @@ interface Page {
     last_page: number;
     total: number;
 }
-
-// The most a round can score (a bar's full length). /api/me/games gives only the total's max, so these mirror
-// Round::max() per game from config/game.php: 12 letters x 2, 10 pairs x 2, 10 questions x 10, the first step's 20,
-// the final's 10 plus 4 columns x 5. They sum to the 194 the API reports.
-const ROUND_MAX: Record<RoundKey, number> = { longest_word: 24, connections: 20, quickfire: 100, steps: 20, associations: 30 };
 
 const KIT: Record<RoundKey, { colour: string; glyph: Component }> = {
     longest_word: { colour: 'var(--kit-longest-word)', glyph: LongestWordGlyph },
@@ -42,8 +38,10 @@ const KIT: Record<RoundKey, { colour: string; glyph: Component }> = {
 const page = ref<Page | null>(null);
 const failed = ref(false);
 const target = ref(1);
-const bar = (g: Item, key: RoundKey) => Math.min(1, Math.max(0, (g.rounds[key] ?? 0) / ROUND_MAX[key]));
-const order = Object.keys(ROUND_MAX) as RoundKey[];
+// A bar is full at the most its round could score in that game (rounds_max): a Connections round of ten pairs scores
+// more than one of eight.
+const bar = (g: Item, key: RoundKey) => Math.min(1, Math.max(0, (g.rounds[key] ?? 0) / g.rounds_max[key]));
+const order: RoundKey[] = ['longest_word', 'connections', 'quickfire', 'steps', 'associations'];
 const title = (key: RoundKey) => GAMES.find((g) => g.key === key)?.title ?? key;
 const date = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -97,7 +95,7 @@ onMounted(() => load());
                         </div>
                     </div>
                     <ul class="sr-only">
-                        <li v-for="key in order" :key="key">{{ title(key) }}: {{ g.rounds[key] ?? 0 }} of {{ ROUND_MAX[key] }}</li>
+                        <li v-for="key in order" :key="key">{{ title(key) }}: {{ g.rounds[key] ?? 0 }} of {{ g.rounds_max[key] }}</li>
                     </ul>
                 </li>
             </ol>

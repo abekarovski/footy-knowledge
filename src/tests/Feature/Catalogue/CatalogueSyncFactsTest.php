@@ -194,7 +194,10 @@ it('gives a stored edition without a QID its QID instead of creating a second on
     expect(Edition::query()->count())->toBe(3)
         ->and([$report->count('editions', SyncReport::CREATED), $report->count('editions', SyncReport::UPDATED)])->toBe([2, 1])
         ->and(Entity::query()->where('wikidata_qid', 'Q284163')->value('id'))->toBe($edition->id)
-        ->and(Edition::query()->findOrFail($edition->id)->started_on?->format('Y-m-d'))->toBe('2022-11-20');
+        ->and(Edition::query()->findOrFail($edition->id)->started_on?->format('Y-m-d'))->toBe('2022-11-20')
+        // The adopted row gets the sitelinks in the same run, so a second run changes nothing.
+        ->and(Entity::query()->findOrFail($edition->id)->sitelinks)->toBe(40)
+        ->and(snapSync()->changed())->toBeFalse();
 });
 
 it('reports the openfootball matches that have no edition, per competition and season, in the report and the command output', function () {
@@ -519,7 +522,7 @@ it('gives no position and no winner to Serie A teams level on points for first p
         $base = snapHeadToHead('serie_a', 'Q15804');
 
         return [
-            'competitions' => fn (array $lines) => [$lines[0], ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38'], ...array_slice($lines, 1)],
+            'competitions' => fn (array $lines) => [$lines[0], ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38', 'sitelinks' => 40], ...array_slice($lines, 1)],
             'openfootball/matches' => fn (array $lines) => array_map(fn (array $l) => $l['season'] === '2015-16' ? [...$l, 'season' => sprintf('%d-%02d', $year, ($year + 1) % 100), 'date' => $shift($l['date'])] : $l, $base['openfootball/matches']($lines)),
             'editions' => fn (array $lines) => snapChange($lines, 1, fn (array $l) => [
                 ...$l, 'competition' => 'Q15804', 'season' => sprintf('%d-%02d', $year, ($year + 1) % 100), 'start' => $shift($l['start']), 'end' => $shift($l['end']),

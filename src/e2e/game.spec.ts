@@ -47,7 +47,9 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
     const longest = await playLongestWord(page);
 
     await page.getByRole('button', { name: 'Next: Connections' }).click();
-    await playConnections(page);
+    const connections = await playConnections(page);
+    await expect(status(page)).toHaveText('+16 points');
+    await expect(page.getByText('8 of 8 linked.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Next: Quickfire' }).click();
     await playQuickfire(page, (q) => q.answer);
@@ -68,22 +70,22 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
 
-    const total = longest + 20 + 100 + 20 + 30;
+    const total = longest + connections + 100 + 20 + 30;
     await page.getByRole('button', { name: 'See your result' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 194));
-    await expect(page.getByTestId('score')).toHaveText(outOf(total, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 190));
+    await expect(page.getByTestId('score')).toHaveText(outOf(total, 190));
 
     await page.goto('/leaderboard');
     const row = page.getByTestId('leaderboard-row').filter({ hasText: player.name });
     await expect(row).toHaveCount(1);
-    await expect(row.getByTestId('leaderboard-score')).toHaveText(outOf(total, 194));
+    await expect(row.getByTestId('leaderboard-score')).toHaveText(outOf(total, 190));
     // The caller's own row is marked, nobody else's is.
     await expect(row.getByTestId('you-chip')).toHaveText('You');
     await expect(page.getByTestId('you-chip')).toHaveCount(1);
 
     await page.goto('/history');
     await expect(page.getByTestId('game-card')).toHaveCount(1);
-    await expect(page.getByTestId('game-card').getByTestId('game-score')).toHaveText(outOf(total, 194));
+    await expect(page.getByTestId('game-card').getByTestId('game-score')).toHaveText(outOf(total, 190));
 });
 
 test('giving up everywhere scores nothing and still finishes the game', async ({ page }) => {
@@ -102,7 +104,7 @@ test('giving up everywhere scores nothing and still finishes the game', async ({
     await expect(dialog).toContainText('Finish Connections? Anything not linked counts as missed.');
     await dialog.getByRole('button', { name: 'Finish' }).click();
     await expect(status(page)).toHaveText('+0 points');
-    await expect(page.getByText('0 of 10 linked.')).toBeVisible();
+    await expect(page.getByText('0 of 8 linked.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Next: Quickfire' }).click();
     await playQuickfire(page, () => null);
@@ -124,7 +126,7 @@ test('giving up everywhere scores nothing and still finishes the game', async ({
     await expect(page.getByTestId('association-final')).toHaveText(/\S/);
 
     await page.getByRole('button', { name: 'See your result' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 190));
 });
 
 test('wrong answers are refused, listed and scored', async ({ page }) => {
@@ -153,7 +155,7 @@ test('wrong answers are refused, listed and scored', async ({ page }) => {
     const q = await quickfireQuestion(page);
     await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
     await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
-    await expect(page.getByTestId('score')).toHaveText(outOf(-5, 194));
+    await expect(page.getByTestId('score')).toHaveText(outOf(-5, 190));
 
     // Step by Step: one guess per step, wrong guesses listed.
     await tab(page, 'Step by Step');
@@ -177,13 +179,13 @@ test('the game survives a reload', async ({ page }) => {
     await tab(page, 'Connections');
     const [left, right] = (await connectionsSet(page)).pairs[0];
     await link(page, left, right);
-    await expect(status(page)).toHaveText('9 left to link');
+    await expect(status(page)).toHaveText('7 left to link');
 
     await page.reload();
     await expectGameLoaded(page);
     await expect(currentRound(page, 'Connections')).toBeVisible();
-    await expect(status(page)).toHaveText('9 left to link');
-    await expect(page.getByTestId('score')).toHaveText(outOf(2, 194));
+    await expect(status(page)).toHaveText('7 left to link');
+    await expect(page.getByTestId('score')).toHaveText(outOf(2, 190));
 });
 
 test('Full Time finishes an unfinished game after a confirm, and New game starts over', async ({ page }) => {
@@ -199,7 +201,7 @@ test('Full Time finishes an unfinished game after a confirm, and New game starts
 
     await page.getByRole('tab', { name: 'Full Time' }).click();
     await page.getByRole('button', { name: 'Finish game' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 194));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(0, 190));
 
     await tab(page, 'Step by Step');
     await expect(page.getByText('This game is finished. Use New game to play again.')).toBeVisible();

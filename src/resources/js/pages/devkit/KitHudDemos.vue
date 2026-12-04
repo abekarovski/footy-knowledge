@@ -22,11 +22,11 @@ import BaseButton from '../../ui/BaseButton.vue';
 
 const KIT: Record<string, { kit?: string; glyph?: Component; max: number; score: number | null }> = {
     longest_word: { kit: '--kit-longest-word', glyph: LongestWordGlyph, max: 24, score: 18 },
-    connections: { kit: '--kit-connections', glyph: ConnectionsGlyph, max: 20, score: 14 },
+    connections: { kit: '--kit-connections', glyph: ConnectionsGlyph, max: 16, score: 14 },
     quickfire: { kit: '--kit-quickfire', glyph: QuickfireGlyph, max: 100, score: 35 },
     steps: { kit: '--kit-steps', glyph: StepByStepGlyph, max: 20, score: null },
     associations: { kit: '--kit-associations', glyph: AssociationsGlyph, max: 30, score: null },
-    end: { max: 194, score: null },
+    end: { max: 190, score: null },
 };
 
 const rounds: RailRound[] = GAMES.map((g) => {
@@ -92,11 +92,11 @@ function introDone(reason: string): void {
                 data-testid="kit-scorebug-default"
                 name="Floodlight Fan"
                 :total="total"
-                :max="194"
+                :max="190"
                 label="Quickfire: 35 of 100"
                 kit="--kit-quickfire"
             />
-            <ScoreBug data-testid="kit-scorebug-plain" name="A very long player name for the plate" :total="0" :max="194" />
+            <ScoreBug data-testid="kit-scorebug-plain" name="A very long player name for the plate" :total="0" :max="190" />
         </div>
         <div class="hud-demos-row">
             <BaseButton data-testid="kit-scorebug-add" variant="secondary" size="sm" @click="total += 10">+10</BaseButton>
@@ -143,9 +143,9 @@ function introDone(reason: string): void {
         <RoundResult
             data-testid="kit-result-plate"
             head="Round over"
-            detail="You linked 7 of 10."
+            detail="You linked 7 of 8."
             :points="14"
-            :max="20"
+            :max="16"
             kit="--kit-connections"
         >
             <template #actions>

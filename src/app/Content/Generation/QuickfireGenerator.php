@@ -5,6 +5,7 @@ namespace App\Content\Generation;
 use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\FactIndex;
 use App\Catalogue\Fetch\Competitions;
+use App\Catalogue\JsonLines;
 use App\Catalogue\OpenfootballFacts;
 use App\Catalogue\Reconciler;
 use App\Catalogue\Season;
@@ -236,7 +237,7 @@ final class QuickfireGenerator
 
     private function readSmallFiles(CatalogueSnapshot $snapshot): void
     {
-        $this->competitions = $this->editionOf = $this->clubs = $this->nationalTeams = $this->nations = $this->teamNames = [];
+        $this->competitions = $this->editionOf = $this->clubs = $this->nationalTeams = $this->nations = $this->teamNames = $this->sitelinks = [];
         foreach ($snapshot->lines('competitions') as $line) {
             $this->competitions[$line['qid']] = ['name' => $line['name'], 'type' => CompetitionType::from($line['type'])];
         }
@@ -256,8 +257,14 @@ final class QuickfireGenerator
         foreach ($snapshot->lines('martj42/team_names') as $line) {
             $this->teamNames[$line['team']][] = $line;
         }
-        // Without sitelinks.jsonl no question gets a popularity term.
-        $this->sitelinks = Sitelinks::read($snapshot->path())->all();
+        // Not a file of CatalogueSnapshot: catalogue:sync neither loads nor fingerprints it. Without it no question
+        // gets a popularity term.
+        $sitelinks = $snapshot->path().'/sitelinks.jsonl';
+        if (is_file($sitelinks)) {
+            foreach (JsonLines::read($sitelinks) as $line) {
+                $this->sitelinks[(string) $line['qid']] = (int) $line['sitelinks'];
+            }
+        }
     }
 
     /** The squads of the international editions, and the names of their people and of every openfootball scorer. */

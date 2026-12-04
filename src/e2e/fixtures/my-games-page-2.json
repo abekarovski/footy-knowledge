@@ -12,6 +12,13 @@
                 "quickfire": 50,
                 "steps": 20,
                 "associations": 10
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         },
         {
@@ -25,6 +32,13 @@
                 "quickfire": 15,
                 "steps": 16,
                 "associations": 0
+            },
+            "rounds_max": {
+                "longest_word": 24,
+                "connections": 20,
+                "quickfire": 100,
+                "steps": 20,
+                "associations": 30
             }
         }
     ],

@@ -3,6 +3,7 @@
 use App\Catalogue\EntityWriter;
 use App\Enums\EntityKind;
 use App\Enums\Game;
+use App\Enums\PuzzleCategory;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\ScopeKind;
@@ -15,6 +16,7 @@ use App\Models\Puzzle;
 use App\Models\RoundPuzzle;
 use App\Models\Scope;
 use App\Models\User;
+use App\Puzzles\ConnectionsSchema;
 use App\Scopes\ScopeResolver;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +35,7 @@ function spkScope(Entity $club): Scope
 }
 
 /** A valid puzzle of $game whose solution links no entity: its context is its only link. */
-function spkPuzzle(Game $game, ?Entity $context, PuzzleStatus $status = PuzzleStatus::Published): Puzzle
+function spkPuzzle(Game $game, ?Entity $context, PuzzleStatus $status = PuzzleStatus::Published, ?PuzzleCategory $category = null): Puzzle
 {
     static $n = 0;
     $n++;
@@ -46,7 +48,7 @@ function spkPuzzle(Game $game, ?Entity $context, PuzzleStatus $status = PuzzleSt
         ],
         Game::Connections => [
             ['title' => "Scoped connections $n"],
-            ['pairs' => array_map(fn (int $i) => ['left' => $answer("Left $i"), 'right' => $answer("Right $i")], range(0, 9))],
+            ['pairs' => array_map(fn (int $i) => ['left' => $answer("Left $i"), 'right' => $answer("Right $i")], range(0, ConnectionsSchema::PAIRS - 1))],
         ],
         Game::StepByStep => [
             ['steps' => array_map(fn (int $i) => "Step $i", range(1, 7))],
@@ -63,7 +65,7 @@ function spkPuzzle(Game $game, ?Entity $context, PuzzleStatus $status = PuzzleSt
     };
 
     return Puzzle::query()->create([
-        'game' => $game, 'source' => PuzzleSource::Authored, 'status' => $status,
+        'game' => $game, 'category' => $category, 'source' => PuzzleSource::Authored, 'status' => $status,
         'content' => $content, 'solution' => $solution, 'context_id' => $context?->id,
     ]);
 }
@@ -172,6 +174,55 @@ it('draws from every published puzzle of the game without a scope', function (Ga
 
     expect(spkPicked($game))->toBe($outside);
 })->with('scoped games');
+
+/**
+ * How often each puzzle comes out of $draws Connections picks.
+ *
+ * @return array<int, int> puzzle id => draws
+ */
+function spkDraws(int $draws, ?Scope $scope = null): array
+{
+    $hits = [];
+    for ($i = 0; $i < $draws; $i++) {
+        $id = spkPicked(Game::Connections, $scope)[0];
+        $hits[$id] = ($hits[$id] ?? 0) + 1;
+    }
+
+    return $hits;
+}
+
+// Two groups, so the lone puzzle is expected in 100 of 200 draws; the bounds are about 5.7 standard deviations away.
+it('draws a Connections category evenly, then a puzzle in it', function (?PuzzleCategory $large) {
+    for ($i = 0; $i < 30; $i++) {
+        spkPuzzle(Game::Connections, null, category: $large);
+    }
+    $lone = spkPuzzle(Game::Connections, null, category: PuzzleCategory::ClubFounded);
+
+    $hits = spkDraws(200);
+
+    expect($hits[$lone->id] ?? 0)->toBeGreaterThanOrEqual(60)->toBeLessThanOrEqual(140)
+        ->and(count($hits))->toBeGreaterThan(1);
+})->with([
+    'a large category' => [PuzzleCategory::ClubCity],
+    'the puzzles without a category, one group of their own' => [null],
+]);
+
+it('narrows the scope inside the drawn Connections category', function () {
+    $club = spkClub('Scope club');
+    $other = spkClub('Other club');
+    $scope = spkScope($club);
+    spkResolve();
+    $city = spkPuzzle(Game::Connections, $club, category: PuzzleCategory::ClubCity);
+    $plain = spkPuzzle(Game::Connections, $club);
+    // Outside the scope: more of a category the scope has, and a category it has nothing of.
+    for ($i = 0; $i < 3; $i++) {
+        spkPuzzle(Game::Connections, $other, category: PuzzleCategory::ClubCity);
+        spkPuzzle(Game::Connections, $other, category: PuzzleCategory::ClubFounded);
+    }
+
+    // 40 draws between two groups: missing one of them happens once in 2^39 runs.
+    expect(array_keys(spkDraws(40, $scope)))->toEqualCanonicalizing([$city->id, $plain->id]);
+});
 
 it('starts a game from a scope and stores it on the round set', function () {
     seedContent();

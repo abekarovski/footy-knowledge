@@ -1,5 +1,5 @@
-{"qid":"Q9448","name":"Premier League","type":"league","nation":"Q21"}
-{"qid":"Q18756","name":"UEFA Champions League","type":"continental","nation":null}
-{"qid":"Q19317","name":"FIFA World Cup","type":"international","nation":null}
-{"qid":"Q260858","name":"UEFA European Championship","type":"international","nation":null}
-{"qid":"Q324867","name":"La Liga","type":"league","nation":"Q29"}
+{"qid":"Q9448","name":"Premier League","type":"league","nation":"Q21","sitelinks":40}
+{"qid":"Q18756","name":"UEFA Champions League","type":"continental","nation":null,"sitelinks":40}
+{"qid":"Q19317","name":"FIFA World Cup","type":"international","nation":null,"sitelinks":40}
+{"qid":"Q260858","name":"UEFA European Championship","type":"international","nation":null,"sitelinks":40}
+{"qid":"Q324867","name":"La Liga","type":"league","nation":"Q29","sitelinks":40}

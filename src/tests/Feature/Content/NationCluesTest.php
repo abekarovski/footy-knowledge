@@ -3,7 +3,6 @@
 use App\Catalogue\EntityWriter;
 use App\Content\Generation\Clue;
 use App\Content\Generation\NationClues;
-use App\Content\Generation\Sitelinks;
 use App\Content\Generation\StepCandidate;
 use App\Enums\Confirmation;
 use App\Models\EditionTeam;
@@ -138,15 +137,14 @@ function ntcSync(array $editions = [], array $matches = []): void
         'openfootball/matches' => $matches,
     ];
 
-    $dir = CatalogueFixture::counted(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
-    config(['content.catalogue_path' => $dir]);
+    $dir = CatalogueFixture::make(array_map(fn (array $rows) => fn () => $rows, $lines), from: '../empty');
     test()->artisan('catalogue:sync', ['--path' => $dir, '--force' => true])->assertSuccessful();
 }
 
 /** @return list<StepCandidate> */
 function ntcCandidates(?int $asOfYear = 2026, int $nation = 60, int $player = 50): array
 {
-    return app(NationClues::class)->candidates(['nation' => $nation, 'player' => $player], $asOfYear, Sitelinks::read((string) config('content.catalogue_path')));
+    return app(NationClues::class)->candidates(['nation' => $nation, 'player' => $player], $asOfYear);
 }
 
 function ntcCandidate(string $qid = 'Q990100', ?int $asOfYear = 2026): StepCandidate
