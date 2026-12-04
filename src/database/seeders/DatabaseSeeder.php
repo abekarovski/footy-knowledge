@@ -9,8 +9,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // The content pack first: it owns the names and aliases of its entities, the catalogue fills in the rest.
-        // Then what is derived from the catalogue tables: the Connections puzzles generated from them and the entity
-        // words of Longest Word. The scopes last: their members and puzzles are derived from all of it.
-        $this->call([ContentPackSeeder::class, CatalogueSeeder::class, ConnectionsGeneratorSeeder::class, LexiconSeeder::class, ScopeSeeder::class]);
+        // The generated Associations puzzles after the catalogue: they are built on its entities. Then what is derived from
+        // the catalogue tables: the Connections puzzles generated from them and the entity words of Longest Word. None of
+        // the three reads another's rows. The scopes last: their members and puzzles are derived from all of it.
+        $this->call([ContentPackSeeder::class, CatalogueSeeder::class, GeneratedContentSeeder::class, ConnectionsGeneratorSeeder::class, LexiconSeeder::class, ScopeSeeder::class]);
     }
 }

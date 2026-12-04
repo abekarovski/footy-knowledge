@@ -307,6 +307,15 @@ it('never serialises a puzzle solution, its context, difficulty or tags, or a ro
         ->and($round->toJson())->not->toContain('seed_word');
 });
 
+it('never serialises an Associations puzzle\'s difficulty or tags', function () {
+    $puzzle = makePuzzle(Game::Associations, [...validPuzzleData(Game::Associations), 'difficulty' => 3, 'tags' => ['Q990003']]);
+
+    expect($puzzle->difficulty)->toBe(3)
+        ->and($puzzle->tags)->toBe(['Q990003'])
+        ->and($puzzle->toArray())->not->toHaveKey('solution')->not->toHaveKey('difficulty')->not->toHaveKey('tags')->toHaveKey('content')
+        ->and($puzzle->toJson())->not->toContain('Q990003')->not->toContain('"difficulty"');
+});
+
 it('freezes content and solution once a round uses the puzzle', function () {
     $used = makePuzzle(Game::Quickfire);
     $round = Round::query()->create(['round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id, 'game' => Game::Quickfire, 'position' => 3]);

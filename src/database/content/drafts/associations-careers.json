@@ -1,0 +1,3137 @@
+[
+  {
+    "key": "careers-arsenal-to-barcelona",
+    "difficulty": 2,
+    "tags": [
+      "Q45901",
+      "Q17499",
+      "Q44977",
+      "Q184177",
+      "Q9617",
+      "Q7156"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Left Monaco in 1999",
+          "Forward",
+          "51 goals for France",
+          "Red Bull New York"
+        ],
+        "answer": "Q45901",
+        "extra_aliases": [
+          "Henry"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q45901&oldid=2575710512",
+            "note": "Wikidata Q45901, revision 2575710512"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Chelsea, then Monaco",
+          "110 caps for Spain",
+          "Played at Como",
+          "Born 1987"
+        ],
+        "answer": "Q17499",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q17499&oldid=2575711155",
+            "note": "Wikidata Q17499, revision 2575711155"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Gabon",
+          "Saint-Étienne",
+          "98 Dortmund league goals",
+          "Marseille"
+        ],
+        "answer": "Q44977",
+        "extra_aliases": [
+          "Aubameyang"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q44977&oldid=2562675408",
+            "note": "Wikidata Q44977, revision 2562675408"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Centre-back from Ajax",
+          "Belgium",
+          "Loan spell at Roma",
+          "Finished at Vissel Kobe"
+        ],
+        "answer": "Q184177",
+        "extra_aliases": [
+          "Vermaelen"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q184177&oldid=2546249842",
+            "note": "Wikidata Q184177, revision 2546249842"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Arsenal to Barcelona",
+      "accept": [
+        "Arsenal and Barcelona"
+      ],
+      "keyword_groups": [
+        [
+          "arsenal",
+          "gunners"
+        ],
+        [
+          "barcelona",
+          "barca"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q45901",
+        "kind": "person",
+        "name": "Thierry Henry",
+        "aliases": []
+      },
+      {
+        "qid": "Q44977",
+        "kind": "person",
+        "name": "Pierre-Emerick Aubameyang",
+        "aliases": []
+      },
+      {
+        "qid": "Q184177",
+        "kind": "person",
+        "name": "Thomas Vermaelen",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-barcelona-to-psg",
+    "difficulty": 1,
+    "tags": [
+      "Q615",
+      "Q142794",
+      "Q20851003",
+      "Q185572",
+      "Q7156",
+      "Q483020"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Joined Inter Miami 2023",
+          "Argentina",
+          "Born 1987",
+          "No. 10 at 2022 World Cup"
+        ],
+        "answer": "Q615",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q615&oldid=2576837974",
+            "note": "Wikidata Q615, revision 2576837974"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Santos",
+          "Brazil",
+          "Al Hilal in 2023",
+          "Born 1992"
+        ],
+        "answer": "Q142794",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q142794&oldid=2576430391",
+            "note": "Wikidata Q142794, revision 2576430391"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Started at Évreux",
+          "Rennes",
+          "Borussia Dortmund",
+          "France forward"
+        ],
+        "answer": "Q20851003",
+        "extra_aliases": [
+          "Dembélé"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q20851003&oldid=2575789934",
+            "note": "Wikidata Q20851003, revision 2575789934"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Rangers",
+          "Everton 2005-2011",
+          "Arsenal 2011-2016",
+          "Spanish midfielder"
+        ],
+        "answer": "Q185572",
+        "extra_aliases": [
+          "Arteta"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q185572&oldid=2572636701",
+            "note": "Wikidata Q185572, revision 2572636701"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Barcelona to Paris Saint-Germain",
+      "accept": [
+        "Barcelona and PSG"
+      ],
+      "keyword_groups": [
+        [
+          "barcelona",
+          "barca"
+        ],
+        [
+          "psg",
+          "paris"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q20851003",
+        "kind": "person",
+        "name": "Ousmane Dembélé",
+        "aliases": []
+      },
+      {
+        "qid": "Q185572",
+        "kind": "person",
+        "name": "Mikel Arteta",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-chelsea-to-real-madrid",
+    "difficulty": 2,
+    "tags": [
+      "Q214204",
+      "Q73360",
+      "Q96755",
+      "Q43913",
+      "Q9616",
+      "Q8682"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Lille 2007-2012",
+          "Belgium",
+          "Winger",
+          "No. 10 at 2018 World Cup"
+        ],
+        "answer": "Q214204",
+        "extra_aliases": [
+          "Hazard"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q214204&oldid=2557859017",
+            "note": "Wikidata Q214204, revision 2557859017"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Started at Genk",
+          "Goalkeeper",
+          "Loaned out 2011-2014",
+          "115 caps for Belgium"
+        ],
+        "answer": "Q73360",
+        "extra_aliases": [
+          "Courtois"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q73360&oldid=2577534257",
+            "note": "Wikidata Q73360, revision 2577534257"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Stuttgart 2012-2016",
+          "Germany",
+          "Roma",
+          "Centre-back"
+        ],
+        "answer": "Q96755",
+        "extra_aliases": [
+          "Rüdiger"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q96755&oldid=2575999861",
+            "note": "Wikidata Q96755, revision 2575999861"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Groningen",
+          "PSV 2002-2004",
+          "Bayern 2009-2019",
+          "Netherlands winger"
+        ],
+        "answer": "Q43913",
+        "extra_aliases": [
+          "Robben"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43913&oldid=2575711966",
+            "note": "Wikidata Q43913, revision 2575711966"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Chelsea to Real Madrid",
+      "accept": [
+        "Chelsea and Real Madrid"
+      ],
+      "keyword_groups": [
+        [
+          "chelsea"
+        ],
+        [
+          "real madrid",
+          "and real",
+          "real and",
+          " to real",
+          "real madrid",
+          "chelsea real"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q214204",
+        "kind": "person",
+        "name": "Eden Hazard",
+        "aliases": []
+      },
+      {
+        "qid": "Q73360",
+        "kind": "person",
+        "name": "Thibaut Courtois",
+        "aliases": []
+      },
+      {
+        "qid": "Q96755",
+        "kind": "person",
+        "name": "Antonio Rüdiger",
+        "aliases": []
+      },
+      {
+        "qid": "Q43913",
+        "kind": "person",
+        "name": "Arjen Robben",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-liverpool-to-real-madrid",
+    "difficulty": 2,
+    "tags": [
+      "Q208104",
+      "Q128829",
+      "Q250901",
+      "Q27569376",
+      "Q1130849",
+      "Q8682"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Eibar loan in 2000",
+          "Basque Country caps",
+          "Bayern 2014-2017",
+          "114 caps for Spain"
+        ],
+        "answer": "Q208104",
+        "extra_aliases": [
+          "Alonso"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q208104&oldid=2575757925",
+            "note": "Wikidata Q208104, revision 2575757925"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Newcastle 2005-2009",
+          "Stoke City",
+          "40 goals for England",
+          "Manchester United"
+        ],
+        "answer": "Q128829",
+        "extra_aliases": [
+          "Owen"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q128829&oldid=2576766872",
+            "note": "Wikidata Q128829, revision 2576766872"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Zaragoza from 1991",
+          "Deportivo La Coruña",
+          "West Ham 2016-2017",
+          "Spain full-back"
+        ],
+        "answer": "Q250901",
+        "extra_aliases": [
+          "Arbeloa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q250901&oldid=2568460596",
+            "note": "Wikidata Q250901, revision 2568460596"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Born 1998",
+          "England full-back",
+          "No. 22 at 2018 World Cup",
+          "No. 8 at Euro 2024"
+        ],
+        "answer": "Q27569376",
+        "extra_aliases": [
+          "Alexander-Arnold"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q27569376&oldid=2575104757",
+            "note": "Wikidata Q27569376, revision 2575104757"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Liverpool to Real Madrid",
+      "accept": [
+        "Liverpool and Real Madrid"
+      ],
+      "keyword_groups": [
+        [
+          "liverpool"
+        ],
+        [
+          "real madrid",
+          "and real",
+          "real and",
+          " to real",
+          "liverpool real"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q208104",
+        "kind": "person",
+        "name": "Xabi Alonso",
+        "aliases": []
+      },
+      {
+        "qid": "Q128829",
+        "kind": "person",
+        "name": "Michael Owen",
+        "aliases": []
+      },
+      {
+        "qid": "Q250901",
+        "kind": "person",
+        "name": "Álvaro Arbeloa",
+        "aliases": []
+      },
+      {
+        "qid": "Q27569376",
+        "kind": "person",
+        "name": "Trent Alexander-Arnold",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-real-madrid-to-milan",
+    "difficulty": 2,
+    "tags": [
+      "Q484909",
+      "Q483837",
+      "Q26069",
+      "Q529207",
+      "Q8682",
+      "Q1543"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Ajax 1992-1995",
+          "Sampdoria 1995-1996",
+          "Botafogo",
+          "Netherlands midfielder"
+        ],
+        "answer": "Q484909",
+        "extra_aliases": [
+          "Seedorf"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q484909&oldid=2577085010",
+            "note": "Wikidata Q484909, revision 2577085010"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Dinamo Zagreb",
+          "Tottenham 2008-2012",
+          "Croatia",
+          "Born 1985"
+        ],
+        "answer": "Q483837",
+        "extra_aliases": [
+          "Modrić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483837&oldid=2576018478",
+            "note": "Wikidata Q483837, revision 2576018478"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "De Graafschap loan",
+          "Heerenveen",
+          "Schalke 04",
+          "Netherlands forward"
+        ],
+        "answer": "Q26069",
+        "extra_aliases": [
+          "Huntelaar"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q26069&oldid=2568858446",
+            "note": "Wikidata Q26069, revision 2568858446"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "PSV 1994-1996",
+          "Born 1976",
+          "Brazil forward",
+          "Corinthians"
+        ],
+        "answer": "Q529207",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q529207&oldid=2575576941",
+            "note": "Wikidata Q529207, revision 2575576941"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played for Real Madrid, later AC Milan",
+      "accept": [
+        "Real Madrid and Milan",
+        "Milan and Real Madrid",
+        "Moved from Real Madrid to AC Milan"
+      ],
+      "keyword_groups": [
+        [
+          "real madrid",
+          "and real",
+          "real and",
+          " to real"
+        ],
+        [
+          "ac milan",
+          "and milan",
+          " to milan",
+          "rossoneri"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q484909",
+        "kind": "person",
+        "name": "Clarence Seedorf",
+        "aliases": []
+      },
+      {
+        "qid": "Q26069",
+        "kind": "person",
+        "name": "Klaas-Jan Huntelaar",
+        "aliases": []
+      },
+      {
+        "qid": "Q529207",
+        "kind": "person",
+        "name": "Ronaldo",
+        "aliases": []
+      },
+      {
+        "qid": "Q1543",
+        "kind": "club",
+        "name": "AC Milan",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-psv-to-barcelona",
+    "difficulty": 2,
+    "tags": [
+      "Q529207",
+      "Q178649",
+      "Q192635",
+      "Q151853",
+      "Q11938",
+      "Q7156"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Started at Cruzeiro",
+          "Inter 1997-2002",
+          "62 goals for Brazil",
+          "Corinthians 2009-2011"
+        ],
+        "answer": "Q529207",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q529207&oldid=2575576941",
+            "note": "Wikidata Q529207, revision 2575576941"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Vasco da Gama",
+          "Flamengo",
+          "Born 1966",
+          "No. 11 at 1994 World Cup"
+        ],
+        "answer": "Q178649",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178649&oldid=2572319260",
+            "note": "Wikidata Q178649, revision 2572319260"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Started at Groningen",
+          "Ajax 1983-1986",
+          "Feyenoord 1995-1997",
+          "Netherlands defender"
+        ],
+        "answer": "Q192635",
+        "extra_aliases": [
+          "Koeman"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q192635&oldid=2576002542",
+            "note": "Wikidata Q192635, revision 2576002542"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Fortuna Sittard",
+          "Bayern 2006-2011",
+          "AC Milan 2011-2012",
+          "Dutch midfielder"
+        ],
+        "answer": "Q151853",
+        "extra_aliases": [
+          "van Bommel"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q151853&oldid=2562664300",
+            "note": "Wikidata Q151853, revision 2562664300"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from PSV to Barcelona",
+      "accept": [
+        "PSV and Barcelona"
+      ],
+      "keyword_groups": [
+        [
+          "psv"
+        ],
+        [
+          "barcelona",
+          "barca"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q529207",
+        "kind": "person",
+        "name": "Ronaldo",
+        "aliases": []
+      },
+      {
+        "qid": "Q178649",
+        "kind": "person",
+        "name": "Romário",
+        "aliases": []
+      },
+      {
+        "qid": "Q192635",
+        "kind": "person",
+        "name": "Ronald Koeman",
+        "aliases": []
+      },
+      {
+        "qid": "Q151853",
+        "kind": "person",
+        "name": "Mark van Bommel",
+        "aliases": []
+      },
+      {
+        "qid": "Q11938",
+        "kind": "club",
+        "name": "PSV Eindhoven",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-barcelona-to-atletico",
+    "difficulty": 2,
+    "tags": [
+      "Q26517",
+      "Q455462",
+      "Q83006",
+      "Q1894",
+      "Q7156",
+      "Q8701"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Groningen in 2006",
+          "Uruguay",
+          "Liverpool 2011-2014",
+          "Inter Miami"
+        ],
+        "answer": "Q26517",
+        "extra_aliases": [
+          "Suárez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q26517&oldid=2563644460",
+            "note": "Wikidata Q26517, revision 2563644460"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Real Sociedad",
+          "Born 1991",
+          "France forward",
+          "Orlando City"
+        ],
+        "answer": "Q455462",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q455462&oldid=2573890469",
+            "note": "Wikidata Q455462, revision 2573890469"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sporting Gijón",
+          "Real Zaragoza",
+          "Valencia",
+          "New York City"
+        ],
+        "answer": "Q83006",
+        "extra_aliases": [
+          "Villa"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q83006&oldid=2557852060",
+            "note": "Wikidata Q83006, revision 2557852060"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "PSV 2011-2015",
+          "Manchester United",
+          "Olympique Lyonnais",
+          "Corinthians"
+        ],
+        "answer": "Q1894",
+        "extra_aliases": [
+          "Depay"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1894&oldid=2576002332",
+            "note": "Wikidata Q1894, revision 2576002332"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Barcelona to Atlético Madrid",
+      "accept": [
+        "Barcelona and Atletico"
+      ],
+      "keyword_groups": [
+        [
+          "barcelona",
+          "barca"
+        ],
+        [
+          "atletico",
+          "atleti"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q26517",
+        "kind": "person",
+        "name": "Luis Suárez",
+        "aliases": []
+      },
+      {
+        "qid": "Q83006",
+        "kind": "person",
+        "name": "David Villa",
+        "aliases": []
+      },
+      {
+        "qid": "Q1894",
+        "kind": "person",
+        "name": "Memphis Depay",
+        "aliases": []
+      },
+      {
+        "qid": "Q8701",
+        "kind": "club",
+        "name": "Atlético Madrid",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-chelsea-to-arsenal",
+    "difficulty": 2,
+    "tags": [
+      "Q483137",
+      "Q193706",
+      "Q73480",
+      "Q27310755",
+      "Q9616",
+      "Q9617"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Sparta Prague 2001-2002",
+          "Goalkeeper",
+          "Rennes",
+          "124 caps for Czechia"
+        ],
+        "answer": "Q483137",
+        "extra_aliases": [
+          "Čech"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483137&oldid=2575711827",
+            "note": "Wikidata Q483137, revision 2575711827"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Benfica",
+          "PSG 2014-2016",
+          "Brazil centre-back",
+          "Flamengo"
+        ],
+        "answer": "Q193706",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q193706&oldid=2577496993",
+            "note": "Wikidata Q193706, revision 2577496993"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Shakhtar Donetsk",
+          "Born 1988",
+          "Anzhi Makhachkala",
+          "Fulham"
+        ],
+        "answer": "Q73480",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q73480&oldid=2577534310",
+            "note": "Wikidata Q73480, revision 2577534310"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Leverkusen 2016-2020",
+          "Germany",
+          "Born 1999",
+          "No. 7 at Euro 2024"
+        ],
+        "answer": "Q27310755",
+        "extra_aliases": [
+          "Havertz"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q27310755&oldid=2576000152",
+            "note": "Wikidata Q27310755, revision 2576000152"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Chelsea to Arsenal",
+      "accept": [
+        "Chelsea and Arsenal"
+      ],
+      "keyword_groups": [
+        [
+          "chelsea"
+        ],
+        [
+          "arsenal",
+          "gunners"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q483137",
+        "kind": "person",
+        "name": "Petr Čech",
+        "aliases": []
+      },
+      {
+        "qid": "Q193706",
+        "kind": "person",
+        "name": "David Luiz",
+        "aliases": []
+      },
+      {
+        "qid": "Q73480",
+        "kind": "person",
+        "name": "Willian",
+        "aliases": []
+      },
+      {
+        "qid": "Q27310755",
+        "kind": "person",
+        "name": "Kai Havertz",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-man-united-to-inter",
+    "difficulty": 2,
+    "tags": [
+      "Q313316",
+      "Q163564",
+      "Q180553",
+      "Q10602",
+      "Q18656",
+      "Q631"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Anderlecht to Chelsea",
+          "West Brom loan",
+          "Belgium forward",
+          "Two Chelsea spells"
+        ],
+        "answer": "Q313316",
+        "extra_aliases": [
+          "Lukaku"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q313316&oldid=2575794842",
+            "note": "Wikidata Q313316, revision 2575794842"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Crvena zvezda",
+          "Spartak Moscow",
+          "Serbia",
+          "Centre-back"
+        ],
+        "answer": "Q163564",
+        "extra_aliases": [
+          "Vidić"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q163564&oldid=2551815929",
+            "note": "Wikidata Q163564, revision 2551815929"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Cobreloa",
+          "Udinese",
+          "Chile",
+          "Arsenal 2014-2018"
+        ],
+        "answer": "Q180553",
+        "extra_aliases": [
+          "Sánchez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q180553&oldid=2557650877",
+            "note": "Wikidata Q180553, revision 2557650877"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Watford",
+          "Aston Villa",
+          "Ipswich Town",
+          "Born 1985"
+        ],
+        "answer": "Q10602",
+        "extra_aliases": [
+          "Young"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q10602&oldid=2546275497",
+            "note": "Wikidata Q10602, revision 2546275497"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Manchester United to Inter Milan",
+      "accept": [
+        "Manchester United and Inter"
+      ],
+      "keyword_groups": [
+        [
+          "manchester united",
+          "man united",
+          "man utd",
+          " man u ",
+          "mufc"
+        ],
+        [
+          "inter milan",
+          "internazionale",
+          " to inter ",
+          "and inter ",
+          "inter and"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q313316",
+        "kind": "person",
+        "name": "Romelu Lukaku",
+        "aliases": []
+      },
+      {
+        "qid": "Q163564",
+        "kind": "person",
+        "name": "Nemanja Vidić",
+        "aliases": []
+      },
+      {
+        "qid": "Q180553",
+        "kind": "person",
+        "name": "Alexis Sánchez",
+        "aliases": []
+      },
+      {
+        "qid": "Q10602",
+        "kind": "person",
+        "name": "Ashley Young",
+        "aliases": []
+      },
+      {
+        "qid": "Q631",
+        "kind": "club",
+        "name": "Inter Milan",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-arsenal-to-man-city",
+    "difficulty": 2,
+    "tags": [
+      "Q386876",
+      "Q1920",
+      "Q1938",
+      "Q147589",
+      "Q9617",
+      "Q50602"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Metz to Monaco",
+          "Togo",
+          "Crystal Palace in 2016",
+          "Real Madrid loan"
+        ],
+        "answer": "Q386876",
+        "extra_aliases": [
+          "Adebayor"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q386876&oldid=2549972752",
+            "note": "Wikidata Q386876, revision 2549972752"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Started at Marseille",
+          "Sevilla loan",
+          "Antalyaspor",
+          "French midfielder"
+        ],
+        "answer": "Q1920",
+        "extra_aliases": [
+          "Nasri"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1920&oldid=2574279952",
+            "note": "Wikidata Q1920, revision 2574279952"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Auxerre",
+          "Benevento",
+          "CF Montréal",
+          "France full-back"
+        ],
+        "answer": "Q1938",
+        "extra_aliases": [
+          "Sagna"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1938&oldid=2561505661",
+            "note": "Wikidata Q1938, revision 2561505661"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "ASEC Mimosas",
+          "Celtic 2016-2017",
+          "Ivory Coast",
+          "Liverpool 2013-2016"
+        ],
+        "answer": "Q147589",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q147589&oldid=2575710734",
+            "note": "Wikidata Q147589, revision 2575710734"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Arsenal to Manchester City",
+      "accept": [
+        "Arsenal and Manchester City"
+      ],
+      "keyword_groups": [
+        [
+          "arsenal",
+          "gunners"
+        ],
+        [
+          "manchester city",
+          "man city",
+          " mcfc "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q386876",
+        "kind": "person",
+        "name": "Emmanuel Adebayor",
+        "aliases": []
+      },
+      {
+        "qid": "Q1920",
+        "kind": "person",
+        "name": "Samir Nasri",
+        "aliases": []
+      },
+      {
+        "qid": "Q1938",
+        "kind": "person",
+        "name": "Bacary Sagna",
+        "aliases": []
+      },
+      {
+        "qid": "Q147589",
+        "kind": "person",
+        "name": "Kolo Touré",
+        "aliases": []
+      },
+      {
+        "qid": "Q50602",
+        "kind": "club",
+        "name": "Manchester City F.C.",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-juventus-to-milan",
+    "difficulty": 2,
+    "tags": [
+      "Q67964",
+      "Q178628",
+      "Q208050",
+      "Q126503",
+      "Q1422",
+      "Q1543"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Vicenza to Fiorentina",
+          "Born 1967",
+          "Bologna 1997-1998",
+          "Brescia 2000-2004"
+        ],
+        "answer": "Q67964",
+        "extra_aliases": [
+          "Baggio"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q67964&oldid=2577515807",
+            "note": "Wikidata Q67964, revision 2577515807"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Como loan in 1975",
+          "Perugia loan",
+          "Hellas Verona",
+          "No. 20 at 1982 World Cup"
+        ],
+        "answer": "Q178628",
+        "extra_aliases": [
+          "Rossi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q178628&oldid=2573922592",
+            "note": "Wikidata Q178628, revision 2573922592"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bari",
+          "Union Berlin",
+          "Fenerbahçe in 2024",
+          "Italy defender"
+        ],
+        "answer": "Q208050",
+        "extra_aliases": [
+          "Bonucci"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q208050&oldid=2572041566",
+            "note": "Wikidata Q208050, revision 2572041566"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Piacenza",
+          "Atalanta 1996-1997",
+          "Born 1973",
+          "25 goals for Italy"
+        ],
+        "answer": "Q126503",
+        "extra_aliases": [
+          "Inzaghi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q126503&oldid=2557879840",
+            "note": "Wikidata Q126503, revision 2557879840"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Juventus to AC Milan",
+      "accept": [
+        "Juventus and Milan",
+        "Milan and Juventus"
+      ],
+      "keyword_groups": [
+        [
+          "juventus",
+          "juve"
+        ],
+        [
+          "ac milan",
+          "and milan",
+          " to milan",
+          "rossoneri"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q67964",
+        "kind": "person",
+        "name": "Roberto Baggio",
+        "aliases": []
+      },
+      {
+        "qid": "Q178628",
+        "kind": "person",
+        "name": "Paolo Rossi",
+        "aliases": []
+      },
+      {
+        "qid": "Q208050",
+        "kind": "person",
+        "name": "Leonardo Bonucci",
+        "aliases": []
+      },
+      {
+        "qid": "Q126503",
+        "kind": "person",
+        "name": "Filippo Inzaghi",
+        "aliases": []
+      },
+      {
+        "qid": "Q1422",
+        "kind": "club",
+        "name": "Juventus FC",
+        "aliases": []
+      },
+      {
+        "qid": "Q1543",
+        "kind": "club",
+        "name": "AC Milan",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-real-madrid-to-juventus",
+    "difficulty": 1,
+    "tags": [
+      "Q102027",
+      "Q11571",
+      "Q54094",
+      "Q48770",
+      "Q8682",
+      "Q1422"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Napoli 1992-1995",
+          "Parma",
+          "136 caps for Italy",
+          "Defender"
+        ],
+        "answer": "Q102027",
+        "extra_aliases": [
+          "Cannavaro"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q102027&oldid=2576463359",
+            "note": "Wikidata Q102027, revision 2576463359"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sporting CP 2002-2003",
+          "Al-Nassr",
+          "Born 1985",
+          "No. 7 for Portugal"
+        ],
+        "answer": "Q11571",
+        "extra_aliases": [
+          "Ronaldo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q11571&oldid=2576917219",
+            "note": "Wikidata Q11571, revision 2576917219"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Stuttgart 2006-2010",
+          "Germany midfielder",
+          "Hertha BSC",
+          "No. 6 at 2014 World Cup"
+        ],
+        "answer": "Q54094",
+        "extra_aliases": [
+          "Khedira"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q54094&oldid=2568892044",
+            "note": "Wikidata Q54094, revision 2568892044"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Chelsea 2017-2019",
+          "Spain forward",
+          "Galatasaray loan",
+          "Born 1992"
+        ],
+        "answer": "Q48770",
+        "extra_aliases": [
+          "Morata"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q48770&oldid=2568986866",
+            "note": "Wikidata Q48770, revision 2568986866"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved from Real Madrid to Juventus",
+      "accept": [
+        "Real Madrid and Juventus"
+      ],
+      "keyword_groups": [
+        [
+          "real madrid",
+          "and real",
+          "real and",
+          " to real"
+        ],
+        [
+          "juventus",
+          "juve"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q102027",
+        "kind": "person",
+        "name": "Fabio Cannavaro",
+        "aliases": []
+      },
+      {
+        "qid": "Q11571",
+        "kind": "person",
+        "name": "Cristiano Ronaldo",
+        "aliases": []
+      },
+      {
+        "qid": "Q54094",
+        "kind": "person",
+        "name": "Sami Khedira",
+        "aliases": []
+      },
+      {
+        "qid": "Q48770",
+        "kind": "person",
+        "name": "Álvaro Morata",
+        "aliases": []
+      },
+      {
+        "qid": "Q1422",
+        "kind": "club",
+        "name": "Juventus FC",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-back-to-first-club",
+    "difficulty": 3,
+    "tags": [
+      "Q68060",
+      "Q50600",
+      "Q251683",
+      "Q192671",
+      "Q2693",
+      "Q170703",
+      "Q318307",
+      "Q207373"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "PSG for 2018-19",
+          "Goalkeeper",
+          "176 caps for Italy",
+          "Juventus 2001-2018"
+        ],
+        "answer": "Q68060",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q68060&oldid=2575402763",
+            "note": "Wikidata Q68060, revision 2575402763"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Corinthians",
+          "West Ham 2006-2007",
+          "Manchester City",
+          "Shanghai Shenhua"
+        ],
+        "answer": "Q50600",
+        "extra_aliases": [
+          "Tevez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q50600&oldid=2576241753",
+            "note": "Wikidata Q50600, revision 2576241753"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Benfica",
+          "Real Madrid 2010-2014",
+          "Paris Saint-Germain",
+          "Argentina midfielder"
+        ],
+        "answer": "Q251683",
+        "extra_aliases": [
+          "Di María"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q251683&oldid=2575462520",
+            "note": "Wikidata Q251683, revision 2575462520"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Juventus 2011-2015",
+          "Bayern Munich",
+          "Flamengo",
+          "Chile midfielder"
+        ],
+        "answer": "Q192671",
+        "extra_aliases": [
+          "Vidal"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q192671&oldid=2571815659",
+            "note": "Wikidata Q192671, revision 2571815659"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Went back to their first senior club",
+      "accept": [
+        "Went back to their first club",
+        "Returned to their first club",
+        "Returned to their boyhood club"
+      ],
+      "keyword_groups": [
+        [
+          "return",
+          "went back",
+          "gone back",
+          "came back",
+          "come back",
+          "back to",
+          "back at",
+          "back home",
+          "homecoming",
+          "second spell",
+          "two spells"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q50600",
+        "kind": "person",
+        "name": "Carlos Tevez",
+        "aliases": []
+      },
+      {
+        "qid": "Q251683",
+        "kind": "person",
+        "name": "Ángel Di María",
+        "aliases": []
+      },
+      {
+        "qid": "Q192671",
+        "kind": "person",
+        "name": "Arturo Vidal",
+        "aliases": []
+      },
+      {
+        "qid": "Q2693",
+        "kind": "club",
+        "name": "Parma Calcio 1913",
+        "aliases": []
+      },
+      {
+        "qid": "Q170703",
+        "kind": "club",
+        "name": "Boca Juniors",
+        "aliases": []
+      },
+      {
+        "qid": "Q318307",
+        "kind": "club",
+        "name": "Club Atlético Rosario Central",
+        "aliases": []
+      },
+      {
+        "qid": "Q207373",
+        "kind": "club",
+        "name": "Club Social y Deportivo Colo-Colo",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-began-at-southampton",
+    "difficulty": 2,
+    "tags": [
+      "Q483583",
+      "Q29516",
+      "Q184586",
+      "Q93563",
+      "Q18732"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Blackburn 1992-1996",
+          "Newcastle United",
+          "Born 1970",
+          "30 goals for England"
+        ],
+        "answer": "Q483583",
+        "extra_aliases": [
+          "Shearer"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q483583&oldid=2575719176",
+            "note": "Wikidata Q483583, revision 2575719176"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Arsenal 2006-2018",
+          "Everton",
+          "No. 23 at 2006 World Cup",
+          "England midfielder"
+        ],
+        "answer": "Q29516",
+        "extra_aliases": [
+          "Walcott"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q29516&oldid=2568874238",
+            "note": "Wikidata Q29516, revision 2568874238"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Wales",
+          "Tottenham",
+          "Real Madrid 2013-2022",
+          "Los Angeles FC"
+        ],
+        "answer": "Q184586",
+        "extra_aliases": [
+          "Bale"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q184586&oldid=2570446867",
+            "note": "Wikidata Q184586, revision 2570446867"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Joined Man United 2014",
+          "England full-back",
+          "Born 1995",
+          "No. 3 at Euro 2024"
+        ],
+        "answer": "Q93563",
+        "extra_aliases": [
+          "Shaw"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q93563&oldid=2556680734",
+            "note": "Wikidata Q93563, revision 2556680734"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Started their careers at Southampton",
+      "accept": [
+        "Southampton"
+      ],
+      "keyword_groups": [
+        [
+          "southampton",
+          "saints"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q483583",
+        "kind": "person",
+        "name": "Alan Shearer",
+        "aliases": []
+      },
+      {
+        "qid": "Q29516",
+        "kind": "person",
+        "name": "Theo Walcott",
+        "aliases": []
+      },
+      {
+        "qid": "Q184586",
+        "kind": "person",
+        "name": "Gareth Bale",
+        "aliases": []
+      },
+      {
+        "qid": "Q93563",
+        "kind": "person",
+        "name": "Luke Shaw",
+        "aliases": []
+      },
+      {
+        "qid": "Q18732",
+        "kind": "club",
+        "name": "Southampton F.C.",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-played-in-qatar",
+    "difficulty": 3,
+    "tags": [
+      "Q17500",
+      "Q11576",
+      "Q193625",
+      "Q170376",
+      "Q846"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "505 Barça league games",
+          "Spain midfielder",
+          "Born 1980",
+          "No. 8 at 2010 World Cup"
+        ],
+        "answer": "Q17500",
+        "extra_aliases": [
+          "Xavi"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q17500&oldid=2575570880",
+            "note": "Wikidata Q17500, revision 2575570880"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Real Madrid 1994-2010",
+          "Schalke 04",
+          "Spain forward",
+          "New York Cosmos"
+        ],
+        "answer": "Q11576",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q11576&oldid=2575569044",
+            "note": "Wikidata Q11576, revision 2575569044"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Marseille",
+          "AC Milan 1993-1998",
+          "Chelsea",
+          "116 caps for France"
+        ],
+        "answer": "Q193625",
+        "extra_aliases": [
+          "Desailly"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q193625&oldid=2572329385",
+            "note": "Wikidata Q193625, revision 2572329385"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Newell's Old Boys",
+          "River Plate",
+          "Fiorentina",
+          "Argentina forward"
+        ],
+        "answer": "Q170376",
+        "extra_aliases": [
+          "Batistuta"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q170376&oldid=2571738007",
+            "note": "Wikidata Q170376, revision 2571738007"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played club football in Qatar",
+      "accept": [
+        "Qatar",
+        "Qatar Stars League"
+      ],
+      "keyword_groups": [
+        [
+          "qatar"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q17500",
+        "kind": "person",
+        "name": "Xavi Hernández",
+        "aliases": []
+      },
+      {
+        "qid": "Q11576",
+        "kind": "person",
+        "name": "Raúl",
+        "aliases": []
+      },
+      {
+        "qid": "Q193625",
+        "kind": "person",
+        "name": "Marcel Desailly",
+        "aliases": []
+      },
+      {
+        "qid": "Q170376",
+        "kind": "person",
+        "name": "Gabriel Batistuta",
+        "aliases": []
+      },
+      {
+        "qid": "Q846",
+        "kind": "nation",
+        "name": "Qatar",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-played-in-japan",
+    "difficulty": 2,
+    "tags": [
+      "Q43729",
+      "Q47526",
+      "Q47778",
+      "Q261534",
+      "Q17"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Moved to Emirates Club",
+          "442 Barça league games",
+          "Spain midfielder",
+          "Born 1984"
+        ],
+        "answer": "Q43729",
+        "extra_aliases": [
+          "Iniesta"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43729&oldid=2574340062",
+            "note": "Wikidata Q43729, revision 2574340062"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Flamengo",
+          "Udinese",
+          "Brazil midfielder",
+          "Born 1953"
+        ],
+        "answer": "Q47526",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q47526&oldid=2568887307",
+            "note": "Wikidata Q47526, revision 2568887307"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Leicester City",
+          "Everton 1985-1986",
+          "Tottenham",
+          "48 goals for England"
+        ],
+        "answer": "Q47778",
+        "extra_aliases": [
+          "Lineker"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q47778&oldid=2568935992",
+            "note": "Wikidata Q47778, revision 2568935992"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Villarreal",
+          "Atlético Madrid",
+          "Uruguay",
+          "Peñarol"
+        ],
+        "answer": "Q261534",
+        "extra_aliases": [
+          "Forlán"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q261534&oldid=2575164884",
+            "note": "Wikidata Q261534, revision 2575164884"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played club football in Japan",
+      "accept": [
+        "Japan"
+      ],
+      "keyword_groups": [
+        [
+          "japan",
+          "j league",
+          "jleague"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q43729",
+        "kind": "person",
+        "name": "Andrés Iniesta",
+        "aliases": []
+      },
+      {
+        "qid": "Q47526",
+        "kind": "person",
+        "name": "Zico",
+        "aliases": []
+      },
+      {
+        "qid": "Q47778",
+        "kind": "person",
+        "name": "Gary Lineker",
+        "aliases": []
+      },
+      {
+        "qid": "Q261534",
+        "kind": "person",
+        "name": "Diego Forlán",
+        "aliases": []
+      },
+      {
+        "qid": "Q17",
+        "kind": "nation",
+        "name": "Japan",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-played-in-india",
+    "difficulty": 3,
+    "tags": [
+      "Q624",
+      "Q429039",
+      "Q183967",
+      "Q1939",
+      "Q668"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Padova to Juventus",
+          "Sydney FC",
+          "Italy forward",
+          "Born 1974"
+        ],
+        "answer": "Q624",
+        "extra_aliases": [
+          "Del Piero"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q624&oldid=2576766785",
+            "note": "Wikidata Q624, revision 2576766785"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Palmeiras",
+          "Real Madrid 1996-2007",
+          "Fenerbahçe",
+          "Brazil full-back"
+        ],
+        "answer": "Q429039",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q429039&oldid=2576838137",
+            "note": "Wikidata Q429039, revision 2576838137"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Monaco 1995-2000",
+          "France forward",
+          "River Plate",
+          "Baniyas"
+        ],
+        "answer": "Q183967",
+        "extra_aliases": [
+          "Trezeguet"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q183967&oldid=2571969409",
+            "note": "Wikidata Q183967, revision 2571969409"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bolton Wanderers",
+          "Chelsea 2008-2012",
+          "Shanghai Shenhua",
+          "Born 1979"
+        ],
+        "answer": "Q1939",
+        "extra_aliases": [
+          "Anelka"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1939&oldid=2567139395",
+            "note": "Wikidata Q1939, revision 2567139395"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played club football in India",
+      "accept": [
+        "India"
+      ],
+      "keyword_groups": [
+        [
+          "india",
+          " isl "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q624",
+        "kind": "person",
+        "name": "Alessandro Del Piero",
+        "aliases": []
+      },
+      {
+        "qid": "Q429039",
+        "kind": "person",
+        "name": "Roberto Carlos",
+        "aliases": []
+      },
+      {
+        "qid": "Q183967",
+        "kind": "person",
+        "name": "David Trezeguet",
+        "aliases": []
+      },
+      {
+        "qid": "Q1939",
+        "kind": "person",
+        "name": "Nicolas Anelka",
+        "aliases": []
+      },
+      {
+        "qid": "Q668",
+        "kind": "nation",
+        "name": "India",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-moved-to-saudi",
+    "difficulty": 1,
+    "tags": [
+      "Q1912",
+      "Q209942",
+      "Q16665941",
+      "Q8338725",
+      "Q851"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Lyon, then Real Madrid",
+          "France forward",
+          "Born 1987",
+          "37 goals for France"
+        ],
+        "answer": "Q1912",
+        "extra_aliases": [
+          "Benzema"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q1912&oldid=2569263961",
+            "note": "Wikidata Q1912, revision 2569263961"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Metz",
+          "Southampton",
+          "Liverpool",
+          "Senegal"
+        ],
+        "answer": "Q209942",
+        "extra_aliases": [
+          "Mané"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q209942&oldid=2576012688",
+            "note": "Wikidata Q209942, revision 2576012688"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Boulogne",
+          "Caen",
+          "Chelsea 2016-2023",
+          "France midfielder"
+        ],
+        "answer": "Q16665941",
+        "extra_aliases": [
+          "Kanté"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q16665941&oldid=2575789627",
+            "note": "Wikidata Q16665941, revision 2575789627"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Le Havre",
+          "Algeria",
+          "Leicester City",
+          "Manchester City"
+        ],
+        "answer": "Q8338725",
+        "extra_aliases": [
+          "Mahrez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q8338725&oldid=2576083253",
+            "note": "Wikidata Q8338725, revision 2576083253"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Moved to Saudi Arabian clubs",
+      "accept": [
+        "Saudi Arabia",
+        "Saudi Pro League"
+      ],
+      "keyword_groups": [
+        [
+          "saudi"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q1912",
+        "kind": "person",
+        "name": "Karim Benzema",
+        "aliases": []
+      },
+      {
+        "qid": "Q209942",
+        "kind": "person",
+        "name": "Sadio Mané",
+        "aliases": []
+      },
+      {
+        "qid": "Q16665941",
+        "kind": "person",
+        "name": "N'Golo Kanté",
+        "aliases": []
+      },
+      {
+        "qid": "Q8338725",
+        "kind": "person",
+        "name": "Riyad Mahrez",
+        "aliases": []
+      },
+      {
+        "qid": "Q851",
+        "kind": "nation",
+        "name": "Saudi Arabia",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-played-in-china",
+    "difficulty": 3,
+    "tags": [
+      "Q48892",
+      "Q19497",
+      "Q62786",
+      "Q161571",
+      "Q148"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Guingamp to Marseille",
+          "Ivory Coast",
+          "Galatasaray",
+          "Phoenix Rising"
+        ],
+        "answer": "Q48892",
+        "extra_aliases": [
+          "Drogba"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q48892&oldid=2575711749",
+            "note": "Wikidata Q48892, revision 2575711749"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Internacional",
+          "Chelsea 2012-2016",
+          "São Paulo",
+          "Brazil midfielder"
+        ],
+        "answer": "Q19497",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q19497&oldid=2575571387",
+            "note": "Wikidata Q19497, revision 2575571387"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Tokyo Verdy",
+          "FC Porto",
+          "Zenit",
+          "Atlético Mineiro"
+        ],
+        "answer": "Q62786",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q62786&oldid=2575578254",
+            "note": "Wikidata Q62786, revision 2575578254"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "River Plate",
+          "West Ham 2006-2007",
+          "Barcelona 2010-2018",
+          "Argentina"
+        ],
+        "answer": "Q161571",
+        "extra_aliases": [
+          "Mascherano"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q161571&oldid=2575166691",
+            "note": "Wikidata Q161571, revision 2575166691"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played club football in China",
+      "accept": [
+        "China",
+        "Chinese Super League"
+      ],
+      "keyword_groups": [
+        [
+          "china",
+          "chinese"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q48892",
+        "kind": "person",
+        "name": "Didier Drogba",
+        "aliases": []
+      },
+      {
+        "qid": "Q19497",
+        "kind": "person",
+        "name": "Oscar",
+        "aliases": []
+      },
+      {
+        "qid": "Q62786",
+        "kind": "person",
+        "name": "Hulk",
+        "aliases": []
+      },
+      {
+        "qid": "Q161571",
+        "kind": "person",
+        "name": "Javier Mascherano",
+        "aliases": []
+      },
+      {
+        "qid": "Q148",
+        "kind": "nation",
+        "name": "People's Republic of China",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-played-in-turkey",
+    "difficulty": 2,
+    "tags": [
+      "Q2339",
+      "Q124086",
+      "Q45766",
+      "Q188241",
+      "Q43"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Feyenoord to Arsenal",
+          "Manchester United",
+          "Netherlands forward",
+          "Born 1983"
+        ],
+        "answer": "Q2339",
+        "extra_aliases": [
+          "van Persie"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q2339&oldid=2575710900",
+            "note": "Wikidata Q2339, revision 2575710900"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Ajax 2002-2007",
+          "Inter 2009-2013",
+          "Dutch midfielder",
+          "Al-Gharafa"
+        ],
+        "answer": "Q124086",
+        "extra_aliases": [
+          "Sneijder"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q124086&oldid=2571818592",
+            "note": "Wikidata Q124086, revision 2571818592"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Stuttgart",
+          "Bayern 2009-2013",
+          "Fiorentina",
+          "Germany forward"
+        ],
+        "answer": "Q45766",
+        "extra_aliases": [
+          "Gómez"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q45766&oldid=2567995217",
+            "note": "Wikidata Q45766, revision 2567995217"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Sporting CP 2001-2003",
+          "FC Porto",
+          "Inter 2008-2010",
+          "Portugal"
+        ],
+        "answer": "Q188241",
+        "extra_aliases": [
+          "Quaresma"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q188241&oldid=2576767631",
+            "note": "Wikidata Q188241, revision 2576767631"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played club football in Turkey",
+      "accept": [
+        "Turkey",
+        "Turkish Super Lig"
+      ],
+      "keyword_groups": [
+        [
+          "turkey",
+          "turkish",
+          "turkiye",
+          "super lig"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q2339",
+        "kind": "person",
+        "name": "Robin van Persie",
+        "aliases": []
+      },
+      {
+        "qid": "Q124086",
+        "kind": "person",
+        "name": "Wesley Sneijder",
+        "aliases": []
+      },
+      {
+        "qid": "Q45766",
+        "kind": "person",
+        "name": "Mario Gómez",
+        "aliases": []
+      },
+      {
+        "qid": "Q188241",
+        "kind": "person",
+        "name": "Ricardo Quaresma",
+        "aliases": []
+      },
+      {
+        "qid": "Q43",
+        "kind": "nation",
+        "name": "Turkey",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-late-moves-to-mls",
+    "difficulty": 1,
+    "tags": [
+      "Q41533",
+      "Q459830",
+      "Q266613",
+      "Q43926",
+      "Q30"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "West Ham 1995-2001",
+          "Chelsea 2001-2014",
+          "106 caps for England",
+          "Born 1978"
+        ],
+        "answer": "Q41533",
+        "extra_aliases": [
+          "Lampard"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q41533&oldid=2575711450",
+            "note": "Wikidata Q41533, revision 2575711450"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Liverpool 1998-2015",
+          "England midfielder",
+          "No. 4 at 2014 World Cup",
+          "Born 1980"
+        ],
+        "answer": "Q459830",
+        "extra_aliases": [
+          "Gerrard"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q459830&oldid=2575757482",
+            "note": "Wikidata Q459830, revision 2575757482"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Everton",
+          "Derby County",
+          "53 goals for England",
+          "Born 1985"
+        ],
+        "answer": "Q266613",
+        "extra_aliases": [
+          "Rooney"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q266613&oldid=2575765179",
+            "note": "Wikidata Q266613, revision 2575765179"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Brescia",
+          "AC Milan 2001-2011",
+          "Juventus",
+          "Italy midfielder"
+        ],
+        "answer": "Q43926",
+        "extra_aliases": [
+          "Pirlo"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q43926&oldid=2575296949",
+            "note": "Wikidata Q43926, revision 2575296949"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played in Major League Soccer",
+      "accept": [
+        "MLS",
+        "Played in the USA"
+      ],
+      "keyword_groups": [
+        [
+          "mls",
+          "major league soccer",
+          " usa",
+          "united states",
+          " in america",
+          "in the us "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q41533",
+        "kind": "person",
+        "name": "Frank Lampard",
+        "aliases": []
+      },
+      {
+        "qid": "Q459830",
+        "kind": "person",
+        "name": "Steven Gerrard",
+        "aliases": []
+      },
+      {
+        "qid": "Q266613",
+        "kind": "person",
+        "name": "Wayne Rooney",
+        "aliases": []
+      },
+      {
+        "qid": "Q43926",
+        "kind": "person",
+        "name": "Andrea Pirlo",
+        "aliases": []
+      },
+      {
+        "qid": "Q30",
+        "kind": "nation",
+        "name": "United States",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-nasl-seventies",
+    "difficulty": 2,
+    "tags": [
+      "Q12897",
+      "Q17163",
+      "Q4457",
+      "Q162043",
+      "Q30"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Santos for 18 years",
+          "Brazil forward",
+          "1958 World Cup squad",
+          "Born 1940"
+        ],
+        "answer": "Q12897",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q12897&oldid=2573799725",
+            "note": "Wikidata Q12897, revision 2573799725"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Ajax",
+          "Barcelona 1973-1978",
+          "Feyenoord 1983-1984",
+          "Netherlands"
+        ],
+        "answer": "Q17163",
+        "extra_aliases": [
+          "Cruyff"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q17163&oldid=2576838902",
+            "note": "Wikidata Q17163, revision 2576838902"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Bayern 1965-1977",
+          "Hamburger SV",
+          "Germany defender",
+          "Born 1945"
+        ],
+        "answer": "Q4457",
+        "extra_aliases": [
+          "Beckenbauer"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q4457&oldid=2575319580",
+            "note": "Wikidata Q4457, revision 2575319580"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Benfica",
+          "Portugal forward",
+          "Beira-Mar",
+          "No. 13 at 1966 World Cup"
+        ],
+        "answer": "Q162043",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q162043&oldid=2575232010",
+            "note": "Wikidata Q162043, revision 2575232010"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Played in the USA in the 1970s",
+      "accept": [
+        "NASL",
+        "Played in the NASL",
+        "North American Soccer League"
+      ],
+      "keyword_groups": [
+        [
+          "nasl",
+          "north american soccer",
+          " usa",
+          "united states",
+          " in america",
+          "in the us "
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q12897",
+        "kind": "person",
+        "name": "Pelé",
+        "aliases": []
+      },
+      {
+        "qid": "Q17163",
+        "kind": "person",
+        "name": "Johan Cruyff",
+        "aliases": []
+      },
+      {
+        "qid": "Q4457",
+        "kind": "person",
+        "name": "Franz Beckenbauer",
+        "aliases": []
+      },
+      {
+        "qid": "Q162043",
+        "kind": "person",
+        "name": "Eusébio",
+        "aliases": []
+      },
+      {
+        "qid": "Q30",
+        "kind": "nation",
+        "name": "United States",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-fifties-and-sixties",
+    "difficulty": 3,
+    "tags": [
+      "Q164546",
+      "Q482931",
+      "Q180642",
+      "Q171583"
+    ],
+    "facts_as_of": null,
+    "columns": [
+      {
+        "clues": [
+          "Millonarios, Colombia",
+          "Huracán loan",
+          "Espanyol",
+          "Real Madrid forward"
+        ],
+        "answer": "Q164546",
+        "extra_aliases": [
+          "Di Stéfano"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q164546&oldid=2571611953",
+            "note": "Wikidata Q164546, revision 2571611953"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Honvéd",
+          "84 goals for Hungary",
+          "Real Madrid",
+          "Born 1927"
+        ],
+        "answer": "Q482931",
+        "extra_aliases": [
+          "Puskás"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q482931&oldid=2575256032",
+            "note": "Wikidata Q482931, revision 2575256032"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Botafogo",
+          "Brazil",
+          "Junior de Barranquilla",
+          "Corinthians"
+        ],
+        "answer": "Q180642",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q180642&oldid=2577095702",
+            "note": "Wikidata Q180642, revision 2577095702"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Manchester United",
+          "49 goals for England",
+          "Preston North End",
+          "Waterford"
+        ],
+        "answer": "Q171583",
+        "extra_aliases": [
+          "Charlton"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q171583&oldid=2577141197",
+            "note": "Wikidata Q171583, revision 2577141197"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Stars of the 1950s and 1960s",
+      "accept": [
+        "1950s",
+        "1960s",
+        "Legends of the 1950s"
+      ],
+      "keyword_groups": [
+        [
+          "1950",
+          "50s",
+          "fifties",
+          "1960",
+          "60s",
+          "sixties"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q164546",
+        "kind": "person",
+        "name": "Alfredo Di Stéfano",
+        "aliases": []
+      },
+      {
+        "qid": "Q482931",
+        "kind": "person",
+        "name": "Ferenc Puskás",
+        "aliases": []
+      },
+      {
+        "qid": "Q180642",
+        "kind": "person",
+        "name": "Garrincha",
+        "aliases": []
+      },
+      {
+        "qid": "Q171583",
+        "kind": "person",
+        "name": "Bobby Charlton",
+        "aliases": []
+      }
+    ]
+  },
+  {
+    "key": "careers-born-this-century",
+    "difficulty": 2,
+    "tags": [
+      "Q28967995",
+      "Q66241169",
+      "Q66606355",
+      "Q59306386"
+    ],
+    "facts_as_of": "2026-12-04",
+    "columns": [
+      {
+        "clues": [
+          "Bryne, then Molde",
+          "Red Bull Salzburg",
+          "Borussia Dortmund",
+          "Norway forward"
+        ],
+        "answer": "Q28967995",
+        "extra_aliases": [
+          "Haaland"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q28967995&oldid=2576840752",
+            "note": "Wikidata Q28967995, revision 2576840752"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Birmingham City",
+          "Borussia Dortmund",
+          "Real Madrid",
+          "England midfielder"
+        ],
+        "answer": "Q66241169",
+        "extra_aliases": [
+          "Bellingham"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q66241169&oldid=2575787022",
+            "note": "Wikidata Q66241169, revision 2575787022"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Las Palmas",
+          "Barcelona",
+          "Spain",
+          "No. 20 at Euro 2024"
+        ],
+        "answer": "Q66606355",
+        "extra_aliases": [],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q66606355&oldid=2575781727",
+            "note": "Wikidata Q66606355, revision 2575781727"
+          }
+        ]
+      },
+      {
+        "clues": [
+          "Arsenal",
+          "England winger",
+          "No. 7 at Euro 2024",
+          "No. 25 at Euro 2021"
+        ],
+        "answer": "Q59306386",
+        "extra_aliases": [
+          "Saka"
+        ],
+        "sources": [
+          {
+            "url": "https://www.wikidata.org/w/index.php?title=Q59306386&oldid=2575785673",
+            "note": "Wikidata Q59306386, revision 2575785673"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "text": "Players born in the 2000s",
+      "accept": [
+        "Born in the 2000s",
+        "Born in the 21st century"
+      ],
+      "keyword_groups": [
+        [
+          "2000s",
+          "21st century",
+          "this century",
+          "after 1999",
+          "after 2000",
+          "since 2000",
+          "2000 or later"
+        ]
+      ]
+    },
+    "new_entities": [
+      {
+        "qid": "Q66241169",
+        "kind": "person",
+        "name": "Jude Bellingham",
+        "aliases": []
+      },
+      {
+        "qid": "Q59306386",
+        "kind": "person",
+        "name": "Bukayo Saka",
+        "aliases": []
+      }
+    ]
+  }
+]

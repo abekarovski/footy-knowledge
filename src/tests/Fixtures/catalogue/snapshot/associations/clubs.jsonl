@@ -1,0 +1,24 @@
+{"qid":"Q7156","name":"FC Barcelona","nation":"Q29","city":"Barcelona","founded_year":1899,"stadiums":[{"stadium":"Q990101","from_year":1922,"to_year":1957},{"stadium":"Q159848","from_year":1957,"to_year":null}],"sitelinks":40}
+{"qid":"Q8682","name":"Real Madrid CF","nation":"Q29","city":"Madrid","founded_year":1902,"stadiums":[{"stadium":"Q164027","from_year":1947,"to_year":null}],"sitelinks":40}
+{"qid":"Q9616","name":"Chelsea F.C.","nation":"Q21","city":"London","founded_year":1905,"stadiums":[{"stadium":"Q171458","from_year":1905,"to_year":null}],"sitelinks":40}
+{"qid":"Q9617","name":"Arsenal F.C.","nation":"Q21","city":"London","founded_year":1886,"stadiums":[{"stadium":"Q163995","from_year":2006,"to_year":null},{"stadium":"Q990102","from_year":null,"to_year":null}],"sitelinks":40}
+{"qid":"Q15789","name":"FC Bayern Munich","nation":"Q183","city":"Munich","founded_year":1900,"stadiums":[{"stadium":"Q127429","from_year":2005,"to_year":null}],"sitelinks":40}
+{"qid":"Q18656","name":"Manchester United F.C.","nation":"Q21","city":"Manchester","founded_year":1878,"stadiums":[{"stadium":"Q83457","from_year":1910,"to_year":null}],"sitelinks":40}
+{"qid":"Q41420","name":"Borussia Dortmund","nation":"Q183","city":"Dortmund","founded_year":1909,"stadiums":[{"stadium":"Q150928","from_year":1974,"to_year":null}],"sitelinks":40}
+{"qid":"Q81888","name":"AFC Ajax","nation":"Q55","city":"Amsterdam","founded_year":1900,"stadiums":[],"sitelinks":40}
+{"qid":"Q173009","name":"Red Star Belgrade","nation":"Q403","city":"Belgrade","founded_year":1945,"stadiums":[{"stadium":"Q478000","from_year":1963,"to_year":null}],"sitelinks":40}
+{"qid":"Q483020","name":"Paris Saint-Germain F.C.","nation":"Q142","city":"Paris","founded_year":1970,"stadiums":[{"stadium":"Q193431","from_year":1974,"to_year":null}],"sitelinks":40}
+{"qid":"Q990201","name":"Fixture Juventus","nation":"Q38","city":"Turin","founded_year":1897,"stadiums":[],"sitelinks":40}
+{"qid":"Q990202","name":"Fixture Hotspur","nation":"Q21","city":"London","founded_year":1882,"stadiums":[],"sitelinks":40}
+{"qid":"Q990203","name":"Fixture Dinamo","nation":"Q224","city":"Zagreb","founded_year":1945,"stadiums":[],"sitelinks":40}
+{"qid":"Q990204","name":"Fixture Wanderers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}
+{"qid":"Q1130849","name":"Liverpool F.C.","nation":"Q21","city":"Liverpool","founded_year":1892,"stadiums":[{"stadium":"Q45671","from_year":1892,"to_year":null}],"sitelinks":40}
+{"qid":"Q9800021","name":"Almond FC","nation":"Q9800001","city":"Aldmoor","founded_year":1871,"stadiums":[{"stadium":"Q9800011","from_year":1911,"to_year":null}],"sitelinks":80}
+{"qid":"Q9800022","name":"CF Birch","nation":"Q9800001","city":"Brookford","founded_year":1871,"stadiums":[{"stadium":"Q9800012","from_year":1911,"to_year":null}],"sitelinks":70}
+{"qid":"Q9800023","name":"Cedar Calcio","nation":"Q9800001","city":"Coveton","founded_year":1871,"stadiums":[{"stadium":"Q9800013","from_year":1911,"to_year":null}],"sitelinks":60}
+{"qid":"Q9800024","name":"Dogwood Club","nation":"Q9800001","city":"Dogton","founded_year":1871,"stadiums":[{"stadium":"Q9800014","from_year":1911,"to_year":null}],"sitelinks":50}
+{"qid":"Q9800031","name":"Elm Rovers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}
+{"qid":"Q9800032","name":"Fir Rovers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}
+{"qid":"Q9800033","name":"Gum Rovers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}
+{"qid":"Q9800034","name":"Holly Rovers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}
+{"qid":"Q9800035","name":"Ivy Rovers","nation":null,"city":null,"founded_year":null,"stadiums":[],"sitelinks":40}

@@ -620,7 +620,7 @@ Five layers of tables (migrations in `src/database/migrations/`):
     national team spells yet.
 - **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
   `content` (what a player sees), `solution`, `context_id` (the competition, edition, club or national team the
-  puzzle is about), `difficulty` (1 easy to 3 hard) and `tags` (the Wikidata QIDs a Quickfire question involves), the
+  puzzle is about), `difficulty` (1 easy to 3 hard) and `tags` (the Wikidata QIDs a Quickfire question or an Associations puzzle involves), the
   last four never serialised; `puzzle_entities` is derived from the solution, the context (role `context`) and the
   tags (role `tag`) on every save, and by the scope resolution for a tag whose entity came later. `lexicon_words` is
   the Longest Word word list; `word_suggestions` are player-suggested words for review.
@@ -696,10 +696,11 @@ the player sent or received close.
 The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
 puzzles, Longest Word words, scope definitions) is the content pack in `src/database/content/`: `entities.json`,
 `quickfire.json`, `quickfire-generated.json` (written only by `content:generate-quickfire`), `connections.json`,
-`step_by_step.json`, `associations.json`, `words.json`, `scopes.json`. A puzzle
-may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format, the
-source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
-edit puzzles or words in the database by hand.
+`step_by_step.json`, `associations.json`, `associations-generated.json` (written only by
+`content:generate-associations`, from the catalogue; pack `README.md`, "Generated items"), `words.json`, `scopes.json`.
+A puzzle may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format,
+the source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request;
+never edit puzzles or words in the database by hand.
 
 ```bash
 docker compose run --rm artisan content:sync --dry-run                # validate, print what would change, write nothing
@@ -734,15 +735,14 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ConnectionsGeneratorSeeder` (the generated
-Connections puzzles), then `LexiconSeeder` (the entity words of Longest Word), then `ScopeSeeder` (the scope
-resolution, below); a
-pack or snapshot with errors stops the seed, and a pack error stops it before the catalogue writes anything. A
-catalogue snapshot that is the one the last real sync recorded (a fingerprint of its files, the pack's
-`entities.json` and the sync code: `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it
-uses and the migrations, table `catalogue_fingerprints`) is skipped with one line, so a deploy that changes
-no catalogue file does not sync it again; `ScopeSeeder` runs either way. `artisan catalogue:sync --force` syncs
-regardless.
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `GeneratedContentSeeder` (the generated
+Associations puzzles), then `ConnectionsGeneratorSeeder` (the generated Connections puzzles), then `LexiconSeeder` (the
+entity words of Longest Word), then `ScopeSeeder` (the scope resolution, below); a pack or snapshot with errors stops
+the seed, and a pack error stops it before the catalogue writes anything. A catalogue snapshot that is the one the last
+real sync recorded (a fingerprint of its files, the pack's `entities.json` and the sync code: `src/app/Catalogue/`
+recursively, `config/catalogue.php`, the classes under `app/` it uses and the migrations, table
+`catalogue_fingerprints`) is skipped with one line, so a deploy that changes no catalogue file does not sync it again;
+`ScopeSeeder` runs either way. `artisan catalogue:sync --force` syncs regardless.
 
 ### Scopes
 
@@ -753,7 +753,7 @@ Which entities and puzzles are in it is derived (Data layer, above), never liste
 
 ```bash
 docker compose run --rm artisan scopes:resolve     # derive scope_entities and puzzle_scopes, write only what differs
-docker compose run --rm artisan scopes:coverage    # published puzzles per scope and game, and the gaps
+docker compose run --rm artisan scopes:coverage    # published puzzles per scope, game and difficulty, and the gaps
 ```
 
 - The resolution runs after every `content:sync` and `catalogue:sync` that is not a dry run and in `db:seed`;
@@ -761,9 +761,9 @@ docker compose run --rm artisan scopes:coverage    # published puzzles per scope
   its own `puzzle_scopes` rows updated on save. A second run writes nothing.
 - `scopes:coverage` prints one line per scope and game (`world-cup quickfire: 3 published, minimum 10`) for every
   game but Longest Word, then `Below the minimum:` with every scope and game that has fewer published puzzles than
-  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). Quickfire also gets a line per
-  difficulty after each scope (`world-cup quickfire by difficulty: easy 1, medium 1, hard 1, unrated 0`) and one for
-  all published Quickfire puzzles (`all quickfire by difficulty: …`). It is a report and always exits 0.
+  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). Quickfire and Associations also get a
+  line per difficulty after each scope (`world-cup quickfire by difficulty: easy 1, medium 1, hard 1, unrated 0`) and
+  one for all published puzzles of the game (`all quickfire by difficulty: …`, `all associations by difficulty: …`). It is a report and always exits 0.
 
 ### Report a problem
 
@@ -832,7 +832,7 @@ docker compose run --rm artisan catalogue:sync --dry-run    # validate, print wh
 docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too); skipped when unchanged since the last sync
 docker compose run --rm artisan catalogue:sync --force      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
-docker compose run --rm artisan catalogue:fetch --sitelinks-only   # local only: rewrite only sitelinks.jsonl (the Quickfire popularity signal)
+docker compose run --rm artisan catalogue:fetch --sitelinks-only   # local only: rewrite only sitelinks.jsonl (the popularity signal of the Quickfire and Associations generators)
 ```
 
 - `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then

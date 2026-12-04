@@ -1,6 +1,13 @@
 [
   {
     "key": "fixture-association",
+    "difficulty": 2,
+    "tags": [
+      "Q900001",
+      "Q900002",
+      "Q900003",
+      "Q900004"
+    ],
     "columns": [
       {
         "clues": [

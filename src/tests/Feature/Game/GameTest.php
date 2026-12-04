@@ -288,6 +288,29 @@ it('never sends a Quickfire puzzle\'s difficulty or tags', function () {
     }
 });
 
+it('never sends an Associations puzzle\'s difficulty or tags', function () {
+    seedContent();
+    app(EntityWriter::class)->syncByQid(EntityKind::Club, 'Q990002', 'Qzx Tag Club', [], []);
+    Puzzle::query()->where('game', Game::Associations)->get()
+        ->each(fn (Puzzle $puzzle) => $puzzle->update(['difficulty' => 3, 'tags' => ['Q990002']]));
+    expect(DB::table('puzzle_entities')->where('role', 'tag')->count())->toBeGreaterThan(0);
+
+    $id = startGame()['id'];
+    $bodies = [test()->getJson('/api/games/current')->assertOk()->getContent()];
+    $bodies[] = play($id, 'associations/open', ['field' => 'A1'])->assertOk()->getContent();
+    $bodies[] = play($id, 'associations/guess', ['target' => 'A', 'guess' => 'wrong'])->assertOk()->getContent();
+    $bodies[] = test()->getJson('/api/games/current')->assertOk()->getContent();
+    $bodies[] = play($id, 'associations/give-up')->assertOk()->getContent();
+    $bodies[] = play($id, 'finish')->assertOk()->getContent();
+
+    foreach ($bodies as $body) {
+        expect($body)->not->toContain('"difficulty"')
+            ->and($body)->not->toContain('"tags"')
+            ->and($body)->not->toContain('Q990002')
+            ->and($body)->not->toContain('Qzx Tag Club');
+    }
+});
+
 it('lists finished games on the leaderboard and in the player history', function () {
     seedContent();
     $alice = User::factory()->create(['name' => 'Alice']);

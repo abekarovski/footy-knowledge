@@ -132,7 +132,7 @@ test('a registered player plays all five games on seeded content: the pack, and 
     expect([...clues].sort()).toEqual(assoc!.columns.flatMap((col) => col.clues).sort());
     for (const [k, c] of (['A', 'B', 'C', 'D'] as const).entries()) {
         await page.getByRole('button', { name: `Guess column ${c}`, exact: true }).click();
-        await page.getByLabel(`Column ${c}`, { exact: true }).fill(assoc!.columns[k].answer);
+        await page.getByLabel(`Column ${c}`, { exact: true }).fill(assoc!.columns[k].typed);
         await page.getByRole('button', { name: 'Guess', exact: true }).click();
         // A solved column's button gives way to its answer.
         await expect(board.getByRole('button', { name: /^Guess column [A-D]$/ })).toHaveCount(3 - k);

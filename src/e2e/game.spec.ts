@@ -64,7 +64,7 @@ test('a perfect game scores every round, finishes and reaches the leaderboard an
 
     await page.getByRole('button', { name: 'Next: Associations' }).click();
     const assoc = await associationsPuzzle(page);
-    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await guessAssociation(page, 'A', assoc.columns[0].typed);
     await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');

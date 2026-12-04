@@ -38,6 +38,12 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   never by hand, and is reviewed as a git diff. Its items come from `confirmed` facts only, take their `sources` from
   the catalogue refs of those facts and are exempt from the pack README's tier 1 or 2 and independence rules: an
   exception for generated items only (#87).
+- `src/database/content/associations-generated.json` is written only by `content:generate-associations` (offline, from
+  the synced catalogue tables and the snapshot's `sitelinks.jsonl`), reviewed as a git diff in a PR and synced by
+  `content:sync` and `db:seed`; nothing is generated at runtime. The same two exceptions to the pack rules as
+  `quickfire-generated.json`, for generated items only (also in the pack `README.md`): 1 catalogue source ref per
+  column is enough (not two independent sources with one of tier 1 or 2), and a generated answer or tag may name any
+  entity of the catalogue snapshot, not only one in `entities.json`.
 - The catalogue beyond the pack (people, clubs, stadiums, nations, national teams, competitions, editions, spells,
   club stadiums, team names, matches, goals, shootouts, squads) comes only from the committed snapshot in
   `src/database/catalogue/` (format, sources, pinned SHAs and refresh steps: its `README.md`), loaded by
@@ -87,15 +93,16 @@ docker compose run --rm npm run build                                       # Vi
 docker compose run --rm npm run typecheck                                   # vue-tsc
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
 docker compose run --rm artisan content:generate-quickfire                  # local only: rewrite quickfire-generated.json from the snapshot
+docker compose run --rm artisan content:generate-associations               # local only, after db:seed: rewrite associations-generated.json
 docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing (never skips)
 docker compose run --rm artisan catalogue:sync --force                      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch --source=wikidata           # local only: rewrite a source's files; then --source=openfootball, then --source=martj42
 docker compose run --rm artisan catalogue:fetch --source=wikidata --sitelinks-only   # local only: rewrite only sitelinks.jsonl
-docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, Connections generator, entity words, scopes (idempotent)
+docker compose run --rm artisan db:seed --force                             # pack sync, catalogue sync, generated Associations, Connections generator, entity words, scopes (idempotent)
 docker compose run --rm artisan content:generate-connections [--dry-run]    # rebuild the generated Connections puzzles (db:seed runs it)
 docker compose run --rm artisan lexicon:derive                              # derive the entity words of Longest Word (--dry-run, --path=)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
-docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game (Quickfire per difficulty), gaps
+docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game (Quickfire and Associations per difficulty), gaps
 ./e2e.sh                                                                    # Playwright browser tests (stack must be up)
 ./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
 ./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
@@ -123,7 +130,9 @@ docker compose restart reverb queue                                         # af
   `Abandoned`). `PuzzleEntityRole::Tag` (`tag`): a puzzle's link to an entity of its `tags`. Catalogue facts:
   `DatePrecision` (`Day`, `Month`, `Year`: the `<x>_precision` columns), `FactSource`
   (`Wikidata`, `Openfootball`, `Martj42`: the `source` columns, the keys of `config/catalogue.php`), `Confirmation`
-  (`Confirmed`, `Single`, `Conflicting`). `PuzzleCategory` (Connections only: `ClubStadium` `club_stadium`,
+  (`Confirmed`, `Single`, `Conflicting`). Puzzles: `PuzzleSource` (`Seed`: the pack files `content:sync` reads,
+  `quickfire-generated.json` included; `Generated`: `associations-generated.json` and the puzzles of
+  `ConnectionsGenerator`), `PuzzleCategory` (Connections only: `ClubStadium` `club_stadium`,
   `ClubCity` `club_city`, `ClubFounded` `club_founded`, `PlayerNationalTeam` `player_national_team`, `PlayerClub`
   `player_club`, `WinnerYear` `winner_year`; `title(?string $competition = null, bool $international = false)`:
   "Match the stadium to its club", "Match the club to its city", "Match the club to the year it was founded", "Match
@@ -204,16 +213,23 @@ docker compose restart reverb queue                                         # af
   `src/app/Enums/`.
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run; `quickfire()` is the items
   of `quickfire.json`, then those of `quickfire-generated.json` (`ContentPack::GENERATED`; a missing file is empty);
-  every Quickfire item needs `difficulty` 1 to 3 and non-empty `tags`), `ContentSync` (one
+  every Quickfire item needs `difficulty` 1 to 3 and non-empty `tags`; `GENERATED_FILES` (`associations-generated`
+  to Associations), read only when present, `hasGenerated()`, `generated()`; every Associations item, hand-written or
+  generated, needs `difficulty` 1 to 3 and non-empty `tags` QIDs, a hand-written one's in `entities.json`), `ContentSync` (one
   transaction: create, update, supersede, retire puzzles; enable, disable words; an `entity` word the pack lists
   becomes a `seed` word with `display` = the word and no `entity_id`; a changed difficulty, tags or (Connections)
-  category updates the row in place, also on a played puzzle), `SyncReport`, `Wikidata/` (client:
-  User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502, 503, 504, maxlag; paced), `Drafting/` (Phase
-  2 drafters, write only into `database/content/drafts/`; `DraftWriter::encode()` is the JSON format of the drafts
-  and of the generated file). Commands `content:sync`, `content:reports`,
-  `content:draft-people|winners|results`, `content:generate-connections` and `content:generate-quickfire` (local and
-  testing only; `--catalogue=`, `--out=`) in `src/app/Console/Commands/`. A Connections
-  item of the pack has exactly 8 `pairs` and a `category`, which `ContentSync` stores.
+  category updates the row in place, also on a played puzzle; `runGenerated()`: the same for the generated Associations
+  files, as puzzles of source `generated`, an item with a QID that is not stored is skipped, a generated Associations
+  puzzle whose key left its file is retired, an absent file retires nothing), `SyncReport` (`SKIPPED`: a skipped item,
+  not a change), `Wikidata/` (client: User-Agent contact `CONTENT_CONTACT_EMAIL`, else the repo URL; retries 429, 502,
+  503, 504, maxlag; paced), `Drafting/` (Phase 2 drafters, write only into `database/content/drafts/`;
+  `DraftWriter::encode()` is the JSON format of the drafts and of the generated files). Commands `content:sync`,
+  `content:reports`, `content:draft-people|winners|results`, `content:generate-connections`,
+  `content:generate-quickfire` (local and testing only; `--catalogue=`, `--out=`) and `content:generate-associations`
+  (`--snapshot`, `--out`; deterministic, no HTTP, no database write; exits 1 on a database not synced from the snapshot,
+  a snapshot without `sitelinks.jsonl` or an input file that is not a JSON list; prints the puzzles per kind (kept and
+  new), per difficulty and the total) in `src/app/Console/Commands/`; `content:sync` syncs the pack, then the generated
+  Associations file. A Connections item of the pack has exactly 8 `pairs` and a `category`, which `ContentSync` stores.
   - `Generation/` (Quickfire, #87): `QuickfireGenerator`: the generated questions from
     confirmed catalogue facts, families result, winner, shootout, scorer and participant, keys `gen-<family>-…`, the
     same snapshot and pack give a byte-identical file; `QuickfireDifficulty`: the pure formula with
@@ -243,14 +259,27 @@ docker compose restart reverb queue                                         # af
     out) against the tiers. `facts_as_of` is set only on `club_stadium` and `player_club` (the date of the newest
     `spells.retrieved_at`; none, and those two make nothing). `config('content.connections')`: `min_sitelinks` 30,
     `per_category` 100, `per_competition` 15, `difficulty` `[100, 70, 50, 35]`, `excluded`.
+  - `Generation/Associations/` (#89): `CatalogueFacts` (loads the entities with at least
+    `content.associations.min_sitelinks` sitelinks, the popularity read from the snapshot's `sitelinks.jsonl`, 0 for a
+    QID it lacks, and their non-conflicting fact rows once, read only, and names them: `shown()`, `nationShown()`
+    without a formal start, `taken()`, where a person's alias takes nothing from a club, stadium or nation),
+    `ClueBuilder` (one column: name, extra aliases, four clues unique by the text the player reads),
+    `AssociationsGenerator` (the 10 `KINDS`; previous items keep their keys; champion squads first, `two-clubs` by the
+    less known club; finals' other names and accept-only names; the `squad` year is `editions.last_year`; its own
+    output comes back unchanged; it uses no column answer without an accepted form of at most four words (the limit of
+    `AnswerMatcher::isName`) and no linked club or nation without a final key that short), and the pure `AnswerForms`
+    (`SHORT_NAMES`: by QID, what players call a well known club or stadium where no name rule gives the short form,
+    e.g. "Inter", "Riazor"; accepted for its column and, for a club, its finals), `WordFilter`, `Popularity`,
+    `SourceUrl`, `FinalBuilder`; every rule: the pack `README.md` "Generated items"; threshold, difficulty bands, caps
+    and per-anchor limits: `content.associations` in `src/config/content.php`).
 - `src/app/Scopes/`: `ScopeResolver` (its constructor takes `App\Puzzles\PuzzleTags`, a new one by default;
   `resolve()`: `PuzzleTags::sync()` first, then `scope_entities` from each scope's
   rule, then `puzzle_scopes` from `puzzle_entities`, one transaction, writes only what differs; `resolvePuzzle()`,
   called by `Puzzle::syncEntities()`). Run by `ScopeSeeder`, `scopes:resolve`, and `content:sync`, `catalogue:sync` and
   `content:generate-connections` after a run that is not a dry run. `scopes:coverage` prints the published puzzles per
   scope and game and the combinations below what one round needs (a report, always exits 0); after each scope's
-  Quickfire line `<slug> quickfire by difficulty: easy E, medium M, hard H, unrated U` (unrated: null), and
-  `all quickfire by difficulty: …` over every published Quickfire puzzle.
+  Quickfire and Associations line `<slug> <game> by difficulty: easy E, medium M, hard H, unrated U` (unrated: null),
+  and `all quickfire by difficulty: …` and `all associations by difficulty: …` over every published puzzle of the game.
 - `src/app/Lexicon/`: the name words of Longest Word, derived from the catalogue snapshot (#85). `NameWords` (pure,
   both through `TextNormalizer::lexiconWord()`, so 2 to 12 letters A-Z: `oneWords()`, the names of one word after
   `norm()`; `family()`, a person's family name: quoted nicknames removed and cut at `(` or `,`; trailing Jr, Sr,
@@ -594,22 +623,26 @@ docker compose restart reverb queue                                         # af
   gives no row), `PuzzleLockedException`.
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
-- `src/database/content/`: the content pack (eight JSON files, one of them the generated `quickfire-generated.json`;
-  `README.md`; `drafts/` that `content:sync` never reads).
+- `src/database/content/`: the content pack (seven hand-written JSON files and the generated `quickfire-generated.json`
+  and `associations-generated.json`; `README.md`; `drafts/` that `content:sync` never reads; `drafts/associations-*.json`
+  are hand-written Associations puzzles that wait for a tier 1 or 2 source and are not live).
 - `src/database/catalogue/`: the catalogue snapshot: Wikidata (`nations`, `stadiums`, `clubs`, `people`,
   `national_teams`, `competitions`, `editions`, `team_names`, `names` `.jsonl`, `team-name-links.json`), `openfootball/`
   and `martj42/` (`matches`, `goals`, `shootouts`, `squads`, `team_names` `.jsonl` as each source has them),
   `review.jsonl` (names and facts a person must look at), `identity-overrides.jsonl` (hand-reviewed),
-  `sitelinks.jsonl` (Wikidata: `qid`, `sitelinks`, the popularity signal of the Quickfire difficulty; read only by
-  `content:generate-quickfire`, `catalogue:sync` neither loads nor fingerprints it), `README.md`. Each line of the
+  `sitelinks.jsonl` (Wikidata: `qid`, `sitelinks`, the popularity signal of the Quickfire difficulty and the
+  Associations generator; read only by `content:generate-quickfire` and `content:generate-associations`,
+  `catalogue:sync` neither loads nor fingerprints it), `README.md`. Each line of the
   seven Wikidata entity files carries `sitelinks` too (`catalogue:sync` reads it into `entities.sitelinks`, the
   popularity signal of the Connections generator). One `catalogue:fetch` query run feeds both, but the committed files
   can differ until the next `catalogue:fetch --source=wikidata`: their counts come from different fetch dates.
-- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `ConnectionsGeneratorSeeder`, then
-  `LexiconSeeder`, then `ScopeSeeder` (run by `db:seed`: the `content:sync` and `catalogue:sync` syncs (the catalogue
-  one skipped when unchanged), then the Connections generator, `EntityLexicon::derive()` and
-  `ScopeResolver::resolve()`, all always), `PrototypeContentSeeder` (from `data/prototype.json`, the first 8 pairs of
-  each Connections set, no category; only the Pest fixture behind `seedContent()`), `PlaytestUserSeeder` (a local test
+- `src/database/seeders/`: `ContentPackSeeder`, then `CatalogueSeeder`, then `GeneratedContentSeeder`, then
+  `ConnectionsGeneratorSeeder`, then `LexiconSeeder`, then `ScopeSeeder` (run by `db:seed`: the `content:sync` pack
+  sync, the `catalogue:sync` sync (skipped when unchanged), the generated Associations puzzles
+  (`ContentSync::runGenerated()`, after the catalogue because they need its entities), the Connections generator,
+  `EntityLexicon::derive()` and `ScopeResolver::resolve()`, all always), `PrototypeContentSeeder`
+  (from `data/prototype.json`, the first 8 pairs of each Connections set, no category; only the Pest fixture behind
+  `seedContent()`), `PlaytestUserSeeder` (a local test
   account for browser checks; not run by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, and points
   `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
@@ -938,7 +971,10 @@ docker compose restart reverb queue                                         # af
 
 - `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/` (Quickfire from
   `quickfire.json` and, when it exists, `quickfire-generated.json`, with each item's `difficulty` and `tags`;
-  `playQuickfire` returns the question texts in order; `containsPhrase`; `RETIRED_TEXTS` leaves out every prototype
+  `playQuickfire` returns the question texts in order; `loadContent()` reads `associations-generated.json` too when it
+  exists, its column answers the columns' `name`; an Associations entry is `{key, columns: {clues, answer, typed,
+  family?}[], final}`: `typed` what a test types (the answer, or its longest extra alias of at most 4 words when the
+  answer is longer), `family` the family name of a generated player column; `containsPhrase`; `RETIRED_TEXTS` leaves out every prototype
   text found as a phrase in a pack text; not Connections, whose puzzle may be a generated one: `connectionsSet(page)`
   takes the title and left texts on the board and returns the matching entry of `GET /api/dev/connections`;
   `CONNECTIONS_TITLES` are the five fixed category titles and the winners pattern; `playConnections(page)` links every
@@ -987,7 +1023,8 @@ docker compose restart reverb queue                                         # af
   problem), `home`, `pages`, `shell` (the nav order: Friends with its badge before Account, which is last, in the bar and the
   rail), `match`, `full-time`, `game-events`,
   `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations`; `quickfire` also checks a match's ten questions against the pack's
+  `quickfire`, `step-by-step`, `associations` (a generated player column accepts the family name, and no difficulty or
+  tag reaches the board); `quickfire` also checks a match's ten questions against the pack's
   levels (4 easy, 4 medium, 2 hard) and that before an answer the board shows no difficulty, tag or QID and no `/api/`
   answer holds a `difficulty` or `tags` key; `longest-word` on the real stack also locks in a catalogue surname the
   board makes ("Football word", 2 points a letter) and a non-word ("Not in the football list"): its fixed `SURNAMES`
@@ -1010,7 +1047,8 @@ docker compose restart reverb queue                                         # af
   `versus` (real API, Reverb and queue, two players in browser contexts: the player ID on the Versus page and Account
   with Copy; challenge by email with the waiting banner and Cancel for A, the incoming banner for B, Accept, the VS
   intro and both players on `/versus/play`; by player ID; Decline ("<B> declined." and the bell entry reading Declined);
-  Cancel ("<A> withdrew the challenge.", the entry Withdrawn live, a stale Accept refused); the refusals with their
+  Cancel ("<A> withdrew the challenge.", the entry Withdrawn live, a stale Accept refused); both players of a battle
+  get the same Associations puzzle; the refusals with their
   exact texts and no invite or bell entry (yourself, unknown email or ID, a challenge already waiting sent or received,
   offline, busy, in a battle for the invited player and for the challenger); a sixth invite in a minute is 429; an invite
   over a solo match and the match still there afterwards; the live scoreboard (total and finished round on every
@@ -1134,6 +1172,12 @@ docker compose restart reverb queue                                         # af
   Every live `notification.created` rings the bell: the icon shakes (not under reduced motion) and a chime plays only
   with Sound on and only once the player has acted on the page (a running audio context; before that it is skipped,
   not saved for later); items loaded with the list never ring.
+- Associations pool and metadata (new, #89): puzzles generated from the catalogue join the hand-written ones, with
+  their own final texts ("Won the …", "Played for … and …"); the original has one hand-written puzzle list. Every
+  Associations puzzle has a difficulty (1 easy, 2 medium, 3 hard) and tags that count towards its scopes like its other
+  links (nation and stadium tags never do). Neither reaches the browser, and no player sees or chooses them: a round
+  still picks one published puzzle at random, with no difficulty mix. Rules, texts of the round, scoring, layout and
+  `AnswerMatcher` are unchanged.
 - The Install app button (Home, Account) and the offline screen of the service worker (#63) are new and add no rule.
   The worker enables no offline play: answers are checked on the server and nothing about a round is stored on the
   device.

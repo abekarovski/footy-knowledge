@@ -26,10 +26,13 @@ final class SyncReport
 
     public const string UNCHANGED = 'unchanged';
 
+    /** An item the sync left out, with its stored row as it was: a generated item naming an entity that is not stored. */
+    public const string SKIPPED = 'skipped';
+
     /** Report order of the actions. */
     private const array ACTIONS = [
         self::CREATED, self::UPDATED, self::SUPERSEDED, self::RETIRED, self::ENABLED, self::DISABLED, self::DELETED,
-        self::UNCHANGED,
+        self::UNCHANGED, self::SKIPPED,
     ];
 
     /** @var array<string, array<string, int>> */
@@ -74,7 +77,7 @@ final class SyncReport
     {
         foreach ($this->counts as $actions) {
             foreach ($actions as $action => $count) {
-                if ($action !== self::UNCHANGED && $count > 0) {
+                if ($action !== self::UNCHANGED && $action !== self::SKIPPED && $count > 0) {
                     return true;
                 }
             }

@@ -20,18 +20,24 @@ use App\Models\Scope;
 use App\Puzzles\AssociationsSchema;
 use App\Puzzles\PuzzleLockedException;
 use App\Support\TextNormalizer;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
 
 /**
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
- * back), run again from the start after a deadlock (ATTEMPTS). Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source seed, label = key, compared
- * case-sensitively), the current one being the newest row. A puzzle a round used keeps its content and solution: a change to them is a
- * new row that supersedes it, and it is retired. Its context (puzzles.context_id), difficulty, tags, facts_as_of and,
- * on a Connections puzzle, its category are metadata and change in place.
- * Seeded puzzles and words that left the pack are retired or disabled, never deleted; other sources are never
- * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
+ * back), run again from the start after a deadlock (ATTEMPTS). run() syncs the hand-written files and the generated
+ * Quickfire file, runGenerated() the generated Associations files (ContentPack::GENERATED_FILES), after the catalogue
+ * because their items name its entities. Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game,
+ * source (seed or generated), label = key, compared case-sensitively), the current one being the newest row. A puzzle a
+ * round used keeps its content and solution: a change to them is a new row that supersedes it, and it is retired. Its
+ * context (puzzles.context_id), difficulty, tags, facts_as_of and, on a Connections puzzle, its category are metadata
+ * and change in place.
+ * Puzzles and words that left the pack are retired or disabled, never deleted, each sync only those of its own game and
+ * source (the generated Connections puzzles are App\Content\Generation\ConnectionsGenerator's); other sources are
+ * never touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
  * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
  * pack's form: only seed and term words can seed a Longest Word board.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
@@ -54,39 +60,85 @@ class ContentSync
      */
     private const int ATTEMPTS = 3;
 
+    /** QIDs per entity lookup of runGenerated(). */
+    private const int QID_CHUNK = 1000;
+
     /** @var array<string, array{text: string, entity_id: int}> answer objects by QID */
     private array $answers = [];
 
     public function __construct(private readonly EntityWriter $writer) {}
 
     /**
-     * Runs ContentPack::checkDatabase() on the pack first.
+     * Syncs the files of the pack that need no catalogue entity beyond the pack's own: the hand-written ones and the
+     * generated Quickfire file. Runs ContentPack::checkDatabase() on the pack first.
      *
      * @throws InvalidArgumentException when the pack has errors
      */
     public function run(ContentPack $pack, bool $dryRun = false): SyncReport
     {
+        $this->refuseErrors($pack);
+
+        return $this->transaction(SyncReport::SECTIONS, $dryRun, function (SyncReport $report) use ($pack): void {
+            $this->answers = [];
+            $this->entities($pack, $report);
+            $this->puzzles('quickfire', array_map($this->quickfire(...), $pack->quickfire()), $report);
+            $this->puzzles('connections', array_map($this->connections(...), $pack->connections()), $report);
+            $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
+            $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
+            $this->words($pack->words(), $report);
+            $this->scopes($pack->scopes(), $report);
+        });
+    }
+
+    /**
+     * Syncs the generated Associations files the pack has, as puzzles of source generated, one report section per
+     * file. Their items name entities by QID that must be stored already (the catalogue's): an item with another is
+     * skipped and its puzzle, if any, stays as it is. A published generated puzzle whose key left its file is retired;
+     * a file the pack lacks retires nothing. Runs ContentPack::checkDatabase() on the pack first.
+     *
+     * @throws InvalidArgumentException when the pack has errors
+     */
+    public function runGenerated(ContentPack $pack, bool $dryRun = false): SyncReport
+    {
+        $this->refuseErrors($pack);
+
+        return $this->transaction(array_keys(ContentPack::GENERATED_FILES), $dryRun, function (SyncReport $report) use ($pack): void {
+            foreach (ContentPack::GENERATED_FILES as $file => $game) {
+                if ($pack->hasGenerated($file)) {
+                    $this->generatedAssociations($file, $game, $pack->generated($file), $report);
+                }
+            }
+        });
+    }
+
+    /**
+     * @throws InvalidArgumentException when the pack has errors
+     */
+    private function refuseErrors(ContentPack $pack): void
+    {
         $pack->checkDatabase();
         if ($pack->errors() !== []) {
             throw new InvalidArgumentException("The content pack has errors:\n".implode("\n", $pack->errors()));
         }
+    }
 
+    /**
+     * Runs $sync in one transaction, again after a deadlock (ATTEMPTS), and rolls it back on a dry run.
+     *
+     * @param  array<int, string>  $sections  the sections of the report
+     * @param  Closure(SyncReport): void  $sync
+     */
+    private function transaction(array $sections, bool $dryRun, Closure $sync): SyncReport
+    {
         // A dry run throws this sentinel at the end of the transaction, so DB::transaction() rolls it back; it is
         // caught by identity below. It is no concurrency error, so it is never retried.
         $dryRunRollback = new LogicException('Content sync dry run: roll back');
         $report = null;
         try {
-            return DB::transaction(function () use ($pack, $dryRun, $dryRunRollback, &$report): SyncReport {
+            return DB::transaction(function () use ($sections, $dryRun, $sync, $dryRunRollback, &$report): SyncReport {
                 // Every attempt starts over: a retry runs against the rolled back database.
-                $report = new SyncReport;
-                $this->answers = [];
-                $this->entities($pack, $report);
-                $this->puzzles('quickfire', array_map($this->quickfire(...), $pack->quickfire()), $report);
-                $this->puzzles('connections', array_map($this->connections(...), $pack->connections()), $report);
-                $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
-                $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
-                $this->words($pack->words(), $report);
-                $this->scopes($pack->scopes(), $report);
+                $report = new SyncReport(array_values($sections));
+                $sync($report);
                 if ($dryRun) {
                     throw $dryRunRollback;
                 }
@@ -202,12 +254,24 @@ class ContentSync
      */
     private function associations(array $item): array
     {
+        return $this->associationsPuzzle($item, fn (array $column) => $this->answers[$column['answer']], $item['facts_as_of'] ?? null, $this->context($item['context'] ?? null));
+    }
+
+    /**
+     * The puzzle of an Associations item, hand-written or generated; difficulty and tags (QIDs) are the item's.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  Closure(array<string, mixed>): array{text: string, entity_id: int}  $answer  the answer object of a column
+     * @return array{string, array<string, mixed>, array<string, mixed>, ?string, ?int, ?int, ?list<string>, ?PuzzleCategory}
+     */
+    private function associationsPuzzle(array $item, Closure $answer, ?string $factsAsOf, ?int $contextId): array
+    {
         $content = [];
         $solution = [];
         foreach ($item['columns'] as $i => $column) {
             $key = AssociationsSchema::KEYS[$i];
             $content[] = ['key' => $key, 'clues' => $column['clues']];
-            $solution[] = ['key' => $key, 'answer' => $this->answers[$column['answer']], 'extra_aliases' => $column['extra_aliases'] ?? []];
+            $solution[] = ['key' => $key, 'answer' => $answer($column), 'extra_aliases' => $column['extra_aliases'] ?? []];
         }
         $final = [
             'text' => $item['final']['text'],
@@ -215,10 +279,53 @@ class ContentSync
             'keyword_groups' => $item['final']['keyword_groups'] ?? [],
         ];
 
-        return [
-            $item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $item['facts_as_of'] ?? null,
-            $this->context($item['context'] ?? null), null, null, null,
-        ];
+        return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $factsAsOf, $contextId, $item['difficulty'], $item['tags'], null];
+    }
+
+    /**
+     * The generated Associations puzzles of one file. The text of a column's answer is the column's name, the final and
+     * the aliases are the item's; a generated item has no context.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function generatedAssociations(string $file, Game $game, array $items, SyncReport $report): void
+    {
+        $qids = fn (array $item): array => [...array_column($item['columns'], 'answer'), ...$item['tags']];
+        $ids = $this->entityIds(array_merge([], ...array_map($qids, $items)));
+        // All of them in one locking read, not one per item of a file that holds hundreds.
+        $stored = $this->stored(Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Generated));
+
+        foreach ($items as $item) {
+            if (array_any($qids($item), fn (string $qid) => ! isset($ids[$qid]))) {
+                $report->add($file, SyncReport::SKIPPED);
+
+                continue;
+            }
+            [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags] = $this->associationsPuzzle(
+                $item, fn (array $column) => ['text' => $column['name'], 'entity_id' => $ids[$column['answer']]], $item['facts_as_of'] ?? null, null,
+            );
+            $report->add($file, $this->puzzle($game, PuzzleSource::Generated, $key, $stored[$key] ?? null, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags));
+        }
+
+        // A skipped item's key is in the file: its puzzle stays.
+        $published = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Generated)->where('status', PuzzleStatus::Published);
+        $this->retire($file, $published, array_column($items, 'key'), $report);
+    }
+
+    /**
+     * @param  list<string>  $qids
+     * @return array<string, int> the entity id of every QID of $qids that is stored
+     */
+    private function entityIds(array $qids): array
+    {
+        $ids = [];
+        foreach (array_chunk(array_values(array_unique($qids)), self::QID_CHUNK) as $chunk) {
+            foreach (Entity::query()->whereIn('wikidata_qid', $chunk)->get(['id', 'wikidata_qid']) as $entity) {
+                $ids[(string) $entity->wikidata_qid] = $entity->id;
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -228,18 +335,27 @@ class ContentSync
     {
         $game = self::GAMES[$section];
         foreach ($puzzles as [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category]) {
-            $report->add($section, $this->puzzle($game, $key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category));
+            $current = $this->stored(Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key))[$key] ?? null;
+            $report->add($section, $this->puzzle($game, PuzzleSource::Seed, $key, $current, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags, $category));
         }
 
+        $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('status', '!=', PuzzleStatus::Retired);
+        $this->retire($section, $current, array_column($puzzles, 0), $report);
+    }
+
+    /**
+     * Retires the puzzles of $puzzles whose label is not one of $keys.
+     *
+     * @param  Builder<Puzzle>  $puzzles
+     * @param  list<string>  $keys
+     */
+    private function retire(string $section, Builder $puzzles, array $keys, SyncReport $report): void
+    {
         // Labels are compared in PHP: MySQL's collation would match the key "ajax" to the label "Ajax". Selected
         // first, so an unchanged pack sends no UPDATE at all.
         // Looked up by array key (exact, case-sensitive): Quickfire has thousands of items.
-        $keys = array_flip(array_column($puzzles, 0));
-        $retired = Puzzle::query()
-            ->where('game', $game)
-            ->where('source', PuzzleSource::Seed)
-            ->where('status', '!=', PuzzleStatus::Retired)
-            ->pluck('label', 'id')
+        $keys = array_flip($keys);
+        $retired = $puzzles->pluck('label', 'id')
             ->reject(fn (?string $label) => $label !== null && isset($keys[$label]))
             ->keys()->all();
         if ($retired !== []) {
@@ -249,25 +365,39 @@ class ContentSync
     }
 
     /**
-     * Creates, updates or supersedes one puzzle; returns the SyncReport action. Only content and solution are frozen
-     * on a played puzzle: facts_as_of, the context, the difficulty, the tags and the category are updated in place.
+     * The newest puzzle of each label among $puzzles, locked: the row lock makes a game that picked one wait with its
+     * round_puzzles insert (the foreign key check takes a shared lock on the row) until the sync commits. The query
+     * narrows the rows; a label is matched exactly, case and all, by its use as an array key (see retire()).
      *
+     * @param  Builder<Puzzle>  $puzzles
+     * @return array<string, Puzzle> by label
+     */
+    private function stored(Builder $puzzles): array
+    {
+        $stored = [];
+        foreach ($puzzles->orderByDesc('id')->lockForUpdate()->get() as $puzzle) {
+            $stored[(string) $puzzle->label] ??= $puzzle;
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Creates, updates or supersedes one puzzle of the source; returns the SyncReport action. Only content and solution
+     * are frozen on a played puzzle: facts_as_of, the context, the difficulty, the tags and the category are updated in
+     * place.
+     *
+     * @param  Puzzle|null  $current  the newest stored puzzle of the source with this key, as stored() gives it
      * @param  array<string, mixed>  $content
      * @param  array<string, mixed>  $solution
      * @param  list<string>|null  $tags
      */
-    private function puzzle(Game $game, string $key, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags, ?PuzzleCategory $category = null): string
+    private function puzzle(Game $game, PuzzleSource $source, string $key, ?Puzzle $current, array $content, array $solution, ?string $factsAsOf, ?int $contextId, ?int $difficulty, ?array $tags, ?PuzzleCategory $category = null): string
     {
-        // The query narrows by label; the exact, case-sensitive match is made here (see puzzles()). The row lock
-        // makes a game that picked the puzzle wait with its round_puzzles insert (the foreign key check takes a
-        // shared lock on this row) until the sync commits.
-        $current = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Seed)->where('label', $key)
-            ->orderByDesc('id')->lockForUpdate()->get()
-            ->first(fn (Puzzle $puzzle) => $puzzle->label === $key);
         $published = ['status' => PuzzleStatus::Published, 'facts_as_of' => $factsAsOf, 'context_id' => $contextId, 'difficulty' => $difficulty, 'tags' => $tags, 'category' => $category];
 
         if ($current === null) {
-            $this->create($game, $key, $content, $solution, $published);
+            $this->create($game, $source, $key, $content, $solution, $published);
 
             return SyncReport::CREATED;
         }
@@ -295,7 +425,7 @@ class ContentSync
             }
         }
 
-        $this->create($game, $key, $content, $solution, [...$published, 'supersedes_id' => $current->id]);
+        $this->create($game, $source, $key, $content, $solution, [...$published, 'supersedes_id' => $current->id]);
         $current->update(['status' => PuzzleStatus::Retired]);
 
         return SyncReport::SUPERSEDED;
@@ -315,10 +445,10 @@ class ContentSync
      * @param  array<string, mixed>  $solution
      * @param  array<string, mixed>  $attributes
      */
-    private function create(Game $game, string $key, array $content, array $solution, array $attributes): void
+    private function create(Game $game, PuzzleSource $source, string $key, array $content, array $solution, array $attributes): void
     {
         Puzzle::query()->create([
-            'game' => $game, 'source' => PuzzleSource::Seed, 'label' => $key, 'content' => $content, 'solution' => $solution,
+            'game' => $game, 'source' => $source, 'label' => $key, 'content' => $content, 'solution' => $solution,
             'published_at' => now(), ...$attributes,
         ]);
     }

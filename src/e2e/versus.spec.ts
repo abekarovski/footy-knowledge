@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
     apiCall,
+    associationsPuzzle,
     BATTLE,
     BATTLE_ROUNDS,
     battleStubs,
@@ -375,6 +376,18 @@ test('an invite arrives during a solo match, over the board; the solo match is s
     const after = await apiCall<{ id: number; status: string }>(b.page, 'GET', '/games/current');
     expect(after.json.id).toBe(solo.json.id);
     expect(after.json.status).toBe('in_progress');
+});
+
+test('both players of a battle get the same Associations puzzle', async ({ page, newPlayerPage }) => {
+    const a = await firstPlayer(page);
+    const b = await newPlayerPage();
+    await startBattle(a, b);
+
+    await tab(a.page, 'Associations');
+    await tab(b.page, 'Associations');
+    const mine = await associationsPuzzle(a.page);
+    const theirs = await associationsPuzzle(b.page);
+    expect(theirs.key).toBe(mine.key);
 });
 
 test('the scoreboard: A scores and B sees A\'s total and finished round live, on every round', async ({ page, newPlayerPage }) => {

@@ -32,14 +32,37 @@ interface PackAssociations {
     columns: { clues: string[]; answer: string }[];
     final: { text: string };
 }
+/** An item of associations-generated.json: its answers may be outside entities.json, so a column carries its name. */
+interface PackGeneratedAssociations {
+    key: string;
+    columns: { clues: string[]; name: string; extra_aliases: string[] }[];
+    final: { text: string };
+}
 
-/** The content db:seed syncs (the pack in database/content), with QIDs resolved to entity names. */
+/**
+ * A column of an Associations puzzle: `answer` is the text the board shows once it is solved, `typed` what a test
+ * types to solve it, and `family` the family name of a player answer of a generated puzzle (an accepted short form).
+ */
+export interface AssociationsColumn {
+    clues: string[];
+    answer: string;
+    typed: string;
+    family?: string;
+}
+
+/** The generated link kinds (key prefixes) whose column answers are people. */
+const PEOPLE_KINDS = ['club-', 'nation-players-', 'born-', 'two-clubs-', 'squad-', 'shirt-'];
+
+/**
+ * The content db:seed syncs (the pack in database/content, the generated Quickfire questions and Associations puzzles
+ * included), with QIDs resolved to entity names.
+ */
 export interface Content {
     words: string[];
     quickfire: { key: string; question: string; options: string[]; answer: number; difficulty: number; tags: string[] }[];
     connections: { key: string; title: string; pairs: [string, string][] }[];
     steps: { key: string; answer: string; steps: string[] }[];
-    associations: { key: string; columns: { clues: string[]; answer: string }[]; final: string }[];
+    associations: { key: string; columns: AssociationsColumn[]; final: string }[];
 }
 
 function readJson<T>(path: string): T {
@@ -72,6 +95,35 @@ function norm(value: string): string {
         .trim();
 }
 
+/**
+ * What a test types for a column: the shown name, or, when that has more than the 4 words a column guess may have
+ * (AnswerMatcher::isName), the longest extra alias within them.
+ */
+function typedForm(name: string, extras: string[]): string {
+    const fits = (text: string) => norm(text).split(' ').length <= 4;
+    if (fits(name)) return name;
+    return extras.filter(fits).sort((a, b) => b.length - a.length)[0] ?? name;
+}
+
+/** The generated Associations items when the pack has that file. */
+function generatedAssociations(): Content['associations'] {
+    const file = 'associations-generated';
+    if (!existsSync(fileURLToPath(new URL(`../database/content/${file}.json`, import.meta.url)))) return [];
+    return readPack<PackGeneratedAssociations>(file).map((a) => {
+        const people = PEOPLE_KINDS.some((kind) => a.key.startsWith(kind));
+        return {
+            key: a.key,
+            columns: a.columns.map((c) => ({
+                clues: c.clues,
+                answer: c.name,
+                typed: typedForm(c.name, c.extra_aliases),
+                family: people ? c.extra_aliases.find((alias) => c.name.endsWith(` ${alias}`)) : undefined,
+            })),
+            final: a.final.text,
+        };
+    });
+}
+
 function loadContent(): Content {
     const names = new Map(readPack<PackEntity>('entities').map((e) => [e.qid, e.name]));
     const name = (qid: string): string => {
@@ -92,11 +144,14 @@ function loadContent(): Content {
             pairs: c.pairs.map((p): [string, string] => [name(p.left), name(p.right)]),
         })),
         steps: readPack<PackSteps>('step_by_step').map((s) => ({ key: s.key, answer: name(s.answer), steps: s.steps.map((x) => x.text) })),
-        associations: readPack<PackAssociations>('associations').map((a) => ({
-            key: a.key,
-            columns: a.columns.map((c) => ({ clues: c.clues, answer: name(c.answer) })),
-            final: a.final.text,
-        })),
+        associations: [
+            ...readPack<PackAssociations>('associations').map((a) => ({
+                key: a.key,
+                columns: a.columns.map((c) => ({ clues: c.clues, answer: name(c.answer), typed: name(c.answer) })),
+                final: a.final.text,
+            })),
+            ...generatedAssociations(),
+        ],
     };
 }
 
@@ -875,7 +930,7 @@ export async function guessAssociation(page: Page, target: 'A' | 'B' | 'C' | 'D'
 /** Associations: one field, column A, then the final (5 + 10 + 3 x 5 = 30 points). */
 export async function playAssociations(page: Page): Promise<number> {
     const assoc = await associationsPuzzle(page);
-    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await guessAssociation(page, 'A', assoc.columns[0].typed);
     await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
@@ -906,7 +961,7 @@ export async function playPerfectGame(page: Page): Promise<number> {
 
     await page.getByRole('button', { name: 'Next: Associations' }).click();
     const assoc = await associationsPuzzle(page);
-    await guessAssociation(page, 'A', assoc.columns[0].answer);
+    await guessAssociation(page, 'A', assoc.columns[0].typed);
     await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
