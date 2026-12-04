@@ -128,7 +128,14 @@ it('creates a missing puzzle, published, with published_at set', function () {
         ->and($question->published_at?->equalTo(now()))->toBeTrue()
         ->and($question->content)->toEqual(['question' => 'Which fixture option is right?', 'options' => ['Alpha', 'Beta', 'Gamma', 'Delta']])
         ->and($question->solution)->toBe(['answer_index' => 1])
+        ->and($question->difficulty)->toBe(1)
+        ->and($question->tags)->toBe(['Q900001', 'Q800001'])
+        ->and(tagLinks($question))->toBe([$player->id, $nation->id])
         ->and($question->toArray())->not->toHaveKey('solution')
+        ->and($question->toArray())->not->toHaveKey('difficulty')
+        ->and($question->toArray())->not->toHaveKey('tags')
+        ->and($connections->difficulty)->toBeNull()
+        ->and($connections->tags)->toBeNull()
         ->and($connections->content)->toEqual(['title' => 'Match the fixture player to his nation'])
         ->and($connections->solution['pairs'][0])->toEqual(['left' => ['text' => 'Fixture Player 1', 'entity_id' => $player->id], 'right' => ['text' => 'Fixture Nation 1', 'entity_id' => $nation->id]])
         ->and(seededPuzzle(Game::StepByStep, 'fixture-club')->solution)->toEqual(['answer' => ['text' => 'Fixture Club', 'entity_id' => $club->id], 'extra_aliases' => ['fixture fc']])
@@ -397,6 +404,7 @@ it('retires the 16 prototype puzzles on a database seeded with them, and leaves 
     $authored = Puzzle::query()->create([
         'game' => Game::Quickfire, 'source' => PuzzleSource::Authored, 'status' => PuzzleStatus::Published, 'label' => 'hand-written',
         'content' => ['question' => 'Hand written?', 'options' => ['Yes', 'No', 'Maybe', 'Never']], 'solution' => ['answer_index' => 0],
+        'difficulty' => 3, 'tags' => ['Q700001'],
     ]);
 
     syncFixturePack();
@@ -404,6 +412,7 @@ it('retires the 16 prototype puzzles on a database seeded with them, and leaves 
     expect($prototype)->toHaveCount(16)
         ->and(Puzzle::query()->whereIn('id', $prototype)->where('status', PuzzleStatus::Retired)->count())->toBe(16)
         ->and($authored->fresh()?->status)->toBe(PuzzleStatus::Published)
+        ->and($authored->fresh()?->only(['difficulty', 'tags']))->toBe(['difficulty' => 3, 'tags' => ['Q700001']])
         ->and(Puzzle::query()->where('status', PuzzleStatus::Published)->where('source', PuzzleSource::Seed)->count())->toBe(14);
 });
 
@@ -650,7 +659,7 @@ it('content:sync writes the pack and prints the report', function () {
 });
 
 it('content:sync does not read drafts/', function () {
-    $draft = json_encode([['key' => 'draft-only-question', 'question' => 'Draft?', 'options' => ['A', 'B', 'C', 'D'], 'answer' => 'A', 'sources' => []]]);
+    $draft = json_encode([['key' => 'draft-only-question', 'question' => 'Draft?', 'options' => ['A', 'B', 'C', 'D'], 'answer' => 'A', 'difficulty' => 1, 'tags' => ['Q900001'], 'sources' => []]]);
     $dir = ContentPackFixture::make(extra: ['drafts/quickfire.json' => (string) $draft, 'drafts/broken.json' => '{"not": valid json']);
 
     $this->artisan('content:sync', ['--path' => $dir])->assertSuccessful();
@@ -847,6 +856,17 @@ function contextLinks(Puzzle $puzzle): array
         ->pluck('entity_id')->all();
 }
 
+/**
+ * The entity ids of the puzzle's tag rows in puzzle_entities, in id order.
+ *
+ * @return list<int>
+ */
+function tagLinks(Puzzle $puzzle): array
+{
+    return PuzzleEntity::query()->where('puzzle_id', $puzzle->id)->where('role', PuzzleEntityRole::Tag)
+        ->orderBy('entity_id')->pluck('entity_id')->all();
+}
+
 /** The fixture scopes: one of each kind. */
 const FIXTURE_SCOPES = [
     ['slug' => 'fixture-cup', 'name' => 'Fixture Cup', 'kind' => 'competition', 'entity' => 'Q600001'],
@@ -1005,4 +1025,138 @@ it('creates the scopes of scopes.json, updates a changed one by slug and keeps o
         ->and($after['fixture-league-90s']->id)->toBe($scopes['fixture-league-90s']->id)
         ->and($after['fixture-league-90s']->only(['name', 'from_year', 'to_year']))->toBe(['name' => 'Fixture League since 1990', 'from_year' => 1990, 'to_year' => null])
         ->and($after['fixture-club']->only(['id', 'name', 'kind', 'entity_id']))->toBe($scopes['fixture-club']->only(['id', 'name', 'kind', 'entity_id']));
+});
+
+it('content:sync --dry-run fails on a Quickfire item without a valid difficulty or without tags and writes nothing', function (Closure $change, string $error) {
+    $dir = ContentPackFixture::make(['quickfire' => function (array $items) use ($change) {
+        $items[0] = $change($items[0]);
+
+        return $items;
+    }]);
+    $before = contentRowCounts();
+
+    $this->artisan('content:sync', ['--dry-run' => true, '--path' => $dir])
+        ->expectsOutputToContain("quickfire.json: \"fixture-question-one\" $error")
+        ->assertFailed();
+
+    expect(contentRowCounts())->toBe($before);
+})->with([
+    'no difficulty' => [fn (array $item) => array_diff_key($item, ['difficulty' => true]), 'needs a difficulty'],
+    'difficulty outside 1 to 3' => [fn (array $item) => [...$item, 'difficulty' => 4], 'difficulty must be 1, 2 or 3'],
+    'no tags' => [fn (array $item) => array_diff_key($item, ['tags' => true]), 'needs tags'],
+]);
+
+it('updates a changed difficulty or changed tags of a played puzzle in place, and is unchanged on the next sync', function (array $changed) {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    playPuzzle($played);
+    $change = ['quickfire' => function (array $items) use ($changed) {
+        $items[0] = [...$items[0], ...$changed];
+
+        return $items;
+    }];
+
+    $report = syncFixturePack($change);
+
+    $current = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    $tags = $changed['tags'] ?? $played->tags;
+    expect($current->id)->toBe($played->id)
+        ->and($current->status)->toBe(PuzzleStatus::Published)
+        ->and($current->supersedes_id)->toBeNull()
+        ->and($current->difficulty)->toBe($changed['difficulty'] ?? 1)
+        ->and($current->tags)->toBe($tags)
+        ->and(tagLinks($current))->toBe(Entity::query()->whereIn('wikidata_qid', $tags)->orderBy('id')->pluck('id')->all())
+        ->and(Puzzle::query()->where('game', Game::Quickfire)->count())->toBe(11)
+        ->and($report->count('quickfire', SyncReport::UPDATED))->toBe(1)
+        ->and($report->count('quickfire', SyncReport::UNCHANGED))->toBe(10)
+        ->and($report->count('quickfire', SyncReport::SUPERSEDED))->toBe(0);
+
+    $again = null;
+    $writes = contentWrites(function () use (&$again, $change) {
+        $again = syncFixturePack($change);
+    });
+
+    expect($writes)->toBe([])
+        ->and($again->count('quickfire', SyncReport::UNCHANGED))->toBe(11)
+        ->and($again->changed())->toBeFalse();
+})->with([
+    'difficulty' => [['difficulty' => 3]],
+    'another tag' => [['tags' => ['Q900001', 'Q700001']]],
+    'a tag less' => [['tags' => ['Q800001']]],
+    'both' => [['difficulty' => 2, 'tags' => ['Q900002']]],
+]);
+
+it('supersedes a played puzzle whose content changed together with its difficulty and tags, and the new row has them', function () {
+    syncFixturePack();
+    $played = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    playPuzzle($played);
+
+    $report = syncFixturePack(['quickfire' => function (array $items) {
+        $items[0] = [...$items[0], 'question' => 'Which fixture option is correct?', 'difficulty' => 3, 'tags' => ['Q700001']];
+
+        return $items;
+    }]);
+
+    $new = seededPuzzle(Game::Quickfire, 'fixture-question-one');
+    expect($new->supersedes_id)->toBe($played->id)
+        ->and($new->difficulty)->toBe(3)
+        ->and($new->tags)->toBe(['Q700001'])
+        ->and(tagLinks($new))->toBe([entityId('Q700001')])
+        ->and($played->fresh()?->difficulty)->toBe(1)
+        ->and($played->fresh()?->tags)->toBe(['Q900001', 'Q800001'])
+        ->and($report->count('quickfire', SyncReport::SUPERSEDED))->toBe(1);
+});
+
+/**
+ * A pack directory with quickfire-generated.json holding one question per key.
+ *
+ * @param  list<string>  $keys
+ */
+function packDirWithGenerated(array $keys): string
+{
+    $items = array_map(fn (string $key) => [
+        'key' => $key, 'context' => null, 'question' => "Which generated option of $key is right?",
+        'options' => ['Gen A', 'Gen B', 'Gen C', 'Gen D'], 'answer' => 'Gen C', 'facts_as_of' => null,
+        'difficulty' => 2, 'tags' => ['Q700001', 'Q123456789'],
+        'sources' => [['url' => 'https://example.org/gen/first'], ['url' => 'https://example.com/gen/second']],
+    ], $keys);
+
+    return ContentPackFixture::make(extra: ['quickfire-generated.json' => json_encode($items, JSON_THROW_ON_ERROR)]);
+}
+
+it('syncs quickfire-generated.json like the rest of the pack and retires an item whose key leaves it', function () {
+    $sync = fn (array $keys) => app(ContentSync::class)->run(ContentPack::load(packDirWithGenerated($keys)));
+
+    $report = $sync(['gen-one', 'gen-two']);
+
+    $one = seededPuzzle(Game::Quickfire, 'gen-one');
+    $two = seededPuzzle(Game::Quickfire, 'gen-two');
+    expect($report->count('quickfire', SyncReport::CREATED))->toBe(13)
+        ->and($one->status)->toBe(PuzzleStatus::Published)
+        ->and($one->content)->toEqual(['question' => 'Which generated option of gen-one is right?', 'options' => ['Gen A', 'Gen B', 'Gen C', 'Gen D']])
+        ->and($one->solution)->toBe(['answer_index' => 2])
+        ->and($one->difficulty)->toBe(2)
+        ->and($one->tags)->toBe(['Q700001', 'Q123456789'])
+        // Q123456789 is no entity here: no row until it is one.
+        ->and(tagLinks($one))->toBe([entityId('Q700001')]);
+
+    $again = null;
+    $writes = contentWrites(function () use (&$again, $sync) {
+        $again = $sync(['gen-one', 'gen-two']);
+    });
+    expect($writes)->toBe([])
+        ->and($again->count('quickfire', SyncReport::UNCHANGED))->toBe(13);
+
+    $report = $sync(['gen-one']);
+    expect($two->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($one->fresh()?->status)->toBe(PuzzleStatus::Published)
+        ->and($report->count('quickfire', SyncReport::RETIRED))->toBe(1)
+        ->and($report->count('quickfire', SyncReport::UNCHANGED))->toBe(12);
+
+    // Without the file every generated puzzle is retired; the hand-written ones stay.
+    $report = syncFixturePack();
+    expect($one->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($report->count('quickfire', SyncReport::RETIRED))->toBe(1)
+        ->and($report->count('quickfire', SyncReport::UNCHANGED))->toBe(11)
+        ->and(Puzzle::query()->where('game', Game::Quickfire)->where('status', PuzzleStatus::Published)->count())->toBe(11);
 });

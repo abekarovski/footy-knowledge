@@ -3,6 +3,7 @@ import {
     battleStubs,
     boardLetters,
     BATTLE,
+    DATA,
     expect,
     expectGameLoaded,
     fixture,
@@ -21,6 +22,7 @@ import {
     stubInstallPrompt,
     tab,
     test,
+    type Content,
     type Stub,
     type Stubs,
 } from './support';
@@ -937,6 +939,141 @@ test.describe('stage 4', () => {
             });
         }
     });
+});
+
+// Quickfire with the longest texts of the pack (issue #87: about 2 800 questions, the longest several lines on a phone),
+// on the stubbed API, so every run asks the same ones. The latin-ext font faces arrive late on purpose: a letter such as
+// š must not move its text when its font comes in. Above 640 px of height the board fits the stage; at less it scrolls
+// inside the stage.
+const LATIN_EXT = /[\u0100-\u024f]/;
+
+type PackQuestion = Content['quickfire'][number];
+
+/**
+ * The shortest question without a latin-ext letter first (the one the board opens with), then the longest question
+ * with a latin-ext option, the five longest questions, the question with the longest option and the one with the
+ * longest answer (the dock names it).
+ */
+function longestQuestions(): PackQuestion[] {
+    const longest = (size: (q: PackQuestion) => number, keep: (q: PackQuestion) => boolean = () => true): PackQuestion[] =>
+        DATA.quickfire.filter(keep).sort((a, b) => size(b) - size(a) || a.key.localeCompare(b.key));
+    const question = (q: PackQuestion) => q.question.length;
+    const option = (q: PackQuestion) => Math.max(...q.options.map((o) => o.length));
+    const answer = (q: PackQuestion) => q.options[q.answer].length;
+    const plain = (q: PackQuestion) => ![q.question, ...q.options].some((t) => LATIN_EXT.test(t));
+    const picks = [
+        longest((q) => -question(q), plain)[0],
+        longest(question, (q) => q.options.some((o) => LATIN_EXT.test(o)))[0],
+        ...longest(question).slice(0, 5),
+        longest(option)[0],
+        longest(answer)[0],
+    ];
+    return [...new Map(picks.map((q) => [q.key, q])).values()];
+}
+
+/** The option the test taps: the longest wrong one, so a long text carries the wrong icon next to the right one. */
+function tapped(q: PackQuestion): number {
+    const wrong = [0, 1, 2, 3].filter((i) => i !== q.answer);
+    return wrong.sort((a, b) => q.options[b].length - q.options[a].length)[0];
+}
+
+/** The match on /play with a stubbed Quickfire round that asks these questions in turn. */
+async function openQuickfireWith(page: Page, questions: PackQuestion[]): Promise<void> {
+    const at = (answered: number) => {
+        const game = fixture<{ total: number; rounds: { quickfire: { view: Record<string, unknown> } } }>('current-game.json');
+        const next = questions[answered % questions.length];
+        game.rounds.quickfire.view = {
+            index: answered,
+            count: 10,
+            question: next.question,
+            options: next.options,
+            answers: questions.slice(0, answered).map((q) => ({ question: q.question, options: q.options, chosen: tapped(q), correct: q.answer })),
+            right: 0,
+            done: false,
+        };
+        return game;
+    };
+    let answered = 0;
+    await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: at(0) }, 'POST /api/games/42/quickfire/answer': () => ({ json: at(++answered) }) }));
+    await page.route(/latin-ext[^/]*\.woff2$/, async (route) => {
+        await new Promise((done) => setTimeout(done, 1000));
+        await route.continue();
+    });
+    await page.goto('/play');
+    await tab(page, 'Quickfire');
+    await expect(page.getByTestId('question-text')).toHaveText(questions[0].question);
+}
+
+/** What does not fit on the Quickfire board now. `folded`: the stage may scroll. */
+async function quickfireProblems(page: Page, folded: boolean, where: string): Promise<string[]> {
+    const found = await page.evaluate((folded) => {
+        const problems: string[] = [];
+        const stage = document.querySelector('[data-testid="stage"]')!;
+        const doc = document.documentElement;
+        if (!folded && stage.scrollHeight > stage.clientHeight) problems.push(`the stage overflows by ${stage.scrollHeight - stage.clientHeight} px`);
+        if (stage.scrollWidth > stage.clientWidth) problems.push(`the stage is ${stage.scrollWidth - stage.clientWidth} px too wide`);
+        if (doc.scrollWidth > window.innerWidth || doc.scrollHeight > window.innerHeight) problems.push(`the page scrolls: ${doc.scrollWidth}x${doc.scrollHeight}`);
+        const dock = document.querySelector('[data-testid="dock"]')!.getBoundingClientRect();
+        if (dock.bottom > window.innerHeight + 0.5) problems.push(`the dock ends at ${Math.round(dock.bottom)}`);
+        document.querySelectorAll('[data-testid="options"] button').forEach((button, i) => {
+            const box = button.getBoundingClientRect();
+            const card = button.querySelector('.kit-tile-front')!.getBoundingClientRect();
+            if (box.height < 47.5) problems.push(`option ${i} is ${Math.round(box.height)} px high`);
+            // The face sits 4 px above the button's bottom edge, on its lip.
+            if (card.height > box.height - 3.5) problems.push(`option ${i} "${button.textContent?.trim()}" is ${Math.round(card.height)} px of text in a ${Math.round(box.height)} px tile`);
+        });
+        return problems;
+    }, folded);
+    return found.map((p) => `${where}: ${p}`);
+}
+
+test.describe('Quickfire with the longest pack texts', () => {
+    for (const v of [
+        // The narrowest phone: the narrowest board and dock.
+        { width: 320, height: 700 },
+        { width: 360, height: 640 },
+        { width: 390, height: 844 },
+        // The narrowest board above a phone: the rail and the side panel leave it under 300 px.
+        { width: 1024, height: 768 },
+        { width: 1280, height: 800 },
+        { width: 390, height: 560 },
+        { width: 844, height: 390 },
+    ]) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every question and answer fits and nothing moves without a tap', async ({ page }) => {
+                const questions = longestQuestions();
+                expect(questions.some((q) => q.options.some((o) => LATIN_EXT.test(o))), 'a latin-ext option among them').toBe(true);
+                const folded = v.height < 640;
+                await openQuickfireWith(page, questions);
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                await settle(page);
+                await watchLayoutShifts(page);
+
+                const problems: string[] = [];
+                for (const q of questions) {
+                    await expect(page.getByTestId('question-text')).toHaveText(q.question, { timeout: 15_000 });
+                    await settle(page);
+                    problems.push(...(await quickfireProblems(page, folded, `${q.key} asked`)));
+                    await quickfireOption(page, q.options[tapped(q)]).click();
+                    await expect(status(page)).toHaveText('Wrong, -5');
+                    await settle(page);
+                    problems.push(...(await quickfireProblems(page, folded, `${q.key} answered`)));
+                }
+                // The last answer's pause: the next question comes.
+                expect(questions.length, 'questions of one round').toBeLessThan(10);
+                await expect(page.getByTestId('question-number')).toHaveText(`Question ${questions.length + 1} of 10`, { timeout: 15_000 });
+
+                const shifts = (await layoutShifts(page)).filter((s) => !s.hadRecentInput);
+                expect.soft(problems, `what does not fit at ${size(v)}`).toEqual([]);
+                expect.soft(
+                    shifts.map((s) => `${s.value.toFixed(4)} at ${Math.round(s.at)} ms [${s.sources.join(', ')}]`),
+                    `layout shifts without recent input at ${size(v)}`,
+                ).toEqual([]);
+            });
+        });
+    }
 });
 
 interface Shift {

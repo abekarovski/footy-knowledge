@@ -9,6 +9,20 @@ use InvalidArgumentException;
 class DraftWriter
 {
     /**
+     * The items as the pack files write them: a JSON array with a 2-space indent and a trailing newline.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    public static function encode(array $items): string
+    {
+        $json = json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        // JSON_PRETTY_PRINT indents by 4; the pack files use 2. Strings never hold a raw newline, so every leading
+        // run of spaces is indentation.
+        return preg_replace_callback('/^( +)/m', fn (array $m) => str_repeat(' ', intdiv(mb_strlen($m[1]), 2)), $json)."\n";
+    }
+
+    /**
      * Writes the items as a pack-format JSON array (2-space indent) and returns the file path. An existing draft of
      * the same name is replaced.
      *
@@ -22,13 +36,8 @@ class DraftWriter
 
         $dir = (string) config('content.drafts_path');
         File::ensureDirectoryExists($dir);
-        $json = json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        // JSON_PRETTY_PRINT indents by 4; the pack files use 2. Strings never hold a raw newline, so every leading
-        // run of spaces is indentation.
-        $json = (string) preg_replace_callback('/^( +)/m', fn (array $m) => str_repeat(' ', intdiv(mb_strlen($m[1]), 2)), $json);
-
         $path = "{$dir}/{$name}";
-        File::put($path, $json."\n");
+        File::put($path, self::encode($items));
 
         return $path;
     }

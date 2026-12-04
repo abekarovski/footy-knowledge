@@ -12,10 +12,10 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 /**
- * Validates a puzzle on every save: its difficulty, its context against PuzzleSchema::CONTEXT_KINDS and its category
- * (Connections only). Content and solution are checked against the game's schema when the puzzle is new or one of them
- * (or the game) changed, so a stored puzzle of an earlier shape (a Connections puzzle of ten pairs) can still be
- * retired.
+ * Validates a puzzle on every save: its difficulty (1 to PuzzleSchema::maxDifficulty() of its game), its tags (a list
+ * of distinct Wikidata QIDs), its context against PuzzleSchema::CONTEXT_KINDS and its category (Connections only).
+ * Content and solution are checked against the game's schema when the puzzle is new or one of them (or the game)
+ * changed, so a stored puzzle of an earlier shape (a Connections puzzle of ten pairs) can still be retired.
  */
 class PuzzleValidator
 {
@@ -39,9 +39,12 @@ class PuzzleValidator
             'difficulty' => $puzzle->getAttributeValue('difficulty'),
             'context_id' => $puzzle->getAttributeValue('context_id'),
             'category' => $puzzle->category?->value,
+            'tags' => $puzzle->getAttributeValue('tags'),
         ];
         $rules = [
-            'difficulty' => ['nullable', 'integer', 'between:1,5'],
+            'difficulty' => ['nullable', 'integer', 'between:1,'.$schema->maxDifficulty()],
+            'tags' => ['nullable', 'array', 'list'],
+            'tags.*' => ['string', 'distinct', 'regex:/^Q[1-9][0-9]*$/'],
             'context_id' => [
                 'nullable', 'integer',
                 Rule::exists('entities', 'id')->whereIn('kind', array_map(fn (EntityKind $kind) => $kind->value, PuzzleSchema::CONTEXT_KINDS)),

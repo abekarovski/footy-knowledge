@@ -15,6 +15,12 @@ class ConnectionsSchema extends PuzzleSchema
 {
     public const int PAIRS = 8;
 
+    /** Generated puzzles are rated 1 to 5 (App\Content\Generation\Difficulty); the other games 1 to 3. */
+    public function maxDifficulty(): int
+    {
+        return 5;
+    }
+
     public function rules(): array
     {
         return [

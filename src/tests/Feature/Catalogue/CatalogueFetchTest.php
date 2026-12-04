@@ -3,7 +3,6 @@
 use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\Competitions;
-use App\Catalogue\Fetch\SitelinkCounts;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Fetch\TeamClassifier;
 use App\Content\Drafting\WikidataItems;
@@ -18,6 +17,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Tests\Fixtures\CatalogueFixture;
 
 require_once __DIR__.'/GithubFetchSupport.php';
 
@@ -25,15 +25,16 @@ require_once __DIR__.'/GithubFetchSupport.php';
  * catalogue:fetch against the recorded Wikidata answers in tests/Fixtures/catalogue/wikidata (what they hold and when
  * they were recorded: its README.md). The fake answers every wbgetentities id from entities.json, every people
  * query with the rows of sparql-people.json inside its sitelink range, every national-team lookup query with the
- * rows of sparql-national-teams.json for the nations it asks for, every sitelinks query (SitelinkCounts) with one row per
- * item it asks for, and every edition and members query with the
+ * rows of sparql-national-teams.json for the nations it asks for, and every edition and members query with the
  * answer sparql-queries.json holds for exactly that query text; an id or query it has no recording for is answered
- * as missing (no rows) and listed in $this->unrecorded, which every run expects to stay empty.
+ * as missing (no rows) and listed in $this->unrecorded, which every run expects to stay empty. A sitelinks query
+ * (SitelinkCounts) is answered with the count of sparql-people.json, else a number made from the QID, for every QID
+ * asked for.
  */
 
 const FETCH_FIXTURES = __DIR__.'/../../Fixtures/catalogue/wikidata';
 
-const SNAPSHOT_FILES = ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names'];
+const SNAPSHOT_FILES = ['nations', 'stadiums', 'clubs', 'people', 'national_teams', 'competitions', 'editions', 'team_names', 'names', 'sitelinks'];
 
 /** The files of the pre-#24 snapshot, the ones the writer failure tests put in the way. */
 const FOUR_FILES = ['nations', 'stadiums', 'clubs', 'people'];
@@ -81,7 +82,7 @@ function fetchFixtureEntities(): array
  * @param  list<array<string, mixed>>|null  $sparqlRows  rows to answer every people query with instead
  * @param  array<string, list<string>>  $queryRows  QIDs to answer a recorded query with instead of its recorded rows, by the query's text
  * @param  array<string, bool>  $countryClasses  whether the nation query (CountryClasses::query()) finds a QID under a root class, instead of the recording: every asked QID that sparql-country-classes.json asked and Wikidata did not answer is no country, every other is one
- * @param  array<string, int|null>  $sitelinks  the count the sitelinks query answers for a QID, 40 for every other; null leaves the QID out of the answer
+ * @param  array<string, int|null>  $sitelinks  the sitelink count of a QID instead of fakeSitelinks(); null: the sitelinks query gives it no row
  */
 function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null, array $queryRows = [], array $countryClasses = [], array $sitelinks = []): void
 {
@@ -107,18 +108,20 @@ function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null, a
 
     Http::fake(function (Request $request) use ($entities, $recorded, $nationalTeams, $queries, $sparqlRows, $unrecorded, $others, $sitelinks) {
         $url = $request->url();
-        if (str_starts_with($url, 'https://query.wikidata.org/sparql?') && str_starts_with((string) $request['query'], '#footy:sitelinks')) {
-            preg_match('/VALUES \?item \{([^}]*)\}/', (string) $request['query'], $values);
-            $rows = [];
-            foreach (preg_split('/\s+/', mb_trim($values[1])) as $value) {
-                $qid = mb_substr($value, 3);
-                $count = array_key_exists($qid, $sitelinks) ? $sitelinks[$qid] : 40;
+        // Before the people queries: both name wikibase:sitelinks.
+        if (str_starts_with($url, 'https://query.wikidata.org/sparql?') && isSitelinksQuery((string) $request['query'])) {
+            $bindings = [];
+            foreach (sitelinksAsked((string) $request['query']) as $qid) {
+                $count = array_key_exists($qid, $sitelinks) ? $sitelinks[$qid] : fakeSitelinks($qid);
                 if ($count !== null) {
-                    $rows[] = ['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/'.$qid], 'sitelinks' => ['type' => 'literal', 'value' => (string) $count]];
+                    $bindings[] = [
+                        'item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/'.$qid],
+                        'sitelinks' => ['datatype' => 'http://www.w3.org/2001/XMLSchema#integer', 'type' => 'literal', 'value' => (string) $count],
+                    ];
                 }
             }
 
-            return Http::response(['head' => ['vars' => ['item', 'sitelinks']], 'results' => ['bindings' => $rows]]);
+            return Http::response(['head' => ['vars' => ['item', 'sitelinks']], 'results' => ['bindings' => $bindings]]);
         }
         if (str_starts_with($url, 'https://www.wikidata.org/w/api.php?') && $request['action'] === 'wbgetentities') {
             $answer = [];
@@ -174,6 +177,34 @@ function fakeCatalogueWikidata(array $changes = [], ?array $sparqlRows = null, a
 
         return null;
     });
+}
+
+function isSitelinksQuery(string $query): bool
+{
+    return str_contains($query, 'VALUES ?item { wd:') && str_contains($query, '?item wikibase:sitelinks ?sitelinks');
+}
+
+/** @return list<string> the QIDs a sitelinks query asks for */
+function sitelinksAsked(string $query): array
+{
+    preg_match('/VALUES \?item \{([^}]*)\}/', $query, $values);
+
+    return array_map(fn (string $v) => mb_substr($v, 3), preg_split('/\s+/', mb_trim($values[1])));
+}
+
+/** The count the fake answers for a QID: the recorded one of sparql-people.json, else a number made from the QID. */
+function fakeSitelinks(string $qid): int
+{
+    static $recorded = null;
+    if ($recorded === null) {
+        $recorded = [];
+        $people = json_decode(File::get(FETCH_FIXTURES.'/sparql-people.json'), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($people['results']['bindings'] as $row) {
+            $recorded[basename($row['item']['value'])] = (int) $row['sitelinks']['value'];
+        }
+    }
+
+    return $recorded[$qid] ?? (int) mb_substr($qid, 1) % 150;
 }
 
 /** @return list<Request> */
@@ -297,12 +328,12 @@ function runCatalogueFetch(array $options = []): string
     return $output;
 }
 
-it('writes the nine Wikidata files sorted, with every key in the fixed order', function () {
+it('writes the ten Wikidata files sorted, with every key in the fixed order', function () {
     fakeCatalogueWikidata();
 
     runCatalogueFetch();
 
-    expect(array_keys(fetchedFiles($this->out)))->toBe(['clubs.jsonl', 'competitions.jsonl', 'editions.jsonl', 'names.jsonl', 'national_teams.jsonl', 'nations.jsonl', 'people.jsonl', 'stadiums.jsonl', 'team_names.jsonl']);
+    expect(array_keys(fetchedFiles($this->out)))->toBe(['clubs.jsonl', 'competitions.jsonl', 'editions.jsonl', 'names.jsonl', 'national_teams.jsonl', 'nations.jsonl', 'people.jsonl', 'sitelinks.jsonl', 'stadiums.jsonl', 'team_names.jsonl']);
     $seen = [];
     foreach (SNAPSHOT_FILES as $kind) {
         $content = File::get("{$this->out}/{$kind}.jsonl");
@@ -316,8 +347,9 @@ it('writes the nine Wikidata files sorted, with every key in the fixed order', f
                 expect($row['name'])->toBeString()->not->toBe('')
                     ->and(mb_strlen($row['name']))->toBeLessThanOrEqual(150);
             }
-            if ($kind === 'names' || $kind === 'editions') {
-                // names.jsonl holds the QIDs of people, national teams and clubs, editions.jsonl its own.
+            if ($kind === 'names' || $kind === 'editions' || $kind === 'sitelinks') {
+                // names.jsonl holds the QIDs of people, national teams and clubs, editions.jsonl its own, sitelinks.jsonl
+                // those of the entity files and the pack.
                 $numbers[] = (int) mb_substr($row['qid'], 1);
 
                 continue;
@@ -374,7 +406,7 @@ it('writes the Wikidata sitelink count of every item as the last key, in the can
         expect($rows)->not->toBeEmpty();
         foreach ($rows as $qid => $row) {
             expect(array_key_last($row))->toBe('sitelinks')
-                ->and($row['sitelinks'])->toBe($special[$qid] ?? 40);
+                ->and($row['sitelinks'])->toBe($special[$qid] ?? fakeSitelinks($qid));
         }
     }
     $candidates = array_column(fetchedCandidates(), null, 'qid');
@@ -391,7 +423,7 @@ it('writes 0 sitelinks for an item the query does not return, and says so', func
     $output = runCatalogueFetch();
 
     expect(fetchedRow('clubs', 'Q7156')['sitelinks'])->toBe(0)
-        ->and(fetchedRow('people', 'Q11571')['sitelinks'])->toBe(40)
+        ->and(fetchedRow('people', 'Q11571')['sitelinks'])->toBe(fakeSitelinks('Q11571'))
         ->and($output)->toContain('Skipped sitelinks of Q7156: not returned, written as 0')
         ->and(mb_substr_count($output, 'not returned, written as 0'))->toBe(1);
 });
@@ -428,12 +460,12 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
     $members = [];
     $fifaTeams = [];
     $classes = [];
-    $counts = [];
+    $sitelinks = [];
     foreach (catalogueFetchRequests() as $request) {
         if (str_starts_with($request->url(), 'https://query.wikidata.org/sparql?')) {
             $query = (string) $request['query'];
             match (true) {
-                str_starts_with($query, '#footy:sitelinks') => $counts[] = $query,
+                isSitelinksQuery($query) => $sitelinks[] = $query,
                 str_contains($query, 'wdt:P31/wdt:P279*') => $classes[] = $query,
                 str_contains($query, 'wdt:P106') => $sparql[] = $query,
                 $query === CatalogueFetcher::fifaNationalTeamsQuery() => $fifaTeams[] = $query,
@@ -452,6 +484,15 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
     expect($fifaTeams)->toHaveCount(1);
     // One query for the code-less nations' classes (at most LOOKUP_BATCH of them each).
     expect($classes)->toHaveCount(1);
+    // The sitelink counts: at most LOOKUP_BATCH QIDs a query, each QID once.
+    expect($sitelinks)->not->toBeEmpty();
+    $counted = [];
+    foreach ($sitelinks as $query) {
+        expect($query)->toBe(CatalogueFetcher::sitelinksQuery(sitelinksAsked($query)))
+            ->and(count(sitelinksAsked($query)))->toBeLessThanOrEqual(CatalogueFetcher::LOOKUP_BATCH);
+        $counted = [...$counted, ...sitelinksAsked($query)];
+    }
+    expect($counted)->toBe(array_values(array_unique($counted)));
     expect($sparql)->toHaveCount(count($ranges));
     foreach ($ranges as $i => $range) {
         expect($sparql[$i])->toContain('wdt:P106 wd:Q937857')->toContain($range);
@@ -476,14 +517,13 @@ it('asks one SPARQL query per sitelink range and everything else through wbgeten
             ->and($query)->toBe(CatalogueFetcher::membersQuery($m[1]));
     }
     expect(array_key_exists('Q10599', fetchedRows('people')))->toBe($withDyche);
-    // The sitelinks queries ask every item written to an entity file or the candidates once, LOOKUP_BATCH at a time.
-    $items = array_column(fetchedCandidates(), 'qid');
-    foreach (array_keys(CatalogueSnapshot::FILES) as $kind) {
-        $items = [...$items, ...array_keys(fetchedRows($kind))];
-    }
+    // One query run for both outputs: every item written to an entity file, every candidate and every pack entity is
+    // asked once, LOOKUP_BATCH at a time, sorted by QID number.
+    $items = [...array_column(fetchedCandidates(), 'qid'), ...sitelinkTargets($this->out, FETCH_FIXTURES.'/pack')];
     $items = array_values(array_unique($items));
     usort($items, fn (string $a, string $b) => SnapshotWriter::number($a) <=> SnapshotWriter::number($b));
-    expect($counts)->toBe(array_map(SitelinkCounts::query(...), array_chunk($items, CatalogueFetcher::LOOKUP_BATCH)));
+    expect($counted)->toBe($items)
+        ->and(array_map(sitelinksAsked(...), $sitelinks))->toBe(array_chunk($items, CatalogueFetcher::LOOKUP_BATCH));
 })->with([
     'default threshold 30' => [[], ['FILTER(?sitelinks >= 30 && ?sitelinks < 40)', 'FILTER(?sitelinks >= 40 && ?sitelinks < 60)', 'FILTER(?sitelinks >= 60)'], true],
     '--min-sitelinks=40' => [['--min-sitelinks' => '40'], ['FILTER(?sitelinks >= 40 && ?sitelinks < 50)', 'FILTER(?sitelinks >= 50 && ?sitelinks < 70)', 'FILTER(?sitelinks >= 70)'], false],
@@ -503,7 +543,7 @@ it('keeps clubs and senior national teams, never youth, reserve or Olympic teams
     $nationalTeams = fetchedRows('national_teams');
     expect($nationalTeams)->toHaveKeys(['Q267245', 'Q47762'])
         ->not->toHaveKey('Q204238')->not->toHaveKey('Q922698')->not->toHaveKey('Q899189')->not->toHaveKey('Q7579547')
-        ->and($nationalTeams['Q267245'])->toBe(['qid' => 'Q267245', 'name' => 'Portugal men\'s national football team', 'nation' => 'Q45', 'gender' => 'men', 'sitelinks' => 40]);
+        ->and($nationalTeams['Q267245'])->toBe(['qid' => 'Q267245', 'name' => 'Portugal men\'s national football team', 'nation' => 'Q45', 'gender' => 'men', 'sitelinks' => fakeSitelinks('Q267245')]);
 
     expect(spellsOf('Q11571'))->toBe([
         ['club' => 'Q3434146', 'start' => '1992', 'end' => '1995', 'loan' => false],
@@ -959,7 +999,7 @@ it('fills club and stadium fields, with every home venue statement of FC Barcelo
             ['stadium' => 'Q29043488', 'from_year' => 2025, 'to_year' => 2025],
             ['stadium' => 'Q159848', 'from_year' => 2025, 'to_year' => null],
         ],
-        'sitelinks' => 40,
+        'sitelinks' => fakeSitelinks('Q7156'),
     ]);
     expect(fetchedRow('clubs', 'Q1543'))->toMatchArray(['name' => 'AC Milan', 'nation' => 'Q38', 'city' => 'Milan', 'founded_year' => 1899]);
 
@@ -971,7 +1011,7 @@ it('fills club and stadium fields, with every home venue statement of FC Barcelo
         'city' => 'La Maternitat i Sant Ramon',
         'capacity' => 105000,
         'opened_year' => 1957,
-        'sitelinks' => 40,
+        'sitelinks' => fakeSitelinks('Q159848'),
     ]);
     // The 1901-1905 ground has no English label.
     expect(fetchedRows('stadiums'))->not->toHaveKey('Q12305088');
@@ -1920,7 +1960,7 @@ it('prints one line per phase and per batch with the time, the request count and
     $lines = explode("\n", $output);
     $progress = array_values(array_filter($lines, fn (string $line) => preg_match('/^\[\d{2}:\d{2}:\d{2}\] .+ \| memory \d+ MB \(peak \d+ MB\)$/', $line) === 1));
     // A phase line for each phase, an items line for each wbgetentities batch, a SPARQL line for each query.
-    foreach (['content pack entities', 'competitions', 'editions', 'edition teams', 'people by sitelinks', 'people', 'national team player candidates', 'teams', 'stadiums', 'nations'] as $phase) {
+    foreach (['content pack entities', 'competitions', 'editions', 'edition teams', 'people by sitelinks', 'people', 'national team player candidates', 'teams', 'stadiums', 'nations', 'sitelinks'] as $phase) {
         expect($output)->toContain("] phase: {$phase} |");
     }
     expect($output)->toContain('people by sitelinks: SPARQL query range 1/3 (')
@@ -2236,14 +2276,14 @@ it('writes the eight competitions with their type and nation, and Serie A under 
     runCatalogueFetch();
 
     expect(fetchedRows('competitions'))->toBe([
-        'Q9448' => ['qid' => 'Q9448', 'name' => 'Premier League', 'type' => 'league', 'nation' => 'Q21', 'sitelinks' => 40],
-        'Q13394' => ['qid' => 'Q13394', 'name' => 'Ligue 1', 'type' => 'league', 'nation' => 'Q142', 'sitelinks' => 40],
-        'Q15804' => ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38', 'sitelinks' => 40],
-        'Q18756' => ['qid' => 'Q18756', 'name' => 'UEFA Champions League', 'type' => 'continental', 'nation' => null, 'sitelinks' => 40],
-        'Q19317' => ['qid' => 'Q19317', 'name' => 'FIFA World Cup', 'type' => 'international', 'nation' => null, 'sitelinks' => 40],
-        'Q82595' => ['qid' => 'Q82595', 'name' => 'Bundesliga', 'type' => 'league', 'nation' => 'Q183', 'sitelinks' => 40],
-        'Q260858' => ['qid' => 'Q260858', 'name' => 'UEFA European Championship', 'type' => 'international', 'nation' => null, 'sitelinks' => 40],
-        'Q324867' => ['qid' => 'Q324867', 'name' => 'La Liga', 'type' => 'league', 'nation' => 'Q29', 'sitelinks' => 40],
+        'Q9448' => ['qid' => 'Q9448', 'name' => 'Premier League', 'type' => 'league', 'nation' => 'Q21', 'sitelinks' => fakeSitelinks('Q9448')],
+        'Q13394' => ['qid' => 'Q13394', 'name' => 'Ligue 1', 'type' => 'league', 'nation' => 'Q142', 'sitelinks' => fakeSitelinks('Q13394')],
+        'Q15804' => ['qid' => 'Q15804', 'name' => 'Serie A', 'type' => 'league', 'nation' => 'Q38', 'sitelinks' => fakeSitelinks('Q15804')],
+        'Q18756' => ['qid' => 'Q18756', 'name' => 'UEFA Champions League', 'type' => 'continental', 'nation' => null, 'sitelinks' => fakeSitelinks('Q18756')],
+        'Q19317' => ['qid' => 'Q19317', 'name' => 'FIFA World Cup', 'type' => 'international', 'nation' => null, 'sitelinks' => fakeSitelinks('Q19317')],
+        'Q82595' => ['qid' => 'Q82595', 'name' => 'Bundesliga', 'type' => 'league', 'nation' => 'Q183', 'sitelinks' => fakeSitelinks('Q82595')],
+        'Q260858' => ['qid' => 'Q260858', 'name' => 'UEFA European Championship', 'type' => 'international', 'nation' => null, 'sitelinks' => fakeSitelinks('Q260858')],
+        'Q324867' => ['qid' => 'Q324867', 'name' => 'La Liga', 'type' => 'league', 'nation' => 'Q29', 'sitelinks' => fakeSitelinks('Q324867')],
     ])
         ->and(fetchFixtureEntities()['Q15804']['labels'])->toHaveKey('mul')->not->toHaveKey('en');
 });
@@ -2290,7 +2330,7 @@ it('keeps a spell at a senior national team and counts one at a youth team, whic
     $teams = collect(fetchedRow('people', 'Q10599')['spells'])->pluck('team')->all();
     expect($teams)->toContain('Q43310')->toContain('Q154408')->not->toContain('Q922698');
     $national = fetchedRows('national_teams');
-    expect($national['Q43310'])->toBe(['qid' => 'Q43310', 'name' => "Germany men's national association football team", 'nation' => 'Q183', 'gender' => 'men', 'sitelinks' => 40])
+    expect($national['Q43310'])->toBe(['qid' => 'Q43310', 'name' => "Germany men's national association football team", 'nation' => 'Q183', 'gender' => 'men', 'sitelinks' => fakeSitelinks('Q43310')])
         ->and($national['Q154408']['gender'])->toBe('women')
         ->and($national['Q154408']['nation'])->toBe('Q183')
         ->and($national)->not->toHaveKey('Q922698');
@@ -2671,6 +2711,157 @@ it('writes the trimmed answers of the run as fixtures with --record, statement i
         File::deleteDirectory($record);
     }
 });
+
+/**
+ * The QIDs that get a sitelinks row: those of the entity files of a snapshot directory and of the pack's entities.json,
+ * sorted by number.
+ *
+ * @return list<string>
+ */
+function sitelinkTargets(string $dir, string $packDir): array
+{
+    $qids = array_column(json_decode(File::get("{$packDir}/entities.json"), true, flags: JSON_THROW_ON_ERROR), 'qid');
+    foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+        if (File::exists("{$dir}/{$file}.jsonl")) {
+            foreach (File::lines("{$dir}/{$file}.jsonl") as $line) {
+                if ($line !== '') {
+                    $qids[] = json_decode($line, true, flags: JSON_THROW_ON_ERROR)['qid'];
+                }
+            }
+        }
+    }
+    $qids = array_values(array_unique($qids));
+    usort($qids, fn (string $a, string $b) => SnapshotWriter::number($a) <=> SnapshotWriter::number($b));
+
+    return $qids;
+}
+
+/** @return list<string> the sitelinks queries sent, in order */
+function sitelinksQueriesSent(): array
+{
+    return array_values(array_filter(array_map(fn (Request $r) => (string) ($r->data()['query'] ?? ''), catalogueFetchRequests()), isSitelinksQuery(...)));
+}
+
+it('asks for the sitelink counts of a list of items with one query', function () {
+    expect(CatalogueFetcher::sitelinksQuery(['Q1', 'Q42']))
+        ->toBe('SELECT ?item ?sitelinks WHERE { VALUES ?item { wd:Q1 wd:Q42 } ?item wikibase:sitelinks ?sitelinks . }');
+});
+
+it('fetches the sitelink counts in batches of LOOKUP_BATCH, each item once, sorted by QID, and no row for one without an answer', function () {
+    $qids = array_map(fn (int $i) => "Q{$i}", range(250, 1));
+    fakeCatalogueWikidata(sitelinks: ['Q7' => null, 'Q8' => 0, 'Q9' => 211]);
+
+    $rows = app(CatalogueFetcher::class)->fetchSitelinks([...$qids, 'Q3', 'Q250']);
+
+    $asked = array_map(sitelinksAsked(...), sitelinksQueriesSent());
+    expect(array_map(count(...), $asked))->toBe([CatalogueFetcher::LOOKUP_BATCH, CatalogueFetcher::LOOKUP_BATCH, 50])
+        ->and(array_merge(...$asked))->toBe(array_map(fn (int $i) => "Q{$i}", range(1, 250)))
+        ->and(array_column($rows, 'qid'))->toBe(array_map(fn (int $i) => "Q{$i}", [...range(1, 6), ...range(8, 250)]))
+        ->and(array_slice($rows, 5, 3))->toBe([['qid' => 'Q6', 'sitelinks' => 6], ['qid' => 'Q8', 'sitelinks' => 0], ['qid' => 'Q9', 'sitelinks' => 211]]);
+});
+
+it('writes sitelinks.jsonl with a row for every item of the entity files and the pack', function () {
+    fakeCatalogueWikidata();
+
+    $output = runCatalogueFetch();
+
+    $expected = sitelinkTargets($this->out, FETCH_FIXTURES.'/pack');
+    $lines = array_values(array_filter(explode("\n", File::get("{$this->out}/sitelinks.jsonl"))));
+    expect(array_map(fn (string $line) => json_decode($line, true)['qid'], $lines))->toBe($expected)
+        // A footballer's recorded count, and a pack entity.
+        ->and($lines)->toContain('{"qid":"Q10520","sitelinks":'.fakeSitelinks('Q10520').'}')
+        ->toContain('{"qid":"Q68060","sitelinks":'.fakeSitelinks('Q68060').'}')
+        ->and(fakeSitelinks('Q10520'))->toBe(140)
+        ->and($output)->toContain('0 items got no sitelink count from Wikidata: no row in sitelinks.jsonl.');
+});
+
+it('counts the items Wikidata gives no sitelink count in the report and writes no row for them', function () {
+    fakeCatalogueWikidata(sitelinks: ['Q11571' => null, 'Q68060' => null]);
+
+    $output = runCatalogueFetch();
+
+    expect($output)->toContain('2 items got no sitelink count from Wikidata: no row in sitelinks.jsonl.')
+        ->and(fetchedRows('sitelinks'))->not->toHaveKey('Q11571')->not->toHaveKey('Q68060')->toHaveKey('Q10520');
+});
+
+it('writes only sitelinks.jsonl with --sitelinks-only, from the committed entity files and the pack', function () {
+    File::copyDirectory(CatalogueFixture::DIR.'/valid', $this->out);
+    File::delete("{$this->out}/sitelinks.jsonl");
+    $before = fetchedFiles($this->out);
+    fakeCatalogueWikidata(sitelinks: ['Q615' => 211, 'Q20' => null]);
+
+    $output = runCatalogueFetch(['--sitelinks-only' => true]);
+
+    $after = fetchedFiles($this->out);
+    $expected = array_values(array_diff(sitelinkTargets($this->out, FETCH_FIXTURES.'/pack'), ['Q20']));
+    expect(array_diff_key($after, $before))->toHaveKeys(['sitelinks.jsonl'])->toHaveCount(1)
+        ->and(array_diff_key($after, ['sitelinks.jsonl' => '']))->toBe($before)
+        ->and(array_column(array_values(fetchedRows('sitelinks')), 'qid'))->toBe($expected)
+        // Q265646 is a pack entity of no fixture file.
+        ->and($expected)->toContain('Q265646', 'Q615', 'Q284163')
+        ->and(fetchedRow('sitelinks', 'Q615'))->toBe(['qid' => 'Q615', 'sitelinks' => 211])
+        // Only the sitelinks queries: no wbgetentities, no other SPARQL query.
+        ->and(count(catalogueFetchRequests()))->toBe(count(sitelinksQueriesSent()))
+        ->and($output)->toContain('1 item got no sitelink count from Wikidata: no row in sitelinks.jsonl.')
+        ->toContain('] phase: sitelinks |')
+        ->toMatch('/\|\s*sitelinks\.jsonl\s*\|\s*'.count($expected).'\s*\|/')
+        ->toContain('Written to '.$this->out);
+});
+
+it('continues a failed --sitelinks-only run with --resume: only the missing queries go to Wikidata', function () {
+    $people = implode('', array_map(fn (int $i) => '{"qid":"Q'.$i.'"}'."\n", range(1000, 1249)));
+    File::ensureDirectoryExists($this->out);
+    File::put("{$this->out}/people.jsonl", $people);
+    $state = trackWikidata(1);
+    fakeCatalogueWikidata();
+    Carbon::setTestNow('2026-12-02 10:00:00');
+
+    $exit = Artisan::call('catalogue:fetch', ['--path' => $this->out, '--sitelinks-only' => true]);
+
+    $dir = "{$this->runs}/20261202-100000/wikidata";
+    expect($exit)->toBe(1)
+        ->and(Artisan::output())->toContain('Nothing written: HTTP request returned status code 500')
+        ->toContain("Continue it with: php artisan catalogue:fetch --sitelinks-only --resume={$dir} --path={$this->out}")
+        ->and(File::exists("{$this->out}/sitelinks.jsonl"))->toBeFalse()
+        ->and(count(savedAnswers($dir)))->toBe(1);
+
+    $state['sent'] = 0;
+    $state['failAfter'] = null;
+    $output = runCatalogueFetch(['--sitelinks-only' => true, '--resume' => $dir]);
+
+    // 250 people and 6 pack entities: three queries, the first one saved.
+    expect($state['sent'])->toBe(2)
+        ->and($output)->toContain("Resuming {$dir}: 1 saved answers are reused")
+        ->and(fetchedRows('sitelinks'))->toHaveCount(256)
+        ->and(File::get("{$this->out}/people.jsonl"))->toBe($people);
+});
+
+it('writes nothing with --sitelinks-only when the catalogue directory holds no entity', function () {
+    Http::fake();
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out, '--sitelinks-only' => true])
+        ->expectsOutputToContain('Nothing written: no entity in the catalogue files of '.$this->out)
+        ->assertFailed();
+
+    Http::assertNothingSent();
+    expect(File::exists("{$this->out}/sitelinks.jsonl"))->toBeFalse();
+});
+
+it('refuses --sitelinks-only for another source and with --record, before any request', function (array $options, string $line) {
+    Http::fake();
+
+    $this->artisan('catalogue:fetch', ['--path' => $this->out, '--sitelinks-only' => true, ...$options])
+        ->expectsOutputToContain($line)
+        ->assertFailed();
+
+    Http::assertNothingSent();
+    expect(File::exists($this->out))->toBeFalse()
+        ->and(File::exists($this->runs))->toBeFalse();
+})->with([
+    'openfootball' => [['--source' => 'openfootball'], '--sitelinks-only is an option of --source=wikidata only.'],
+    'martj42' => [['--source' => 'martj42'], '--sitelinks-only is an option of --source=wikidata only.'],
+    '--record' => [['--record' => 'somewhere'], '--record records a whole fetch, not a --sitelinks-only run.'],
+]);
 
 it('reads a trimmed entity as the same entity', function () {
     // The fixtures are trimmed, so the fetch trimming them again must change nothing: it is what --record relies on.

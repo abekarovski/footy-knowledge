@@ -4,6 +4,7 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Catalogue\Fetch\CatalogueFetcher;
 use App\Catalogue\Fetch\SnapshotWriter;
 use App\Catalogue\Fetch\TeamClassifier;
+use App\Catalogue\JsonLines;
 use App\Enums\Confederation;
 
 // The committed catalogue snapshot (database/catalogue): what db:seed loads with catalogue:sync on every deploy.
@@ -130,6 +131,66 @@ it('is byte for byte what SnapshotWriter writes: keys in order, lines, spells an
         expect(SnapshotWriter::encode($file, liveRows($file)))
             ->toBe((string) file_get_contents(database_path("catalogue/{$file}.jsonl")), "{$file}.jsonl");
     }
+});
+
+// sitelinks.jsonl, the popularity signal of the Quickfire difficulty, is no file of CatalogueSnapshot (catalogue:sync
+// does not load it), so it is read here with JsonLines.
+
+/** @return Generator<int, array<string, mixed>> the lines of the committed sitelinks.jsonl */
+function liveSitelinks(): Generator
+{
+    yield from JsonLines::read(database_path('catalogue/sitelinks.jsonl'));
+}
+
+it('holds sitelinks.jsonl: a count of 0 or more per QID, sorted, byte for byte what SnapshotWriter writes', function () {
+    expect(is_file(database_path('catalogue/sitelinks.jsonl')))->toBeTrue('sitelinks.jsonl is missing');
+    $rows = 0;
+    $last = 0;
+    $broken = [];
+    foreach (liveSitelinks() as $number => $row) {
+        $qid = $row['qid'] ?? null;
+        if (array_keys($row) !== SnapshotWriter::KEYS['sitelinks'] || ! is_string($qid) || preg_match('/^Q[1-9]\d*$/', $qid) !== 1
+            || ! is_int($row['sitelinks']) || $row['sitelinks'] < 0 || SnapshotWriter::number($qid) <= $last) {
+            $broken[] = "line {$number}";
+
+            continue;
+        }
+        $last = SnapshotWriter::number($qid);
+        $rows++;
+    }
+
+    expect($broken)->toBe([])
+        ->and($rows)->toBeGreaterThan(0)
+        ->and(hash('sha256', SnapshotWriter::encode('sitelinks', liveSitelinks())))
+        ->toBe(hash_file('sha256', database_path('catalogue/sitelinks.jsonl')));
+});
+
+// sitelinks.jsonl was counted for the entity files as they were before the refresh of #86, which has other fetch dates:
+// these seven items left those files with it (five players at 29 sitelinks, under the threshold of 30, and two others),
+// so their rows stay until the next catalogue:fetch --source=wikidata, which drops them; then this list goes.
+const SITELINKS_OF_ITEMS_THAT_LEFT = ['Q5191184', 'Q15830959', 'Q16239695', 'Q16841707', 'Q19117038', 'Q88165496', 'Q104804155'];
+
+it('holds a sitelink count for at least 99 % of the entities, and none for an item outside the entity files and the pack', function () {
+    $entities = [];
+    foreach (LIVE_CATALOGUE_FILES as $file) {
+        foreach (liveRows($file) as $row) {
+            $entities[$row['qid']] = true;
+        }
+    }
+    $pack = CatalogueFetcher::packEntities((string) config('content.path'));
+    $counted = [];
+    foreach (liveSitelinks() as $row) {
+        $counted[$row['qid']] = true;
+    }
+
+    $outside = array_keys(array_diff_key($counted, $entities, $pack));
+    expect(array_values(array_diff($outside, SITELINKS_OF_ITEMS_THAT_LEFT)))->toBe([])
+        ->and(count(array_intersect_key($entities, $counted)) / count($entities))->toBeGreaterThanOrEqual(0.99);
+});
+
+it('takes the sitelink counts from a CC0 source', function () {
+    expect(config('catalogue.sources.wikidata.licence'))->toBe('CC0-1.0')
+        ->and(SnapshotWriter::filesOf('wikidata'))->toContain('sitelinks');
 });
 
 it('gives every person, club and national team a row in names.jsonl', function () {

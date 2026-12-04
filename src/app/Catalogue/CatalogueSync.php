@@ -90,6 +90,7 @@ use LogicException;
  * sync's result and dispatch after run() returns.
  *
  * @phpstan-import-type Fact from Reconciler
+ * @phpstan-import-type LeagueTable from OpenfootballFacts
  */
 class CatalogueSync
 {
@@ -698,7 +699,7 @@ class CatalogueSync
     private function facts(CatalogueSnapshot $snapshot, array $editions, SyncReport $report): void
     {
         $index = FactIndex::build($snapshot);
-        $tables = $this->leagueTables($index);
+        $tables = OpenfootballFacts::leagueTables($index);
 
         if ($snapshot->has('editions')) {
             $this->editionTeams($editions, $index, $snapshot, $tables, $report);
@@ -715,66 +716,12 @@ class CatalogueSync
     }
 
     /**
-     * The final table of every complete league season of the openfootball matches, by "competition QID|season": each
-     * team's stats and position (null for a team that the tie-break does not separate from the team above or below
-     * it), the winner (null when the first team is level on points with the second and the tie-break does not
-     * separate them: no winner is written then) and the file the table came from. A season is complete when every team played
-     * 2 * (teams - 1) matches. The league's own tie-break ranks teams level on points (ReferenceChecks::tieBreakOf():
-     * head-to-head first in La Liga and Serie A, goal difference first elsewhere); a Serie A points tie for first or
-     * 17th place from 2022-23 is decided by a play-off match that is not in the data, so those teams have no position
-     * and the title no winner. Point deductions are not in the data.
-     *
-     * @return array<string, array{teams: array<string, array<string, int|null>>, winner: ?string, ref: string, retrieved: string}>
-     */
-    private function leagueTables(FactIndex $index): array
-    {
-        $tables = [];
-        foreach ($index->leagues() as $key => $league) {
-            [$qid, $season] = explode('|', $key, 2);
-            $competition = Competitions::keyOf($qid) ?? '';
-            $playOffs = $competition === 'serie_a' && (int) mb_substr($season, 0, 4) >= 2022 ? [1, 17] : [];
-            $table = ReferenceChecks::leagueStandings($league['rows'], ReferenceChecks::tieBreakOf($competition), $playOffs);
-            $count = count($table);
-            if ($count < 2) {
-                continue;
-            }
-            foreach ($table as $row) {
-                if ($row['played'] !== 2 * ($count - 1)) {
-                    continue 2;
-                }
-            }
-
-            $teams = [];
-            foreach ($table as $position => $row) {
-                $teams[$row['team']] = [
-                    'position' => $row['tied'] ? null : $position + 1, 'played' => $row['played'], 'won' => $row['won'],
-                    'drawn' => $row['drawn'], 'lost' => $row['lost'], 'goals_for' => $row['goals_for'],
-                    'goals_against' => $row['goals_against'], 'points' => $row['points'],
-                ];
-            }
-            $tables[$key] = [
-                'teams' => $teams,
-                'winner' => $table[0]['tied'] ? null : $table[0]['team'],
-                'ref' => $league['ref'],
-                'retrieved' => $league['retrieved'],
-            ];
-        }
-
-        return $tables;
-    }
-
-    /**
      * @param  list<array<string, mixed>>  $editions
-     * @param  array<string, array{teams: array<string, array<string, int|null>>, winner: ?string, ref: string, retrieved: string}>  $tables
+     * @param  array<string, LeagueTable>  $tables
      */
     private function editionTeams(array $editions, FactIndex $index, CatalogueSnapshot $snapshot, array $tables, SyncReport $report): void
     {
-        // Edition => team => ref and retrieved of the first openfootball match, else the first squad line.
-        $openfootball = $index->teams();
-        foreach ($snapshot->stream('openfootball/squads') as $squad) {
-            $key = Competitions::qidOf($squad['competition']).'|'.$squad['season'];
-            $openfootball[$key][$squad['team']] ??= [$squad['ref'], $squad['retrieved']];
-        }
+        $openfootball = OpenfootballFacts::editionTeams($index, $snapshot);
 
         $wanted = [];
         $owners = [];
@@ -830,40 +777,15 @@ class CatalogueSync
     }
 
     /**
-     * Season winners: Wikidata's against openfootball's (the first team of a complete league table, the winner of the
-     * one match of round "Final" in any other competition). An openfootball winner of an edition that is not in the
-     * snapshot is not written.
+     * Season winners: Wikidata's against openfootball's (OpenfootballFacts::winners()). An openfootball winner of an
+     * edition that is not in the snapshot is not written.
      *
      * @param  list<array<string, mixed>>  $editions
-     * @param  array<string, array{teams: array<string, array<string, int|null>>, winner: ?string, ref: string, retrieved: string}>  $tables
+     * @param  array<string, LeagueTable>  $tables
      */
     private function honours(array $editions, FactIndex $index, array $tables, SyncReport $report): void
     {
-        $winners = [];
-        foreach ($tables as $key => $table) {
-            if ($table['winner'] !== null) {
-                [$competition, $season] = explode('|', $key, 2);
-                $winners[] = ['competition' => $competition, 'season' => $season, 'team' => $table['winner'], 'ref' => $table['ref'], 'retrieved' => $table['retrieved']];
-            }
-        }
-        foreach ($index->finals() as $key => $matches) {
-            $final = $matches[0];
-            $score = $final['et'] ?? $final['score'];
-            $winner = null;
-            if (count($matches) === 1 && $score !== null) {
-                if ($score[0] !== $score[1]) {
-                    $winner = $score[0] > $score[1] ? $final['home'] : $final['away'];
-                } elseif ($final['pens'] !== null && $final['pens'][0] !== $final['pens'][1]) {
-                    $winner = $final['pens'][0] > $final['pens'][1] ? $final['home'] : $final['away'];
-                }
-            }
-            if ($winner !== null) {
-                [$competition, $season] = explode('|', $key, 2);
-                $winners[] = ['competition' => $competition, 'season' => $season, 'team' => $winner, 'ref' => $final['ref'], 'retrieved' => $final['retrieved']];
-            }
-        }
-
-        $facts = array_values(array_filter($this->reconciler->winners($winners, $editions)['facts'], fn (array $fact) => isset($this->editionIds[$fact['key']])));
+        $facts = array_values(array_filter($this->reconciler->winners(OpenfootballFacts::winners($tables, $index), $editions)['facts'], fn (array $fact) => isset($this->editionIds[$fact['key']])));
         $this->confirmations['honours'] = Reconciler::counts($facts);
 
         $retrievedOf = [];

@@ -6,8 +6,7 @@ use App\Content\Drafting\WikidataItems;
 
 /**
  * The sitelink count of the items of the snapshot (the number of Wikimedia pages about an item, its popularity): the
- * SPARQL query the fetch asks, LOOKUP_BATCH items at a time, and the reader of its rows. The leading comment names the
- * query in the saved answers of a run.
+ * SPARQL query the fetch asks, LOOKUP_BATCH items at a time, and the reader of its rows.
  */
 final class SitelinkCounts
 {
@@ -20,7 +19,7 @@ final class SitelinkCounts
     {
         $values = implode(' ', array_map(fn (string $qid) => "wd:{$qid}", $qids));
 
-        return "#footy:sitelinks\nSELECT ?item ?sitelinks WHERE { VALUES ?item { {$values} } ?item wikibase:sitelinks ?sitelinks . }";
+        return "SELECT ?item ?sitelinks WHERE { VALUES ?item { {$values} } ?item wikibase:sitelinks ?sitelinks . }";
     }
 
     /**

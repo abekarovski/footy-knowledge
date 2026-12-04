@@ -619,10 +619,11 @@ Five layers of tables (migrations in `src/database/migrations/`):
   - No importer fills `editions` (other than from `honours`), `edition_teams`, `squads`, `national_teams` or
     national team spells yet.
 - **Content**: `puzzles` (one row per Connections set, Quickfire question, Step by Step or Associations puzzle) with
-  `content` (what a player sees), `solution` and `context_id` (the competition, edition, club or national team the
-  puzzle is about), both never serialised; `puzzle_entities` is derived from the solution and the context on every
-  save (the context with role `context`). `lexicon_words` is the Longest Word word list; `word_suggestions` are
-  player-suggested words for review.
+  `content` (what a player sees), `solution`, `context_id` (the competition, edition, club or national team the
+  puzzle is about), `difficulty` (1 easy to 3 hard) and `tags` (the Wikidata QIDs a Quickfire question involves), the
+  last four never serialised; `puzzle_entities` is derived from the solution, the context (role `context`) and the
+  tags (role `tag`) on every save, and by the scope resolution for a tag whose entity came later. `lexicon_words` is
+  the Longest Word word list; `word_suggestions` are player-suggested words for review.
 - **Scopes**: `scopes` (`slug`, `name`, `kind` competition, nation, club or era, the anchor `entity_id`, whose kind
   the database checks against `kind`, and an era's `from_year`/`to_year`), from the pack's `scopes.json`.
   `scope_entities` (the entities inside a scope) and `puzzle_scopes` (the puzzles that belong to it) are derived by
@@ -663,9 +664,10 @@ Rules enforced in code:
   - nation: the nation, its men's national teams, the people with a spell at one of them, and the editions those
     teams played with their competitions (`people.nation_id` does not count);
   - club: the club, the people with a spell at it, and the editions it played with their competitions.
-- A puzzle (of any status) belongs to a scope when it links at least one person, club, national team, competition
-  or edition (any role, `context` included) and every one of them is in the scope. Nation and stadium links never
-  decide. A game with a `scope_id` picks only published puzzles of that scope; no player can choose a scope yet.
+- A puzzle (of any status) belongs to a scope when it links at least one person, club, national team, competition or
+  edition (any role, `context` and `tag` included) and every one of them is in the scope. Nation and stadium links
+  never decide. A game with a `scope_id` picks only published puzzles of that scope; no player can choose a scope
+  yet.
 
 ### Account deletion
 
@@ -693,7 +695,8 @@ the player sent or received close.
 
 The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
 puzzles, Longest Word words, scope definitions) is the content pack in `src/database/content/`: `entities.json`,
-`quickfire.json`, `connections.json`, `step_by_step.json`, `associations.json`, `words.json`, `scopes.json`. A puzzle
+`quickfire.json`, `quickfire-generated.json` (written only by `content:generate-quickfire`), `connections.json`,
+`step_by_step.json`, `associations.json`, `words.json`, `scopes.json`. A puzzle
 may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format, the
 source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request; never
 edit puzzles or words in the database by hand.
@@ -703,6 +706,7 @@ docker compose run --rm artisan content:sync --dry-run                # validate
 docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare every entity with Wikidata
 docker compose run --rm artisan content:sync                          # write the changes
 docker compose run --rm artisan content:sync --path=<dir>             # sync another pack directory
+docker compose run --rm artisan content:generate-quickfire            # local only: rewrite quickfire-generated.json
 ```
 
 `--path` is a path inside the container, where `src/` is `/var/www/html`.
@@ -715,10 +719,10 @@ section (`entities`, `quickfire`, `connections`, `step_by_step`, `associations`,
 scope resolution (not on a dry run):
 
 - entities are matched by `wikidata_qid` (`EntityWriter::syncByQid()`): created, or name and aliases updated;
-- a new puzzle key is created and published; a changed `facts_as_of` or `context`, or a changed content or answer
-  of a puzzle no round has used, updates the row in place; a changed content or answer of a played puzzle creates a
-  new published row with `supersedes_id` and retires the old one; a key that left the pack is retired, never
-  deleted;
+- a new puzzle key is created and published; a changed `facts_as_of`, `context`, `difficulty` or `tags`, or a
+  changed content or answer of a puzzle no round has used, updates the row in place; a changed content or answer of
+  a played puzzle creates a new published row with `supersedes_id` and retires the old one; a key that left the pack
+  is retired, never deleted;
 - scopes are matched by `slug`: created or updated, never deleted (a round set may reference one);
 - a new word is created (`source` `seed`), a disabled one that is back in the pack is enabled, a word that left the
   pack is disabled and its row kept.
@@ -743,7 +747,8 @@ regardless.
 ### Scopes
 
 A scope ("World Cup", "Spain", "Premier League since 1992") is a rule over the catalogue, defined in `scopes.json`.
-Which entities and puzzles are in it is derived (Data layer, above), never tagged by hand. `db:seed` seeds
+Which entities and puzzles are in it is derived (Data layer, above), never listed by hand (a Quickfire question's
+`tags` name the entities it involves). `db:seed` seeds
 `premier-league`, `world-cup`, `spain-nt` and `pl-since-1992`.
 
 ```bash
@@ -752,11 +757,13 @@ docker compose run --rm artisan scopes:coverage    # published puzzles per scope
 ```
 
 - The resolution runs after every `content:sync` and `catalogue:sync` that is not a dry run and in `db:seed`;
-  `scopes:resolve` is for a manual run. A puzzle whose links change (new, new solution, new context) gets its own
-  `puzzle_scopes` rows updated on save. A second run writes nothing.
+  `scopes:resolve` is for a manual run. A puzzle whose links change (new, new solution, new context, new tags) gets
+  its own `puzzle_scopes` rows updated on save. A second run writes nothing.
 - `scopes:coverage` prints one line per scope and game (`world-cup quickfire: 3 published, minimum 10`) for every
   game but Longest Word, then `Below the minimum:` with every scope and game that has fewer published puzzles than
-  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). It is a report and always exits 0.
+  one round needs (Quickfire 10, Connections, Step by Step and Associations 1). Quickfire also gets a line per
+  difficulty after each scope (`world-cup quickfire by difficulty: easy 1, medium 1, hard 1, unrated 0`) and one for
+  all published Quickfire puzzles (`all quickfire by difficulty: …`). It is a report and always exits 0.
 
 ### Report a problem
 
@@ -825,6 +832,7 @@ docker compose run --rm artisan catalogue:sync --dry-run    # validate, print wh
 docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too); skipped when unchanged since the last sync
 docker compose run --rm artisan catalogue:sync --force      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
+docker compose run --rm artisan catalogue:fetch --sitelinks-only   # local only: rewrite only sitelinks.jsonl (the Quickfire popularity signal)
 ```
 
 - `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then

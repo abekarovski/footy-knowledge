@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Game;
 use App\Enums\PuzzleCategory;
+use App\Enums\PuzzleEntityRole;
 use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Puzzles\PuzzleLockedException;
@@ -19,18 +20,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Hand-written or generated content for one game. content is what a player sees; solution, context_id (the
- * competition, edition, club or national team the puzzle is about) and category (a Connections puzzle's kind)
- * never serialise. A save that changes content or solution validates them against the game's schema (App\Puzzles);
- * difficulty, context_id and category are validated on every save; puzzle_entities is rebuilt from the solution and
- * the context. Once a round uses the puzzle, content and solution are frozen: an edit is a new puzzle with
- * supersedes_id, and the old one is retired. The context and the category are metadata and may change on a played
- * puzzle.
+ * competition, edition, club or national team the puzzle is about), category (a Connections puzzle's kind),
+ * difficulty (1 easy to 3 hard; a Connections puzzle 1 to 5, see PuzzleSchema::maxDifficulty()) and tags (the
+ * Wikidata QIDs of the entities it involves) never serialise. Content and solution are validated against the game's
+ * schema (App\Puzzles) when a save changes them; difficulty, context_id, category and tags are validated on every
+ * save. puzzle_entities is rebuilt from the solution, the context and the tags. Once a round uses the puzzle, content
+ * and solution are frozen: an edit is a new puzzle with supersedes_id, and the old one is retired. The context, the
+ * category, the difficulty and the tags are metadata and may change on a played puzzle.
  *
  * @property int $id
  * @property Game $game
  * @property PuzzleCategory|null $category
  * @property PuzzleStatus $status
  * @property int|null $difficulty
+ * @property list<string>|null $tags
  * @property string|null $label
  * @property array<string, mixed> $content
  * @property array<string, mixed> $solution
@@ -42,10 +45,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $published_at
  */
 #[Fillable([
-    'game', 'category', 'status', 'difficulty', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
+    'game', 'category', 'status', 'difficulty', 'tags', 'label', 'content', 'solution', 'source', 'facts_as_of', 'context_id',
     'supersedes_id', 'created_by', 'published_at',
 ])]
-#[Hidden(['solution', 'context_id', 'context', 'category'])]
+#[Hidden(['solution', 'context_id', 'context', 'category', 'difficulty', 'tags'])]
 class Puzzle extends Model
 {
     /** Same as the column defaults, so a new model matches its row. */
@@ -60,12 +63,20 @@ class Puzzle extends Model
         return self::canonical($a) === self::canonical($b);
     }
 
-    /** Rebuilds puzzle_entities from the entity_ids in the solution and the context. */
+    /**
+     * Rebuilds puzzle_entities from the entity_ids in the solution, the context and the tags. A tag with no entity yet
+     * gives no row until App\Puzzles\PuzzleTags::sync() finds one.
+     */
     public function syncEntities(): void
     {
         $links = [];
         foreach (PuzzleSchemas::for($this->game)->links($this->solution, $this->context_id) as [$entityId, $role]) {
             $links[$entityId.'|'.$role->value] = ['puzzle_id' => $this->id, 'entity_id' => $entityId, 'role' => $role];
+        }
+        if ($this->tags !== null && $this->tags !== []) {
+            foreach (Entity::query()->whereIn('wikidata_qid', $this->tags)->pluck('id') as $entityId) {
+                $links[$entityId.'|'.PuzzleEntityRole::Tag->value] = ['puzzle_id' => $this->id, 'entity_id' => $entityId, 'role' => PuzzleEntityRole::Tag];
+            }
         }
 
         $this->entityLinks()->delete();
@@ -132,7 +143,7 @@ class Puzzle extends Model
         });
 
         static::saved(function (Puzzle $puzzle) {
-            if ($puzzle->wasRecentlyCreated || $puzzle->wasChanged('solution') || $puzzle->wasChanged('context_id')) {
+            if ($puzzle->wasRecentlyCreated || $puzzle->wasChanged(['solution', 'context_id', 'tags'])) {
                 $puzzle->syncEntities();
             }
         });
@@ -146,6 +157,7 @@ class Puzzle extends Model
             'status' => PuzzleStatus::class,
             'source' => PuzzleSource::class,
             'difficulty' => 'integer',
+            'tags' => 'array',
             'context_id' => 'integer',
             'content' => 'array',
             'solution' => 'array',

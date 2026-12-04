@@ -172,8 +172,7 @@ class ConnectionsRound extends Round
      */
     private function drawCategory(?Scope $scope, array $avoid): ?Closure
     {
-        $categories = fn (array $without): array => $this->publishedQuery($scope)
-            ->when($without !== [], fn (Builder $query) => $query->whereNotIn('id', $without))
+        $categories = fn (array $without): array => $this->eligiblePuzzles($scope, $without)
             ->toBase()
             ->distinct()
             ->pluck('category')

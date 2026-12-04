@@ -24,6 +24,12 @@ abstract class PuzzleSchema
      */
     abstract public function rules(): array;
 
+    /** The hardest difficulty a puzzle of this game may have (1 is the easiest). */
+    public function maxDifficulty(): int
+    {
+        return 3;
+    }
+
     /**
      * Checks the rules can't express. Runs only when the rules passed, so the shape is known to be right.
      *

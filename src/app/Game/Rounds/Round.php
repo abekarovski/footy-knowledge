@@ -14,8 +14,8 @@ use App\Models\RoundSet;
 use App\Models\Scope;
 use App\Support\TextNormalizer;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder;
 
 /**
  * One of the five games. prepare() picks the content of a new round (stored on rounds and round_puzzles) and the
@@ -117,40 +117,42 @@ abstract class Round
     }
 
     /**
-     * The published puzzles of this game; with a scope, only those that belong to it.
+     * The published puzzles of this game; with a scope, only puzzles that belong to it. Puzzles in $without are left
+     * out.
      *
-     * @return Builder<Puzzle>
+     * @param  list<int>  $without
+     * @return EloquentBuilder<Puzzle>
      */
-    protected function publishedQuery(?Scope $scope): Builder
+    protected function eligiblePuzzles(?Scope $scope, array $without = []): EloquentBuilder
     {
         return Puzzle::query()
             ->where('game', $this->game())
             ->where('status', PuzzleStatus::Published)
-            ->when($scope, fn (Builder $query, Scope $scope) => $query->whereExists(fn (QueryBuilder $q) => $q
+            ->when($scope, fn ($query, Scope $scope) => $query->whereExists(fn (Builder $q) => $q
                 ->from('puzzle_scopes')
                 ->whereColumn('puzzle_scopes.puzzle_id', 'puzzles.id')
-                ->where('puzzle_scopes.scope_id', $scope->id)));
+                ->where('puzzle_scopes.scope_id', $scope->id)))
+            ->when($without !== [], fn ($query) => $query->whereNotIn('id', $without));
     }
 
     /**
-     * Ids of $count different published puzzles of this game, in random order; with a scope, only puzzles that
-     * belong to it. Puzzles in $avoid are left out; when that leaves fewer than $count, the pick is made again from
-     * all of them, a fresh random pick. $narrow restricts both picks further (Connections: the drawn category).
+     * Ids of $count different eligible puzzles, in random order. Puzzles in $avoid are left out; when that leaves
+     * fewer than $count, the pick is made again from all of them, a fresh random pick. $narrow restricts both picks
+     * further (Connections: the drawn category).
      *
      * @param  list<int>  $avoid
-     * @param  (Closure(Builder<Puzzle>): mixed)|null  $narrow
+     * @param  (Closure(EloquentBuilder<Puzzle>): mixed)|null  $narrow
      * @return list<int>
      */
     protected function pickPuzzles(int $count, string $missing, ?Scope $scope = null, array $avoid = [], ?Closure $narrow = null): array
     {
         $pick = function (array $without) use ($count, $scope, $narrow): array {
-            $query = $this->publishedQuery($scope);
+            $query = $this->eligiblePuzzles($scope, $without);
             if ($narrow !== null) {
                 $narrow($query);
             }
 
             return $query
-                ->when($without !== [], fn (Builder $query) => $query->whereNotIn('id', $without))
                 ->inRandomOrder()
                 ->limit($count)
                 ->pluck('id')

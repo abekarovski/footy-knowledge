@@ -28,9 +28,11 @@ use RuntimeException;
  * through WikidataClient::entities(). A nation whose players' P54 national teams give no FIFA code or no confederation
  * (none at all included) gets its teams from one more SPARQL query per LOOKUP_BATCH nations (nationalTeamQuery()); the
  * national teams give the FIFA codes and, through their associations' P463, the confederations. Only the properties
- * named below are read: no transfer fees, no market values. Every item of the entity files and every candidate gets its
- * sitelink count, its last key, from one more SPARQL query per LOOKUP_BATCH items (SitelinkCounts); one the answers
- * lack gets 0 and is reported.
+ * named below are read: no transfer fees, no market values. The sitelink count (wikibase:sitelinks) of every item of the
+ * entity files, of the candidates and of the pack comes from one SPARQL query per LOOKUP_BATCH items (sitelinksQuery(),
+ * SitelinkCounts), asked once for both outputs: the `sitelinks` key, the last of every entity line (an item the answers
+ * lack gets 0 and is reported), and sitelinks.jsonl, the popularity signal of the Quickfire difficulty (an item the
+ * answers lack gets no row).
  *
  * What a fetch writes and keeps:
  * - A P54 statement is a spell when its team is a kept club or a senior national team (TeamClassifier::genderOf():
@@ -53,7 +55,8 @@ use RuntimeException;
  *   in the lists of people: 2026-12-02 the first real fetch ran out of 3 GB after 70 minutes holding every trimmed
  *   item as a PHP array (about 25 KB each).
  *
- * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>, confederations: list<string>, editions: list<array{qid: string, label: string|null, reason: string}>, non_senior: list<array{qid: string, label: string|null, spells: int}>, candidates: int}
+ * @phpstan-type Report array{counts: array<string, int>, skipped: list<string>, classes: list<array{qid: string, label: string|null, count: int}>, positions: list<array{qid: string, label: string|null, count: int}>, codes: list<string>, confederations: list<string>, editions: list<array{qid: string, label: string|null, reason: string}>, non_senior: list<array{qid: string, label: string|null, spells: int}>, candidates: int, sitelinks_missing: int}
+ * @phpstan-type SitelinkRow array{qid: string, sitelinks: int}
  * @phpstan-type Raw array{queries: list<string>, items: ItemStore, candidates: list<array<string, mixed>>}
  * @phpstan-type Result array{snapshot: array<string, list<array<string, mixed>>>, report: Report, raw: Raw}
  */
@@ -164,8 +167,9 @@ final class CatalogueFetcher
     ];
 
     /**
-     * Items per sitelinks query, and nations per national-team lookup query. The lookup query for the 156 nations of
-     * the snapshot of 2026-11-29 took 10.2 s (1,423 rows), well inside the query service's 60 s limit.
+     * Items per sitelinks query, and nations per national-team lookup query (and items per query of countries()). The
+     * national-team query for the 156 nations of the snapshot of 2026-11-29 took 10.2 s (1,423 rows), well inside the
+     * query service's 60 s limit.
      */
     public const int LOOKUP_BATCH = 100;
 
@@ -385,6 +389,16 @@ final class CatalogueFetcher
     }
 
     /**
+     * The SPARQL query for the sitelink counts of items: how many Wikimedia pages each has (wikibase:sitelinks).
+     *
+     * @param  list<string>  $qids
+     */
+    public static function sitelinksQuery(array $qids): string
+    {
+        return SitelinkCounts::query($qids);
+    }
+
+    /**
      * The QID and kind of every content pack entity, with its name.
      *
      * @return array<string, array{kind: string, name: string}>
@@ -447,11 +461,7 @@ final class CatalogueFetcher
      */
     public function fetch(int $minSitelinks, string $packDir, ?string $catalogueDir = null, ?FetchRun $run = null): array
     {
-        $this->run = $run;
-        $this->wikidata = $run === null ? $this->plain : $this->plain->recordingTo($run->answers);
-        $this->requests = 0;
-        $this->queries = [];
-        $this->phase = '';
+        $this->begin($run);
         $this->items = new ItemStore;
         $this->saved = null;
         $this->skipped = [];
@@ -728,8 +738,14 @@ final class CatalogueFetcher
         ], $pack);
         $names = $this->namesRows($snapshot['people'], $snapshot['national_teams'], $snapshot['clubs'], $snapshot['nations']);
         $candidateRows = $this->restrict($candidateRows, $snapshot);
-        $this->phase('sitelinks');
-        $counts = $this->sitelinks($snapshot, array_keys($candidateRows));
+        $counted = array_keys($pack);
+        foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
+            $counted = [...$counted, ...array_column($snapshot[$file], 'qid')];
+        }
+        $counted = $this->sorted($counted);
+        // One query run for every item of both outputs: the entity lines and the candidates, and sitelinks.jsonl.
+        $found = $this->sitelinkCounts($this->sorted([...$counted, ...array_map(strval(...), array_keys($candidateRows))]));
+        $counts = $this->zeroFilled($snapshot, array_keys($candidateRows), $found);
         foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
             $snapshot[$file] = $this->withSitelinks($snapshot[$file], $counts);
         }
@@ -741,6 +757,7 @@ final class CatalogueFetcher
             $candidateOut[] = [...$row, 'names' => $this->namesOf($qid, $row['name'])];
         }
         $snapshot['names'] = $names;
+        $snapshot['sitelinks'] = $this->rowsOf($counted, $found);
 
         return [
             'snapshot' => array_map(array_values(...), $snapshot),
@@ -754,6 +771,7 @@ final class CatalogueFetcher
                 'editions' => $this->excludedEditions,
                 'non_senior' => $this->nonSeniorReport(),
                 'candidates' => count($candidateOut),
+                'sitelinks_missing' => count($counted) - count($snapshot['sitelinks']),
             ],
             'raw' => [
                 'queries' => $this->queries,
@@ -761,6 +779,23 @@ final class CatalogueFetcher
                 'candidates' => $candidateOut,
             ],
         ];
+    }
+
+    /**
+     * The sitelinks.jsonl rows of the items, alone (catalogue:fetch --sitelinks-only): one query per LOOKUP_BATCH
+     * items, each item asked once. An item Wikidata gives no count (merged or deleted) gets no row.
+     *
+     * @param  list<string>  $qids
+     * @param  FetchRun|null  $run  as in fetch()
+     * @return list<SitelinkRow> sorted by QID number
+     *
+     * @throws RuntimeException every failure of Wikidata (WikidataException)
+     */
+    public function fetchSitelinks(array $qids, ?FetchRun $run = null): array
+    {
+        $this->begin($run);
+
+        return $this->sitelinkRows($this->sorted($qids));
     }
 
     /**
@@ -957,6 +992,65 @@ final class CatalogueFetcher
         }
 
         return $codes;
+    }
+
+    /** Starts a fetch of $run: its client, an empty request count and query list. */
+    private function begin(?FetchRun $run): void
+    {
+        $this->run = $run;
+        $this->wikidata = $run === null ? $this->plain : $this->plain->recordingTo($run->answers);
+        $this->requests = 0;
+        $this->queries = [];
+        $this->phase = '';
+    }
+
+    /**
+     * The sitelink counts of the items (unique, sorted, so a resumed run asks the same queries), one query per
+     * LOOKUP_BATCH items, each item asked once.
+     *
+     * @param  list<string>  $qids
+     * @return array<string, int> by QID, only the items with a count
+     */
+    private function sitelinkCounts(array $qids): array
+    {
+        $this->phase('sitelinks');
+        $batches = array_chunk($qids, self::LOOKUP_BATCH);
+        $counts = [];
+        foreach ($batches as $i => $batch) {
+            $counts += SitelinkCounts::counts($this->sparql(self::sitelinksQuery($batch), ($i + 1).'/'.count($batches)));
+        }
+
+        return $counts;
+    }
+
+    /**
+     * The sitelinks.jsonl rows of the items: the ones with a count, in the order of $qids.
+     *
+     * @param  list<string>  $qids
+     * @param  array<string, int>  $counts  by QID
+     * @return list<SitelinkRow>
+     */
+    private function rowsOf(array $qids, array $counts): array
+    {
+        $rows = [];
+        foreach ($qids as $qid) {
+            if (isset($counts[$qid])) {
+                $rows[] = ['qid' => $qid, 'sitelinks' => $counts[$qid]];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The sitelinks.jsonl rows of the items.
+     *
+     * @param  list<string>  $qids  sorted, unique
+     * @return list<SitelinkRow> in the order of $qids, only the items with a count
+     */
+    private function sitelinkRows(array $qids): array
+    {
+        return $this->rowsOf($qids, $this->sitelinkCounts($qids));
     }
 
     /**
@@ -1562,27 +1656,22 @@ final class CatalogueFetcher
     }
 
     /**
-     * The sitelink count of every item of the entity files and of the candidates, asked LOOKUP_BATCH items per query
-     * (SitelinkCounts). An item the answers lack counts 0 and is reported.
+     * The sitelink count of every item of the entity files and of the candidates for the `sitelinks` key: the answer's
+     * count, and 0, reported, for an item the answers lack.
      *
      * @param  array<string, array<array-key, array<string, mixed>>>  $snapshot  the entity files by QID, and others
      * @param  list<array-key>  $candidates  QIDs
+     * @param  array<string, int>  $found  the counts the query answered, by QID
      * @return array<string, int> by QID
      */
-    private function sitelinks(array $snapshot, array $candidates): array
+    private function zeroFilled(array $snapshot, array $candidates, array $found): array
     {
         $qids = $candidates;
         foreach (array_keys(CatalogueSnapshot::FILES) as $file) {
             $qids = [...$qids, ...array_keys($snapshot[$file])];
         }
-        $qids = $this->sorted(array_map(strval(...), $qids));
-        $batches = array_chunk($qids, self::LOOKUP_BATCH);
-        $found = [];
-        foreach ($batches as $i => $batch) {
-            $found += SitelinkCounts::counts($this->sparql(SitelinkCounts::query($batch), ($i + 1).'/'.count($batches)));
-        }
         $counts = [];
-        foreach ($qids as $qid) {
+        foreach ($this->sorted(array_map(strval(...), $qids)) as $qid) {
             if (! isset($found[$qid])) {
                 $this->skipped[] = "sitelinks of {$qid}: not returned, written as 0";
             }
