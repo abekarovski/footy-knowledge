@@ -370,6 +370,14 @@ docker compose restart reverb queue                                         # af
   `refresh()`, `finish()` and `act()` with the `duels` row locked before the `plays` row: a declared duel refuses an
   action and a finish with 409 "This battle is over."; a passed finish deadline is applied on `refresh()`;
   `DuelReferee::afterPlay()` runs after every change of the play's progress.
+  `PlayerStats` (reads only, answers only counts and bucket bounds; `MeStatsController` uses it): `perGame(User)` (per
+  API round key, in play order: `played`, the player's finished matches and single plays that include the game's round,
+  rounds with no guess too; `guesses`, every `guesses` row of those rounds; `accepted`; `accuracy`, accepted over
+  guesses in percent to one decimal, null without a guess), `histogram(User)` (the finished match totals counted into
+  `buckets(minTotal(), Rounds::maxTotal())`), `percentile(?int $best)`, and the statics `minTotal()` (-50, every
+  Quickfire question wrong), `buckets($min, $max)` (tens from 0, the last cut at `$max`, and one bucket from `$min`
+  to -1 before them when `$min` is negative) and `bucketOf($total, $buckets)` (a total above 190 goes in the last
+  bucket, one below -50 in the first).
 - `src/app/Accounts/`: `AccountDeleter`, one transaction per call (up to 3 runs on a deadlock); no user foreign key
   cascades. Each first locks, in one statement in id order, the deleted users rows and the rows of the receivers of the
   pending requests they sent (read before the transaction), the lock every `FriendGraph` write takes first; the
@@ -608,8 +616,15 @@ docker compose restart reverb queue                                         # af
   "This account is already linked to Google."; 204 marks `GoogleLink`, then the SPA goes to `/auth/google/redirect`;
   shares the 5 tries a minute of the three password-gated actions). A password change and "log out other devices"
   delete the player's other `sessions` rows and rotate `remember_token`. `GET /api/leaderboard` rows carry `is_me` (true on the
-  caller's rows); `GET /api/me/stats` (auth) returns `played`, `best`, `average` of the caller's finished matches
-  (`best`/`average` null when none). `/api/leaderboard`, `/api/me/games` and `/api/me/stats` count matches only.
+  caller's rows); `GET /api/me/stats` (auth) returns, in this order, `played`, `best`, `average` of the caller's
+  finished matches (`best`/`average` null when none), `per_game` (the five round keys, each `{played, guesses,
+  accepted, accuracy}` over the caller's finished matches and finished single plays; every `guesses` row counts, a
+  Quickfire skip is a wrong answer; `accuracy` null without a guess), `histogram` (the caller's finished match totals,
+  always 21 buckets `{from, to, count}`: `{-50,-1}`, `{0,9}` to `{180,189}`, `{190,190}`; a stored total above 190
+  counts in the last) and `percentile` (the share, in whole percent, of the players with a finished match, soft deleted
+  accounts left out, whose best match is below the caller's best; a tie is not below; null without a finished match).
+  `/api/leaderboard` and `/api/me/games` count matches only, and so does every value of `/api/me/stats` except
+  `per_game`.
   The `max` of a row of `/api/leaderboard` and `/api/me/games` is that play's `Rounds::maxOf()`; a `/api/me/games` row
   also carries `rounds_max`: the five round keys, each the `maxFor()` of the play's round, else the game's `max()`.
 - Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
@@ -867,7 +882,12 @@ docker compose restart reverb queue                                         # af
   when a navigation lands on that path again.
 - `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it), `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
   `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
-  is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's single-play board), `History`, `Account`
+  is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's
+  single-play board), `History` (My games; above the list, whatever its state, "Your stats" (`my-stats`) from `/api/me/stats`: the
+  percentile line (`my-percentile`, hidden when null), a row per game (`game-stat-<key>`: glyph, title with "N played"
+  under it, accuracy as "62.5 %" or "No guesses yet", the same at every width) and the match score histogram, an inline
+  SVG (`my-histogram`) with one `hist-bucket` bar per bucket; read once on mount, again by "Try again" when it is
+  missing, never by paging; a failed read shows no section and no error), `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`; Install app, full width, right above Log out), `Friends` (sub tabs Friends and Requests;
   each friend row has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
   id, so the refusals are those of `/versus`, shown under that row as `data-testid="battle-error"`; the player stays on
@@ -1075,6 +1095,7 @@ docker compose restart reverb queue                                         # af
   dynamically, that `sw.js` carries a 16-hex `VERSION` and exactly the three `PRECACHE` paths, and that
   `offline.html` inlines `tokens.css` and the two built font URLs with no hex colour of its own.
   #87: CSS measured 15 362 B gzip -9 (limit 20 000 B).
+  #52: CSS measured 15 637 B gzip -9 (limit 20 000 B).
 
 ### Browser tests (`src/e2e`)
 
@@ -1156,7 +1177,11 @@ docker compose restart reverb queue                                         # af
   (stubbed, Chromium only: the 8-pair board at the viewports of `layout` and 844x390, targets at least 48x48, no
   overflow, no page scroll; a ten-pair round keeps 44 px rows; My games takes each round's maximum from the row),
   `single-game` (each game on its own from the Games tab to Full Time, match and single plays side by side, Home
-  counting matches only), `friends` (send by email and by id, the errors,
+  counting matches only), `my-stats` (#52, stubbed: "Your stats" above the list on `/history`, the five rows, the
+  histogram's bars and label, the percentile line and none without one, a player with nothing finished, paging reading
+  the stats once, nothing cut at 360x640, a failed read of the stats, of the games and of both with "Try again", Home
+  keeping its three values), `my-stats-live` (#52, real stack: a finished match counts in every stat, a single play
+  only in its game's row), `friends` (send by email and by id, the errors,
   accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the lists and the
   badge live when a request arrives, is cancelled, accepted or declined and when a friend is removed,
   `/friends?tab=requests`, the reload after a reconnect and a join during the first read; stubbed: count reads racing
@@ -1214,8 +1239,11 @@ docker compose restart reverb queue                                         # af
   390x844, 768x1024, 1024x844 and 1280x800: on step 7 with all seven clues open, the board of the generated puzzle with
   the most clue text and of the one with the longest clue fits the stage (inside the viewport, not cut off, no stage
   scroll, no tried chip over it), and with every published puzzle's clues put into the board, in a match, in a battle
-  and on a round solved on step 7, the stage does not scroll and every clue stays in its card), `visual`
-  (`@visual` screenshots, baselines in `visual.spec.ts-snapshots/`; "stage 5 (versus)": Versus, battle HUD, battle HUD
+  and on a round solved on step 7, the stage does not scroll and every clue stays in its card; the "Your stats on My
+  games" block (360x640, 390x844, 768x1024, 1280x800, stubbed: every `game-stat` row at least 48 px high with no text
+  cut, rows and histogram inside the width)), `visual`
+  (`@visual` screenshots, baselines in `visual.spec.ts-snapshots/`; the `my-games` ones include the "Your stats"
+  section; "stage 5 (versus)": Versus, battle HUD, battle HUD
   with the opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
   `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
   run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
@@ -1290,10 +1318,15 @@ docker compose restart reverb queue                                         # af
 - Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
   take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
   "Your word" AnswerSheet in the dock.
-- `/api/me/stats` counts every finished match.
+- `/api/me/stats`: `played`, `best`, `average`, `histogram` and `percentile` count every finished match and nothing
+  else; `per_game` also counts finished single plays (owner decision 2026-12-01, #52).
+- "Your stats" on My games (new, #52) adds no rule: accuracy is accepted guesses over all guesses, a Quickfire skip
+  counts as a wrong guess.
 - Single plays (new): a play of one game alone from the Games tab, with the same board, rules, texts and scoring as
-  that round in a match. It keeps the Full Time tab with one bar. It counts only in that game's best, history and
-  leaderboard, never in the match leaderboard, My games, `/api/me/stats` or Home.
+  that round in a match. It keeps the Full Time tab with one bar. It counts only in that game's best, history,
+  leaderboard and `per_game` entry of `/api/me/stats` (that game's row of "Your stats" on `/history`), never in the
+  match leaderboard, the list of My games, `played`, `best`, `average`, `histogram` or `percentile` of
+  `/api/me/stats`, or Home.
 - Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
   then finishes when Full Time opens.
 - Friends (new): players send friend requests by email or player id and accept, decline, cancel and remove; the

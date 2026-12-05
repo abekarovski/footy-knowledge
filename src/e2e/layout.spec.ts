@@ -51,7 +51,16 @@ function viewport(v: { width: number; height: number }) {
 const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page) => Locator }[] = [
     { name: 'Home', path: '/', ready: (page) => page.getByRole('link', { name: 'Continue match' }) },
     { name: 'Leaderboard', path: '/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
-    { name: 'My games', path: '/history', ready: (page) => page.getByTestId('game-card').first() },
+    {
+        name: 'My games',
+        path: '/history',
+        // The page's section once both of its reads are in: the list of games and "Your stats".
+        ready: (page) =>
+            page
+                .locator('section', { has: page.getByTestId('game-card') })
+                .filter({ has: page.getByTestId('game-stat-associations') })
+                .first(),
+    },
     { name: 'Games', path: '/games', ready: (page) => singlePlayLink(page, 'associations') },
     { name: 'Quickfire game page', path: '/games/quickfire', ready: (page) => page.getByTestId('single-history-row').first() },
     { name: 'Account', path: '/account', ready: (page) => page.getByRole('heading', { name: 'Account', level: 1 }) },
@@ -349,6 +358,50 @@ test.describe('Install app', () => {
                     expect(widths.scroll, `scrollWidth of ${screen.name}`).toBeLessThanOrEqual(widths.inner);
                 });
             }
+        });
+    }
+});
+
+// "Your stats" on My games (issue #52), stubbed (fixtures/me-stats.json): one row per game and the histogram of match
+// scores, inside the page's width with no text cut.
+test.describe('Your stats on My games', () => {
+    for (const v of VIEWPORTS) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every row is at least 48 px high with its texts uncut, the rows and the histogram fit the width', async ({ page }) => {
+                await openScreen(page, SCREENS.find((s) => s.path === '/history')!);
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                const problems: string[] = [];
+                const inWidth = (what: string, b: Box): void => {
+                    if (b.x < -0.5 || b.x + b.width > v.width + 0.5) problems.push(`${what} ${describeBox(b)}: outside the width`);
+                };
+
+                for (const key of ['longest_word', 'connections', 'quickfire', 'steps', 'associations']) {
+                    const row = page.getByTestId(`game-stat-${key}`);
+                    const box = await boxOf(row, `game-stat-${key}`);
+                    inWidth(key, box);
+                    if (box.height < 47.5) problems.push(`${key} ${describeBox(box)}: under 48 px high`);
+                    // The row itself and its three texts (title, plays, accuracy).
+                    const cut = await row.evaluate((el) => {
+                        const texts = Array.from(el.querySelectorAll<HTMLElement>('span'));
+                        return {
+                            texts: texts.length,
+                            cut: [el as HTMLElement, ...texts].filter((t) => t.scrollWidth > t.clientWidth).map((t) => t.textContent?.trim() ?? ''),
+                        };
+                    });
+                    expect(cut.texts, `${key}: texts in the row`).toBe(3);
+                    for (const text of cut.cut) problems.push(`${key}: "${text}" is cut`);
+                }
+
+                const histogram = await boxOf(page.getByTestId('my-histogram'), 'my-histogram');
+                inWidth('my-histogram', histogram);
+                expect(histogram.height, 'my-histogram: height').toBeGreaterThan(0);
+
+                expect(problems, 'Your stats').toEqual([]);
+                const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                expect(widths.scroll, 'scrollWidth of My games').toBeLessThanOrEqual(widths.inner);
+            });
         });
     }
 });
