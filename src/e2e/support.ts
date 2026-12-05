@@ -213,7 +213,7 @@ export interface AllowedProblem {
 }
 
 /**
- * What Home, Leaderboard, My games, the Games pages, Account (its Google link) and Friends fetch, and the shell's
+ * What Home, Leaderboard, Stats, the Games pages, Account (its Google link) and Friends fetch, and the shell's
  * friend-request count; a request can end 401 when the player logs out while it is in flight. The single-game reads are
  * per game: `/api/single-games/<key>`, `…/current` and `…/leaderboard`.
  */
@@ -686,7 +686,7 @@ export function myGamesPages(request: Request): Stub {
 }
 
 /**
- * The API of a signed-in player (Sam Keeper, fixtures) with a game in progress, as Home, Leaderboard and My games
+ * The API of a signed-in player (Sam Keeper, fixtures) with a game in progress, as Home, Leaderboard and Stats
  * read it, the Quickfire pages of the Games tab (finished single plays, none in progress), and Friends (two friends,
  * one incoming and one outgoing request, a badge count of 0). `extra` adds or replaces entries.
  */

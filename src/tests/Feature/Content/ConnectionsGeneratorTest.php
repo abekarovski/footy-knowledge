@@ -230,6 +230,35 @@ function genCatalogue(): array
     return compact('clubs', 'stadiums', 'nations', 'players', 'cup', 'trophy', 'league');
 }
 
+/**
+ * Sixteen recent clubs with a city written twice (the club and a stadium): eight whose name holds the city and eight
+ * whose name does not.
+ *
+ * @return array{named: array<string, string>, clean: array<string, string>, clubs: array<string, Entity>}
+ */
+function genCityClubs(): array
+{
+    $named = [
+        'Southampton F.C.' => 'Southampton', 'Udinese Calcio' => 'Udine', 'Liverpool' => 'Liverpool',
+        'Bayern Munich' => 'Munich', 'A.C. Ajaccio' => 'Ajaccio', 'Hamburger SV' => 'HAMBURG', 'FC Zürich' => 'Zurich',
+        'AS Saint-Étienne' => 'Saint Etienne',
+    ];
+    $clean = [
+        '1. FC Köln' => 'Cologne', 'SSC Napoli' => 'Naples', 'Everton F.C.' => 'Liverpool', 'Juventus FC' => 'Turin',
+        'AFC Ajax' => 'Amsterdam', 'S.L. Benfica' => 'Lisbon', 'Celtic F.C.' => 'Glasgow', 'Atalanta BC' => 'Bergamo',
+    ];
+    $clubs = [];
+    $i = 0;
+    foreach ([...$named, ...$clean] as $name => $city) {
+        $clubs[$name] = genClub($name, $city, 1880 + $i);
+        genStadium("Ground $i", $city);
+        $i++;
+    }
+    genPlayedIn(array_values($clubs));
+
+    return compact('named', 'clean', 'clubs');
+}
+
 function genRun(bool $dryRun = false): SyncReport
 {
     return app(ConnectionsGenerator::class)->run($dryRun);
@@ -459,7 +488,7 @@ it('asks for a city only when it is written more than once, and for a founding y
 });
 
 it('drops a club whose name gives its founding year away, from that category only', function () {
-    $clubs = [genClub('Como 1907', 'Como', 1907), genClub('TSG 1899 Hoffenheim', 'Como', 1899), genClub('Club 1907', 'Como', 1910)];
+    $clubs = [genClub('Como 1907', 'Town', 1907), genClub('TSG 1899 Hoffenheim', 'Town', 1899), genClub('Club 1907', 'Town', 1910)];
     genPlayedIn($clubs);
 
     expect(genPoolLefts(PuzzleCategory::ClubFounded))->toBe(['Club 1907'])
@@ -478,6 +507,60 @@ it('drops a club whose name holds the last two digits of its founding year as a 
 
     expect(genPoolLefts(PuzzleCategory::ClubFounded))->toBe(['1. FC Union', 'Bayer 4', 'Club 040', 'Club 104', 'Hannover 96', 'TSV 1860'])
         ->and(genPoolLefts(PuzzleCategory::ClubCity))->toHaveCount(10);
+});
+
+it('drops a club whose name holds its city, in any letter case, accent or punctuation, from that category only', function () {
+    $city = genCityClubs();
+    $clean = array_map(fn (string $name, string $town) => "$name > $town", array_keys($city['clean']), array_values($city['clean']));
+    sort($clean);
+
+    expect(genLines(app(ConnectionsPool::class)->pairs(PuzzleCategory::ClubCity, 30)))->toBe($clean)
+        ->and(genPoolLefts(PuzzleCategory::ClubFounded))->toHaveCount(16);
+});
+
+it('makes no club to city puzzle with a city inside a club name', function () {
+    $city = genCityClubs();
+
+    $report = genRun();
+
+    $puzzles = genPuzzles(PuzzleCategory::ClubCity);
+    expect($puzzles)->toHaveCount(1);
+    $lefts = genTexts($puzzles[0], 'left');
+    sort($lefts);
+    $clean = array_keys($city['clean']);
+    sort($clean);
+    expect($lefts)->toBe($clean);
+    foreach ($puzzles[0]->solution['pairs'] as $pair) {
+        expect(str_contains(mb_strtolower($pair['left']['text']), mb_strtolower($pair['right']['text'])))->toBeFalse();
+    }
+    expect($report->notes())->toContain('club_city: 1 of 3 puzzles');
+});
+
+it('retires a published club to city puzzle that holds a city inside a club name, and keeps its played solution', function () {
+    $city = genCityClubs();
+    $pairs = array_map(fn (string $name, string $town) => [
+        'left' => ['text' => $name, 'entity_id' => $city['clubs'][$name]->id], 'right' => ['text' => $town, 'entity_id' => null],
+    ], array_keys($city['named']), array_values($city['named']));
+    $legacy = Puzzle::query()->create([
+        'game' => Game::Connections, 'source' => PuzzleSource::Generated, 'status' => PuzzleStatus::Published,
+        'label' => 'club_city:legacy', 'category' => PuzzleCategory::ClubCity,
+        'content' => ['title' => PuzzleCategory::ClubCity->title()], 'solution' => ['pairs' => $pairs], 'published_at' => now(),
+    ]);
+    genPlay($legacy);
+    $solution = $legacy->fresh()->solution;
+
+    $report = genRun();
+
+    expect($legacy->fresh()->status)->toBe(PuzzleStatus::Retired)
+        ->and($legacy->fresh()->solution)->toEqual($solution)
+        ->and(RoundPuzzle::query()->where('puzzle_id', $legacy->id)->count())->toBe(1)
+        ->and($report->count('club_city', SyncReport::RETIRED))->toBe(1)
+        ->and(Puzzle::query()->where('supersedes_id', $legacy->id)->count())->toBe(0);
+    $published = genPuzzles(PuzzleCategory::ClubCity);
+    expect($published)->not->toBe([]);
+    foreach ($published as $puzzle) {
+        expect(array_intersect(genTexts($puzzle, 'left'), array_keys($city['named'])))->toBe([]);
+    }
 });
 
 it('leaves out the wrong founding year the config names, and nothing else about the club', function () {

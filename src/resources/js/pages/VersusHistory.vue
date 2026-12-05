@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api';
-import type { VersusOutcome, VersusRow } from '../types';
+import { OUTCOME_LABELS } from '../components/stats/outcome';
+import type { VersusRow } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
@@ -16,8 +17,6 @@ interface Page {
     last_page: number;
     total: number;
 }
-
-const LABELS: Record<VersusOutcome, string> = { win: 'Win', loss: 'Loss', draw: 'Draw', forfeit: 'Forfeit', abandoned: 'Abandoned' };
 
 const route = useRoute();
 // A filter is one positive integer, what the API accepts; anything else (letters, a repeated key) is no filter.
@@ -77,7 +76,7 @@ watch(opponent, () => {
                             <span class="vh-date">{{ date(row.finished_at) }}</span>
                         </span>
                         <span class="vh-score t-number" data-testid="versus-score">{{ row.my_total }} - {{ row.opponent_total }}</span>
-                        <span class="vh-outcome t-display" data-testid="versus-outcome">{{ LABELS[row.outcome] }}</span>
+                        <span class="vh-outcome t-display" data-testid="versus-outcome">{{ OUTCOME_LABELS[row.outcome] }}</span>
                     </RouterLink>
                 </li>
             </ol>
