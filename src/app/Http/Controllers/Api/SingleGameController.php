@@ -17,7 +17,8 @@ use Illuminate\Http\Request;
 /**
  * Single plays: one game on its own (round set kind single). {key} is a round's API key; an unknown key is 404.
  * Playing, finishing and reporting go through the /api/games/{game} routes like a match. Best, history and the
- * leaderboard count finished single plays of that game only, never the rounds of a match.
+ * leaderboard count finished single plays of that game only, never the rounds of a match. Best and history count the
+ * caller's own plays, unranked ones too; the leaderboard counts ranked plays only.
  */
 class SingleGameController extends Controller
 {
@@ -80,7 +81,7 @@ class SingleGameController extends Controller
         ], options: JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    /** The 20 best finished single plays of the game, ties to the one finished first; `is_me` marks the caller's rows. */
+    /** The 20 best finished ranked single plays of the game, ties to the one finished first; `is_me` marks the caller's rows. */
     public function leaderboard(Request $request, string $key): JsonResponse
     {
         $handler = $this->handler($key);
@@ -89,6 +90,7 @@ class SingleGameController extends Controller
         $rows = Play::query()
             ->with(['user:id,name', 'playRounds.round:id,game,payload'])
             ->whereNotNull('finished_at')
+            ->where('ranked', true)
             ->singles($handler->game())
             ->orderByDesc('total_score')
             ->orderBy('finished_at')

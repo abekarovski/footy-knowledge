@@ -8,6 +8,7 @@ import LongestWordGlyph from '../components/games/longest-word/Glyph.vue';
 import QuickfireGlyph from '../components/games/quickfire/Glyph.vue';
 import StepByStepGlyph from '../components/games/step-by-step/Glyph.vue';
 import InstallApp from '../components/InstallApp.vue';
+import { useAuth } from '../stores/auth';
 import { useConfirm } from '../stores/confirm';
 import { GAMES, useGame } from '../stores/game';
 import { useVersus } from '../stores/versus';
@@ -18,7 +19,7 @@ import Skeleton from '../ui/Skeleton.vue';
 
 // Home: the way into a match. It reads the match in progress (a 404 is the normal "no game" answer, not an error),
 // the last five finished matches, the top three of the leaderboard and the player's stats, and shows them together.
-// Single plays (the Games tab) show nowhere here: the values it shows count matches only.
+// Single plays (the Games tab) show nowhere here: the values it shows count matches only. A guest gets no Versus card.
 
 interface RecentGame {
     id: number;
@@ -52,6 +53,7 @@ const KITS: Record<RoundKey, { colour: string; glyph: Component }> = {
 };
 
 const router = useRouter();
+const auth = useAuth();
 const store = useGame();
 const confirm = useConfirm();
 const versus = useVersus();
@@ -176,7 +178,7 @@ onMounted(load);
                 </template>
             </div>
 
-            <RouterLink to="/versus" class="home-card home-versus" data-testid="home-versus">
+            <RouterLink v-if="auth.user?.guest === false" to="/versus" class="home-card home-versus" data-testid="home-versus">
                 <span class="home-versus-text">
                     <span class="home-versus-title t-display">Versus</span>
                     <span class="home-versus-lead">{{

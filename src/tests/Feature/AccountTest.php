@@ -154,10 +154,10 @@ it('changes the name', function (string $name) {
     expect($this->user->fresh()->name)->toBe($name);
 })->with(['one character' => 'S', 'thirty characters' => str_repeat('1234567890', 3)]);
 
-it('answers a name change with only id, name, email and has_password', function () {
+it('answers a name change with only id, name, email, has_password and guest', function () {
     $response = $this->putJson('/api/account/name', ['name' => 'New Name'])->assertOk();
 
-    expect(array_keys($response->json('user')))->toBe(['id', 'name', 'email', 'has_password'])
+    expect(array_keys($response->json('user')))->toBe(['id', 'name', 'email', 'has_password', 'guest'])
         ->and(array_keys($response->json()))->toBe(['user'])
         ->and($response->json('user.has_password'))->toBeTrue();
 });

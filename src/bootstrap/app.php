@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureAccount;
 use App\Http\Middleware\NoIndexOutsideProduction;
+use App\Http\Middleware\TouchGuestActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // Outside production every response carries X-Robots-Tag: noindex; first, so it also wraps the maintenance 503.
         $middleware->prepend(NoIndexOutsideProduction::class);
+        // `account`: routes a guest may not use.
+        $middleware->alias(['account' => EnsureAccount::class]);
+        // Guests are pruned when not seen for 30 days (guests:prune).
+        $middleware->appendToGroup('api', TouchGuestActivity::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

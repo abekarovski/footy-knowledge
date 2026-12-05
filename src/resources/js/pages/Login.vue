@@ -5,6 +5,7 @@ import { errorMessage } from '../api';
 import LegalLinks from '../components/LegalLinks.vue';
 import { fieldErrors } from '../composables/fieldErrors';
 import { GOOGLE_REDIRECT, googleEnabled, googleSignInError } from '../google';
+import { useGame } from '../stores/game';
 import BaseButton from '../ui/BaseButton.vue';
 import Icon from '../ui/Icon.vue';
 import { useAuth } from '../stores/auth';
@@ -36,7 +37,10 @@ async function submit(): Promise<void> {
     error.value = '';
     fields.value = {};
     try {
+        const wasGuest = auth.user?.guest === true;
         await auth.login(email.value, password.value, remember.value);
+        // Logging in moves nothing: the guest's game must not show under the account.
+        if (wasGuest) useGame().clear();
         const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/';
         await router.push(next);
     } catch (e) {

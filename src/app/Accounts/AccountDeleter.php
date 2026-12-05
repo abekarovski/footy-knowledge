@@ -33,7 +33,8 @@ use Illuminate\Support\Facades\DB;
  *   and both players' play_rounds.score. A running battle ends first as a forfeit by the player and the pending
  *   invites close (VersusService::leave()). Only the deleted player's own answers on those plays go (guesses,
  *   play_rounds.state).
- * - purge(): e2e:prune. A hard delete of the browser-test accounts, their duels included.
+ * - purge(): e2e:prune (the browser-test accounts) and guests:prune (guests not seen for 30 days). A hard delete,
+ *   their duels included.
  *
  * Both remove the rest the player owns: solo and single plays (play_rounds and guesses cascade), the round sets
  * left without plays and without a duel, word suggestions, reports, leaderboard entries, notifications, sessions

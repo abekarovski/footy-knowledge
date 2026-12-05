@@ -14,7 +14,8 @@ const router = createRouter({
         // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Friends and Account, and the match
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
-        // it: the shell starts the realtime connection and loads the friends count, which a guest cannot.
+        // it: they have no nav, and opening them makes no guest player. meta.account: Friends, Account and Versus, which a
+        // guest does not get.
         {
             path: '/',
             name: 'shell',
@@ -45,22 +46,23 @@ const router = createRouter({
                 },
                 // Versus (1v1 battles): the challenge page, the battle on the match screen (meta.match like /play), the
                 // history and one finished battle. Not in the nav: Home's Versus card and the invite banner lead here.
-                { path: 'versus', name: 'versus', component: () => import('./pages/Versus.vue') },
+                { path: 'versus', name: 'versus', component: () => import('./pages/Versus.vue'), meta: { account: true } },
                 {
                     path: 'versus/play',
                     name: 'versus-play',
                     component: () => import('./pages/Play.vue'),
-                    meta: { match: true },
+                    meta: { match: true, account: true },
                 },
-                { path: 'versus/history', name: 'versus-history', component: () => import('./pages/VersusHistory.vue') },
+                { path: 'versus/history', name: 'versus-history', component: () => import('./pages/VersusHistory.vue'), meta: { account: true } },
                 {
                     path: 'versus/:id(\\d+)',
                     name: 'versus-battle',
                     component: () => import('./pages/VersusBattle.vue'),
                     props: (r) => ({ id: Number(r.params.id) }),
+                    meta: { account: true },
                 },
-                { path: 'account', name: 'account', component: () => import('./pages/Account.vue') },
-                { path: 'friends', name: 'friends', component: () => import('./pages/Friends.vue') },
+                { path: 'account', name: 'account', component: () => import('./pages/Account.vue'), meta: { account: true } },
+                { path: 'friends', name: 'friends', component: () => import('./pages/Friends.vue'), meta: { account: true } },
             ],
         },
         { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guest: true } },
@@ -73,14 +75,21 @@ const router = createRouter({
     ],
 });
 
-// Guests only see the login and register pages; logged-in players skip them. Open pages are for everyone.
+// A visitor without a session who opens a shell page is signed in as a guest player; when that fails (the rate limit of
+// POST /api/guest) they get the login page. An account page (meta.account) makes no guest: a visitor goes to the login
+// page, a guest to Register. Log in and Register (meta.guest) are for visitors and guests; accounts skip them. Open
+// pages are for everyone.
 router.beforeEach(async (to) => {
     const auth = useAuth();
     await auth.load();
     if (to.meta.open) return true;
-    if (!auth.user && !to.meta.guest) return { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} };
-    if (auth.user && to.meta.guest) return { name: 'home' };
-    return true;
+    const login = { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} };
+    if (!auth.user) {
+        if (to.meta.guest) return true;
+        return to.meta.account || !(await auth.startGuest()) ? login : true;
+    }
+    if (auth.user.guest) return to.meta.account ? { name: 'register' } : true;
+    return to.meta.guest ? { name: 'home' } : true;
 });
 
 // The /games/:key pages exist only for the games the app has a board for; any other key goes to the Games page. A

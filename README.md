@@ -41,7 +41,7 @@ change that adds a service or an env key: `docker compose up` fails with the `re
 7. picks free host ports (`NGINX_HTTP_PORT` from 8090, `MYSQL_PORT` from 3309) into `.env`,
 8. builds the images, runs `composer install`, `npm ci`, `npm run build`, generates the app keys when empty, migrates,
    seeds (`db:seed` syncs the content pack and loads the catalogue snapshot, idempotent),
-9. starts the stack (with `reverb` and `queue`) and checks `http://localhost:$NGINX_HTTP_PORT/up` and
+9. starts the stack (with `reverb`, `queue` and `scheduler`) and checks `http://localhost:$NGINX_HTTP_PORT/up` and
    `https://local-footy-knowledge.com/up`.
 
 Traefik serves its default certificate, so the browser shows a certificate warning for local-footy-knowledge.com: accept it
@@ -88,6 +88,7 @@ other code to Google.
 | `mysql-testing` | MySQL for the test suite, data in tmpfs. |
 | `reverb` | Laravel Reverb, the websocket server (`artisan reverb:start`), port 8080 inside the network. Its own Traefik router sends only `/app/` to it (`docker/labels/traefik.reverb.labels`); no host port. On issue stacks `127.0.0.1:<port>+30000`. Healthcheck `/up`. |
 | `queue` | The queue worker (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`, so it also runs in maintenance mode; restarted by Docker after the hour) on the database queue: it runs the broadcasts and delayed jobs. |
+| `scheduler` | The scheduler (`artisan schedule:work`): runs the daily `guests:prune` (`src/routes/console.php`). Healthcheck `pgrep -f schedule:work`. Issue stacks don't start it. |
 | `composer`, `artisan`, `npm` | One-off tool containers (`docker compose run --rm <service> ...`). |
 | `e2e` | Playwright (Chromium) for the smoke set, the budget checks, the build tools and the headless browser walk; profile `e2e`. |
 
@@ -116,6 +117,11 @@ laravel-echo with pusher-js (the websocket, see Realtime). The file layout and t
 
 Screens:
 
+- Without an account: a visitor who opens Home, Games, Leaderboard, My games or a match or single play becomes a guest
+  and plays right away, with "Guest" in the score bar. A guest's nav has Home, Games, Leaderboard and My games; there
+  is no Versus, no "Report a problem", no bell and no live connection, and Account, Friends and Versus lead to Register.
+  Guest scores are on no leaderboard. Signing up in the same browser keeps the guest's games; logging in to an existing
+  account moves nothing. A guest not seen for 30 days is deleted.
 - Home (`/`): "Continue match" with rounds done and score, or "Kick off"; New game; the last five results, the top
   three of the leaderboard and the player's stats (played, best, average).
 - The match (`/play`): score bug, round rail (one pip per game plus Full Time), the board on the stage, status line,
@@ -160,9 +166,10 @@ Screens:
   when the app loads or a page is refreshed, again on every `friends.changed` event and after the websocket joins the
   player's channel, set from the Incoming list when the Friends page loads it, and lowered by the player's own accept,
   decline or a send that accepts a request.
-- The notifications bell (Notifications): at the top right of every signed-in screen and in the match HUD, with the
-  unread count as a badge (`9+` above nine); it opens the list in a sheet, where friend requests and challenges are
-  answered and entries deleted.
+- The notifications bell (Notifications): at the top right of every screen of a signed-in account and in the match
+  HUD, with the unread count as a badge (`9+` above nine); it opens the list in a sheet, where friend requests and
+  challenges are answered and entries deleted. A guest has no bell: the top bar has the link "Sign up to save your
+  score" in its place.
 - `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
@@ -242,8 +249,9 @@ The job runs `bash "$FOOTY_CHECKOUT/deploy/server-deploy.sh" --env <env> --ref "
 4. builds the images, runs `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`,
    `artisan key:generate` (only when `APP_KEY` is empty), `migrate --force`, `db:seed --force` (content pack and
    catalogue sync, see Content) and `optimize`;
-5. `docker compose up -d --remove-orphans`, restarts `php`, `nginx`, `reverb` and `queue` (the last two hold the
-   code and the cached config they started with), waits until `reverb` and `queue` are healthy, checks `/up`
+5. `docker compose up -d --remove-orphans`, restarts `php`, `nginx`, `reverb`, `queue` and `scheduler` (the last
+   three hold the code and the cached config they started with), waits until `reverb`, `queue` and `scheduler` are
+   healthy, checks `/up`
    through the server's Traefik (up to 60 tries, 2 s apart), then a websocket handshake on `/app/<app key>` through
    it (HTTP `101`, up to 30 tries, 2 s apart), and prints `deployed <sha> (<git describe>)`. Every deploy restarts
    `reverb`, which drops every open socket; the browsers reconnect on their own.
@@ -263,7 +271,8 @@ repository are public.
 `--dry-run` changes nothing and prints the settings and the state: HEAD and whether the checkout is clean, the commit
 `--ref` resolves to, the volume's creation time, the sha256 of `mysql.env`, whether `APP_KEY` is set (a short sha256
 fingerprint, never the value), the mtime of `src/public/build/manifest.json`, the pending migrations, the state of
-the `reverb` and `queue` containers (`reverb: <status>`, `queue: <status>`, or `not created`), the Traefik container
+the `reverb`, `queue` and `scheduler` containers (`reverb: <status>`, `queue: <status>`, `scheduler: <status>`, or
+`not created`), the Traefik container
 and the `/up` code. Run it before and after a deploy to compare.
 
 ### Redeploy by hand

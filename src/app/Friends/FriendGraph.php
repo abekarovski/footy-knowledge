@@ -68,7 +68,8 @@ class FriendGraph
     {
         $target = $email !== null
             ? User::query()->where('email', mb_trim($email))->first()
-            : ($userId !== null ? User::query()->find($userId) : null);
+            // Never a guest: no other player can find one (an email never matches its NULL).
+            : ($userId !== null ? User::query()->where('guest', false)->find($userId) : null);
         if ($target === null) {
             $this->refuse(self::NO_PLAYER);
         }

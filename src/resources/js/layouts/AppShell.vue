@@ -9,20 +9,25 @@ import { useNotifications } from '../stores/notifications';
 import { useVersus } from '../stores/versus';
 import Icon, { type IconName } from '../ui/Icon.vue';
 
-// The frame of every signed-in screen: a top bar with the notifications bell, one <nav> (a bottom bar below 1024 px,
-// a left rail from 1024 px) and the page. The match (/play and /games/:key/play, route meta `match`) has no top bar
-// (its HUD has the bell) and no bottom bar and brings its own <main>; from 1024 px it keeps the rail. Friends is the
-// fifth nav link: its badge shows the incoming friend requests, read when the shell mounts (app load, refresh, after
-// login), read again on every `friends.changed` on the player's channel (a request or a friendship changed, whichever
-// player did it) and on every join of that channel, the first included (what changed before a join or while the socket
-// was down sent its event to nobody), and lowered by the player's own answers on the Friends page. Account is the sixth
-// and last: the Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
+// The frame of every screen of a player, account or guest: a top bar, one <nav> (a bottom bar below 1024 px, a left
+// rail from 1024 px) and the page. The match (/play and /games/:key/play, route meta `match`) has no top bar and no
+// bottom bar and brings its own <main>; from 1024 px it keeps the rail. For an account the top bar and the match's HUD
+// have the notifications bell. Friends is the fifth nav link: its badge shows the incoming friend requests, read when
+// the shell mounts (app load, refresh, after login), read again on every `friends.changed` on the player's channel (a
+// request or a friendship changed, whichever player did it) and on every join of that channel, the first included (what
+// changed before a join or while the socket was down sent its event to nobody), and lowered by the player's own answers
+// on the Friends page. Account is the sixth and last: the Account page (/account) has the name, the Sound switch, the
+// Live connection row and "Log out".
 //
-// The shell is also where the realtime connection lives: it opens once the player is known and closes when the
+// A guest gets the first four links (no Friends, no Account) and, in the bell's place in the top bar, the link "Sign up
+// to save your score" to /register. Nothing account-bound runs for a guest: no friends count, no realtime connection, no
+// notifications store and no versus.
+//
+// The shell is also where the realtime connection lives: it opens once the account is known and closes when the
 // player is gone (logout, deleted account) or the shell unmounts. This chunk is lazy, so the connection, the
 // notifications store and the bell stay out of the entry and the guest pages (e2e/budget.spec.ts).
 //
-// Versus mode lives here too: with the player known the shell reads the open invite and the battle in progress
+// Versus mode lives here too: with the account known the shell reads the open invite and the battle in progress
 // (stores/versus), follows `versus.invite` and `versus.duel` on the player's channel and beats while a battle runs. A
 // battle in progress takes the player to /versus/play from any screen of the shell (a reload, a reopened tab). The
 // invite banner is on every route of the shell, the match included, and loads as its own chunk when an invite is open.
@@ -38,7 +43,12 @@ const versus = useVersus();
 
 const InviteBanner = defineAsyncComponent(() => import('../kit/InviteBanner.vue'));
 
-onMounted(() => void friends.loadCount());
+/** A signed-in account, not a guest: the friends count, realtime, the bell and versus are for accounts only. */
+const isAccount = computed(() => auth.user?.guest === false);
+
+onMounted(() => {
+    if (isAccount.value) void friends.loadCount();
+});
 
 let stopVersus: (() => void) | null = null;
 
@@ -60,7 +70,7 @@ function endVersus(): void {
 }
 
 watch(
-    () => auth.user?.id,
+    () => (isAccount.value ? auth.user?.id : undefined),
     (id) => {
         if (id === undefined) {
             notifications.stop();
@@ -111,15 +121,16 @@ const match = computed(() => route.meta.match === true);
 const fallback = typeof document.startViewTransition !== 'function';
 
 // `section`: the link is current on its own path and every path under it (Games on /games/quickfire/leaderboard);
-// the others only on their own path, as RouterLink marks them.
-const links: { to: string; label: string; icon: IconName; section?: boolean }[] = [
+// the others only on their own path, as RouterLink marks them. `account`: not in a guest's nav.
+const allLinks: { to: string; label: string; icon: IconName; section?: boolean; account?: boolean }[] = [
     { to: '/', label: 'Home', icon: 'Home' },
     { to: '/games', label: 'Games', icon: 'LayoutGrid', section: true },
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
     { to: '/history', label: 'My games', icon: 'History' },
-    { to: '/friends', label: 'Friends', icon: 'Users' },
-    { to: '/account', label: 'Account', icon: 'User' },
+    { to: '/friends', label: 'Friends', icon: 'Users', account: true },
+    { to: '/account', label: 'Account', icon: 'User', account: true },
 ];
+const links = computed(() => (auth.user?.guest ? allLinks.filter((l) => !l.account) : allLinks));
 
 /** The Friends link's accessible name with the badge's count in it ("Friends, 3 pending requests"); none without one. */
 const friendsName = computed(() => {
@@ -127,7 +138,7 @@ const friendsName = computed(() => {
     return n ? `Friends, ${n} pending ${n === 1 ? 'request' : 'requests'}` : undefined;
 });
 
-function current(l: (typeof links)[number], exact: boolean): 'page' | undefined {
+function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefined {
     const on = l.section ? route.path === l.to || route.path.startsWith(`${l.to}/`) : exact;
     return on ? 'page' : undefined;
 }
@@ -154,7 +165,8 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         </nav>
 
         <header v-if="!match" class="shell-top">
-            <NotificationsBell />
+            <NotificationsBell v-if="isAccount" />
+            <RouterLink v-else-if="auth.user?.guest" to="/register" class="shell-signup" data-testid="nav-signup">Sign up to save your score</RouterLink>
         </header>
 
         <InviteBanner
@@ -219,7 +231,7 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         gap: 2px;
         min-height: var(--nav-h);
         margin: 0;
-        /* Six items share 360 px: 60 px each, 56 px for a label ("Leaderboard" takes the ellipsis). */
+        /* An account's six items share 360 px: 60 px each, 56 px for a label ("Leaderboard" takes the ellipsis). */
         padding: 6px 2px;
         border: 0;
         border-radius: 0;
@@ -255,13 +267,26 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         text-align: center;
     }
 
-    /* The top bar: the notifications bell at the right, in the flow above the page. Its own transition group, like the
-       nav: the bar stays put while the page changes. */
+    /* The top bar: the notifications bell (a guest: the sign-up link) at the right, in the flow above the page. Its own
+       transition group, like the nav: the bar stays put while the page changes. */
     .shell-top {
         display: flex;
         justify-content: flex-end;
         padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
         view-transition-name: app-top;
+    }
+
+    .shell-signup {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 16px;
+        border: 1px solid var(--c-floodlight);
+        border-radius: var(--r-tile);
+        color: var(--c-floodlight);
+        font: 600 var(--fs-14) / 1.2 var(--font-text);
+        text-decoration: none;
+        white-space: nowrap;
     }
 
     /* Room for the bar. */

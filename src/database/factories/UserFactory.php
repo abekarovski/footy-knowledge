@@ -44,6 +44,21 @@ class UserFactory extends Factory
     }
 
     /**
+     * A guest, as POST /api/guest creates one: no name, no email, no password.
+     */
+    public function guest(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'name' => '',
+            'email' => null,
+            'password' => null,
+            'email_verified_at' => null,
+            'guest' => true,
+            'last_seen_at' => now(),
+        ]);
+    }
+
+    /**
      * An account made with Google that never set a password.
      */
     public function withoutPassword(): static
