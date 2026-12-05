@@ -12,7 +12,6 @@ for (const face of LATIN_EXT_FACES) void document.fonts.load(face, 'š').catch((
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
-import StatusLine from '../../../kit/StatusLine.vue';
 import Tile, { type TileState } from '../../../kit/Tile.vue';
 import BaseButton from '../../../ui/BaseButton.vue';
 import Icon from '../../../ui/Icon.vue';
@@ -22,15 +21,13 @@ import { nextLabel, nextRound } from '../registry';
 import Glyph from './Glyph.vue';
 
 // The Quickfire board: ten dots, the question card with four stacked options, and the answer pause shown as a
-// draining bar on the card's lower edge. The status line, the Skip button and the round result live in the dock
-// (teleported to #dock-status and #dock-action by the match shell's ActionDock). Rules, texts and timing are the
-// original's: right +10, wrong -5, skipping 0; the answer stays up for PAUSE_MS, then the next question.
+// draining bar on the card's lower edge. The Skip button and the round result live in the dock (teleported to
+// #dock-action and #dock-status of the match shell's ActionDock). Rules and timing are the original's: right +10,
+// wrong -5, skipping 0; the answer stays up for PAUSE_MS, then the next question.
 
 const props = defineProps<{ round: RoundBase<QuickfireView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();
 
-const RIGHT = 10;
-const WRONG = -5;
 /** How long the answer shows before the next question (the original's pause; also the drain bar's duration). */
 const PAUSE_MS = 2200;
 
@@ -38,7 +35,6 @@ const store = useGame();
 const view = computed(() => props.round.view);
 /** The question just answered, shown with its answer for PAUSE_MS (the server has already moved on). */
 const showing = ref<number | null>(null);
-const msg = ref('');
 let timer: number | undefined;
 
 const shown = computed(() => {
@@ -82,11 +78,7 @@ async function answer(option: number | null): Promise<void> {
     if (showing.value !== null || store.busy) return;
     const i = view.value.index;
     const r = await store.act('quickfire/answer', { index: i, option }, option === null ? 'skip' : `option-${option}`);
-    if (!r.ok) {
-        msg.value = r.message;
-        return;
-    }
-    msg.value = '';
+    if (!r.ok) return;
     showing.value = i;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => (showing.value = null), PAUSE_MS);
@@ -101,20 +93,6 @@ function optionState(j: number): TileState {
     if (j === s.chosen) return 'wrong';
     return 'disabled';
 }
-
-const head = computed(() => {
-    const s = shown.value;
-    if (!s) return '';
-    if (!s.revealed) return `Question ${s.i + 1} of ${view.value.count}`;
-    if (s.chosen === s.correct) return `Right, +${RIGHT}`;
-    return s.chosen === null ? 'Skipped' : `Wrong, ${WRONG}`;
-});
-
-const state = computed<'neutral' | 'right' | 'wrong'>(() => {
-    const s = shown.value;
-    if (!s || !s.revealed || s.chosen === null) return 'neutral';
-    return s.chosen === s.correct ? 'right' : 'wrong';
-});
 </script>
 
 <template>
@@ -166,20 +144,13 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         </div>
     </div>
 
-    <Teleport to="#dock-status" defer>
-        <RoundResult v-if="!shown" :head="`${round.score} points`" kit="--kit-quickfire">
+    <Teleport v-if="!shown" to="#dock-status" defer>
+        <RoundResult :head="`${round.score} points`" kit="--kit-quickfire">
             {{ view.right }} of {{ view.count }} right.
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'quickfire'))">{{ nextLabel(store.game, 'quickfire') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else class="qf-status" :head="head" :state="state">
-            <template v-if="shown.revealed">
-                The answer is <b>{{ shown.options[shown.correct] }}</b
-                >. {{ shown.i < view.count - 1 ? 'Next question coming up…' : 'That was the last one…' }}
-            </template>
-            <template v-else>{{ msg ? msg + ' ' : '' }}Pick an answer, or skip if you don’t know.</template>
-        </StatusLine>
     </Teleport>
     <Teleport to="#dock-action" defer>
         <!-- Kept (disabled) while the answer shows, so the dock keeps its height until the next question. -->
@@ -376,14 +347,6 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
     @container stage (max-height: 429.98px) and (min-width: 480px) {
         .qf-text {
             font-size: var(--fs-16);
-        }
-    }
-
-    /* The narrowest docks (a phone under 360 px, the match from 1024 px up to 1048 px): the longest answers stay within
-       the status line's two reserved lines, so the dock keeps its height. */
-    @media (max-width: 359.98px), (min-width: 1024px) and (max-width: 1047.98px) {
-        .qf-status :deep(.kit-status-detail) {
-            font-size: var(--fs-12);
         }
     }
 }

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import Tile, { type TileState } from '../../../kit/Tile.vue';
 import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
-import StatusLine from '../../../kit/StatusLine.vue';
+import { push } from '../../../composables/toasts';
 import { useConfirm } from '../../../stores/confirm';
 import { useGame, type TabKey } from '../../../stores/game';
 import type { ConnectionsView, RoundBase } from '../../../types';
@@ -14,7 +14,7 @@ import { nextLabel, nextRound } from '../registry';
 // matches on the right. Pick an item on the left, then its match on the right (one try per item, 2 points a link). A
 // right pick draws a line in the pair's colour from the left item to the right one; a wrong pick shakes the left item
 // and marks it missed; when the round ends the lines of the missed pairs are drawn dashed. Only the board is in the
-// stage: the status line, the result plate, Finish and "Next: …" are teleported into the dock.
+// stage: the result plate, Finish and "Next: …" are teleported into the dock.
 //
 // The lines are SVG paths measured from the tiles' boxes. A line is revealed by a mask: a rectangle that grows from
 // the left edge with transform scaleX only (no stroke-dashoffset). Under reduced motion the line fades in instead.
@@ -49,8 +49,6 @@ const view = computed(() => props.round.view);
 useReportSubject(() => ({ round: 'connections', target: 'round', about: 'this round' }));
 
 const sel = ref<number | null>(null);
-const msg = ref('');
-const outcome = ref<'right' | 'wrong' | 'neutral'>('neutral');
 const wrap = ref<HTMLElement | null>(null);
 const lines = ref<Line[]>([]);
 /** Keys of the lines still drawing in. */
@@ -58,47 +56,25 @@ const fresh = ref(new Set<string>());
 let observer: ResizeObserver | null = null;
 
 const pairCount = computed(() => view.value.left.length);
-const selText = computed(() => view.value.left.find((l) => l.id === sel.value)?.text ?? '');
 const linkedCount = computed(() => props.round.score / 2);
 const color = (id: number): string => LINK[id % LINK.length];
 
 function pickLeft(id: number): void {
     sel.value = sel.value === id ? null : id;
-    msg.value = '';
-    outcome.value = 'neutral';
 }
 
 async function pickRight(token: string): Promise<void> {
     if (view.value.done || store.busy) return;
     if (sel.value === null) {
-        msg.value = 'Pick an item on the left first.';
-        outcome.value = 'neutral';
+        push('Pick an item on the left first.', 'info');
         return;
     }
     const i = sel.value;
-    const leftText = selText.value;
-    const rightText = view.value.right.find((r) => r.id === token)?.text ?? '';
     const r = await store.act('connections/match', { left_id: i, right_id: token }, `right-${token}`);
     // The player may already have picked the next left item while the server checked this one.
     if (sel.value === i) sel.value = null;
-    if (!r.ok) {
-        msg.value = r.message;
-        outcome.value = 'neutral';
-        return;
-    }
-    const result = view.value.left.find((l) => l.id === i)?.result;
-    if (result === 'ok') {
-        fresh.value.add(`ok-${i}`);
-        msg.value = 'Right!';
-        outcome.value = 'right';
-    } else {
-        msg.value = `Wrong: ${leftText} doesn’t go with ${rightText}.`;
-        outcome.value = 'wrong';
-    }
-    if (view.value.done) {
-        msg.value = '';
-        outcome.value = 'neutral';
-    }
+    if (!r.ok) return;
+    if (view.value.left.find((l) => l.id === i)?.result === 'ok') fresh.value.add(`ok-${i}`);
     await nextTick();
     draw();
 }
@@ -106,10 +82,7 @@ async function pickRight(token: string): Promise<void> {
 async function finish(): Promise<void> {
     if (await confirm.ask('Finish Connections? Anything not linked counts as missed.', 'Finish')) {
         sel.value = null;
-        msg.value = '';
-        outcome.value = 'neutral';
-        const r = await store.act('connections/finish', {}, 'finish');
-        if (!r.ok) msg.value = r.message;
+        await store.act('connections/finish', {}, 'finish');
     }
 }
 
@@ -282,18 +255,13 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
         </div>
     </div>
 
-    <Teleport to="#dock-status" defer>
-        <RoundResult v-if="view.done" :head="`+${round.score} points`" kit="--kit-connections">
+    <Teleport v-if="view.done" to="#dock-status" defer>
+        <RoundResult :head="`+${round.score} points`" kit="--kit-connections">
             {{ linkedCount }} of {{ pairCount }} linked. Dashed lines show the ones you missed.
             <template #actions>
                 <BaseButton block @click="emit('next', nextRound(store.game, 'connections'))">{{ nextLabel(store.game, 'connections') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else :head="`${view.remaining} left to link`" :state="outcome">
-            <template v-if="msg">{{ `${msg} ` }}</template>
-            <template v-if="sel === null">Tap any item on the left, then its match on the right.</template>
-            <template v-else>Now pick the match for <b>{{ selText }}</b>.</template>
-        </StatusLine>
     </Teleport>
     <Teleport v-if="!view.done" to="#dock-action" defer>
         <BaseButton variant="secondary" :disabled="store.busy" :busy="store.pending === 'finish'" @click="finish">Finish</BaseButton>

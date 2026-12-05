@@ -1,20 +1,53 @@
+<script lang="ts">
+import { onBeforeUnmount } from 'vue';
+
+/**
+ * For a board with tried guesses in the dock. The board calls the returned function after a guess of its own was wrong,
+ * with the end of the chip row the new chip is at. The scroller then brings that chip, and with it the row, into view
+ * (the board makes no room for the row, see `reserve`), and the row scrolls sideways to it. Nothing scrolls for guesses
+ * already there on mount, after the board is gone, or from 1024 px, where #dock-tried is empty (side panel).
+ */
+export function useTriedReveal(): (newest: 'first' | 'last') => void {
+    let frame = 0;
+    let gone = false;
+    onBeforeUnmount(() => {
+        gone = true;
+        window.cancelAnimationFrame(frame);
+    });
+    return (newest) => {
+        if (gone) return;
+        window.cancelAnimationFrame(frame);
+        // Two frames: in the first the chip is in the dock and ActionDock measures it (an input that left changes the
+        // reserve); by the second the stage has taken that reserve, so the scroll goes to where the row stays.
+        frame = window.requestAnimationFrame(() => {
+            frame = window.requestAnimationFrame(() => {
+                const row = document.getElementById('dock-tried');
+                const chip = newest === 'first' ? row?.firstElementChild : row?.lastElementChild;
+                chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            });
+        });
+    };
+}
+</script>
+
 <script setup lang="ts">
 import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 // The dock under the board, in the flow of the stage's scroller (GameStage's `dock` slot): it is no fixed footer and
-// nothing in it lies over the board. Boards place their parts here with <Teleport to="#dock-…" defer>: the status line
-// (#dock-status), the main action (#dock-action), the answer input (#dock-input) and, below 1024 px, the tried guesses
-// (#dock-tried, a chip row, the dock's last row; from 1024 px they go to the side panel). An empty target takes no
-// room.
+// nothing in it lies over the board. Boards place their parts here with <Teleport to="#dock-…" defer>: the round result
+// plate (#dock-status), the main action (#dock-action), the answer input (#dock-input) and, below 1024 px, the tried
+// guesses (#dock-tried, a chip row, the dock's last row; from 1024 px they go to the side panel). An empty target takes
+// no room.
 //
-// The status and the action keep their size while a round runs: the status line reserves its height
-// (--dock-status-h: StatusLine's padding, heading and two detail lines), the action row --dock-action-h (one
-// BaseButton), and a round result plate that takes the place of both fills exactly that box (status, gap, action).
+// #dock-status holds only the round result plate (kit/RoundResult) and is empty during a round. The action row keeps its
+// height while a round runs (--dock-action-h, one BaseButton); the plate of a finished round, in place of the action
+// row, is at least --dock-result-h high.
 //
 // `reserve` is the height the stage keeps free under the board for the dock, in px (GameStage's `reserve`): the dock
 // with its bottom margin, but without the keyboard room, the tried row and an answer sheet, so none of those three
-// resizes the board; they only make the scroller scroll further. A hidden dock reserves nothing.
+// resizes the board; they only make the scroller scroll further (to a new tried guess by itself: useTriedReveal). A
+// hidden dock reserves nothing.
 //
 // The dock follows the visual viewport: when the on-screen keyboard covers the bottom of the layout viewport, the
 // dock's bottom padding grows by that much (--dock-lift) and the focused input is scrolled into view above the
@@ -104,11 +137,11 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
 <style scoped>
 @layer kit {
     .kit-dock {
-        /* StatusLine: 8 + 8 padding, a 20 px heading, 2 px gap, two 21 px detail lines. */
-        --dock-status-h: 80px;
         /* One BaseButton (52 px). */
         --dock-action-h: 52px;
         --dock-gap: 10px;
+        /* The least height of a finished round's result plate. */
+        --dock-result-h: calc(132px + var(--dock-gap));
 
         position: relative;
         display: grid;
@@ -139,20 +172,22 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         scrollbar-width: none;
     }
 
+    /* The margin is the dock's bottom padding and the keyboard room: a revealed chip (useTriedReveal) takes the scroller
+       to the dock's end, above the keyboard. */
     .kit-dock-tried > :deep(*) {
         min-height: 20px;
         padding-block: 0;
+        scroll-margin-bottom: calc(var(--dock-lift, 0px) + max(12px, env(safe-area-inset-bottom)));
     }
 
-    /* A grid, so the status line or the result plate stretches to the reserved height. */
+    /* A grid, so the result plate stretches to its height. */
     .kit-dock-status {
         display: grid;
-        min-height: var(--dock-status-h);
     }
 
-    /* The result plate stands in for the status line and the action row (the boards leave #dock-action empty then). */
+    /* The result plate (the boards leave #dock-action empty then). */
     .kit-dock-status:has(> .kit-result) {
-        min-height: calc(var(--dock-status-h) + var(--dock-gap) + var(--dock-action-h));
+        min-height: var(--dock-result-h);
     }
 
     .kit-dock-action {

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useMediaQuery, useWindowSize } from '@vueuse/core';
 import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
+import { useTriedReveal } from '../../../kit/ActionDock.vue';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
 import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
-import StatusLine from '../../../kit/StatusLine.vue';
 import Tile, { type TileState } from '../../../kit/Tile.vue';
 import { useConfirm } from '../../../stores/confirm';
 import { useGame, type TabKey } from '../../../stores/game';
@@ -14,7 +14,7 @@ import Chip from '../../../ui/Chip.vue';
 import { nextLabel, nextRound } from '../registry';
 
 // The Associations board: A and B over C and D with the final answer in the middle. The board holds only tiles. The
-// status line, the "Give up" action and the guess input are teleported into the dock (the input opens above the dock
+// result plate, the "Give up" action and the guess input are teleported into the dock (the input opens above the dock
 // as a sheet, so opening it never moves a tile); tried guesses go to the side panel from 1024 px, else to the dock.
 // Every move goes through the store's act() with a pending key, so the tapped tile shows "checking" while the server
 // answers; taps are never held back by an animation.
@@ -44,6 +44,7 @@ const uid = useId();
 const { width } = useWindowSize();
 const wide = computed(() => width.value >= 1024);
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+const revealTried = useTriedReveal();
 
 const view = computed(() => props.round.view);
 
@@ -52,7 +53,6 @@ useReportSubject(() => ({ round: 'associations', target: 'round', about: 'this r
 const done = computed(() => view.value.done);
 const sel = ref<Target | null>(null);
 const guess = ref('');
-const error = ref('');
 const sheet = ref<InstanceType<typeof AnswerSheet> | null>(null);
 /** Bumped to shake a column or the final after a wrong guess. */
 const shake = reactive<Record<Target, number>>({ A: 0, B: 0, C: 0, D: 0, F: 0 });
@@ -93,13 +93,7 @@ const worthId = (c: Target) => `${uid}-worth-${c}`;
 const worth = (c: Target): number | undefined => view.value.worth?.[c];
 
 async function run(path: string, data: Record<string, unknown>, pendingKey: string): Promise<boolean> {
-    const r = await store.act(path, data, pendingKey);
-    if (!r.ok) {
-        error.value = r.message;
-        return false;
-    }
-    error.value = '';
-    return true;
+    return (await store.act(path, data, pendingKey)).ok;
 }
 
 async function open(c: Letter, row: number): Promise<void> {
@@ -113,7 +107,6 @@ function choose(t: Target): void {
     const same = sel.value === t;
     sel.value = t;
     guess.value = '';
-    error.value = '';
     if (same) sheet.value?.focus();
 }
 
@@ -124,7 +117,10 @@ async function submit(): Promise<void> {
     if (!(await run('associations/guess', { target: t, guess: guess.value }, 'guess'))) return;
     sel.value = null;
     guess.value = '';
-    if (view.value.points <= pointsBefore) shake[t]++;
+    if (view.value.points > pointsBefore) return;
+    shake[t]++;
+    // The view lists the tried guesses newest first.
+    revealTried('first');
 }
 
 async function giveUp(): Promise<void> {
@@ -168,16 +164,8 @@ watch(
 
 onBeforeUnmount(() => timers.forEach(clearTimeout));
 
-const head = computed(() =>
-    done.value
-        ? view.value.final.result === 'ok'
-            ? `Solved, ${view.value.points} points`
-            : `Revealed, ${view.value.points} points`
-        : `${view.value.points} points so far`,
-);
-const detail = computed(
-    () => `${error.value ? error.value + ' ' : view.value.message ? view.value.message + ' ' : ''}Open any field, or tap A, B, C, D or the final answer to guess.`,
-);
+/** The result plate's heading, shown once the round is done. */
+const head = computed(() => (view.value.final.result === 'ok' ? `Solved, ${view.value.points} points` : `Revealed, ${view.value.points} points`));
 const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links all four?' : `Column ${sel.value}`));
 </script>
 
@@ -253,13 +241,12 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
         </template>
     </div>
 
-    <Teleport to="#dock-status" defer>
-        <RoundResult v-if="done" :head="head" kit="--kit-associations" :detail="view.message">
+    <Teleport v-if="done" to="#dock-status" defer>
+        <RoundResult :head="head" kit="--kit-associations" :detail="view.message">
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'associations'))">{{ nextLabel(store.game, 'associations') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else :head="head" :detail="detail" />
     </Teleport>
 
     <Teleport v-if="!done" to="#dock-action" defer>

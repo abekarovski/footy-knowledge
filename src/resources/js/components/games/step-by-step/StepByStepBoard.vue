@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useWindowSize } from '@vueuse/core';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useTriedReveal } from '../../../kit/ActionDock.vue';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
 import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
-import StatusLine from '../../../kit/StatusLine.vue';
 import { useGame, type TabKey } from '../../../stores/game';
 import type { RoundBase, StepsView } from '../../../types';
 import BaseButton from '../../../ui/BaseButton.vue';
@@ -14,24 +14,22 @@ import NumberRoll from '../../../ui/NumberRoll.vue';
 import { nextLabel, nextRound } from '../registry';
 
 // Step by Step: the stage holds the ladder of seven clue cards and the worth counter; everything the player types or
-// taps sits in the dock (the status line or the result plate, "Next step" / "Give up", the "Your guess" input). Tried
-// guesses are chips in the side panel from 1024 px and in the dock's chip row below. Rules and texts are the old
-// board's: one guess per step, 20 points on step 1 down to 8 on step 7, Give up only on the last step.
+// taps sits in the dock (the result plate, "Next step" / "Give up", the "Your guess" input). Tried guesses are chips
+// in the side panel from 1024 px and in the dock's chip row below. Rules are the old board's: one guess per step, 20
+// points on step 1 down to 8 on step 7, Give up only on the last step.
 
 const props = defineProps<{ round: RoundBase<StepsView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();
 
 const store = useGame();
 const view = computed(() => props.round.view);
+const revealTried = useTriedReveal();
 
 useReportSubject(() => ({ round: 'steps', target: 'round', about: 'this round' }));
 
 const { width } = useWindowSize();
 const wide = computed(() => width.value >= 1024);
 
-const msg = ref('');
-/** The note in `msg` is a wrong guess (the status line then says Wrong), not a refused move. */
-const wrongNote = ref(false);
 const guess = ref('');
 /** The card of the step just opened: it comes in with an animation (not on load or reload). */
 const fresh = ref(-1);
@@ -42,16 +40,12 @@ const guessing = computed(() => store.pending === 'guess');
 async function next(): Promise<void> {
     if (store.pending !== null) return;
     const r = await store.act('steps/next', {}, 'next');
-    msg.value = r.ok ? '' : r.message;
-    wrongNote.value = false;
     fresh.value = r.ok ? view.value.step - 1 : -1;
 }
 
 async function giveUp(): Promise<void> {
     if (store.pending !== null) return;
-    const r = await store.act('steps/give-up', {}, 'give-up');
-    msg.value = r.ok ? '' : r.message;
-    wrongNote.value = false;
+    await store.act('steps/give-up', {}, 'give-up');
 }
 
 async function submit(value: string): Promise<void> {
@@ -60,16 +54,10 @@ async function submit(value: string): Promise<void> {
     fresh.value = -1;
     const before = view.value.tried.length;
     const r = await store.act('steps/guess', { guess: value }, 'guess');
-    if (!r.ok) {
-        msg.value = r.message;
-        wrongNote.value = false;
-        return;
-    }
+    if (!r.ok) return;
     guess.value = '';
-    const v = view.value;
-    const wrong = v.tried.length > before && !v.done;
-    msg.value = wrong ? `“${v.tried[v.tried.length - 1]}” is wrong.` : '';
-    wrongNote.value = wrong;
+    // A wrong guess is the newest, last chip.
+    if (view.value.tried.length > before) revealTried('last');
 }
 
 type CardState = 'open' | 'current' | 'locked' | 'right';
@@ -95,8 +83,8 @@ async function showCurrent(): Promise<void> {
 }
 
 onMounted(showCurrent);
-// Only when a step opens or the round ends (each source compared on its own): after a wrong guess, which changes
-// neither, the scroller stays where it is, so the dock under the board, with the "is wrong" line, stays in view.
+// Only when a step opens or the round ends (each source compared on its own): a wrong guess that changes neither never
+// scrolls back to the card, since the scroller then goes to the new chip in the dock (revealTried).
 watch([() => view.value.step, () => view.value.done], showCurrent);
 
 const head = computed(() => (view.value.win ? `+${view.value.points} points` : 'Not solved'));
@@ -146,16 +134,13 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
         </div>
     </div>
 
-    <Teleport to="#dock-status" defer>
-        <RoundResult v-if="view.done" :head="head" kit="--kit-steps">
+    <Teleport v-if="view.done" to="#dock-status" defer>
+        <RoundResult :head="head" kit="--kit-steps">
             {{ view.win ? `Solved on step ${view.step}.` : 'No points this round.' }}
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'steps'))">{{ nextLabel(store.game, 'steps') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else :head="`Step ${view.step} · worth ${view.worth}`" :state="wrongNote ? 'wrong' : 'neutral'">
-            {{ msg ? msg + ' ' : '' }}{{ view.guessed_this_step ? 'You’ve guessed on this step. Open the next one.' : 'Guess, or open the next step.' }}
-        </StatusLine>
     </Teleport>
 
     <Teleport to="#dock-action" defer>

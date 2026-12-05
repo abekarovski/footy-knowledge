@@ -9,8 +9,8 @@ import BaseButton from '../../ui/BaseButton.vue';
 import Chip from '../../ui/Chip.vue';
 
 // The kit/ board parts for /dev/kit: Tile in every state, flip, shake and the checking state; TimerRing normal and
-// urgent; a GameStage with an ActionDock in its `dock` slot, in a fixed frame, where a demo board teleports its status,
-// action and inputs into the dock as the real boards do. Each state sits in an element with
+// urgent; a GameStage with an ActionDock in its `dock` slot, in a fixed frame, where a demo board teleports its tried
+// guesses, action and inputs into the dock as the real boards do. Each state sits in an element with
 // data-testid="kit-<part>-<state>".
 
 const states: TileState[] = ['closed', 'open', 'right', 'wrong', 'missed', 'selected', 'disabled'];
@@ -52,7 +52,7 @@ function check(): void {
 }
 onBeforeUnmount(() => clearTimeout(timer));
 
-// The stage demo: a 2 x 2 board, the dock with status, action, a row input and a sheet input.
+// The stage demo: a 2 x 2 board, the dock with tried guesses, action, a row input and a sheet input.
 const reserve = ref<number | null>(null);
 const word = ref('');
 const emitted = ref('');
@@ -139,9 +139,6 @@ const tried = ['Pirlo', 'Kroos'];
                 </div>
                 <Teleport to="#dock-tried" defer>
                     <Chip v-for="t in tried" :key="t" variant="wrong" struck>{{ t }}</Chip>
-                </Teleport>
-                <Teleport to="#dock-status" defer>
-                    <p class="kb-demos-status" aria-live="polite">Tap a tile, or type a word.</p>
                 </Teleport>
                 <Teleport to="#dock-action" defer>
                     <BaseButton variant="secondary" size="sm" @click="columnOpen = true">Guess column A</BaseButton>
@@ -246,11 +243,6 @@ const tried = ['Pirlo', 'Kroos'];
         gap: 12px;
         /* The stage's height: the board wrapper only has a minimum height, so a percentage would not resolve. */
         min-height: 100cqh;
-    }
-
-    .kb-demos-status {
-        margin: 0;
-        font-weight: 600;
     }
 }
 </style>
