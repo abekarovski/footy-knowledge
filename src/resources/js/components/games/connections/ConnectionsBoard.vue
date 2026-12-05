@@ -16,15 +16,22 @@ import { nextLabel, nextRound } from '../registry';
 // and marks it missed; when the round ends the lines of the missed pairs are drawn dashed. Only the board is in the
 // stage: the result plate, Finish and "Next: …" are teleported into the dock.
 //
+// Once the round is done the right column is rendered in the left column's order, so every line is horizontal. When the
+// round ends while the board is open the right tiles slide to their rows with the lines following, then the missed
+// lines draw in; under reduced motion nothing slides and the board fades instead.
+//
 // The lines are SVG paths measured from the tiles' boxes. A line is revealed by a mask: a rectangle that grows from
 // the left edge with transform scaleX only (no stroke-dashoffset). Under reduced motion the line fades in instead.
 
 const props = defineProps<{ round: RoundBase<ConnectionsView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();
 
-/** The pair colours: a linked pair takes LINK[left id % 10], on the tiles and on the line. */
-const LINK = ['#ffd21f', '#ff7a7f', '#6aaeff', '#c792ff', '#ff9f43', '#4dd8e8', '#ff6bd6', '#b8f15a', '#ffffff', '#f5b58c'];
+/** The pair colours: a linked pair takes LINK[left id % 10], on the tiles and on the line. None is a red. */
+const LINK = ['#ffd21f', '#34d363', '#6aaeff', '#c792ff', '#ff9f43', '#4dd8e8', '#ff6bd6', '#b8f15a', '#ffffff', '#f5b58c'];
 const MISSED_LINE = '#ffffff80';
+const REDUCED = '(prefers-reduced-motion: reduce)';
+/** The longest the slide may take before it is ended without its animation event. */
+const SLIDE_GUARD_MS = 1500;
 
 interface Line {
     key: string;
@@ -53,11 +60,26 @@ const wrap = ref<HTMLElement | null>(null);
 const lines = ref<Line[]>([]);
 /** Keys of the lines still drawing in. */
 const fresh = ref(new Set<string>());
+/** While the right tiles slide: right token => old row minus new row, for the tiles that change rows. */
+const shift = ref<Record<string, number>>({});
+const sliding = ref(false);
+/** The order changed without a slide (reduced motion): the board fades in. */
+const swapped = ref(false);
+let frame = 0;
 let observer: ResizeObserver | null = null;
 
 const pairCount = computed(() => view.value.left.length);
 const linkedCount = computed(() => props.round.score / 2);
 const color = (id: number): string => LINK[id % LINK.length];
+
+/** The right column as shown: once the round is done, row n holds the match of row n on the left. */
+const rightItems = computed<ConnectionsView['right']>(() => {
+    const { done, solution, left, right } = view.value;
+    if (!done || !solution) return right;
+    const byToken = new Map(right.map((r) => [r.id, r]));
+    const rows = left.map((l) => byToken.get(solution[String(l.id)]));
+    return rows.every((r) => r !== undefined) && new Set(rows).size === right.length ? (rows as ConnectionsView['right']) : right;
+});
 
 function pickLeft(id: number): void {
     sel.value = sel.value === id ? null : id;
@@ -94,7 +116,8 @@ function draw(): void {
     const out: Line[] = [];
     for (const l of view.value.left) {
         const ok = l.result === 'ok';
-        if (!ok && !view.value.done) continue;
+        // A missed line appears only once the tiles are in their rows.
+        if (!ok && (!view.value.done || sliding.value)) continue;
         const token = ok ? view.value.right.find((r) => r.linked === l.id)?.id : view.value.solution?.[String(l.id)];
         const a = w.querySelector(`[data-li="${l.id}"]`);
         const b = token ? w.querySelector(`[data-ri="${token}"]`) : null;
@@ -128,13 +151,62 @@ function settle(key: string): void {
     if (fresh.value.delete(key)) draw();
 }
 
-// When the round ends while the board is open, the missed lines draw in. A board opened on a finished round
-// (a reload) shows them at once.
+function revealMissed(): void {
+    for (const l of view.value.left) if (l.result !== 'ok') fresh.value.add(`miss-${l.id}`);
+}
+
+/** Redraws the lines every frame while the right tiles slide, so they follow them. */
+function track(): void {
+    const start = performance.now();
+    const step = (): void => {
+        if (!sliding.value) return;
+        if (performance.now() - start > SLIDE_GUARD_MS) {
+            endSlide();
+            return;
+        }
+        draw();
+        frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+}
+
+function endSlide(): void {
+    if (!sliding.value) return;
+    sliding.value = false;
+    cancelAnimationFrame(frame);
+    shift.value = {};
+    revealMissed();
+    draw();
+}
+
+function onSlideEnd(e: AnimationEvent): void {
+    if ((e.target as HTMLElement).classList.contains('cn-item--slide')) endSlide();
+}
+
+// When the round ends while the board is open, the right tiles slide to their rows and then the missed lines draw in.
+// A board opened on a finished round (a reload, a tab switch) shows the end state at once.
 watch(
     () => view.value.done,
     (now, before) => {
         if (!now || before) return;
-        for (const l of view.value.left) if (l.result !== 'ok') fresh.value.add(`miss-${l.id}`);
+        if (window.matchMedia(REDUCED).matches) {
+            swapped.value = true;
+            revealMissed();
+            return;
+        }
+        const moves: Record<string, number> = {};
+        view.value.left.forEach((l, row) => {
+            const token = view.value.solution?.[String(l.id)];
+            const from = view.value.right.findIndex((r) => r.id === token);
+            if (token !== undefined && from !== -1 && from !== row) moves[token] = from - row;
+        });
+        if (Object.keys(moves).length === 0) {
+            revealMissed();
+            return;
+        }
+        shift.value = moves;
+        sliding.value = true;
+        track();
     },
 );
 watch(view, () => nextTick(draw));
@@ -145,7 +217,10 @@ onMounted(() => {
         observer.observe(wrap.value);
     }
 });
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+    observer?.disconnect();
+    cancelAnimationFrame(frame);
+});
 
 function leftState(l: ConnectionsView['left'][number]): TileState {
     if (l.result === 'ok') return 'right';
@@ -165,6 +240,15 @@ function pairStyle(id: number): Record<string, string> {
     return { '--tile-face': c, '--tile-edge': c, '--tile-lip': `color-mix(in srgb, ${c} 50%, #000)` };
 }
 
+function rightStyle(r: ConnectionsView['right'][number]): Record<string, string> | undefined {
+    const from = shift.value[r.id];
+    if (r.linked === null && from === undefined) return undefined;
+    return {
+        ...(r.linked !== null ? pairStyle(r.linked) : {}),
+        ...(from !== undefined ? { '--cn-from': String(from) } : {}),
+    };
+}
+
 function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
     if (l.result === 'ok') return 'connections-linked';
     return l.result === 'miss' || view.value.done ? 'connections-missed' : undefined;
@@ -174,7 +258,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 <template>
     <div class="cn" :class="{ 'cn--long': pairCount > 8 }" :style="{ '--cn-rows': pairCount }">
         <p class="cn-title t-display" data-testid="connections-title">{{ view.title }}</p>
-        <div ref="wrap" class="cn-wrap">
+        <div ref="wrap" class="cn-wrap" :class="{ 'cn-wrap--swap': swapped }">
             <div class="cn-cols">
                 <div class="cn-col cn-col--left" data-testid="connections-left">
                     <Tile
@@ -194,17 +278,18 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
                         <i class="cn-num" aria-hidden="true">{{ l.id + 1 }}</i><span class="cn-text">{{ l.text }}</span>
                     </Tile>
                 </div>
-                <div class="cn-col cn-col--right" data-testid="connections-right">
+                <div class="cn-col cn-col--right" data-testid="connections-right" @animationend="onSlideEnd" @animationcancel="onSlideEnd">
                     <Tile
-                        v-for="r in view.right"
+                        v-for="r in rightItems"
                         :key="r.id"
                         class="cn-item"
+                        :class="{ 'cn-item--slide': shift[r.id] !== undefined }"
                         :state="rightState(r)"
                         :static="r.linked !== null"
                         :pending="store.pending === `right-${r.id}`"
                         right-text="Linked"
                         :data-ri="r.id"
-                        :style="r.linked !== null ? pairStyle(r.linked) : undefined"
+                        :style="rightStyle(r)"
                         @click="pickRight(r.id)"
                     >
                         <span class="cn-text cn-text--right">{{ r.text }}</span>
@@ -274,6 +359,8 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
        height (lead decision 23: tight gaps first); where they do not fit, the board grows and the stage scrolls (only
        on screens 640 px high or less). */
     .cn {
+        --cn-gap: 4px;
+
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -302,7 +389,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
     .cn-col {
         display: grid;
         grid-template-rows: repeat(var(--cn-rows, 8), minmax(48px, 1fr));
-        gap: 4px;
+        gap: var(--cn-gap);
     }
 
     .cn-col--left {
@@ -379,7 +466,26 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
         }
     }
 
+    /* A right tile slides from its old row to its new one: rows are equally high, so a row is a tile and a gap. */
+    .cn-item--slide {
+        animation: connections-slide var(--dur-show) var(--ease-out);
+    }
+
+    @keyframes connections-slide {
+        from {
+            transform: translateY(calc(var(--cn-from) * (100% + var(--cn-gap))));
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
+        .cn-item--slide {
+            animation: none;
+        }
+
+        .cn-wrap--swap {
+            animation: fx-fade var(--dur-fade) linear both;
+        }
+
         .cn-reveal--draw {
             animation: none;
         }
