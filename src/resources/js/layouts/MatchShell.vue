@@ -41,6 +41,9 @@ import Sheet from '../ui/Sheet.vue';
 // (kit/report.ts), the button opens components/ReportProblem in a sheet. When the board has nothing to report
 // (Quickfire between its last answer and the result) the button keeps its place, hidden, so nothing moves.
 //
+// A guest (`guest`) has no "Report a problem" (button and form) and no notifications bell, both account only; the HUD
+// gets the class `is-guest`, whose grid areas leave their two tracks out so no empty gap stays.
+//
 // It also owns what is true for the whole match: sound and haptics on game events (useGameFx), and the points flying
 // from the last tap in the stage or the dock to the score bug.
 
@@ -71,8 +74,10 @@ const props = withDefaults(
         notice?: { kind: 'away' | 'deadline'; role: 'waiting' | 'playing'; name: string; untilMs: number } | null;
         /** Server clock minus browser clock in ms, for the notice. */
         offset?: number;
+        /** A guest's match: no "Report a problem" and no notifications bell. */
+        guest?: boolean;
     }>(),
-    { leaderboard: '/leaderboard', opponent: null, forfeit: false, notice: null, offset: 0 },
+    { leaderboard: '/leaderboard', opponent: null, forfeit: false, notice: null, offset: 0, guest: false },
 );
 
 const emit = defineEmits<{ select: [key: string]; newGame: []; forfeit: [] }>();
@@ -190,7 +195,7 @@ offs.push(
 
 <template>
     <div ref="root" class="match" data-testid="match">
-        <header class="hud" :class="{ 'is-versus': opponent }">
+        <header class="hud" :class="{ 'is-versus': opponent, 'is-guest': guest }">
             <div class="hud-actions">
                 <RouterLink to="/" class="hud-btn hud-home" aria-label="Home">
                     <Icon name="Home" :size="24" />
@@ -201,7 +206,7 @@ offs.push(
                     <span class="hud-text" aria-hidden="true">Rules</span>
                 </button>
                 <button
-                    v-if="rule"
+                    v-if="rule && !guest"
                     type="button"
                     class="hud-btn hud-report"
                     aria-label="Report a problem"
@@ -219,7 +224,7 @@ offs.push(
                     <Icon name="RotateCcw" :size="24" />
                     <span class="hud-text" aria-hidden="true">New game</span>
                 </button>
-                <NotificationsBell class="hud-bell" />
+                <NotificationsBell v-if="!guest" class="hud-bell" />
             </div>
             <ScoreBug ref="bug" class="hud-bug" :name="name" :total="total" :max="max" />
             <OpponentBug
@@ -278,7 +283,7 @@ offs.push(
         <Sheet :open="rulesOpen" :title="ruleTitle" @close="rulesOpen = false">
             <p class="rules-text">{{ rule }}</p>
         </Sheet>
-        <ReportProblem v-if="reportForm" :open="reportOpen" :subject="reportForm" @close="reportOpen = false" />
+        <ReportProblem v-if="reportForm && !guest" :open="reportOpen" :subject="reportForm" @close="reportOpen = false" />
     </div>
 </template>
 
@@ -355,6 +360,14 @@ offs.push(
             'home bug rules forfeit bell'
             'home opp rules forfeit bell'
             'rail rail rail rail report';
+    }
+
+    /* A guest: no Report and no bell. A guest plays no battle, so never with is-versus. */
+    .hud.is-guest {
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            'home bug rules new'
+            'rail rail rail rail';
     }
 
     /* 2 px gaps: from 360 px wide six 44 px tabs fit beside the report button. */
@@ -458,6 +471,11 @@ offs.push(
             grid-template-areas: 'home bug rail rules report new bell';
         }
 
+        .hud.is-guest {
+            grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+            grid-template-areas: 'home bug rail rules new';
+        }
+
         /* One more 48 px button on the row: icons only. */
         .hud-text {
             display: none;
@@ -476,7 +494,8 @@ offs.push(
        while an input has the focus: the dock follows the board under the HUD, so a HUD that changed its height on focus
        and blur would move Lock in or Guess away under the tap, which blurs the input first. */
     @media (max-height: 639.98px) and (max-width: 639.98px) {
-        .hud {
+        .hud,
+        .hud.is-guest {
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-areas:
                 'bug rail'
@@ -543,6 +562,11 @@ offs.push(
             grid-template-columns: auto minmax(0, 1fr) auto auto auto;
             grid-template-areas: 'bug banner report new bell';
             padding: 16px 24px 8px;
+        }
+
+        .hud.is-guest {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas: 'bug banner new';
         }
 
         /* The banner column keeps the width of a notice without its name (VersusNotice); long names in the bugs give

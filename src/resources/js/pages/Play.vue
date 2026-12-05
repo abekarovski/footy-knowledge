@@ -33,6 +33,8 @@ import Skeleton from '../ui/Skeleton.vue';
 // and Forfeit in the HUD; the countdown notice (the opponent is disconnected, or the finish deadline runs) in the
 // banner's place; the result (components/games/versus-result) on the Full Time tab. It never starts a game: with no
 // battle in progress the page goes to /versus. The battle's state is the live one of stores/versus, else the game's.
+//
+// A guest plays the match and the single plays too: the score bar reads "Guest" and the HUD has no Report and no bell.
 
 const store = useGame();
 const auth = useAuth();
@@ -360,7 +362,8 @@ async function startOver(): Promise<void> {
     </div>
     <MatchShell
         v-else-if="store.game"
-        :name="auth.user?.name ?? ''"
+        :name="auth.user?.guest ? 'Guest' : (auth.user?.name ?? '')"
+        :guest="auth.user?.guest === true"
         :total="store.game.total"
         :max="store.game.max"
         :rounds="railRounds"

@@ -129,6 +129,7 @@ docker compose run --rm artisan content:generate-connections [--dry-run]    # re
 docker compose run --rm artisan lexicon:derive                              # derive the entity words of Longest Word (--dry-run, --path=)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
 docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game (Quickfire, Step by Step and Associations per difficulty), gaps
+docker compose run --rm artisan guests:prune                                # delete the guests not seen for 30 days and their plays (the scheduler service runs it daily)
 ./e2e.sh                                                                    # the browser smoke set and the bundle budget checks (chromium; stack must be up)
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # the production gate (Pest, static checks, smoke set)
@@ -169,7 +170,10 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   season" ("to the year" when international); `WinnerYear` without a competition throws `LogicException`).
 - `src/app/Models/`: accounts (`User`: soft deletes; a deleted account stays anonymised, name `User::DELETED_NAME`
   "Deleted player"; player lookups use `User::query()`, so a deleted account is never found; `Play::user` and
-  `Duel::challenger|opponent|winner|forfeitedBy` and `DuelInvite::challenger|opponent` include trashed users), catalogue (`Entity` + `Person`, `Club`, `Nation`,
+  `Duel::challenger|opponent|winner|forfeitedBy` and `DuelInvite::challenger|opponent` include trashed users; a guest
+  (#51, "Guests" below) is a `users` row with `users.guest` true (cast boolean, set only with `forceFill`, not
+  fillable), `name` `''`, `email` and `password` NULL (`users.email` is nullable) and `users.last_seen_at` (cast
+  datetime, null on an account); `UserFactory::guest()` is that row in tests), catalogue (`Entity` + `Person`, `Club`, `Nation`,
   `Stadium`, `Competition`, `Edition`, `NationalTeam` (gender `TeamGender`), `EntityAlias`, `Spell` (`team_id` +
   `team_kind`: a club or a national team; `league_apps`, `league_goals`), `ClubStadium`, `Honour` (per `Edition`),
   `EditionTeam` (stage `Stage`), `Squad`, `FootballMatch` on `matches` (`Match` is a PHP keyword; home and away team,
@@ -187,7 +191,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (`Notification` on `notifications`, extends the framework's `DatabaseNotification`, `type` is `NotificationType`;
   `User::notifications()` returns them newest first). `Play` scopes `matches()` (kind solo) and `singles(Game)` (kind
   single, that game's round); every match query goes through `matches()`. `Play::markFinished()` (public) finishes a
-  play with the sum of its `play_rounds.score`.
+  play with the sum of its `play_rounds.score`. `plays.ranked` (boolean, default true, fillable): false for a guest's
+  play, also after the guest signed up.
   - `Duel` (table `duels`: `round_set_id` unique, `challenger_id`, `opponent_id`, `status`, `winner_id` (null on a
     draw and when abandoned), `started_at`, `finish_deadline_at` (set at the first Full Time), `finished_at`,
     `end_reason`, `forfeited_by` (set by a Forfeit, a reconnect timeout and an account deletion),
@@ -278,10 +283,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     support a pair and count against uniqueness; only the fact is left out, the entities stay in every other pair.
     `player_club` needs exactly one open club spell, started 2018 or later. Per category: `club_stadium` (the club's one
     open `club_stadiums` row, at a stadium no other club has an open row at), `club_city` (a city text found at least
-    twice across `clubs.city` and `stadiums.city`), `club_founded` (`founded_year`; not when the club's name gives it
-    away with the full year or its last two digits, e.g. "Como 1907", "Schalke 04"), `player_national_team` (50 or more league apps
-    at the men's national teams of one nation; the right text is the nation's name), `player_club` (such a player, his
-    one open club spell at a recent club), `winner_year` (per competition, editions with one `honours` row: winner to
+    twice across `clubs.city` and `stadiums.city`; not when the club's name holds the city, as written in any letter
+    case or as `TextNormalizer::norm()` reads both, e.g. "Southampton F.C.", "Udinese Calcio" for Udine, "FC Zürich"
+    for Zurich (#97); an exonym stays, e.g. "1. FC Köln" for Cologne), `club_founded` (`founded_year`; not when the
+    club's name gives it away with the full year or its last two digits, e.g. "Como 1907", "Schalke 04"),
+    `player_national_team` (50 or more league apps at the men's national teams of one nation; the right text is the
+    nation's name), `player_club` (such a player, his one open club spell at a recent club), `winner_year` (per
+    competition, editions with one `honours` row: winner to
     season, `context_id` the competition; fewer than 8 distinct eligible winners, e.g. the Premier League's 7, make no
     puzzle and add a note). `PairComposer` (pure, seeded, deterministic) makes puzzles of 8 pairs in which no two
     pairs clash (no entity, left or right text twice, no player next to another of his clubs); a pair added to or
@@ -383,7 +391,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   the handler overrides it; Connections: its size times the pair points), `Rounds::maxOf(Play)` the sum over a play's
   rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (190) stay the configured maxima of
   new rounds. No player can choose a scope yet. Every answer is written to `guesses`; Longest Word's "count it" writes
-  a pending `word_suggestions` row.
+  a pending `word_suggestions` row. `writePlay()` stores `ranked` = the player is not a guest.
   `createDuel(User, User, ?Duel $after)` (called inside `VersusService::accept()`'s transaction) writes one round set
   of kind duel with one round per game and one play per player: the same puzzles, Longest Word letters, Quickfire order
   and Connections `right_order`, and the same `play_rounds.state` at the start; it starts nothing else, so a solo match
@@ -398,7 +406,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   player's finished matches only: `plays`, the matches that include the game's round; `best` and `average` (one decimal)
   of that round's score, 0 without a play round, both null without a play; `max`, the handler's `max()`),
   `histogram(User)` (the finished match totals counted into
-  `buckets(minTotal(), Rounds::maxTotal())`), `percentile(?int $best)`, and the statics `minTotal()` (-50, every
+  `buckets(minTotal(), Rounds::maxTotal())`), `percentile(?int $best)` (its population is accounts: `users.guest`
+  false), and the statics `minTotal()` (-50, every
   Quickfire question wrong), `buckets($min, $max)` (tens from 0, the last cut at `$max`, and one bucket from `$min`
   to -1 before them when `$min` is negative) and `bucketOf($total, $buckets)` (a total above 190 goes in the last
   bucket, one below -50 in the first).
@@ -414,8 +423,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     anonymisation, `VersusService::leave()`: the player's pending invites close (a sent one is withdrawn, a received
     one declined) and a running battle ends as a forfeit by the player (winner the opponent, reason "Deleted player
     forfeited."). The old email can register again.
-  - `purge(list<int> $userIds)`: the hard delete of `e2e:prune`, trashed users included: `duel_invites` (they point at
-    duels and users), then the duels (challenger, opponent, winner or `forfeited_by`), then `removeOwned()`, then
+  - `purge(list<int> $userIds)`: the hard delete of `e2e:prune` and `guests:prune`, trashed users included:
+    `duel_invites` (they point at duels and users), then the duels (challenger, opponent, winner or `forfeited_by`),
+    then `removeOwned()`, then
     `forceDelete()`.
   - `removeOwned()` (both): word suggestions, reports, leaderboard entries, the plays but `keepPlays` (the duel plays
     of `delete()`; play rounds and guesses cascade), round sets left without plays and without a duel, nulls
@@ -426,6 +436,46 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     historical fact that then reads "Deleted player"), the friendships on
     either side, the sessions and the user identities (`user_identities`: a later Google sign-in with that `sub` starts
     a new account).
+  - `GuestClaim` (final): `claim(User $guest, array $attributes, bool $emailVerified = false): ?User` turns a guest row
+    into an account in place, inside the caller's transaction: it locks the row (`guest` true) and sets `name`, `email`
+    and `password` from `$attributes` (`password` null for Google), `guest` false, `last_seen_at` null, a new
+    `remember_token`, `email_verified_at` (now when `$emailVerified`, else null) and `created_at` now. Null when the
+    row is no guest any more (another request claimed it): the caller creates a new user. The id stays, so
+    `plays.user_id` and `word_suggestions.user_id` need no move; the plays keep `ranked` false.
+- Guests (#51): a visitor without an account plays matches and single plays as a guest, a `users` row bound to the
+  browser by the session and the remember cookie. `users.guest`, `users.last_seen_at` and `users.email` nullable come
+  from `2026_12_05_100000_add_guest_columns_to_users_table.php`, `plays.ranked` from
+  `2026_12_05_100100_add_ranked_to_plays_table.php`. `UserResource` is `{id, name, email (string or null),
+  has_password, guest}`. Pest: `tests/Feature/Guest/`.
+  - `POST /api/guest` (`GuestController`, outside `auth:sanctum`, `throttle:guest`): with nobody signed in it creates a
+    guest, signs it in with the remember cookie and answers 201 `{user}`; with somebody signed in (guest or account) 200
+    `{user}` and creates nothing. The limiter `guest` (`AppServiceProvider::boot()`) allows 10 a minute per IP, whoever
+    is signed in; the 11th is 429.
+  - Two route groups in `src/routes/api.php`. `['auth:sanctum', 'account']`: `account/*`, `DELETE /api/account`,
+    `friends/*`, `me/versus`, `me/versus/stats`, `notifications` (all four), `realtime/ping`, `versus/*` and
+    `dev/versus/duels/{duel}/expire`; `games/{game}/report` has the `account` middleware too. `auth:sanctum` alone, so
+    open to guests: `leaderboard`, `me/games`, `me/stats`, `single-games*`, `games`, `games/current`,
+    `dev/connections`, `games/{game}` with `finish` and every per-game action (Longest Word `accept` included), and
+    `auth/logout` and `auth/me`. `account` is `App\Http\Middleware\EnsureAccount` (alias in `src/bootstrap/app.php`):
+    a guest gets 403 `{"message":"Sign up to use this."}`. A guest is refused its own `users.{id}` channel
+    (`src/routes/channels.php`) and is never found by id: `FriendGraph::send()` ("No player matches that email or id.")
+    and `VersusService::findPlayer()` ("No player found.") read accounts only; an email never matches a NULL email.
+  - Ranking: `GET /api/leaderboard` and `GET /api/single-games/{key}/leaderboard` read `ranked` plays only (the match
+    side panel's top five reads those two). `/api/me/games`, `/api/me/stats` and `GET /api/single-games/{key}`
+    (`played`, `best`, `average`, `history`) count the player's own plays, ranked or not. The percentile population is
+    accounts only.
+  - Activity and prune: `App\Http\Middleware\TouchGuestActivity` (appended to the `api` group) writes
+    `last_seen_at` after a guest's request when it is null or older than 1 hour (query builder, `updated_at`
+    untouched); accounts are never written. `guests:prune` (`App\Console\Commands\GuestsPrune`, `DAYS` 30) hard
+    deletes the guests whose `last_seen_at` is older than that through `AccountDeleter::purge()`, in chunks of 500, and
+    prints "Deleted <n> guest player(s).". `src/routes/console.php` schedules it
+    `->daily()->evenInMaintenanceMode()`, the app's only scheduled command; the `scheduler` compose service runs the
+    schedule. Guest rows of test runs are left to it.
+  - Sign-up converts the guest row (`GuestClaim`). `AuthController::register()` with a guest session claims that row in
+    one transaction (without one, or when the claim answers null, it creates a user), answers 201 and expires the
+    guest's remember cookie. `AuthController::login()` into an existing account moves nothing: the guest row keeps its
+    plays until the prune, and a login without `remember` from a guest session expires the guest's remember cookie.
+    Google: below.
 - Google sign-in (Socialite, `laravel/socialite`): `GET /auth/google/redirect` (`throttle:10,1,google-redirect`) and
   `GET /auth/google/callback` (`throttle:10,1,google-callback`; own counters, so Google round trips never use up the
   password login's 5 a minute) in `src/routes/web.php` (web group, above the SPA catch-all),
@@ -434,7 +484,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   matched by Google `sub` in `user_identities` (`UserIdentity`, provider `IdentityProvider::Google`), never by email,
   and an account has at most one Google identity (unique indexes on `(provider, provider_user_id)` and
   `(user_id, provider)`; `GoogleSignIn::link` maps a clash on the second, `GoogleSignIn::ONE_PER_PROVIDER_INDEX`, to
-  `already_linked` and any other to `taken`). A guest's callback (`GoogleSignIn::resolve`): a known `sub` signs in
+  `already_linked` and any other to `taken`). A guest (#51) counts as signed out in `redirect()` and `callback()`: no
+  `auth.google_started_by`, no `prompt`, no `not_needed`, no link, no confirm. `callback()` passes it to
+  `GoogleSignIn::resolve(string $sub, string $email, bool $emailVerified, ?string $name, ?User $guest = null)`: where
+  an account would be created, the guest row is claimed first (`GuestClaim::claim()` with the Google name and email, no
+  password, `email_verified_at` set) and gets the identity; a known `sub` and every refusal leave the guest row as it
+  is. A signed-out callback, a guest's included (`GoogleSignIn::resolve`): a known `sub` signs in
   to its account; an unknown `sub` with an unverified email creates nothing (`google_unverified`); an unknown `sub`
   whose email belongs to an account is refused (`google_email_taken`, also for a second Google account with that
   email): Google is never linked by email, the app does not verify emails, so anyone could have registered that
@@ -446,7 +501,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (`google_cancelled`, `link_cancelled`, `cancelled`); any other `error` value ends in the failed code of the mode
   (`google_failed`, `link_failed`, `failed`) and is `report()`ed as a `RuntimeException` naming the value
   (`GoogleController::googleError`). The redirect of a signed-in player who goes to Google stores
-  `auth.google_started_by` (the user id; a guest's redirect forgets it); the callback pulls it in every outcome, and a
+  `auth.google_started_by` (the user id; a signed-out or guest redirect forgets it); the callback pulls it in every
+  outcome, and a
   callback that finds it with nobody signed in (the sign-in ended while the session stayed) goes to
   `/login?error=google_failed` without resolving: a confirm or link round trip never signs in or creates an account.
   A signed-in player's callback never signs in or switches
@@ -466,8 +522,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   else (Google unreachable, a malformed answer) `report()`ed. Confirm with Google and Link Google send
   `prompt=select_account consent`; Google offers no re-authentication
   (https://developers.google.com/identity/siwg/security-bundle: "Google does not support Google Account reauth
-  requests"), and a Google-only account's credential is the Google session itself. Guest sign-in sends no `prompt`.
-  Google tokens are never stored.
+  requests"), and a Google-only account's credential is the Google session itself. A signed-out or guest sign-in sends
+  no `prompt`. Google tokens are never stored.
   `User::getAuthPassword()` returns `''` for a NULL password: the session guard refuses a remember cookie for a user
   whose password is not a string. `app.blade.php` writes `<meta name="google-enabled" content="1|0">`, never a key.
   `App\Auth\E2eGoogleProvider` (registered only when `app()->isLocal()`) reads a code `e2e:<base64url JSON of a Google
@@ -505,7 +561,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     the active duel, an overdue invite expired and a passed deadline applied first). A refusal is a `VersusException`
     returned out of the transaction and thrown after the commit, so what the request settled on the way (an invite
     found overdue, expired by `settleOverdueInvites()`) is kept. `challenge()` refuses, in this order and under the
-    users' row locks: unknown or deleted player (404), yourself (422), the challenger in a battle, the challenger with a
+    users' row locks: unknown, deleted or guest player (404), yourself (422), the challenger in a battle, the
+    challenger with a
     pending invite (sent or received), the invited player in a battle, with a pending invite, offline (presence not
     `true`: false and unknown both refuse); no invite and no notification on a refusal. A new invite lives
     `invite_seconds`, creates the invited player's `Invite` notification in the same transaction and queues
@@ -615,11 +672,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   it with `auth.checkSession()`, an authenticated `GET /api/me/stats` whose 401 the interceptor in `app.ts` turns
   into the login page, so a device whose session ended leaves the channel at once while the one that made the
   change stays). `src/routes/channels.php` authorises `users.{id}` for that user
-  only; `POST /broadcasting/auth` is Laravel's, so `routes/web.php`'s catch-all excludes `broadcasting/`.
+  only, and never for a guest; `POST /broadcasting/auth` is Laravel's, so `routes/web.php`'s catch-all excludes
+  `broadcasting/`.
   `src/config/reverb.php` allows only the `APP_URL` host as origin (none when `APP_URL` has no host). `phpunit.xml` pins `BROADCAST_CONNECTION=null` and
   `QUEUE_CONNECTION=sync`: Pest needs no websocket server. Delayed jobs run 1 to 2 s after they are due (whole-second
   `available_at`, `--sleep=1`); check one with `Artisan::queue(...)->delay(...)`, not a tinker closure.
-- `src/app/Http/`: `Controllers/Api/` (auth, `AccountController`, games, one controller per game, `ReportController` for
+- `src/app/Http/`: `Controllers/Api/` (auth, `GuestController`, `AccountController`, games, one controller per game, `ReportController` for
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
   `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`,
@@ -632,8 +690,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   and each round's `max` from `maxFor()`, so the sum of the rounds present; a play of a duel carries `versus`: the
   `DuelState` for its player), `Resources/PlayerResource` (another player: `id` and `name` only;
   every other player in a friends answer goes through it, never `UserResource`, which carries `email`),
-  `Resources/FriendRequestResource`, `Policies/PlayPolicy`. The account endpoints (auth, answer `{user}` with `id`,
-  `name`, `email`, `has_password`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email` and
+  `Resources/FriendRequestResource`, `Policies/PlayPolicy`, `Middleware/EnsureAccount` and
+  `Middleware/TouchGuestActivity` (Guests). The account endpoints (auth, accounts only, answer `{user}` with `id`,
+  `name`, `email`, `has_password`, `guest`): `PUT /api/account/name` (10 a minute), `PUT /api/account/email` and
   `PUT /api/account/password` (current password required), `DELETE /api/account` (current password, 204, soft
   delete; the three share 5 tries a minute; an account without a password (Google only) sends no current password and
   needs a Google confirmation of the last 300 s instead, else 422 on `current_password` "Confirm with Google first.";
@@ -649,29 +708,30 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   Quickfire skip is a wrong answer; `accuracy` null without a guess), `histogram` (the caller's finished match totals,
   always 21 buckets `{from, to, count}`: `{-50,-1}`, `{0,9}` to `{180,189}`, `{190,190}`; a stored total above 190
   counts in the last), `percentile` (the share, in whole percent, of the players with a finished match, soft deleted
-  accounts left out, whose best match is below the caller's best; a tie is not below; null without a finished match),
+  accounts and guests left out, whose best match is below the caller's best; a tie is not below; null without a
+  finished match, and for a guest also while no account has one),
   `points` (the sum of the caller's finished match totals, 0 without one), `versus` (`played`, `won`, `drawn`, `lost`,
   `win_rate`, `points`: `VersusStats::totals()` over finished, non-abandoned battles, with `win_rate`, the battles won
   in whole percent, null without a battle), `games` (the five round keys, each `{plays, best, average, max}`:
   `PlayerStats::games()`, finished matches only; `max` is the maximum of a new round) and `form`
   (`VersusStats::form()`: up to 5 of `win`, `loss`, `draw`, `forfeit`, the newest battle first).
   `/api/leaderboard` and `/api/me/games` count matches only, and so does every value of `/api/me/stats` except
-  `per_game` (matches and single plays), `versus` and `form` (battles).
+  `per_game` (matches and single plays), `versus` and `form` (battles). `/api/leaderboard` lists `ranked` plays only.
   The `max` of a row of `/api/leaderboard` and `/api/me/games` is that play's `Rounds::maxOf()`; a `/api/me/games` row
   also carries `rounds_max`: the five round keys, each the `maxFor()` of the play's round, else the game's `max()`.
 - Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
   `{data: [{game_id, title, pairs: [[left text, right text], …]}]}` for the caller's 10 newest plays (any mode) that
   have a Connections round, the pairs in solution order, so a browser test can link a generated puzzle.
-- Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
+- Notifications (auth, accounts only): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
   `POST /api/notifications/read` marks all the caller's read and returns the same shape,
   `DELETE /api/notifications/{id}` deletes one of the caller's rows (204; 404 `{"message":"Notification not found."}`
   for an unknown, foreign, already deleted or non-uuid id), `DELETE /api/notifications` deletes all of them (204, also
   on an empty list), `POST /api/realtime/ping` sends the caller a `Test` notification (202, 10 a minute). Deleting a
   notification changes nothing about the friend request or invite it is about.
 - Versus (auth, `src/routes/api.php`; a battle is played through the game routes below, its play is a game; a refusal
-  answers `{message, reason?}`; a guest gets 401):
+  answers `{message, reason?}`; a visitor without a session gets 401, a guest 403):
   - `POST /api/versus/invites` (`{player}`: an account email or a player id; 201 `InviteState` and `now`; 404 "No
-    player found." (unknown or deleted), 422 "You cannot challenge yourself.", 409 "You are in a battle.", 409 "You
+    player found." (unknown, deleted or a guest), 422 "You cannot challenge yourself.", 409 "You are in a battle.", 409 "You
     already have a challenge waiting.", 409 `reason` `battle` "<B> is in a battle.", `busy` "<B> is busy.", `offline`
     "<B> is offline."; `throttle:5,1,versus-invite`: 5 a minute per player, refused attempts count, 429 before the
     controller runs) and `POST /api/versus/duels/{duel}/rematch` (same refusals, 201; 403 for a third player, 404 "No
@@ -710,10 +770,11 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
   `best`, `average`, `in_progress`, `history`: the newest 20 finished single plays),
   `GET /api/single-games/{key}/current` (404 "No game in progress."), `GET /api/single-games/{key}/leaderboard`
-  (top 20, the row keys of `/api/leaderboard`). The `max` of a `history` or leaderboard row is that play's
+  (top 20 `ranked` plays, the row keys of `/api/leaderboard`). The `max` of a `history` or leaderboard row is that
+  play's
   `Rounds::maxOf()`; the top-level `max` is the game's configured maximum. Playing, finishing and reporting go through
   `/api/games/{game}` as in a match.
-- Friends (auth; other players only as `{id, name}`): `GET /api/friends` (`{friends}`, by name),
+- Friends (auth, accounts only; other players only as `{id, name}`): `GET /api/friends` (`{friends}`, by name),
   `DELETE /api/friends/{user}` (204; 404 `{"message":"Not a friend."}` for a non-friend or an unknown id),
   `GET /api/friends/requests` (`{incoming, outgoing}`, newest first), `GET /api/friends/requests/count`
   (`{incoming: n}`), `POST /api/friends/requests` (exactly one of `email` (trimmed, case-insensitive) or `user_id`;
@@ -775,11 +836,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   missing `BROADCAST_CONNECTION` and `REVERB_*` keys to an env file, generates the Reverb app id, key and secret once,
   rewrites `BROADCAST_CONNECTION=log` to `reverb`, prints no value; `init.sh` runs it on `src/.env`). The deploy
   writes `docker/labels/traefik.reverb.labels` (only `/app/` goes to `reverb`), sets the `REVERB_*` connection keys,
-  restarts `php nginx reverb queue`, waits for `reverb` and `queue` to be healthy and checks a websocket handshake
-  (101) through Traefik. How to deploy and set up a runner: README "Deploy", "Realtime".
-- Compose services `reverb` (`reverb:start`, port 8080 in the network, `/app/` routed by its own Traefik router) and
-  `queue` (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`; `--force` keeps it running in maintenance mode). Issue stacks (`.claude/skills/_shared/issue-stack.sh`)
-  start both too, with Reverb on `127.0.0.1:<port>+30000`.
+  restarts `php nginx reverb queue scheduler`, waits for `reverb`, `queue` and `scheduler` to be healthy and checks a
+  websocket handshake (101) through Traefik. How to deploy and set up a runner: README "Deploy", "Realtime".
+- Compose services `reverb` (`reverb:start`, port 8080 in the network, `/app/` routed by its own Traefik router),
+  `queue` (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`; `--force` keeps it running in maintenance mode) and
+  `scheduler` (#51; `schedule:work`, healthcheck `pgrep -f schedule:work`: the daily `guests:prune` of
+  `src/routes/console.php`). Issue stacks (`.claude/skills/_shared/issue-stack.sh`) start `reverb` and `queue` too, with
+  Reverb on `127.0.0.1:<port>+30000`; they don't start `scheduler`.
 - `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
   `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
   the runner labels.
@@ -908,18 +971,32 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (redirects to `/stats`), `/account`, `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta
   `match` like `/play`), `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
   Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
-  `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: guests and players both see them,
-  no redirect; outside the shell because it starts realtime and loads the friends count, which a guest cannot);
+  `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: everyone sees them, no redirect;
+  none of the four creates a guest);
   `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`. The server answers
   a path the router lacks with 404 and the same shell (`App\Seo\SitePages`), so the catch-all still runs. A
   `router.afterEach` in `router.ts` sets `document.title` to "Footy Knowledge" once a navigation lands on a path other
   than the one the server rendered (`window.location.pathname` at load) and back to the server's title (read at load)
   when a navigation lands on that path again.
-- `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it), `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
-  `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
+- Guests in the frontend (#51): `types.ts` `User` has `email: string | null` and `guest: boolean`;
+  `auth.startGuest(): Promise<boolean>` (`stores/auth.ts`: the CSRF cookie, `POST /api/guest`, sets `user`; false on any
+  error). The first `router.beforeEach`, after `auth.load()`: meta `open` passes; with no user, meta `guest` (Log in,
+  Register) passes, meta `account` (`account`, `friends`, `versus`, `versus-play`, `versus-history`, `versus-battle`)
+  goes to `/login?next=…` and creates no guest, and any other route calls `startGuest()` (false, e.g. a 429: to
+  Log in); a guest on meta `account` goes to `/register` and passes everywhere else, Log in and Register included; an
+  account on meta `guest` goes to `/`. The 401 interceptor of `app.ts` reloads the page for a guest (its row is gone;
+  the guard makes a new one). `router.ts`, `app.ts` and `stores/auth.ts` are in the entry closure: they import nothing
+  more for guests.
+- `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it; no
+  Versus card for a guest), `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on
+  `/versus/play`; a guest's score bug reads "Guest" and its MatchShell gets `guest`), `Games`, `GameDetail`,
+  `Login` (a guest who logs in has the game store cleared, `useGame().clear()`, before the redirect), `Register`,
+  `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
   is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's
   single-play board), `Stats` (`/stats`, `data-testid="stats-page"`: three sections, always in the DOM in this order,
   each with its own loading skeleton and its own "Something went wrong" with "Try again" that reloads only that section.
+  A guest (#51) gets the page too, without the battle parts: no `versus-section`, no `stats-versus` and `stats-form`
+  block, and no `GET /api/me/versus` (403 for a guest).
   `stats-overview` ("Overview"): `StatsOverview` from `GET /api/me/stats`, read once on mount. `versus-section`
   ("Versus"): "All battles" (`all-battles`, to `/versus/history`) and the first page of `GET /api/me/versus`, at most 10
   `versus-row`s as on `VersusHistory`, each with `RoundPoints`; "No battles yet."; no pager. `solo-section` ("Solo
@@ -958,8 +1035,11 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `friends.changed` event and on every join of the player's channel, the first
   included (`onUserSubscribed`; a change made before a join or while the socket was down sent its event to
   nobody) and set by `pages/Friends` from the
-  Incoming list it loads; one watch on `auth.user?.id` starts and stops realtime, the notifications store and
-  versus, so it also stops them on unmount. Versus there: `versus.listen()` first, then `versus.load()`; an active
+  Incoming list it loads; one watch on the account's id (none for a guest) starts and stops realtime, the
+  notifications store and versus, so it also stops them on unmount. A guest (#51) gets a nav of Home, Games,
+  Leaderboard and Stats, the link "Sign up to save your score" (`data-testid="nav-signup"`, to `/register`) in the
+  top bar where an account has the bell, and no friends count read, realtime, notifications store or versus. Versus
+  there: `versus.listen()` first, then `versus.load()`; an active
   battle on any other screen of the shell is a `router.replace('/versus/play')` (a reload or a reopened tab lands in
   the battle, a redirect, not a banner); `kit/InviteBanner` (an async chunk) hosts the open invite between the top
   bar and the page on every route, the match included, but is not rendered while the bell's list is open (the banner
@@ -971,7 +1051,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (`NotificationsBell.hud-bell`, grid area `bell`; the button labels are hidden below 640 px, the ScoreBug is compact
   below 480 px, the bell is 44 px in the narrow-short layout, below 640 px of width and of height, where the buttons
   take a HUD row of their own that stays while an input has the focus, so the dock under the board does not move under
-  a tap on its buttons); under the HUD the stage (`GameStage`) with the dock (`ActionDock`) in its `dock` slot, hidden
+  a tap on its buttons; with the prop `guest` (#51, default false) neither Report, its sheet nor the bell is rendered
+  and the HUD gets `is-guest`, whose grid areas leave their two tracks out); under the HUD the stage (`GameStage`) with
+  the dock (`ActionDock`) in its `dock` slot, hidden
   on Full Time; below 1024 px the finished banner and the versus notice are a HUD row of their own while shown (the
   board is 14 px lower and shorter then); from 1024 px the round list and the side panel with the rule, `#side-tried`
   and the top five of the leaderboard from the `leaderboard` prop (default `/leaderboard`, null for none); sound and
@@ -995,7 +1077,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   paragraph names the service worker's copy of the offline screen with two font files (#63; "Last updated 2 December 2026"
   since #77, which adds one sentence on the temporary diagnostic reporter: what goes to the server log (the page's path, which of the site's files and requests loaded and how long they took,
   how each app file was delivered (cache status, age, request id, size, a short hash fingerprint), the addresses of the offline copies' files, the service worker's state, the stylesheets' addresses and rule counts, error messages, the user
-  agent, installed or not, online and visible, a random id per load, and the names of cookies, stored settings and offline copies), what stays on the device: the paragraph before it says the stored settings' contents never leave the device); a change to `PRECACHE` changes that text. `InstallApp` (#63, on Home and Account; prop `block`): a
+  agent, installed or not, online and visible, a random id per load, and the names of cookies, stored settings and offline copies), what stays on the device: the paragraph before it says the stored settings' contents never leave the device); a change to `PRECACHE` changes that text. "Last updated 5 December 2026" since #51, whose entry "Playing without an
+  account." in "What we store" says what a guest stores, that guest scores are never shown to other players, the 30 day
+  deletion and the move to the account on sign-up. `InstallApp` (#63, on Home and Account; prop `block`): a
   `ui/BaseButton` "Install app" (`data-testid="install-app"`), hidden when the app runs standalone
   (`matchMedia('(display-mode: standalone)')` or `navigator.standalone === true`) or was installed from this page,
   shown with a captured `beforeinstallprompt` (a click calls its `prompt()` once; the event is spent, so the button
@@ -1025,7 +1109,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `pages/devkit/KitVersusDemos.vue` (`data-testid="devkit-kit-versus"`, every state as `kit-<part>-<state>`);
   `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
-- `components/stats/` (the Stats page, no store access): `StatsOverview` (prop `stats: MeStats`; four blocks.
+- `components/stats/` (the Stats page, no store access): `StatsOverview` (props `stats: MeStats` and `guest`, which
+  leaves out `stats-versus` and `stats-form`; four blocks.
   `stats-matches` "Matches": `stat-played`, `stat-best`, `stat-average`, `stat-points`, the percentile line
   (`my-percentile`, hidden when null) and the match score histogram, an inline SVG (`my-histogram`) with one
   `hist-bucket` bar per bucket. `stats-versus` "Versus": Played, Won, Drawn, Lost, Win rate (`stat-win-rate`, "-"
@@ -1237,7 +1322,7 @@ the developer machine.
   word; among equally long words the others come first. They never seed a board: the 7 to 10 letter seed word is drawn
   from `seed` and `term` words only (`Dictionary::seedWords()`). `Dictionary::has()` asks for the one word when the
   list is not loaded. Rule text, letters, time and scoring are unchanged.
-- The name in the score bar is the account name, not an input.
+- The name in the score bar is the account name, not an input; a guest's reads "Guest".
 - Player names are up to 30 characters (code points, `AccountRules::NAME_MAX`); the original's name input has
   `maxlength` 20. Where a name does not fit it ends in an ellipsis and carries the full name as `title`.
 - `/` is Home and the match is `/play`. Home's resume button is "Continue match" ("Kick off" without a game).
@@ -1267,7 +1352,7 @@ the developer machine.
 - Accuracy per game, the match score histogram and the percentile (new, #52; on `/stats` since #74) add no rule:
   accuracy is accepted guesses over all guesses, a Quickfire skip counts as a wrong guess.
 - Stats page (new, #74): the solo games page is now "Stats" at `/stats`, and `/history` redirects there. It adds no rule.
-  The Matches block counts finished matches. In the per-game rows "N played", best and average count matches only (owner
+  A guest sees it without the versus section and the Versus and Form blocks. The Matches block counts finished matches. In the per-game rows "N played", best and average count matches only (owner
   decision 2026-12-02), accuracy also single plays. The Versus block and the form count finished, non-abandoned battles;
   a forfeit reads "Forfeit" in the form and counts as lost. The maximum of a round on a battle row is the configured one,
   as on `/versus/:id`, and so is a per-game row's, so a best from a round stored with ten Connections pairs can read
@@ -1327,7 +1412,7 @@ the developer machine.
   `/versus/<digits>` answers 200 whether or not the battle exists. Outside production every response is noindex and
   robots.txt disallows everything. The SPA keeps the server's title while the player stays on the path the server
   rendered, sets `document.title` to "Footy Knowledge" once a navigation (a redirect included, e.g. a guest's
-  `/games/quickfire` to `/login`) lands on any other path, and restores the server's title when a navigation lands on
+  `/account` to `/register`) lands on any other path, and restores the server's title when a navigation lands on
   the rendered path again (`/privacy`, `/terms`, Back to `/privacy`).
 - Versus (new, #39): a player challenges another by account email or player ID to a 1v1 battle over the classic match
   (all five games, Longest Word, Connections, Quickfire, Step by Step, Associations). It adds no rule, text or score to
@@ -1360,6 +1445,18 @@ the developer machine.
     be undone."
   - Versus needs the `reverb` and `queue` services: the invite, the deadlines and the disconnect timers are delayed
     queue jobs and fire with no browser open; the battle's screens react to events on the player's private channel.
+- Playing without an account (new, #51): a visitor plays matches and single plays as a guest; it adds no rule, text or
+  score to the five games. The guest is created on the first visit to a page of the shell that needs no account. Guests
+  get Home, Games, Leaderboard, Stats (their own plays, no versus parts) and the play screens; Account, Friends and
+  Versus send a
+  guest to Register; there is no notifications bell, realtime connection or "Report a problem".
+  - A guest's plays are unranked (`plays.ranked` false): on no board, match or single game, for any viewer, also after
+    sign-up. They count in the player's own Stats page (its solo games, match and per-game figures) and a game's single
+    best and history, and so in
+    the confetti rule (owner decision). The percentile population is accounts only.
+  - Signing up in the same browser (email and password, or Google) turns the guest into the account, so its plays,
+    finished and in progress, are the account's. Logging in to an existing account moves nothing.
+  - A guest not seen for 30 days is deleted with its plays (`guests:prune`, daily).
 
 ## Frontend spikes (#13)
 

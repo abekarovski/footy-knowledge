@@ -6,9 +6,10 @@ import { OUTCOME_LABELS } from './outcome';
 
 // The overview of the Stats page, from GET /api/me/stats: the match totals with the percentile and the histogram of the
 // match scores, the battle totals, the figures per game and the form (the last battles, newest first). The figures per
-// game count matches; the accuracy beside them counts single plays too.
+// game count matches; the accuracy beside them counts single plays too. A guest has no battles: no totals of them and
+// no form.
 
-const props = defineProps<{ stats: MeStats }>();
+const props = defineProps<{ stats: MeStats; guest: boolean }>();
 
 const dash = (value: number | null): string => (value === null ? '-' : String(value));
 const decimal = (value: number | null): string => (value === null ? '-' : value.toFixed(1));
@@ -72,7 +73,7 @@ const bars = computed(() => {
             </p>
         </div>
 
-        <div class="so-card" data-testid="stats-versus">
+        <div v-if="!guest" class="so-card" data-testid="stats-versus">
             <h3 class="so-title t-display">Versus</h3>
             <dl class="so-figures so-figures--versus">
                 <div>
@@ -120,7 +121,7 @@ const bars = computed(() => {
             </ul>
         </div>
 
-        <div class="so-card" data-testid="stats-form">
+        <div v-if="!guest" class="so-card" data-testid="stats-form">
             <h3 class="so-title t-display">Form</h3>
             <p v-if="!stats.form.length" class="so-empty">No battles yet.</p>
             <ol v-else class="so-form">

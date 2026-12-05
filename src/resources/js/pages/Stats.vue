@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api } from '../api';
 import { OUTCOME_LABELS } from '../components/stats/outcome';
 import RoundPoints from '../components/stats/RoundPoints.vue';
 import StatsOverview from '../components/stats/StatsOverview.vue';
+import { useAuth } from '../stores/auth';
 import type { MeStats, MyGameRow, VersusRow } from '../types';
 import BaseButton from '../ui/BaseButton.vue';
 import Skeleton from '../ui/Skeleton.vue';
 
 // Stats (/stats, inside the app shell): the overview, the latest battles and the solo games (finished matches, 10 a
-// page). The three sections are always there and each loads, fails and retries on its own.
+// page). Each section loads, fails and retries on its own. A guest has no battles: no versus section, no battle blocks
+// in the overview, and GET /api/me/versus (403 for a guest) is not read.
 
 interface Paged<T> {
     data: T[];
@@ -17,6 +19,9 @@ interface Paged<T> {
     last_page: number;
     total: number;
 }
+
+const auth = useAuth();
+const guest = computed(() => auth.user?.guest === true);
 
 const date = (iso: string | null): string =>
     iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -63,7 +68,7 @@ async function load(n = target.value): Promise<void> {
 
 onMounted(() => {
     void loadStats();
-    void loadBattles();
+    if (!guest.value) void loadBattles();
     void load();
 });
 </script>
@@ -84,10 +89,10 @@ onMounted(() => {
                 <Skeleton v-for="i in 2" :key="i" shape="block" height="160px" />
             </div>
 
-            <StatsOverview v-else :stats="stats" />
+            <StatsOverview v-else :stats="stats" :guest="guest" />
         </section>
 
-        <section class="stats-section" data-testid="versus-section" aria-labelledby="stats-versus-h" :aria-busy="battles === null && !battlesFailed ? 'true' : undefined">
+        <section v-if="!guest" class="stats-section" data-testid="versus-section" aria-labelledby="stats-versus-h" :aria-busy="battles === null && !battlesFailed ? 'true' : undefined">
             <div class="stats-head">
                 <h2 id="stats-versus-h" class="stats-h t-display">Versus</h2>
                 <RouterLink to="/versus/history" class="stats-all" data-testid="all-battles">All battles</RouterLink>

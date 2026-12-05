@@ -16,11 +16,16 @@ app.use(router);
 // A session that ended (401 on any API call) sends the player back to the login page and forgets the game, as logging
 // out does: after the next login /play reads the game from the server. The game store is imported on demand so it stays
 // out of the entry chunk (budget.spec.ts); AppShell does not import it, so on a signed-in page the store is loaded by
-// Home, Stats, Play or Account (not by Leaderboard).
+// Home, Stats, Play or Account (not by Leaderboard). A guest whose session ended (its row was pruned) has no login to
+// go to: the page reloads and the router guard makes a new guest.
 api.interceptors.response.use(undefined, (error) => {
     const own = (error as { config?: { url?: string } }).config?.url === '/auth/me';
     const meta = router.currentRoute.value.meta;
     if (status(error) === 401 && !own && meta.guest !== true && meta.open !== true) {
+        if (useAuth(pinia).user?.guest) {
+            window.location.reload();
+            return Promise.reject(error);
+        }
         useAuth(pinia).forget();
         void import('./stores/game').then(({ useGame }) => useGame(pinia).clear());
         void router.push({ name: 'login' });

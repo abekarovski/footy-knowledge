@@ -3,11 +3,12 @@ import LegalPage from '../components/LegalPage.vue';
 
 // The privacy policy (/privacy, open to guests: Google's OAuth review reads it). Every statement matches the code:
 // the tables and fields in the list, the scopes Socialite's Google provider asks for (no override in app/), and what
-// App\Accounts\AccountDeleter::delete() removes. A change to any of them changes this text and its date.
+// App\Accounts\AccountDeleter::delete() removes. "Playing without an account" is the guest player: POST /api/guest and
+// the 30 days of App\Console\Commands\GuestsPrune. A change to any of them changes this text and its date.
 </script>
 
 <template>
-    <LegalPage title="Privacy policy" updated="2 December 2026">
+    <LegalPage title="Privacy policy" updated="5 December 2026">
         <section aria-labelledby="privacy-stored">
             <h2 id="privacy-stored">What we store</h2>
             <ul>
@@ -38,6 +39,14 @@ import LegalPage from '../components/LegalPage.vue';
                 <li>
                     <strong>Sign-in session data.</strong> A session id, your IP address, your browser's user agent
                     and the time of your last activity, plus the "Keep me logged in" cookie if you turn that on.
+                </li>
+                <li>
+                    <strong>Playing without an account.</strong> When you open the app without an account we create a
+                    guest player for your browser: no name and no email address, only your games, answers, scores and
+                    suggested words, the time of your last visit, session data and a cookie that keeps you the same
+                    guest. Guest scores are never shown to other players. A guest that is not used for 30 days is
+                    deleted with its games. When you sign up in the same browser, the guest's games become your
+                    account's.
                 </li>
             </ul>
             <p>

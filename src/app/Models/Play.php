@@ -21,12 +21,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable|null $finished_at
  * @property int $total_score
+ * @property bool $ranked false for a guest's play, also once the guest signed up: it is on no leaderboard
  */
-#[Fillable(['user_id', 'round_set_id', 'started_at', 'finished_at', 'total_score'])]
+#[Fillable(['user_id', 'round_set_id', 'started_at', 'finished_at', 'total_score', 'ranked'])]
 class Play extends Model
 {
     /** Same as the column defaults, so a new model matches its row. */
-    protected $attributes = ['total_score' => 0];
+    protected $attributes = ['total_score' => 0, 'ranked' => true];
 
     /**
      * The player, also when the account is deleted: a duel play stays with the anonymised account.
@@ -97,6 +98,7 @@ class Play extends Model
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
             'total_score' => 'integer',
+            'ranked' => 'boolean',
         ];
     }
 }

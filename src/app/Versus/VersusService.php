@@ -420,7 +420,8 @@ class VersusService
             return null;
         }
         if (ctype_digit($player)) {
-            return mb_strlen($player) > 18 ? null : User::query()->find((int) $player);
+            // Never a guest: no other player can find one (an email never matches its NULL).
+            return mb_strlen($player) > 18 ? null : User::query()->where('guest', false)->find((int) $player);
         }
 
         return User::query()->where('email', $player)->first();

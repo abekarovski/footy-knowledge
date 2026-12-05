@@ -23,16 +23,18 @@ use Throwable;
 
 /**
  * Google sign-in and sign-up (web routes, so the OAuth state lives in the SPA's session). Both answer 404 without
- * the Google keys. The callback signs a guest in and always lands on / (next is not carried through Google), with
- * the remember cookie set as for password login with "Keep me logged in". A signed-in player's callback links Google
+ * the Google keys. The callback signs a visitor in and always lands on / (next is not carried through Google), with
+ * the remember cookie set as for password login with "Keep me logged in". A guest (users.guest) counts as signed out
+ * here: a sign-up from a guest session turns the guest row into the account (App\Accounts\GuestClaim), a sign-in to
+ * an existing account moves nothing off the guest row. A signed-in player's callback links Google
  * to the account when the player asked for it with the current password (App\Accounts\GoogleLink), and is a
  * confirmation otherwise: it takes the place of the current password for GoogleConfirmation::WINDOW seconds. Neither
  * signs in or switches accounts. A player with a password gets no confirmation (not_needed, straight from redirect()
  * without Google unless a fresh link request is open): the password is always asked for. Failures go back to
  * /login?error=… or /account?google=… (a link has its own codes: linked, taken, already_linked, link_cancelled,
  * link_failed, link_expired). Only Google's error=access_denied is a cancel; any other error is a failure, reported.
- * A round trip a signed-in player started (STARTED_BY) that comes back to a guest ends in google_failed: it never
- * signs in or creates an account.
+ * A round trip a signed-in player started (STARTED_BY) that comes back signed out, or to a guest, ends in
+ * google_failed: it never signs in or creates an account.
  */
 class GoogleController extends Controller
 {
@@ -47,6 +49,9 @@ class GoogleController extends Controller
         abort_unless(GoogleSignIn::enabled(), 404);
 
         $current = Auth::guard('web')->user();
+        if ($current instanceof User && $current->guest) {
+            $current = null;
+        }
         // A player with a password needs no Google confirmation (confirm() would answer not_needed after Google's
         // picker and consent), so only a fresh link request of theirs goes to Google.
         if ($current instanceof User && $current->password !== null && ! GoogleLink::isFresh($request->session(), $current)) {
@@ -78,6 +83,10 @@ class GoogleController extends Controller
         $startedBy = $request->session()->pull(self::STARTED_BY);
         $guard = Auth::guard('web');
         $current = $guard->user();
+        $guest = $current instanceof User && $current->guest ? $current : null;
+        if ($guest !== null) {
+            $current = null;
+        }
         if ($current instanceof User) {
             if (GoogleLink::isFresh($request->session(), $current)) {
                 return $this->link($request, $current);
@@ -115,7 +124,7 @@ class GoogleController extends Controller
 
         // Declared a string, but the name is whatever the provider's JSON held.
         $name = $google->getName();
-        $user = GoogleSignIn::resolve($sub, $email, $this->emailVerified($google), is_string($name) ? $name : null);
+        $user = GoogleSignIn::resolve($sub, $email, $this->emailVerified($google), is_string($name) ? $name : null, $guest);
         if ($user instanceof GoogleSignInRefusal) {
             return redirect()->to('/login?error='.$user->value);
         }

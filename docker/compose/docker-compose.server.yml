@@ -121,6 +121,33 @@ services:
       retries: 3
       start_period: 10s
 
+  # The scheduler (src/routes/console.php): runs the daily guests:prune.
+  scheduler:
+    build:
+      context: .
+      dockerfile: php.dockerfile
+    command: [ "php", "artisan", "schedule:work" ]
+    restart: unless-stopped
+    init: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ./docker/env/php.env
+    volumes:
+      - *html-volume
+      - "${LOG_ROOT:?set LOG_ROOT in .env}/php:/var/log/php"
+    networks:
+      - footy-knowledge
+    healthcheck:
+      test: [ "CMD", "pgrep", "-f", "schedule:work" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   mysql:
     build:
       context: .
