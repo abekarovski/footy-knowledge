@@ -1,6 +1,6 @@
 ---
 name: footy-resume-issue
-description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted tests and static checks for the changed files and a code review of the fix (no full suite: it runs only before a production release), pushes to the existing PR and posts that review (review and targeted QA run again on the PR only when the code changed after the verification), sends every new failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging. Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
+description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted Pest tests and static checks for the changed files and a code review of the fix (no full suite: it runs only before a production release), pushes to the existing PR and posts that review (review and targeted QA run again on the PR only when the code changed after the verification), sends every new failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging. Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 model: claude-sonnet-5-5
 ---
@@ -36,6 +36,18 @@ bash "$(readlink -f ~/.claude/skills/footy-resume-issue)/../_shared/repo-root.sh
 If both fail, stop. Otherwise the printed path is `$REPO_ROOT`; write it out literally. Every
 `gh` command takes `-R abekarovski/footy-knowledge`. The issue id must be below 10000; the port is
 `10000 + <issue-id>` (the same as `footy-work-issue`'s). `WORKTREES_DIR` and `S` as there.
+
+## Phase times
+
+As "Phase times" in `$REPO_ROOT/.claude/skills/footy-work-issue/SKILL.md`: at each boundary append
+`<date -Is> <phase> start|end` to `<F>/phases.log` (`<F>` of step 2, one Bash call). This run's
+phases: `coding` (first coder dispatched to last coder result of step 6), `verification` (step 7
+without the walk, plus steps 13 and 14), `walk`, `deploy` (step 16) and `waiting` (around every
+`AskUserQuestion`). `planning` is absent: this run plans nothing. Fix rounds add to `coding` and
+`verification`. The report of step 17, and the one of "Give up", has the phase time table of that
+section, without the `Planning` row. `Total without waiting for the owner` is the time from the first
+line of the log to the last line minus the waits, not the sum of the phase rows; a wait is subtracted
+only while nothing else of the run is working.
 
 ## 1. Find the PR and branch
 
@@ -96,8 +108,12 @@ delegated. Each prompt is self-contained:
   whole issue.
 - Read the existing code first: this is a patch, not greenfield work.
 - The files it owns (no two agents share one).
-- Test first: a test that reproduces the failure and fails before the fix (when the finding is a
-  bug or a missing test).
+- Test first: every API or server change starts with a failing Pest test, then the code. A
+  player-facing change has no browser test: it is verified by the browser walk. When the finding is
+  a bug or a missing test in API or server code, that Pest test reproduces the failure and fails
+  before the fix.
+- Run only the tests you wrote or changed. A failing Playwright spec named in an old work order is
+  not run and no spec is written: fix the behaviour; the walk of step 7 checks it.
 - The answer rule, verbatim: "Answers never reach the browser before they are revealed:
   `Puzzle::$solution` and `Round::$secret` are hidden from serialisation (tested). Keep it that
   way for every new field and endpoint."
@@ -109,21 +125,35 @@ Every failure in this step that goes back to a footy-coder agent starts a fix ro
 
 The same order and agents as `footy-work-issue` step 6, on `<WORKTREE>`: `up`, then the
 targeted loop and the code review of the local fix at the same time, then the review of the work
-order and the walk, then the verified tree. No full suite: it runs only before a production release, in
+order, the build and the walk, then the verified tree. No full suite: `checks` and `e2e` belong to
+the production gate (`full-suite.sh`), which runs only before a production release, in
 `footy-deploy --production`.
 
 ```
 bash <S> up <WORKTREE> <port>
 ```
 
-**Targeted loop.** List the files the branch changed and pick the Pest test files, spec files,
-Pint, Larastan and vue-tsc runs from that list by the rules of "Targeted runs" in
+**Targeted loop.** List the files the branch changed and pick the Pest test files, Pint, Larastan
+and vue-tsc runs from that list by the rules of "Targeted runs" in
 `$REPO_ROOT/.claude/skills/_shared/worktree-conventions.md`, with `<worktree>` = `<WORKTREE>`.
-Add every test and spec the work order names as failing. Only those run; the loop never runs
-`checks`, an `e2e` without spec files, Pest without a test file or Pint without a PHP file (a
-bare `artisan test` or `pint --test` is a full run). Before the first command of the loop, run
-`bash <S> tree <WORKTREE> <port>` and note the hash as `<tree-before>` (see "Verified tree"). The
-commands go to `footy-runner` agents as in `footy-work-issue` step 6.
+Add every Pest test the work order names as failing. A failing Playwright spec named in an old
+work order is not run: its behaviour goes to the walk. Only those run; the loop never runs
+`checks`, `e2e`, Pest without a test file or `--filter`, or Pint without a PHP file (`artisan test`
+without either, with or without `--parallel`, or a bare `pint --test` is a full run). Before the
+first command of the loop, run `bash <S> tree <WORKTREE> <port>` and note the hash as
+`<tree-before>` (see "Verified tree"). The commands go to `footy-runner` agents as in
+`footy-work-issue` step 6.
+
+Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and
+static checks. Never add a test file, a check or a run beyond it, not to be safe and not because
+it is cheap.
+
+No test or static check runs twice on unchanged code in one run. A coder runs only the tests it
+wrote or changed. The verification runs the affected set once. After a fix, only the commands
+whose input changed run again: a Pest file when it or a file the mapping maps to it changed, Pint
+on the PHP files changed since its pass, Larastan when a PHP file under `src/app/` or
+`src/database/` changed, vue-tsc and the build when a frontend file changed (no separate build when
+a successful `up` ran after that change).
 
 **Code review.** In the same message, one Agent call `subagent_type: "footy-reviewer"` with the
 worktree path `<WORKTREE>`, the files of `<F>`, the work order, `$REPO_ROOT` and the findings file
@@ -132,16 +162,25 @@ worktree path `<WORKTREE>`, the files of `<F>`, the work order, `$REPO_ROOT` and
 `git -C <WORKTREE> ls-files --others --exclude-standard`. The verdict rule, the joint fix round
 and the re-review by the same reviewer are those of `footy-work-issue` step 6.
 
-**Review and walk.** Check every item of the work order is addressed. When the failure or the
-fix is player-facing, walk the flow on `http://localhost:<port>` with the `claude-in-chrome`
-skill (an `@e2e.test` account). For that walk, the detection rule in
+**Review and walk.** Check every item of the work order is addressed.
+A player-facing acceptance criterion is verified by the browser walk (`browser-walk.md`),
+also when an older issue or plan asks for a Playwright spec. A missing browser spec is never a
+finding.
+
+**Build.** `up` already runs `npm run build`: a successful `up` on the unchanged tree counts as the
+build check, and no separate build runs then. A separate build only when a frontend file changed
+after the last `up` (the files it applies to: "Targeted runs"), before the walk:
+`bash <S> compose <WORKTREE> <port> run --rm -T --no-deps npm run build`; it is then the build check
+and runs once per tree. An `up` that fails at its `npm run build` is a failed build.
+
+When the failure or the fix is player-facing, walk the flow on `http://localhost:<port>` with the
+`claude-in-chrome` skill (an `@e2e.test` account). For that walk, the detection rule in
 `$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome extension when it
 finds it connected, otherwise that file's headless Playwright fallback; record its
-`Walk method:` line. When no spec ran in the loop since the last frontend change,
-build first: `bash <S> compose <WORKTREE> <port> run --rm -T --no-deps npm run build`. A failure
-goes back to a footy-coder agent (step 6) with the exact output; then the targeted loop and the
-code review again on the new diff, then the walk again. Any code change after the code review goes
-through the code review again before the tree is recorded.
+`Walk method:` line. A failure goes back to a footy-coder agent (step 6) with the exact output;
+then the targeted commands whose input changed and the code review of the fix again, the build when
+a frontend file changed after the last `up`, and the walk again when the fix is player-facing. Any
+code change after the code review goes through the code review again before the tree is recorded.
 
 **Verified tree.** Only when the loop, the code review, and the review and walk pass, run the
 tree command again, after the last targeted command and the walk:
@@ -150,14 +189,16 @@ tree command again, after the last targeted command and the walk:
 bash <S> tree <WORKTREE> <port>    # note the hash as <verified-tree>
 ```
 
-`<tree-before>` (taken before the first command of the last passing loop) and `<verified-tree>`
-must be the same hash. When they differ, a file git doesn't ignore changed while the commands ran
-(a build or test output that is not ignored, a late edit): find the cause, then run the loop, the
-code review and the walk again with a new `<tree-before>`. Never record a hash that differs.
+`<tree-before>` (taken before the first command of the last passing loop; after a fix, before the
+first command that runs again) and `<verified-tree>` must be the same hash. When they differ, a
+file git doesn't ignore changed while the commands ran (a build or test output that is not ignored,
+a late edit): find the cause, take a new `<tree-before>`, then run again the commands whose input
+that change touched, the code review of it and, when it is player-facing, the walk. Never record a
+hash that differs.
 
-Note `<verified-tree>`, the exact targeted commands that ran and their totals for steps 13 and 14.
-The commands are the ones of the last passing loop: when a later change reran only part of it,
-rerun the rest first, so every noted command passed on `<verified-tree>`.
+Note `<verified-tree>`, the exact targeted commands that passed and their totals for steps 13 and
+14. A command that passed before a fix and whose input the fix did not change counts for
+`<verified-tree>` and does not run again.
 
 ## 8. Pre-commit checks
 
@@ -212,7 +253,8 @@ git -C <WORKTREE> rev-parse HEAD origin/<branch>     # the same commit twice
   from the targeted runs (the noted commands and totals, `<verified-tree>`).
 - **Any of them differs (code changed since the verification):** in one message, the
   `footy-runner` agents (the targeted commands rebuilt by the rules of "Targeted runs" in
-  `worktree-conventions.md`) and the `footy-reviewer` on the PR, as in `footy-work-issue` step 12.
+  `worktree-conventions.md`, only those whose input changed since their pass) and the
+  `footy-reviewer` on the PR, as in `footy-work-issue` step 12.
 
 Decide both verdicts yourself; unclear is a failure.
 
@@ -237,6 +279,6 @@ and `<verified-tree>`.
 
 ## 17. Report
 
-"Final report" in `ship-to-staging.md`. When the run did not end with `DONE`: say first that the
-issue is not on staging and why, then the PR URL, the worktree path, `http://localhost:<port>` and
-the next command.
+"Final report" in `ship-to-staging.md`, with the phase time table ("Phase times" above). When the
+run did not end with `DONE`: say first that the issue is not on staging and why, then the PR URL,
+the worktree path, `http://localhost:<port>` and the next command.

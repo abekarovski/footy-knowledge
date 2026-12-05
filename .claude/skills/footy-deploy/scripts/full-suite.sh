@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# full-suite.sh — the production gate: the full test suite on one commit, in a throwaway worktree and Docker stack.
+# full-suite.sh — the production gate: Pest, the static checks (Pint, Larastan, vue-tsc, the Vite build) and the
+# browser smoke set with the bundle budget checks, on one commit, in a throwaway worktree and Docker stack.
 #
 # Usage:
 #   full-suite.sh <sha>
@@ -12,9 +13,9 @@
 #            issue-stack.sh down when the worktree below or the stack's state directory
 #            <root>-worktrees/.stacks/footy-30000 exists, and git worktree remove of the worktree;
 #         3. git worktree add --detach <root>-worktrees/release-gate <sha>;
-#         4. issue-stack.sh up, checks, then e2e without spec files, on that worktree, port 30000 (websocket 60000);
-#            no e2e when checks failed; a start and an end time is printed for each step; no timeout (the whole
-#            suite takes about 1 h 40 min);
+#         4. issue-stack.sh up, checks (Pest, Pint, Larastan, vue-tsc, build), then e2e without spec files (the smoke
+#            set and the budget checks, chromium), on that worktree, port 30000 (websocket 60000); no e2e when
+#            checks failed; a start and an end time is printed for each step; no timeout;
 #         5. issue-stack.sh down (containers, database and images), pass or fail; a failing down is a WARN, the run
 #            goes on. Pass: git worktree remove too. Failure: the worktree is kept, so the Playwright report
 #            (<worktree>/src/storage/e2e/report/index.html) can be read, and the command that removes it is printed;

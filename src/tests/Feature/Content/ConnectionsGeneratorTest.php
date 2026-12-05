@@ -28,9 +28,12 @@ use Database\Seeders\ConnectionsGeneratorSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Fixtures\ContentPackFixture;
 
 // The Connections puzzles generated from the catalogue tables (App\Content\Generation). Each test builds its own
 // small catalogue through EntityWriter.
+
+afterEach(fn () => ContentPackFixture::cleanup());
 
 beforeEach(function () {
     // Key by key: the shipped exclusion list (content.connections.excluded) stays in force.
@@ -794,6 +797,8 @@ it('content:generate-connections reports what it does and how many puzzles are p
 });
 
 it('ConnectionsGeneratorSeeder generates and prints, and db:seed runs it before the scopes', function () {
+    // db:seed also syncs the content pack: the live one's hand-written files are enough here.
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
     genCatalogue();
 
     $this->artisan('db:seed', ['--class' => ConnectionsGeneratorSeeder::class, '--force' => true])

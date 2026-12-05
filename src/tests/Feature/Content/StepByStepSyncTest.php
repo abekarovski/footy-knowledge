@@ -380,8 +380,10 @@ it('StepByStepGeneratedSeeder fails with every error of the file and writes noth
 ]);
 
 it('db:seed syncs the generated puzzles after the pack and the catalogue, before the scopes', function () {
-    // Q990302 is in the fixture catalogue snapshot only, so the sync has to run after CatalogueSeeder.
+    // Q990302 is in the fixture catalogue snapshot only, so the sync has to run after CatalogueSeeder. The content pack
+    // is the live one's hand-written files: nothing here reads its generated items.
     config([
+        'content.path' => ContentPackFixture::liveWithoutGenerated(),
         'content.catalogue_path' => CatalogueFixture::make(),
         'content.generated_path' => sbsSyncDir([sbsSyncItem('player', 'Q990302', 'Fixture Striker')]),
     ]);

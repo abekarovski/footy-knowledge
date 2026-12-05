@@ -4,9 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { currentRound, expect, expectHomeWithoutGame, kickOff, register, signedInNoGameStubs, stubApi, test } from './support';
 
-// Build budgets for issue #13, chromium project only (the config keeps this file out of mobile). The build checks
-// read public/build/manifest.json from the mounted src after the Vite build; the browser checks watch the requests.
-// Sizes are gzip level 9, in bytes; kB is 1000 bytes.
+// Build budgets for issue #13, chromium project. The build checks read public/build/manifest.json from the mounted src
+// after the Vite build; the browser checks watch the requests. Sizes are gzip level 9, in bytes; kB is 1000 bytes.
 
 /** One chunk in Vite's build manifest (public/build/manifest.json). */
 interface Chunk {

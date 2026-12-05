@@ -24,16 +24,21 @@ use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
-// The pack (config content.path) is the live one, database/content: of its 54 entities, the 49 that are not
-// competitions are all in the fixture snapshot, and three of its five competitions (Q9448, Q18756, Q19317). The other
-// files of the fixture snapshot are tested in CatalogueSyncFactsTest.
+// The pack (config content.path) is a copy of the live one's hand-written files: of the 54 entities of
+// database/content, the 49 that are not competitions are all in the fixture snapshot, and three of its five
+// competitions (Q9448, Q18756, Q19317). The other files of the fixture snapshot are tested in CatalogueSyncFactsTest.
+
+// The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
 
 afterEach(function () {
     CatalogueFixture::cleanup();
     ContentPackFixture::cleanup();
 });
 
-/** Syncs the live content pack, as ContentPackSeeder does before CatalogueSeeder. */
+/** Syncs the configured pack (the live one's hand-written files), as ContentPackSeeder does before CatalogueSeeder. */
 function syncLivePack(): void
 {
     app(ContentSync::class)->run(ContentPack::load(config('content.path')));

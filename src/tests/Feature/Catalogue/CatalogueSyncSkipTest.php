@@ -25,6 +25,11 @@ use Tests\Fixtures\ContentPackFixture;
 // sync recorded is skipped, by catalogue:sync and by CatalogueSeeder (db:seed). --force syncs anyway, --dry-run never
 // skips and never records.
 
+// The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
+
 afterEach(function () {
     CatalogueFixture::cleanup();
     ContentPackFixture::cleanup();

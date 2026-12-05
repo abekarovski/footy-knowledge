@@ -21,10 +21,14 @@ use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
 // The words of footballers, clubs and nations derived from the catalogue snapshot into lexicon_words (issue #85), on
-// the fixture snapshot tests/Fixtures/catalogue/lexicon with the live content pack: the valid fixture plus Q379
-// František Plánička, Q624 Alessandro Del Piero (names.jsonl: Pinturicchio), Q194149 Alex Oxlade-Chamberlain and
-// Q3808786 Yago Del Piero, each with a spell at Arsenal (Q9617, a club of an edition), and Q990305 Fixture Outsider,
-// whose only club (Q990204) played in none.
+// the fixture snapshot tests/Fixtures/catalogue/lexicon with the live pack's hand-written files (no generated items,
+// which no test here reads): the valid fixture plus Q379 František Plánička, Q624 Alessandro Del Piero (names.jsonl:
+// Pinturicchio), Q194149 Alex Oxlade-Chamberlain and Q3808786 Yago Del Piero, each with a spell at Arsenal (Q9617, a
+// club of an edition), and Q990305 Fixture Outsider, whose only club (Q990204) played in none.
+
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
 
 afterEach(function () {
     CatalogueFixture::cleanup();
@@ -87,7 +91,7 @@ function withNames(string $qid, string ...$names): Closure
     };
 }
 
-/** The live pack's entities and words, so the pack words are there before the derivation. */
+/** The pack's entities and words, so the pack words are there before the derivation. */
 function seedPack(): void
 {
     test()->seed(ContentPackSeeder::class);
@@ -462,14 +466,14 @@ it('content:sync lets a word that left the pack stay as an entity word', functio
 });
 
 /**
- * A copy of the live content pack with the files of $replace replaced.
+ * A copy of the configured pack (the live one's hand-written files) with the files of $replace replaced.
  *
  * @param  array<string, string>  $replace  content by file name
  */
 function livePackCopy(array $replace): string
 {
     $dir = ContentPackFixture::make();
-    foreach (glob(database_path('content/*.json')) ?: [] as $file) {
+    foreach (glob(config('content.path').'/*.json') ?: [] as $file) {
         copy($file, "$dir/".basename($file));
     }
     foreach ($replace as $name => $content) {

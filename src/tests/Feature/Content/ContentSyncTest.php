@@ -246,6 +246,8 @@ it('supersedes a played Connections puzzle of ten pairs from before the change a
 });
 
 it('publishes the two hand-written Connections puzzles of the live pack with eight pairs and their category', function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+
     app(ContentSync::class)->run(ContentPack::load(config('content.path')));
 
     $puzzles = Puzzle::query()->where('game', Game::Connections)->where('status', PuzzleStatus::Published)->orderBy('label')->get()
@@ -1221,6 +1223,8 @@ it('content:sync --dry-run passes on the committed pack and writes nothing', fun
 });
 
 it('gives the Zidane and Ajax puzzles of the committed pack their difficulty and tags', function (string $key, array $tags) {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+
     app(ContentSync::class)->run(ContentPack::load(config('content.path')));
 
     $puzzle = seededPuzzle(Game::StepByStep, $key);

@@ -82,6 +82,18 @@ function aliasesOf(int $entityId): array
     return Entity::query()->findOrFail($entityId)->aliases()->pluck('alias_norm')->all();
 }
 
+/** Finishes a new game for the user with the given number (0 to 10) of right Quickfire answers: 10 points each. */
+function finishGameWithRightAnswers(User $user, int $right): int
+{
+    $game = startGame($user);
+    foreach (array_slice(puzzlesOf($game['id'], Game::Quickfire), 0, $right) as $i => $puzzle) {
+        play($game['id'], 'quickfire/answer', ['index' => $i, 'option' => $puzzle->solution['answer_index']])->assertOk();
+    }
+    play($game['id'], 'finish')->assertOk();
+
+    return $game['id'];
+}
+
 /**
  * @param  array<string, mixed>  $state
  */

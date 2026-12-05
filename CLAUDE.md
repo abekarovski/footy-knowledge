@@ -66,22 +66,40 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   (`docs/research/data-sources.md`). Pack entities own their name and aliases; the snapshot fills their child columns,
   `entities.sitelinks`, spells and club stadiums.
 - Tests run on MySQL only (`phpunit.xml` pins it): SQLite doesn't enforce the composite foreign keys the same way.
-- Test first: every change starts with a failing test (Pest for the API, Playwright in `src/e2e` for what a player
-  does in the browser), then the code. A change is done when its new and affected tests and the static checks for the
-  files it changed pass, and, when it is player-facing, the flow was walked in the browser. The full suite (Pest,
-  Pint, Larastan, vue-tsc, the Vite build and every Playwright spec) runs only before a production release, in
-  `footy-deploy --production` (`full-suite.sh` on main's head); a failure releases nothing. Review runs no tests. The
-  footy skills' coder agents run only their own tests and static checks. `footy-work-issue` and `footy-resume-issue` run
-  unattended to staging: failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged
-  and deployed through `footy-deploy` (`.claude/skills/_shared/ship-to-staging.md`). Issues are planned by
-  `footy-work-issue`, not when they are created: `.claude/skills/_shared/plan-status.py` says whether an issue's plan is
-  still current. The planner (`footy-planner`, Fable 5.2, high effort) plans only and has 30 minutes of planning time,
-  enforced by `.claude/skills/_shared/agent-clock.py`; a `footy-work-issue` run keeps a session tick that continues it
-  after a usage limit reset (its 'The resume tick'). Which agent and model does what:
-  `.claude/skills/_shared/agents.md`. The browser walk is done with the Chrome extension (`claude-in-chrome` tools) or,
-  where its tools are absent or don't connect, with the headless Playwright fallback (`issue-stack.sh walk`,
-  `.claude/skills/_shared/browser-walk.md`). Never delete tests with the behaviour they cover while the frontend still
-  calls it.
+- Test first: every API or server change starts with a failing Pest test, then the code. A player-facing change has no
+  browser test: it is verified by the browser walk. A change is done when its new and affected Pest tests and the
+  static checks for the files it changed pass, and, when it is player-facing, the flow was walked in the browser.
+- Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and their agents
+  write no browser spec and no screenshot baseline and run no Playwright spec (owner decision 2026-12-05, #103).
+  `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget checks (`budget.spec.ts`) and the build tools
+  (`tools/`). The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools are not
+  part of it and are run by hand.
+- A player-facing acceptance criterion is verified by the browser walk (`browser-walk.md`), also when an older issue or
+  plan asks for a Playwright spec. A missing browser spec is never a finding. The walk is done with the Chrome extension
+  (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
+  (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`).
+- Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and static checks. Never
+  add a test file, a check or a run beyond it, not to be safe and not because it is cheap. The mapping is "Targeted
+  runs" in `.claude/skills/_shared/worktree-conventions.md`.
+- No test or static check runs twice on unchanged code in one run. A coder runs only the tests it wrote or changed. The
+  verification runs the affected set once. After a fix, only the commands whose input changed run again: a Pest file
+  when it or a file the mapping maps to it changed, Pint on the PHP files changed since its pass, Larastan when a PHP
+  file under `src/app/` or `src/database/` changed, vue-tsc and the build when a frontend file changed (no separate
+  build when a successful `up` ran after that change).
+- The production gate (`footy-deploy --production`, `full-suite.sh` on main's head) runs Pest, Pint, Larastan, vue-tsc,
+  the Vite build, the browser smoke set and the bundle budget checks; a failure releases nothing. Review runs no tests.
+- `footy-work-issue` and `footy-resume-issue` run unattended to staging: failures go back to development (3 fix rounds,
+  then a draft PR and On hold), a pass is merged and deployed through `footy-deploy`
+  (`.claude/skills/_shared/ship-to-staging.md`). `footy-work-issue` starts the coders on the plan's recommended answers
+  and asks open plan questions while they run. Target: a simple issue is live on staging within 30 minutes, waits for
+  the owner not counted. Issues are planned by `footy-work-issue`, not when they are created:
+  `.claude/skills/_shared/plan-status.py` says whether an issue's plan is still current. The planner (`footy-planner`,
+  Fable 5.2, high effort) plans only and has 30 minutes of planning time, enforced by
+  `.claude/skills/_shared/agent-clock.py`; a `footy-work-issue` run keeps a session tick that continues it after a
+  usage limit reset (its 'The resume tick'). Which agent and model does what: `.claude/skills/_shared/agents.md`.
+- Never delete Pest tests with the behaviour they cover while the frontend still calls it. Exception, owner decision
+  2026-12-05 (#103): the Playwright specs were deleted with the frontend behaviour still in use; during development
+  frontend behaviour is checked only by the browser walk (accepted risk).
 - Never guess a checkable fact (versions, tags, commands, ports): check it at the source or with a real run.
 - Everything runs in the compose services; nothing is installed on the host.
 - No AI attribution anywhere: commits, comments, docs.
@@ -93,7 +111,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 ## Commands
 
 ```bash
-docker compose run --rm artisan test                                       # Pest (mysql-testing)
+docker compose run --rm artisan test --parallel                            # Pest (mysql-testing)
 docker compose run --rm --no-deps --entrypoint ./vendor/bin/pint artisan    # Pint (--test to check only)
 docker compose run --rm --no-deps --entrypoint ./vendor/bin/phpstan artisan analyse --memory-limit=1G   # Larastan level 6
 docker compose run --rm npm run build                                       # Vite build into src/public/build
@@ -111,17 +129,20 @@ docker compose run --rm artisan content:generate-connections [--dry-run]    # re
 docker compose run --rm artisan lexicon:derive                              # derive the entity words of Longest Word (--dry-run, --path=)
 docker compose run --rm artisan scopes:resolve                              # derive scope_entities and puzzle_scopes
 docker compose run --rm artisan scopes:coverage                             # published puzzles per scope and game (Quickfire, Step by Step and Associations per difficulty), gaps
-./e2e.sh                                                                    # Playwright browser tests (stack must be up)
-./e2e.sh --project=motion                                                   # only the motion-on smoke (motion.spec.ts)
-./e2e.sh --update-snapshots --grep @visual                                  # regenerate the screenshot baselines
+./e2e.sh                                                                    # the browser smoke set and the bundle budget checks (chromium; stack must be up)
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
-bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # full suite on a detached worktree of that commit, the production gate
+bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # the production gate (Pest, static checks, smoke set)
 bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
 bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
 ```
+
+`artisan test --parallel` gives every process its own database `footy_knowledge_testing_test_<n>`;
+`mysql_conf/testing-grants.sql` grants them to the test user at every start of `mysql-testing`. It takes one path at
+most: select several files with `--filter` (by basename: `--filter='\\(FooTest|BarTest)::'`, "Targeted runs" in
+`.claude/skills/_shared/worktree-conventions.md`). One run at a time per stack: parallel runs share those databases.
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
 `E2E_TOOLS=1` inside the container, so the icons run uses `docker compose run -e`. It writes
@@ -446,9 +467,9 @@ docker compose restart reverb queue                                         # af
   Google tokens are never stored.
   `User::getAuthPassword()` returns `''` for a NULL password: the session guard refuses a remember cookie for a user
   whose password is not a string. `app.blade.php` writes `<meta name="google-enabled" content="1|0">`, never a key.
-  `App\Auth\E2eGoogleProvider` (registered only when `app()->isLocal()`) answers the Playwright stub's
-  `e2e:<base64url JSON>` codes only for `@e2e.test` emails with a `sub` starting `e2e-`
-  (`E2eGoogleProvider::SUB_PREFIX`, `GOOGLE_SUB_PREFIX` in `e2e/support.ts`) and passes everything else to Google.
+  `App\Auth\E2eGoogleProvider` (registered only when `app()->isLocal()`) reads a code `e2e:<base64url JSON of a Google
+  profile>` itself only for an `@e2e.test` email with a `sub` starting `e2e-` (`E2eGoogleProvider::SUB_PREFIX`) and
+  passes everything else to Google.
 - `src/app/Friends/`: `FriendGraph` (`send()`, `accept()`, `decline()`, `cancel()`, `remove()`, `friends()`,
   `requests()`, `incomingCount()`). `friend_requests` holds pending requests only: accept, decline and cancel delete
   the row; accept, and a send to a player who has a request pending to the sender (it accepts that request), create
@@ -669,7 +690,7 @@ docker compose restart reverb queue                                         # af
   - Local only: `POST /api/dev/versus/duels/{duel}/expire` (`{timer: "finish"|"away", user_id?}`; 404 unless
     `app()->isLocal()`, 403 for a third player, 422 for another timer or a `user_id` outside the battle, 409 "That timer is not set." when the battle has
     no such deadline): sets the stored deadline to now and runs the job's code (`DeclareAtDeadline` or `ForfeitIfAway`;
-    for `away` without `user_id` the player who is marked away), so a browser test does not wait 2 minutes or 30
+    for `away` without `user_id` the player who is marked away), so a local check does not wait 2 minutes or 30
     seconds; answers `DuelState` and `now`.
 - Single plays (`SingleGameController`, `{key}` a round's API key, unknown key 404): `POST /api/single-games`
   (`{"game": key}`, 201 with the game, unknown key 422), `GET /api/single-games/{key}` (`game`, `max`, `played`,
@@ -727,11 +748,11 @@ docker compose restart reverb queue                                         # af
   by `db:seed`).
 - `src/tests/`: `TestCase` fakes every HTTP request (`Http::preventStrayRequests()`) and `Sleep`, points
   `content.generated_path` at `tests/Fixtures/generated/empty` (no test syncs the committed generated Step by Step file)
-  and points
-  `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch tests serve
-  the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`. `lexicon/` is
-  `snapshot/valid` plus four people with a spell at Arsenal, one whose only club played in no competition and a
-  `names.jsonl` line (`tests/Feature/Lexicon/EntityLexiconTest.php`).
+  and points `content.catalogue_path` at `tests/Fixtures/catalogue/empty`: no test reaches Wikidata or waits. Fetch
+  tests serve the recorded answers in `tests/Fixtures/catalogue/wikidata/`, `openfootball/` and `martj42/`. `lexicon/`
+  is `snapshot/valid` plus four people with a spell at Arsenal, one whose only club played in no competition and a
+  `names.jsonl` line (`tests/Feature/Lexicon/EntityLexiconTest.php`). A test that needs the live pack but no generated
+  item points `content.path` at `ContentPackFixture::liveWithoutGenerated()`.
 - `deploy/`: `server-deploy.sh` (the deploy, run on the server by the runners and by `deploy.sh`; `--dry-run` prints
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
@@ -1084,8 +1105,10 @@ docker compose restart reverb queue                                         # af
   floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
   `<style scoped>` with an `@layer kit { … }` (ui/, kit/, layouts, pages) or `@layer game { … }` (boards, Full
   Time) block in plain CSS. Rules: colours, sizes, radii and durations from the tokens only; animate `transform`
-  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44; the match's
-  smaller targets on narrow phones, accepted by the owner for #73, are listed with `layout` under Browser tests); real
+  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (the match's smaller targets on narrow phones,
+  accepted by the owner for #73: the round rail tabs are 45 px wide at 360 px and 40 px at 320 px, the Associations
+  tiles and buttons 45 px high at 390x844 and 44 px at 360x640 and 320x640, and at 320 px only the Longest Word rack
+  letters are 43 px wide and the Associations column input beside Guess and Cancel 46 px wide); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
 - Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 20 000 B gzip -9 (`CSS_BUDGET`, summed over the CSS files),
@@ -1122,193 +1145,32 @@ docker compose restart reverb queue                                         # af
 
 ### Browser tests (`src/e2e`)
 
-- `support.ts`: accounts on `@e2e.test`, answers read from the pack files in `src/database/content/` (Quickfire from
-  `quickfire.json` and, when it exists, `quickfire-generated.json`, with each item's `difficulty` and `tags`;
-  `playQuickfire` returns the question texts in order; `loadContent()` reads `associations-generated.json` too when it
-  exists, its column answers the columns' `name`; an Associations entry is `{key, columns: {clues, answer, typed,
-  family?}[], final}`: `typed` what a test types (the answer, or its longest extra alias of at most 4 words when the
-  answer is longer), `family` the family name of a generated player column; `containsPhrase`; `RETIRED_TEXTS` leaves out
-  every prototype text found as a phrase in a pack text, the generated Step by Step ones aside; not Connections, whose
-  puzzle may be a generated one: `connectionsSet(page)`
-  takes the title and left texts on the board and returns the matching entry of `GET /api/dev/connections`;
-  `CONNECTIONS_TITLES` are the five fixed category titles and the winners pattern; `playConnections(page)` links every
-  pair and returns the points; Longest Word also accepts names derived from the catalogue (#85), which the
-  specs do not read: `bestWord(letters)` is the longest pack word, `expectComputerWord(page, letters)` expects that word
-  or a longer one the board makes as the computer's, `nonWord(letters)` is all 12 letters in alphabetical order, a word
-  of neither; a shorter pick of board letters can be a name),
-  `register`/`kickOff`/`login`/`logout`, Google without Google (`stubGoogle`: the app's redirect fetched with
-  `route.fetch({ maxRedirects: 0 })`, a stub consent page on `accounts.google.com` whose "Continue" sends
-  `code=e2e:<base64url profile>` to the real callback; a hand-built `GoogleProfile` needs a `sub` that starts with
-  `e2e-` (`GOOGLE_SUB_PREFIX`; `newGoogleProfile` makes one), else the server sends the code to Google; `googleSignIn`,
-  `withoutGoogle`: page documents with `google-enabled` 0), a fixture that fails a test on console errors, unexpected API errors or
-  "Something went wrong" (`test.use({ allowProblems })` for stubbed errors). `fixtures/*.json` are API responses
-  for stubbed pages (`finished-game-legacy-connections.json`: a finished match from before #86 with ten Connections
-  pairs). `fakeRealtime(page)` replaces the page's websocket with a fake Pusher server (`push`, `drop`,
-  `opened`); `stubApi` calls it, answers the two notification calls with an empty list
-  (`fixtures/notifications-empty.json`) and `GET /api/versus/current` with no invite and no battle
-  (`fixtures/versus-idle.json`), so a stubbed page shows Connected, no badge and no banner and reaches no Reverb.
-  `ping(page)` is the Test call. Versus, on the real stack: the `newPlayerPage()` fixture (another registered player
-  in a browser context of their own, on the realtime channel, watched like `page` for console, page and API errors,
-  closed when the test ends; `expectedApiError` knows the refusals the specs provoke), `watchLive(page)` (follows the
-  page's websockets; call it before the page loads) with `expectOnline`/`expectOffline` (the page has joined or left
-  `private-users.<id>`, which is what "offline" means to a challenge), `registerOnline(page)`, `Contender`,
-  `openVersus`, `sendChallenge(page, target)`, `inviteBanner(page)`, `expectBattleLoaded`, `BATTLE_ROUNDS`,
-  `startBattle(a, b)` (A challenges B by email from `/versus`, B accepts on the banner, both stand on `/versus/play`;
-  returns the battle's id), `finishPlay(page)` (Full Time and "Finish game"), `versusResult(page)`,
-  `devExpire(page, duelId, timer, userId?)` (the local dev hook, asked again until the timer is set), `duelState(page,
-  duelId)` and `apiCall()` (a call as the page's player from the test, so it works while the page shows
-  `about:blank`). Versus, stubbed (layout, visual): `BATTLE` (duel 31, game 77, Sam Keeper 7 against Jo Striker 8),
-  `battleStubs(extra)` (`GET /api/versus/current` from `fixtures/versus-current.json`, `/api/versus/current/game` from
-  `fixtures/versus-game.json`, the battle's own read and the heartbeat, `now` the browser's) and
-  `inviteStub(role, secondsLeft)` (one pending invite, no battle). Install app (#63): `stubInstallPrompt(page,
-  outcome)` (call before the page loads; `fire()` dispatches a synthetic `beforeinstallprompt` with a counting
-  `prompt()` and a `userChoice` that resolves with `outcome`, returns whether the app called `preventDefault()`;
-  `prompts()` the count), `emulateStandalone(page, 'display-mode' | 'navigator', on)` (makes only
-  `matchMedia('(display-mode: standalone)')` match, or sets `navigator.standalone`), `IPHONE_UA` (iOS Safari's user
-  agent). `sw-support.ts` (#63, for specs that allow workers): `activeWorker(page)` (an activated worker controls the
-  page), `cacheEntries(page)` (cache name to its URL paths), `workerScript(request)` (`GET /build/sw.js`, 200),
-  `workerVersion(script)`, `workerPrecache(script)`. The bell's ring: `recordOscillators(page)` (an init
-  script that records every `createOscillator` node), `chimes(page)` (the recorded oscillators at the chime's first
-  note, 1319 Hz, `SOUNDS.chime` in `fx/sound.ts`), `soundOn(page)` (`footy-sound` set before the page loads),
-  `watchBellMotion(page)` (records the computed `transform` of `bell-ring` every frame) and `bellMoved(page)`. Step by
-  Step (#88): `support.ts` also reads `step-by-step-generated.json`; `DATA.steps` is the hand-written and generated
-  puzzles as `StepPuzzle` (`key`, `entity` (the answer's QID), `answer`, `aliases` (the extra aliases), `tags`,
-  `steps`, `generated`, `kind` (null on a hand-written one)); `CORE_TEXTS` is every pack text apart from the generated
-  Step by Step puzzles (the generated Quickfire questions and Associations puzzles included), `PACK_TEXTS` adds the
-  generated steps and answers, and `RETIRED_TEXTS` takes its phrases from `CORE_TEXTS`;
-  `stepPuzzle(page)` (the puzzle on screen, by its first clue), `stepGuess(puzzle)` (the answer, or, when it has more
-  than the 4 words a guess may have, the first extra alias that has not; `playSteps` guesses it and `playPerfectGame`
-  calls `playSteps`) and `stepTagNames(puzzle)` (the names of the tagged entities, the answer among them).
-- Specs: `auth`, `account`, `legal` (`/privacy` and `/terms` for guests and players, the links on Log in, Register and
-  Account, the privacy and terms texts), `game` (the original scenarios), `content` (the pack's texts on every round
-  but Connections, which checks a category title and the round's pairs; Step by Step's also from the generated file; no
-  retired prototype text (`RETIRED_TEXTS`) on the pages of the other four rounds, where one that is part of a text of
-  the Step by Step puzzle on screen does not count), `step-by-step` on a generated player puzzle (a single play: the 7
-  clues open one by one and `extra_aliases[0]` is accepted on step 7, +8; on every step before the reveal no
-  "Difficulty", "Easy", "Medium" or "Hard" on the page and no tag name on the board or in the dock, both outside the
-  opened clues, and `GET /api/games/{id}` has only the known view keys, `answer` null, no `difficulty`, no `tags` and
-  not the answer's name), `report` (Report a
-  problem), `home`, `pages`, `shell` (the nav order: Friends with its badge before Account, which is last, in the bar and the
-  rail), `match`, `full-time`, `game-events`,
-  `status-bridge` (status line and result plate in the dock), one per board (`longest-word`, `connections`,
-  `quickfire`, `step-by-step`, `associations` (a generated player column accepts the family name, and no difficulty or
-  tag reaches the board); `quickfire` also checks a match's ten questions against the pack's
-  levels (4 easy, 4 medium, 2 hard) and that before an answer the board shows no difficulty, tag or QID and no `/api/`
-  answer holds a `difficulty` or `tags` key; on 390x560 and 844x390 `quickfire` also keeps every option inside the board
-  and above the dock, and `step-by-step` checks that the current or solved card is scrolled into view and that a wrong
-  guess leaves the player at the dock (#73); `longest-word` on the real stack also locks in a catalogue surname the
-  board makes ("Football word", 2 points a letter) and a non-word ("Not in the football list"): its fixed `SURNAMES`
-  list, none in `words.json`, has one for every pack word that can seed a board, checked by a test), `connections-fit`
-  (stubbed, Chromium only: the 8-pair board at the viewports of `layout` and 844x390, targets at least 48x48, no
-  overflow, no page scroll; a ten-pair round keeps 44 px rows; My games takes each round's maximum from the row),
-  `single-game` (each game on its own from the Games tab to Full Time, match and single plays side by side, Home
-  counting matches only), `my-stats` (#52, stubbed: "Your stats" above the list on `/history`, the five rows, the
-  histogram's bars and label, the percentile line and none without one, a player with nothing finished, paging reading
-  the stats once, nothing cut at 360x640, a failed read of the stats, of the games and of both with "Try again", Home
-  keeping its three values), `my-stats-live` (#52, real stack: a finished match counts in every stat, a single play
-  only in its game's row), `friends` (send by email and by id, the errors,
-  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the lists and the
-  badge live when a request arrives, is cancelled, accepted or declined and when a friend is removed,
-  `/friends?tab=requests`, the reload after a reconnect and a join during the first read; stubbed: count reads racing
-  the page's own reads and answers, an Accept the live read overtakes, many events during a read giving one more read,
-  a failed read keeping the lists; each friend row has exactly the three icon buttons, Remove's icon is red),
-  `friends-versus` (the Battle
-  button on `/friends`: the outgoing banner and the incoming one, the refusals under the friend's row from the real
-  stack and stubbed, the battle history filtered to one friend), `games-pages` (`/games`, `/games/:key`,
-  `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `notifications` (the bell: stubbed and on
-  the real stack; the ring: shake, chime with Sound on and off, none for loaded items, none before a gesture and no
-  queued chime on the first tap (`emulateAutoplayPolicy` in the spec: Playwright's Chromium counts every page as
-  activated, so its contexts always run); friend requests, accepts and
-  versus challenges ring, decline, cancel and remove stay quiet; a cancel or a decline keeps the request's entry with
-  its outcome; Accept and Decline on friend request and invite rows (the outcome in place, the URL unchanged except
-  that an accepted invite puts both players on `/versus/play`), a tap on a row to `/friends?tab=requests` or
-  `/versus`, an answer that meets 404, one delete and "Delete all" with its confirm, a second tab following
-  `notification.deleted`, the reload after a reconnect), `sheet-stack` (the confirm over the Rules sheet is on top,
-  keeps Tab and is the only one Escape closes), `realtime` (the real websocket: connect, live Test, reconnect,
-  logout, guests, origins),
-  `versus` (real API, Reverb and queue, two players in browser contexts: the player ID on the Versus page and Account
-  with Copy; challenge by email with the waiting banner and Cancel for A, the incoming banner for B, Accept, the VS
-  intro and both players on `/versus/play`, B's bell entry then reading Accepted with its delete button and no Accept
-  or Decline; by player ID; Decline ("<B> declined." and the bell entry reading Declined); Cancel (the open entry has
-  Accept and Decline; "<A> withdrew the challenge.", the entry Withdrawn live without them, no banner once the list is
-  closed, a stale Accept refused); both players of a battle
-  get the same Associations puzzle; the refusals with their
-  exact texts and no invite or bell entry (yourself, unknown email or ID, a challenge already waiting sent or received,
-  offline, busy, in a battle for the invited player and for the challenger); a sixth invite in a minute is 429; an invite
-  over a solo match and the match still there afterwards; the live scoreboard (total and finished round on every
-  round); Forfeit with Cancel changing nothing and the confirm ending it with "<A> forfeited."; the result on both
-  pages without a reload; a draw and Rematch with its own bell entry (Accept and Decline on it, none on the accepted
-  one) and a new battle; both players get the same 10
-  Quickfire questions in the same order and the same Step by Step puzzle), `versus-timers` (raised test
-  timeouts: an unanswered invite is declined by the server after 15 s for both players; the finish deadline from 2:00
-  counting down, then `devExpire('finish')` and the score so far standing; a closed tab shows "<B> disconnected" with a
-  countdown and B's return keeps battle, score and Longest Word clock; stopped heartbeats on an open socket make
-  the player disconnected after about 10 s and resuming clears it; not back in 30 s forfeits ("<B> disconnected.", a
-  Forfeit in B's history); both away is abandoned with no winner and no stats; a reload or reopened app goes straight
-  back to `/versus/play` and the other player sees no disconnect), `versus-history` (stats and history after a win by
-  forfeit and a draw, a battle's score per round; the `opponent` filter; an opponent who deletes the account mid-battle forfeits as "Deleted
-  player forfeited." and the name stays in the history, stats and detail), `devkit-kit-versus` (the versus kit parts
-  in every state, 48 px targets, animations on `transform` and `opacity` only, reduced motion), `fx`
-  (sound, haptics), `manifest`,
-  `devkit*`, `layout` (viewports, no overflow, no page scroll during play, targets; the dock follows the board (#73),
-  at 390x844 and 360x640: every board element of the five rounds, during play, once over and on a finished game, and
-  every row of a stubbed ten-pair Connections round from before #86, can be reached by scrolling `stage-scroll` and is
-  never covered; the dock is in the scroller after the stage, neither fixed, sticky nor transformed; the board's top is
-  uncovered; a finished Connections round's result plate and Next; the tried chips; at 390x844 lowered to 390x544, as
-  with a keyboard, the inputs, the status line and the buttons (Quickfire: the options and Skip) stay usable; at 390x844
-  no round scrolls as it opens and the dock ends at the bottom of the screen; at 320x640, 360x640 and 390x844 no
-  horizontal overflow in the match and a single play and targets of at least 48x48, except the sizes the owner accepted
-  for #73, which the spec holds as explicit floors: the round rail tabs are 45 px wide at 360 px (floor 44) and 40 px
-  at 320 px, the Associations tiles and buttons 45 px high at 390x844 and 44 px at 360x640 and 320x640, and at 320 px
-  only the Longest Word rack letters are 43 px wide and the Associations column input beside Guess and Cancel 46 px
-  wide (floor 44 for a dock input); the Friends tab's three icon buttons per friend at least 48x48 and on the page at
-  390 px and 1280x800; the open bell list with an actionable row at 390x844 and 1280x800: the row link, Accept, Decline,
-  delete and "Delete all" at least 48 px and inside the viewport, and no invite banner while the list is open; the
-  versus block at 360x640, 390x844, 768x1024, 1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the
-  battle HUD (both bugs, the opponent's pips, Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock reachable in
-  `stage-scroll`), the line under the HUD with a disconnected opponent (over neither a HUD control nor the board), the
-  result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a finished battle's result,
-  inside the viewport, at the top, clear of the bell, buttons at least 48 px; Quickfire with the longest pack
-  questions, option and answer on the stubbed API, latin-ext fonts delayed 1 s, at 320x700, 360x640, 390x844, 1024x768,
-  1280x800, 390x560 and 844x390: nothing overflows or spills its tile (below 640 px of height `stage-scroll` scrolls)
-  and nothing shifts without recent input; Step by Step with long clues (#88) on the stubbed API at 390x844, 768x1024,
-  1024x844 and 1280x800: on step 7 with all seven clues open, the board of the generated puzzle with the most clue text
-  and of the one with the longest clue fits the stage (inside the viewport, not cut off, `stage-scroll` scrolls by no
-  more than the dock's tried chip row, no chip over it), and with every published puzzle's clues put into the board, in a
-  match, in a battle and on a round solved on step 7, `stage-scroll` scrolls by no more than that row and every clue
-  stays in its card; the "Your stats on My games" block (360x640, 390x844, 768x1024, 1280x800, stubbed: every
-  `game-stat` row at least 48 px high with no text cut, rows and histogram inside the width)), `visual` (`@visual`
-  screenshots, baselines in `visual.spec.ts-snapshots/`; the `my-games` ones include the "Your stats" section;
-  "stage 5 (versus)": Versus, battle HUD, battle HUD with the opponent disconnected, invite banner over Home and the
-  result, on a fixed clock (`page.clock.install` and
-  `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
-  run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
-  removes `src/storage/framework/down` itself and stops when one already exists; the last test lets the worker run in
-  its own context: the bypass loads the app and its worker, then without the cookie `/` and `/account` answer 503
-  through the worker with the 503 page, never the offline screen or a cached page), `install` (#63, stubbed, Home and
-  `/account`: the captured event shows Install app and a click prompts once; a dismiss and `appinstalled` hide it; no
-  event on a non-iOS browser shows nothing; on an iPhone the Sheet with "Tap Share, then Add to Home Screen." that
-  closes with Close; `display-mode` standalone and `navigator.standalone` hide it), `offline` (#63, real stack, workers
-  allowed: `sw.js` and `offline.html` served with `no-cache` and `Service-Worker-Allowed: /`; offline, `/` and
-  `/account` show the offline screen with the app's fonts and colours, back online Try again loads the page; `/api`,
-  `/broadcasting`, `/up` and app code never come from the worker, the cache holds only the three precached paths and
-  an offline `GET /api/me/stats` fails; activation deletes every other cache and keeps `footy-app-<VERSION>`), and the
-  Install app block of `layout` (48 px button, no overflow, Home and Account at 360x640 and 1280x800), `diag` (#77, temporary, removed with the reporter in step 3 (PR C): the reporter's snapshots on `/__diag`), and `seo` (an unknown path and an
-  unknown game key answer 404 and the SPA lands on Home or Games, `/privacy` 200 for a guest, the tab title after
-  client-side navigation and a redirect, robots.txt and the sitemap of the local stack through nginx, the share card a
-  1200 x 630 PNG).
-  `tools/icons.ts` renders the icons and `tools/og-card.ts` the share card (not tests).
-- Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `motion.spec.ts`),
-  `mobile` (Pixel 7, reduced motion; without `motion`, `layout`, `connections-fit`, `budget`, `maintenance` and
-  `@visual`), `motion`
-  (Pixel 7, motion on, `motion.spec.ts` only), `tools` (only with `E2E_TOOLS=1`). `use.serviceWorkers: 'block'` for
-  every project and every `browser.newContext` (#63): `page.route` does not see the requests a worker answers, so a
-  stubbed page would stop being stubbed after a navigation. Only `offline.spec.ts` (`test.use({ serviceWorkers:
-  'allow' })`) and the worker test of `maintenance.spec.ts` (`browser.newContext({ serviceWorkers: 'allow' })`) let
-  the worker run.
-- `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service (every project above except `tools`) and
-  then `artisan e2e:prune` hard deletes the test accounts, including the ones soft deleted during the run. Local
-  maintenance mode must be off before it runs.
+Not part of issue work. The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools
+are not part of it and are run by hand. The smoke set and the budget checks together must finish in under 5 minutes on
+the developer machine.
+
+- `smoke.spec.ts`, on the real stack: "a new player registers, logs out and logs in again"; "a full match: every round
+  scored, Full Time, the leaderboard and My games"; "a versus battle between two players: challenge, accept, both
+  finish, the result on both pages" (real API, Reverb and queue, two players in browser contexts).
+- `budget.spec.ts`: the bundle budget checks ("Budgets" under Frontend).
+- `support.ts`, what those two use: accounts on `@e2e.test` (`register`, `login`, `logout`, `kickOff`; `login` keeps
+  under the login throttle); a fixture that fails a test on console errors, page errors, unexpected API errors or
+  "Something went wrong"; the `newPlayerPage()` fixture (another registered player in a browser context of their own, on
+  the realtime channel, watched like `page`, closed when the test ends). Answers are read from the pack files in
+  `src/database/content/`, the generated Quickfire, Step by Step and Associations files included; a Connections round
+  may get a generated puzzle, so its pairs come from `GET /api/dev/connections`. Longest Word also accepts names derived
+  from the catalogue (#85), which the tests do not read: they lock in the longest pack word and expect the computer's
+  word to be that or a longer one the board makes. Then the game and versus helpers of the smoke tests (`startBattle`,
+  `finishPlay`, `versusResult`, `duelState`) and, for the budget's browser checks, `stubApi` (stubbed API answers, some
+  from `fixtures/*.json`) with `signedInNoGameStubs` and `fakeRealtime` (a fake Pusher server in place of the page's
+  websocket, so a stubbed page reaches no Reverb).
+- `tools/icons.ts` renders the icons and `tools/og-card.ts` the share card (build tools, not tests).
+- Projects (`src/playwright.config.ts`): `chromium` (Desktop Chrome, reduced motion; everything but `tools/`) and
+  `tools` (only with `E2E_TOOLS=1`). `use.serviceWorkers: 'block'` for every project and every `browser.newContext`
+  (#63): `page.route` does not see the requests a worker answers, so a stubbed page would stop being stubbed after a
+  navigation.
+- `e2e.sh` builds the frontend, runs Playwright in the `e2e` compose service and then `artisan e2e:prune` hard deletes
+  the test accounts, including the ones soft deleted during the run. Local maintenance mode must be off before it runs.
 
 ## Decisions that differ from the original
 
@@ -1485,7 +1347,7 @@ import: `<LazyMotion :features="domAnimation"><m.div :animate="{ opacity: 1 }" /
     motion. The app therefore uses `installRouterViewTransitions(router)` for every navigation and
     `withViewTransition` for round changes (`fx/viewTransition.ts`), and never sets RouterLink's `viewTransition`
     (that would run two transitions).
-  - Playwright 1.65.1 Chromium 159.0.8154.6 (`chromium` and `mobile` projects): `typeof document.startViewTransition`
+  - Playwright 1.65.1 Chromium 159.0.8154.6 (desktop and Pixel 7): `typeof document.startViewTransition`
     is `'function'`; a transition ran its update and `finished` resolved. With `reducedMotion: 'reduce'` the API is
     still there, so the wrapper checks reduced motion itself.
 - CSS ships as one file (`build.cssCodeSplit: false`): split per chunk it was 27 files, about 23 kB gzip in all

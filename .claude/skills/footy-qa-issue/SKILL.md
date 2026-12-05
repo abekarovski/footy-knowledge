@@ -1,15 +1,23 @@
 ---
 name: footy-qa-issue
-description: Runs targeted QA on the pull request of a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — checks the branch out in its own worktree and Docker stack, runs the Pest tests and Playwright specs the PR changed or added plus the static checks (Pint, Larastan, vue-tsc) for its changed files, never the full suite (that runs only before a production release), walks the changed flow in the browser when it is player-facing, and comments the result on the issue. Use whenever the user asks to QA, test, or verify a footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
+description: Runs targeted QA on the pull request of a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — checks the branch out in its own worktree and Docker stack, runs the Pest tests the PR changed or added and the affected ones plus the static checks (Pint, Larastan, vue-tsc) for its changed files, never the full suite (that runs only before a production release), walks the changed flow in the browser when it is player-facing, and comments the result on the issue. Use whenever the user asks to QA, test, or verify a footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 ---
 
 # footy-qa-issue
 
-Runs targeted QA on the PR of issue `$ARGUMENTS` in `abekarovski/footy-knowledge`: only the tests
-and static checks of the files the PR changed, by the "Targeted runs" rules of
-`worktree-conventions.md`. The full suite (`checks`, `e2e` without spec files) is never run here:
-it runs only before a production release, in `footy-deploy --production`. Steps in order.
+Runs targeted QA on the PR of issue `$ARGUMENTS` in `abekarovski/footy-knowledge`: only the Pest
+tests the PR changed or added and the affected ones plus the static checks of the files it changed,
+by the "Targeted runs" rules of `worktree-conventions.md`. The full suite (`checks`, `e2e`) is
+never run here: it runs only before a production release, in `footy-deploy --production`. Steps in
+order.
+
+Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`,
+`footy-qa-issue` and their agents write no browser spec and no screenshot baseline and run no
+Playwright spec (owner decision 2026-12-05, #103). `src/e2e` holds only the smoke set
+(`smoke.spec.ts`), the bundle budget checks (`budget.spec.ts`) and the build tools (`tools/`).
+The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools
+are not part of it and are run by hand.
 
 ## 0. Locate the checkout
 
@@ -35,15 +43,21 @@ gh pr list -R abekarovski/footy-knowledge --search "head:$ARGUMENTS-" --json num
 Keep only results whose `headRefName` starts with `$ARGUMENTS-`. None: stop, nothing to QA. More
 than one: ask which. Note the PR number, URL and `headRefName`, and whether the PR is
 player-facing: `gh pr diff <n> -R abekarovski/footy-knowledge --name-only` touches
-`src/resources/js/`, `src/resources/css/`, `src/resources/views/`, `src/e2e/`, or an API route the
-Vue app calls.
+`src/resources/js/`, `src/resources/css/`, `src/resources/views/`, `src/resources/sw/`, or an API
+route the Vue app calls.
 
 Then build the targeted commands: take the file list of that same `gh pr diff <n> --name-only`
-and pick the Pest test files, Playwright specs, Pint, Larastan and vue-tsc runs from it by the
-rules of "Targeted runs" in `worktree-conventions.md`, with `<worktree>` = the QA worktree
+and pick the Pest test files, Pint, Larastan and vue-tsc runs from it by the rules of
+"Targeted runs" in `worktree-conventions.md`, with `<worktree>` = the QA worktree
 `<WORKTREES_DIR>/qa-<id>` and this run's port. Write each command out in full, with absolute
-paths, for step 2. When no command applies (docs or skill files only, no test file, no PHP, `.ts`
-or `.vue` file), there is nothing to run: the result says "no targeted tests: <reason>".
+paths, for step 2. The build gets no command of its own: step 2's `up` runs `npm run build` and
+this run changes no file after it, so a successful `up` is the build check. When no command applies
+(for example docs or skill files only), there is nothing to run: the result says
+"no targeted tests: <reason>".
+
+Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and
+static checks. Never add a test file, a check or a run beyond it, not to be safe and not because
+it is cheap.
 
 ## 2. Build and run the targeted commands with one Haiku agent
 
@@ -67,17 +81,23 @@ prompt is self-contained, with every path and number written out:
   bash <REPO_ROOT>/.claude/skills/_shared/issue-stack.sh up <WORKTREES_DIR>/qa-<id> <port>
   <the targeted commands of step 1>
   ```
-  Never `issue-stack.sh checks`, never `issue-stack.sh e2e` without spec files, never a bare
-  `artisan test` or `pint --test`. A command not in the list is not run. When step 1 found no
-  command, only `up` runs.
+  `up` runs `npm run build`: its success is the build check, so no separate build command runs.
+  Never `issue-stack.sh checks` or `e2e`, never `./e2e.sh`, never `artisan test` without a test
+  file or `--filter` (with or without `--parallel`), never a bare `pint --test`. A command not in
+  the list is not run. When step 1 found no command, only `up`
+  runs.
 - Rules, verbatim: "Never run `git checkout`, `git switch`, `git pull` or `git stash` in
   <REPO_ROOT>, and never run `docker compose` yourself: only through issue-stack.sh, only with
   this worktree and port. Don't edit any file. Leave the stack running when you finish."
-- Report precisely: whether `up` succeeded; for each targeted command its exact text and result
-  line (Pest `Tests: N passed`, Playwright `N passed`, Pint, Larastan and typecheck result) and,
-  for each failure, the failing test or error lines.
+- Report precisely: whether `up` succeeded (its `npm run build` is the build check); for each
+  targeted command its exact text and result line (Pest `Tests: N passed`, Pint, Larastan,
+  typecheck) and, for each failure, the failing test or error lines.
 
 ## 3. Walk the flow in the browser (player-facing PRs only)
+
+A player-facing acceptance criterion is verified by the browser walk (`browser-walk.md`),
+also when an older issue or plan asks for a Playwright spec. A missing browser spec is never a
+finding.
 
 When step 1 found the PR player-facing, walk the flow it changes yourself on
 `http://localhost:<port>` with the `claude-in-chrome` skill: register a fresh account with an
@@ -108,8 +128,8 @@ didn't pass; a partial or unclear report is a failure.
 
 - Passed: `gh issue comment $ARGUMENTS -R abekarovski/footy-knowledge --body-file <file>` with
   one line citing the targeted tests, e.g. "QA passed (targeted, tree `<12>`): Pest
-  tests/Feature/FooTest.php 12/12; e2e e2e/foo.spec.ts 8/8; Pint (3 files); Larastan; typecheck;
-  walk: <result>. Full suite: before the production release (`/footy-deploy --production`)."
+  tests/Feature/FooTest.php 12/12; Pint (3 files); Larastan; typecheck; build; walk: <result>.
+  Full suite: before the production release (`/footy-deploy --production`)."
   (the tree: `git -C <REPO_ROOT> rev-parse 'origin/<branch>^{tree}'`, first 12 characters) and, for a player-facing PR, the `Walk method:` line and the `Browser walk:`
   result line of `browser-walk.md`.
 - Failed: the same command with exactly what failed: which step, expected vs. actual, the failing

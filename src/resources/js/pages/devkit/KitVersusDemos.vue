@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The versus parts of kit/ for /dev/kit (e2e/devkit-kit-versus.spec.ts and the visual baselines): OpponentBug,
-// InviteBanner, VersusIntro and VersusNotice, each state in an element with data-testid="kit-<part>-<state>". The
-// stable states run on a frozen clock (`frozen-at`), so a screenshot never shows a moving number; the "expiring"
-// banner and the "ticking" notice run on the real clock to show the countdown.
+// The versus parts of kit/ for /dev/kit: OpponentBug, InviteBanner, VersusIntro and VersusNotice, each state in an
+// element with data-testid="kit-<part>-<state>". The stable states run on a frozen clock (`frozen-at`), so a screenshot
+// never shows a moving number; the "expiring" banner and the "ticking" notice run on the real clock to show the
+// countdown.
 import { ref } from 'vue';
 import InviteBanner from '../../kit/InviteBanner.vue';
 import OpponentBug, { type OpponentRound } from '../../kit/OpponentBug.vue';

@@ -45,8 +45,9 @@ the main checkout or a worktree mid-flight at the same time (`_shared/worktree-c
      - A **concise, specific title**.
      - A **human-readable description**: the problem or capability, why it matters, context.
      - An **`## Acceptance Criteria`** section as a checklist (`- [ ] ...`) of objectively
-       verifiable conditions. Player-facing behaviour is stated so it can become a Playwright
-       spec; API behaviour so it can become a Pest test.
+       verifiable conditions. Player-facing behaviour is stated so it can be walked in the
+       browser (what the player does, what the screen shows, exact texts); API behaviour so it
+       can become a Pest test.
    - Output shape: `TITLE: ...` on its own line, the body below it.
    - The writing rules: plain and direct, no emojis, no AI attribution.
 

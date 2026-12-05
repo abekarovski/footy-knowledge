@@ -36,8 +36,9 @@
 #       repos/<repo>/releases/latest; a 404 there means no release yet, then --tag is needed), follows
 #       the "Deploy to production" run and checks /up on production. Refuses when main's head has
 #       not deployed to staging successfully; a refused release is a FAIL with nothing released.
-#       Before the release it runs the full test suite on main's head (full-suite.sh next to this script,
-#       on this machine, about 1 h 40 min, after the staging-run and runner checks): a failing suite is the
+#       Before the release it runs the full suite on main's head (full-suite.sh next to this script, on this
+#       machine: Pest, the static checks and the browser smoke set with the bundle budget checks), after the
+#       staging-run and runner checks: a failing suite is the
 #       FAIL line "full suite failed on <sha12>: nothing was released", exit 1, no issue comment. After a pass the
 #       production runner, main's head and the tag are read again; a runner that went offline is a FAIL, a tag
 #       that was taken meanwhile is the FAIL line "tag <tag> was taken while the suite ran: nothing was
@@ -825,13 +826,13 @@ case "$cmd" in
       if [ "$dry" = 1 ]; then
         say "dry-run: would run the full suite on ${main:0:12}"
       else
-        say; say "suite   running the full suite on ${main:0:12} (about 1 h 40 min)"
+        say; say "suite   running the full suite on ${main:0:12} (Pest, static checks, smoke set)"
         set +e; bash "$here/full-suite.sh" "$main" </dev/null | cat; src=${PIPESTATUS[0]}; set -e
         if [ "$src" != 0 ]; then
           bad "full suite failed on ${main:0:12}: nothing was released"; exit 1
         fi
         ok "full suite passed on ${main:0:12}"
-        # The suite took over an hour: the runner may be gone and main may have moved. The tested commit is released.
+        # The runner may be gone and main may have moved while the suite ran. The tested commit is released.
         runner_online production || exit 1
         now="$(gh api "repos/$REPO/commits/main" --jq .sha)" || now=""
         if [ -z "$now" ]; then
@@ -839,7 +840,7 @@ case "$cmd" in
         elif [ "$now" != "$main" ]; then
           warn "main moved to ${now:0:12} during the suite; releasing the tested ${main:0:12}"
         fi
-        # The tag was free before the suite; somebody may have taken it during the hour. Same rule: only a 404 is free.
+        # The tag was free before the suite; somebody may have taken it while it ran. Same rule: only a 404 is free.
         if tag_out="$(gh api "repos/$REPO/git/ref/tags/$tag" 2>&1)"; then
           bad "tag $tag was taken while the suite ran: nothing was released"; exit 1
         elif ! grep -qF "HTTP 404" <<<"$tag_out"; then

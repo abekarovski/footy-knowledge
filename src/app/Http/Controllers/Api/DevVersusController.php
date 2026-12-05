@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Local only (404 anywhere else, the servers run staging or production): fires a timer of a battle now instead of
- * waiting for it, so a browser test does not wait 2 minutes or 30 seconds. It sets the stored deadline to now and runs
+ * waiting for it, so a local check does not wait 2 minutes or 30 seconds. It sets the stored deadline to now and runs
  * the same code the queue job runs.
  */
 class DevVersusController extends Controller

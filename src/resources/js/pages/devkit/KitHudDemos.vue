@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The HUD parts of kit/ for /dev/kit (e2e/devkit-kit-hud.spec.ts and the visual baselines): ScoreBug, RoundRail in
-// both layouts, StatusLine, RoundResult, RoundIntro, PointsFly and the notifications bell with its list, each state in an element with
-// data-testid="kit-<part>-<state>". Titles and the rule text come from GAMES, as the match shell's will.
+// The HUD parts of kit/ for /dev/kit: ScoreBug, RoundRail in both layouts, StatusLine, RoundResult, RoundIntro,
+// PointsFly and the notifications bell with its list, each state in an element with data-testid="kit-<part>-<state>".
+// Titles and the rule text come from GAMES, as the match shell's will.
 import { computed, ref, useTemplateRef, type Component } from 'vue';
 import AssociationsGlyph from '../../components/games/associations/Glyph.vue';
 import ConnectionsGlyph from '../../components/games/connections/Glyph.vue';

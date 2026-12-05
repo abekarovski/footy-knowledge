@@ -107,7 +107,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('duels/{duel}/rematch', [VersusInviteController::class, 'rematch'])
             ->whereNumber('duel')->middleware('throttle:5,1,versus-invite');
     });
-    // Local only (404 elsewhere): fires a battle's timer now, for the browser tests.
+    // Local only (404 elsewhere): fires a battle's timer now, so a local check does not wait for it.
     Route::post('dev/versus/duels/{duel}/expire', [DevVersusController::class, 'expire'])->whereNumber('duel');
     // Local only (404 elsewhere): the Connections pairs of the caller's newest plays, for the browser tests.
     Route::get('dev/connections', DevConnectionsController::class);

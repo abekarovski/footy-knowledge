@@ -4,8 +4,8 @@
 
 ## Checks
 
-- [ ] `docker compose run --rm artisan test` passes
-- [ ] `./e2e.sh` passes and the flow was walked in the browser
+- [ ] The targeted Pest tests and static checks pass
+- [ ] A player-facing change was walked in the browser
 - [ ] `bash deploy/tests/run.sh` passes (when `deploy/` or `.github/` changes)
 
 ## Content (only when `src/database/content/` changes)

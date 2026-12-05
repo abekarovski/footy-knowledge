@@ -171,6 +171,12 @@ EOF
         'pass  pest' 'pass  pint' 'pass  larastan' 'pass  typecheck' 'pass  build')" ]
 }
 
+@test "checks runs Pest in parallel" {
+    stack checks
+    assert_success
+    assert_log_contains docker "run --rm -T artisan test --parallel"
+}
+
 @test "a failing build: checks prints FAIL build and exits 1, the next e2e builds" {
     stub_when docker '*npm run build*' 1
     stack checks
@@ -324,6 +330,15 @@ EOF
     assert_output_contains "issue-stack: npm run build failed"
     refute_log_contains docker "run --rm -T e2e"
     grep -qE " e2e tree=[0-9a-f]{40} args= build=failed exit=1\$" "$STATE/runs.log"
+}
+
+@test "the usage names e2e as the gate's smoke set and budget checks, never an issue skill's run" {
+    run bash "$SCRIPT"
+    assert_failure 2
+    assert_output_contains "the smoke set and the bundle budget checks"
+    assert_output_contains "run only by full-suite.sh"
+    assert_output_contains "issue skills never run it"
+    refute_output_contains "targeted run"
 }
 
 # --- walk ---
@@ -568,7 +583,7 @@ EOF
     ! awk '/^  artisan:/ { a = 1; next } /^  [a-z-]+:/ { a = 0 } a' "$o" | grep -q 'REVERB\|BROADCAST'
 }
 
-@test "up gives the php service the Google keys the Playwright specs need, whatever src/.env holds, and no other service" {
+@test "up gives the php service the Google keys, whatever src/.env holds, and no other service" {
     main_env_files
     stack up
     assert_success

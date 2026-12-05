@@ -63,33 +63,40 @@ checkout's copy (the worktree may predate it):
 S="$REPO_ROOT/.claude/skills/_shared/issue-stack.sh"
 bash "$S" up     <worktree> <port>   # ~1 min cold, ~15 s warm: images, composer, npm ci + build, migrate, seed, reverb + queue
 bash "$S" tree   <worktree> <port>   # the git tree hash of the worktree's content (uncommitted edits included); no stack needed
-bash "$S" e2e    <worktree> <port> <spec files>   # Playwright specs (e2e/foo.spec.ts ...) against http://localhost:<port>, builds first, then e2e:prune; one at a time per stack
-bash "$S" walk   <worktree> <port> <steps.json>   # browser walk fallback (browser-walk.md): headless Playwright, one PNG per step, then e2e:prune; shares the e2e lock
-bash "$S" compose <worktree> <port> run --rm -T artisan test --filter=Foo   # any one-off command
+bash "$S" walk   <worktree> <port> <steps.json>   # browser walk fallback (browser-walk.md): headless Playwright, one PNG per step, then e2e:prune; one walk at a time per stack
+bash "$S" compose <worktree> <port> run --rm -T artisan test --parallel --filter=Foo   # any one-off command
 bash "$S" down   <worktree> <port>   # removes containers, network, database, images, state dir
 ```
 
-Issue skills never run `checks` or an `e2e` without spec files (the whole Pest, Pint, Larastan,
-vue-tsc and Vite build run, the whole Playwright suite). Those two full runs belong to
-`footy-deploy`'s `.claude/skills/footy-deploy/scripts/full-suite.sh`, which runs them once before a
-production release. What an issue skill runs is in "Targeted runs" below.
+Issue skills never run `checks` or `e2e`. Both belong to the production gate, `footy-deploy`'s
+`.claude/skills/footy-deploy/scripts/full-suite.sh`, which runs `checks` (Pest, Pint, Larastan,
+vue-tsc, the Vite build) and then `e2e` without arguments (the smoke set and the bundle budget
+checks) once before a production release. What an issue skill runs is in "Targeted runs" below.
 
-Code edits in the worktree show up at once (the stack mounts `src/`); after a frontend change run
-`npm run build` through `compose` (the `e2e` command builds first on its own unless `checks` just
-built the same tree). After a new migration or seeder, run `up` again (it is idempotent).
+Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and
+their agents write no browser spec and no screenshot baseline and run no Playwright spec (owner
+decision 2026-12-05, #103). `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget
+checks (`budget.spec.ts`) and the build tools (`tools/`). The smoke set and the budget checks run
+only in the production gate (`full-suite.sh`); the tools are not part of it and are run by hand.
+
+Code edits in the worktree show up at once (the stack mounts `src/`). `up` runs `npm run build`, so a
+successful `up` on the unchanged tree counts as the build check. Only when a frontend file changed
+after the last `up` does the orchestrator run `npm run build` through `compose` before the walk
+("Targeted runs" below). After a new migration or seeder, run `up` again (it is idempotent).
 
 `checks` writes a one-shot build stamp (`<WORKTREES_DIR>/.stacks/footy-<port>/build-stamp`: the
 tree hash and the sha256 of `src/public/build/manifest.json`) when its build passes on an unchanged
 tree. The next `e2e` skips its own `npm run build` when the stamp matches the current tree and
 manifest (`==> npm run build skipped: checks built tree <hash>`), and removes the stamp either way:
-`e2e` alone, a second `e2e` or `e2e` after an edit builds. `e2e` and `walk` run one at a time per
-stack (`flock` on `.stacks/footy-<port>/e2e.lock`, because every run ends with `e2e:prune`); a
-second one prints `==> waiting for the e2e lock of footy-<port>` and starts after the first
-finished. `checks`, `e2e` and `walk` each append a line to `.stacks/footy-<port>/runs.log`:
+`e2e` alone, a second `e2e` or `e2e` after an edit builds. Only the production gate runs `e2e`,
+right after `checks`. `e2e` and `walk` run one at a time per stack (`flock` on
+`.stacks/footy-<port>/e2e.lock`, because every run ends with `e2e:prune`); a second one prints
+`==> waiting for the e2e lock of footy-<port>` and starts after the first finished. `checks`, `e2e`
+and `walk` each append a line to `.stacks/footy-<port>/runs.log`:
 `<date -Is> checks tree=<hash> exit=<n>`,
-`<date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>` (a full `e2e` has an
-empty `args=`; `build=failed` means its own `npm run build` failed and Playwright did not run, so
-only `build=built` and `build=skipped` lines are Playwright runs) and
+`<date -Is> e2e tree=<hash> args=<args> build=built|skipped|failed exit=<n>` (the gate's `e2e`,
+without arguments, has an empty `args=`; `build=failed` means its own `npm run build` failed and no
+browser test ran, so only `build=built` and `build=skipped` lines are browser test runs) and
 `<date -Is> walk tree=<hash> exit=<n> dir=<run directory>`.
 
 `walk` runs `_shared/browser-walk.cjs` with `node` in the stack's `e2e` service against
@@ -102,16 +109,27 @@ JSON` or `walk: … has N errors:` list: fix the file and run again; any other e
 could not run). Before any container starts it exits 2 on a wrong argument count, a steps file it
 can't read, a stack never set up or a driver missing next to the script, and 1 when the stack is
 not running; then no prune, no `runs.log` line and no screenshots line. Exit codes in detail:
-`browser-walk.md`, "Exit codes". It builds nothing and leaves the build stamp alone. `./e2e.sh` and `e2e` never run the driver: it sits
-outside `src/`, so outside Playwright's `testDir`. The steps file format and when to walk this way:
-`browser-walk.md`.
+`browser-walk.md`, "Exit codes". It builds nothing and leaves the build stamp alone. The driver sits
+outside `src/`, outside the test directory of the browser tests, so `./e2e.sh` and `e2e` never run
+it. The steps file format and when to walk this way: `browser-walk.md`.
 
 ## Targeted runs
 
 `footy-work-issue` (step 6), `footy-resume-issue` (step 7) and `footy-qa-issue` (steps 1 and 2) run
-only the tests and static checks of the files a change touched, each as its own command (paths
-inside the containers are relative to `src/`). No issue skill runs the whole suite: a bare
-`artisan test`, `pint --test`, `checks` or an `e2e` without spec files is a full run.
+only the Pest tests and static checks of the files a change touched, each as its own command (paths
+inside the containers are relative to `src/`). No issue skill runs the whole suite: `artisan test`
+without a test file or `--filter` (with or without `--parallel`), a bare `pint --test`, `checks` or
+`e2e` is a full run.
+
+Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and static
+checks. Never add a test file, a check or a run beyond it, not to be safe and not because it is cheap.
+
+No test or static check runs twice on unchanged code in one run. A coder runs only the tests it wrote
+or changed. The verification runs the affected set once. After a fix, only the commands whose input
+changed run again: a Pest file when it or a file the mapping maps to it changed, Pint on the PHP files
+changed since its pass, Larastan when a PHP file under `src/app/` or `src/database/` changed, vue-tsc
+and the build when a frontend file changed (no separate build when a successful `up` ran after that
+change).
 
 **The changed files.** In an issue worktree, the files the branch changed against its base
 (committed, uncommitted and new untracked files; deleted files left out):
@@ -129,11 +147,14 @@ commands are built).
 in the list is skipped.
 
 - Pest, every changed `src/tests/**/*Test.php` and every affected Pest test, in one command; skipped
-  when there are none:
-  `bash "$S" compose <worktree> <port> run --rm -T artisan test tests/Feature/FooTest.php tests/Unit/BarTest.php`
-- Playwright, every changed `src/e2e/*.spec.ts`, plus `<name>.spec.ts` for a changed file under
-  `src/e2e/<name>.spec.ts-snapshots/`, plus every affected spec:
-  `bash "$S" e2e <worktree> <port> e2e/foo.spec.ts e2e/bar.spec.ts` (builds the frontend first).
+  when there are none. `artisan test --parallel` takes one path at most (`Too many arguments, expected
+  arguments "path".`): one test file is given as its path, several files are selected with `--filter`
+  by their basenames:
+  `bash "$S" compose <worktree> <port> run --rm -T artisan test --parallel tests/Feature/FooTest.php`
+  `bash "$S" compose <worktree> <port> run --rm -T artisan test --parallel --filter='\\(FooTest|BarTest)::'`
+  The leading `\\` and the trailing `::` stay, they bound the class name: without them `GameTest` also
+  selects `SingleGameTest`, `StatsTest` selects `MeStatsTest` and `AuthTest` selects `GoogleAuthTest`.
+  A basename that two files share selects both (`ExampleTest`, in `Unit` and in `Feature`).
 - Pint on the changed `src/**/*.php` files except `*.blade.php`; skipped when the list has none:
   `bash "$S" compose <worktree> <port> run --rm -T --no-deps --entrypoint ./vendor/bin/pint artisan --test app/Foo.php tests/Feature/FooTest.php`
 - Larastan when a PHP file under `src/app/` or `src/database/` (the `paths` of `src/phpstan.neon`) or
@@ -142,39 +163,45 @@ in the list is skipped.
 - vue-tsc when a `.ts` or `.vue` file under `src/resources/js/`, `src/vite.config.ts`,
   `src/tsconfig.json`, `src/package.json` or `src/package-lock.json` changed:
   `bash "$S" compose <worktree> <port> run --rm -T --no-deps npm run typecheck`
-- Never `npm run build` by hand for a `package.json`, lock or Vite config change: an `e2e` with spec
-  files builds, and a change to those files always gets at least `e2e/budget.spec.ts`.
+- The Vite build (the build check) when a file under `src/resources/js/`, `src/resources/css/`,
+  `src/resources/views/`, `src/resources/sw/`, `src/vite.config.ts`, `src/package.json` or
+  `src/package-lock.json` changed. `issue-stack.sh up` already runs `npm run build`: a successful `up`
+  on the unchanged tree counts as the build check, with no separate build then. A separate build only
+  when one of those files changed after the last `up`: once, on the final tree, before the walk, run by
+  the orchestrating skill, never by a coder (`footy-qa-issue` changes nothing after its `up`, so it
+  never needs one):
+  `bash "$S" compose <worktree> <port> run --rm -T --no-deps npm run build`
 
 **Affected tests.** A change with no changed test file still has tests that cover it. For every
-changed non-test file, the caller finds them with the mapping below, adds them to the Pest and
-Playwright commands above and deduplicates the list. `<Name>` is the file's basename without
-extension; search paths are relative to the worktree, and a test already in the list is not added
-twice.
+changed non-test file, the caller finds them with the mapping below, adds them to the Pest command
+above and deduplicates the list. `<Name>` is the file's basename without extension; search paths are
+relative to the worktree, and a test already in the list is not added twice.
 
-| Changed file | Added tests |
+| Changed file | Added Pest tests |
 |---|---|
-| `src/app/**/<Name>.php` | `grep -rlw "<Name>" src/tests src/e2e` |
+| `src/app/**/<Name>.php` | `grep -rlw "<Name>" src/tests` |
 | `src/database/migrations/*` | `src/tests/Feature/DataLayer/*`, plus `grep -rlw "<table>" src/tests` for each table the migration touches |
-| `src/database/content/**` | `src/tests/Feature/Content/*`, `src/tests/Unit/Content/*`, `src/e2e/content.spec.ts` |
+| `src/database/content/**` | `src/tests/Feature/Content/*`, `src/tests/Unit/Content/*` |
 | `src/database/catalogue/**` | `src/tests/Feature/Catalogue/*`, `src/tests/Unit/Catalogue/*` |
-| `src/routes/*.php` | `grep -rlF "<path>" src/tests src/e2e` for each path the diff adds, removes or changes (`/api/friends`, not the full URL) |
-| `src/resources/js/**`, `src/resources/views/**` | `grep -rlw "<Name>" src/e2e` for the page or component name (`Friends`, `ActionDock`), and the spec named after it when one exists (`friends.spec.ts`) |
-| `src/resources/css/**` and `<style>` blocks | the specs found as above, plus `e2e/budget.spec.ts` and `e2e/layout.spec.ts` |
-| `src/vite.config.ts`, `src/package.json`, `src/package-lock.json` | `e2e/budget.spec.ts` |
+| `src/routes/*.php` | `grep -rlF "<path>" src/tests` for each path the diff adds, removes or changes (`/api/friends`, not the full URL) |
+| `src/resources/**`, `src/vite.config.ts` | `grep -rlF "<file name with extension>" src/tests` (a Pest test that reads the file); nothing else |
+| `src/e2e/**`, `src/playwright.config.ts` | nothing in issue work (the smoke set and the budget checks run only in the production gate, the tools are run by hand) |
 
-Files under `src/tests/Feature` and `src/tests/Unit` go to Pest; `*.spec.ts` under `src/e2e` go to
-Playwright. When a grep finds nothing, nothing is added for that file; "Nothing to run" below
-covers the case where no test results at all.
+Files under `src/tests/Feature` and `src/tests/Unit` go to Pest. When a grep finds nothing, nothing
+is added for that file; "Nothing to run" below covers the case where no test results at all.
 
-**Test support files.** `src/tests/Pest.php`, `src/tests/TestCase.php`, `src/tests/Fixtures/**`,
-`src/e2e/support.ts`, `src/e2e/fixtures/**` and `src/playwright.config.ts` affect many tests. When one changed, grep the symbols, helpers, fixture names and
-config keys in its diff over `src/tests/` and `src/e2e/`, and add every test file and spec that uses
-them to the commands above.
+**Test support files.** `src/tests/Pest.php`, `src/tests/TestCase.php`, `src/tests/Support/**` and
+`src/tests/Fixtures/**` affect many tests. When one changed, grep the symbols, helpers, fixture names
+and config keys in its diff over `src/tests/`, and add every test file that uses them to the Pest
+command above.
 
-**Nothing to run.** A change with no test file of its own and none found by the rules above (CSS
-only, config, docs, skill files) gets only the static checks for its file types; the code review
-decides whether a test is missing. When no command at all applies, the result says
-"no targeted tests: <reason>".
+**Nothing to run.** A change with no changed Pest test file and none found by the rules above (CSS
+only, config, docs, skill files) gets only the static checks for its file types. A frontend-only
+change gets vue-tsc and the build (each by its rule above) and, when it is player-facing, the walk.
+The code review decides whether a Pest test is missing. A player-facing acceptance criterion is
+verified by the browser walk (`browser-walk.md`), also when an older issue or plan asks for a
+Playwright spec. A missing browser spec is never a finding. When no command at all applies, the
+result says "no targeted tests: <reason>".
 
 ## Worktree name and port per skill
 

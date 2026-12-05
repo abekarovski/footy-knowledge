@@ -7,6 +7,9 @@ headless Playwright in the stack's `e2e` compose service through `issue-stack.sh
 session reads every screenshot back and judges them the way it judges a Chrome walk. Both count as
 a completed walk.
 
+A player-facing acceptance criterion is verified by the browser walk (`browser-walk.md`), also when
+an older issue or plan asks for a Playwright spec. A missing browser spec is never a finding.
+
 `<S>` is `$REPO_ROOT/.claude/skills/_shared/issue-stack.sh`; `<worktree>` and `<port>` are the
 skill's worktree and port (`_shared/worktree-conventions.md`, "Worktree name and port per skill").
 
@@ -47,9 +50,10 @@ in this file applies to it except the result lines (section 5).
    bash <S> walk <worktree> <port> <steps-file>
    ```
    with the Bash tool's `timeout: 600000`: it waits for the stack's e2e lock when an `e2e` or
-   another `walk` holds it. `walk` builds nothing: when no spec ran since the last frontend change,
-   build first, as the skill says (`bash <S> compose <worktree> <port> run --rm -T --no-deps npm run
-   build`).
+   another `walk` holds it. `walk` builds nothing; `up` runs `npm run build`, so a successful `up` on
+   the unchanged tree counts as the build check. Only when a frontend file changed after the last
+   `up`, build first (`bash <S> compose <worktree> <port> run --rm -T --no-deps npm run build`), once
+   per tree (`_shared/worktree-conventions.md`, "Targeted runs").
 4. **Read every PNG** of the run directory with Read, in order, not only the last one. Compare the
    texts with `docs/reference/artifact.html` and the look with the issue's text, and check the
    result against the acceptance criteria, as on Chrome. Exit 0 says only that every target was
@@ -113,7 +117,7 @@ JSON, one object:
 
 | Field | Value |
 |---|---|
-| `device` | `desktop` (Playwright's `devices['Desktop Chrome']`, the `chromium` project; the default) or `mobile` (`devices['Pixel 7']`, the `mobile` project). Always `reducedMotion: 'reduce'`. |
+| `device` | `desktop` (Playwright's `devices['Desktop Chrome']`; the default) or `mobile` (Playwright's `devices['Pixel 7']`). Always `reducedMotion: 'reduce'`. |
 | `steps` | A non-empty array of steps, run in order. |
 
 No other key is allowed, at the top or in a step: an unknown key is a validation error (exit 2).
@@ -320,8 +324,8 @@ only `steps.json`).
 build stamp (`.stacks/footy-<port>/build-stamp`) untouched, so a following `e2e` still skips its
 build when the stamp matches.
 
-`./e2e.sh` and `issue-stack.sh e2e` never run the driver: it sits outside `src/`, so outside
-Playwright's `testDir: './e2e'`, and it is a node script, not a spec.
+The driver is a node script, not a test: it sits outside `src/`, so outside Playwright's
+`testDir: './e2e'`, and only `walk` runs it.
 
 `issue-stack.sh down` deletes the state directory, screenshots included: read the PNGs before
 `down` (`footy-qa-issue` step 3 does, before its step 4).

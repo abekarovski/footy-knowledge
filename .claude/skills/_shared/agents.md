@@ -19,6 +19,9 @@ agent type that isn't in the table.
 - Everything that doesn't depend on something unfinished is dispatched at once: all its Agent calls in **one
   message**. There is no fixed limit: as many agents as there are independent pieces of work.
 - Start a piece the moment what it depends on is done; don't wait for the rest of its wave.
+- Dispatch every workstream on the plan's recommended answers at once and ask the open plan questions while the coders
+  run. Hold back only a workstream the plan marks as depending on a question. An answer other than the recommendation
+  goes to the coder of the affected workstream (SendMessage) with the exact change.
 - Long commands of your own (the stack's `up`, `footy-deploy`'s script) run in the background while agents work.
 
 ## Cheap
@@ -35,3 +38,4 @@ agent type that isn't in the table.
   with SendMessage, which keeps its context. A new agent only when it is gone or the work is another's.
 - Never two agents on the same file, never the same job twice, one runner per set of commands that can run side by
   side.
+- Never a test, check or run beyond the written mapping, never the same one twice on unchanged code.
