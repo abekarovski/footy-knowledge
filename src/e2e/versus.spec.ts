@@ -167,7 +167,7 @@ test('challenge by email: A waits with Cancel, B gets the banner, Accept starts 
     await bell(b.page).click();
     await expect(entries(b.page)).toHaveCount(1);
     await expect(entries(b.page).locator('p')).toHaveText(exact(`${a.player.name} challenged you. Accepted.`));
-    await expect(entries(b.page).getByRole('button')).toHaveCount(0);
+    await expect(entries(b.page).getByRole('button', { name: 'Delete notification', exact: true })).toBeVisible();
     await expect(list(b.page).getByRole('button', { name: /^(Accept|Decline)$/ })).toHaveCount(0);
 });
 
@@ -214,14 +214,18 @@ test('Cancel withdraws the invite: B\'s banner goes, B sees "<A> withdrew the ch
     await expect(badge(b.page)).toHaveText('1');
     await bell(b.page).click();
     await expect(entries(b.page).locator('p')).toHaveText(exact(`${a.player.name} challenged you.`));
-    await expect(entries(b.page).getByRole('button')).toHaveCount(0);
+    for (const name of ['Accept', 'Decline']) await expect(entries(b.page).getByRole('button', { name, exact: true })).toBeVisible();
 
     await inviteBanner(a.page).getByTestId('invite-cancel').click();
     await expect(inviteBanner(a.page)).toHaveCount(0);
-    await expect(inviteBanner(b.page)).toHaveCount(0);
     await expect(toast(b.page, `${a.player.name} withdrew the challenge.`)).toBeVisible();
     await expect(entries(b.page)).toHaveCount(1);
     await expect(entries(b.page).locator('p')).toHaveText(exact(`${a.player.name} challenged you. Withdrawn.`));
+    await expect(entries(b.page).getByRole('button', { name: /^(Accept|Decline)$/ })).toHaveCount(0);
+    // The open list hides the banner anyway: only with the list closed does no banner mean the invite is gone.
+    await list(b.page).getByRole('button', { name: 'Close' }).click();
+    await expect(list(b.page)).toHaveCount(0);
+    await expect(inviteBanner(b.page)).toHaveCount(0);
 
     const late = await apiCall(b.page, 'POST', `/versus/invites/${inviteId}/accept`);
     expect(late.status).toBe(409);
@@ -546,7 +550,8 @@ test('equal totals are a draw; Rematch sends a new invite with its own bell entr
     await expect(entries(b.page)).toHaveCount(2);
     await expect(entries(b.page).first().locator('p')).toHaveText(exact(`${a.player.name} challenged you.`));
     await expect(entries(b.page).last().locator('p')).toHaveText(exact(`${a.player.name} challenged you. Accepted.`));
-    await expect(entries(b.page).getByRole('button')).toHaveCount(0);
+    await expect(entries(b.page).first().getByRole('button', { name: /^(Accept|Decline)$/ })).toHaveCount(2);
+    await expect(entries(b.page).last().getByRole('button', { name: /^(Accept|Decline)$/ })).toHaveCount(0);
     await list(b.page).getByRole('button', { name: 'Close' }).click();
 
     await inviteBanner(b.page).getByTestId('invite-accept').click();

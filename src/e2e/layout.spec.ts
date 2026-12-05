@@ -1388,6 +1388,50 @@ test.describe('notifications bell', () => {
                 await startSingle(page, 'Quickfire');
                 await expectBellPlaced(page, v, '/games/quickfire/play');
             });
+
+            test('the open list with an actionable row: its targets are touchable and inside, and no invite banner lies over it', async ({ page }) => {
+                const row = {
+                    id: '0194f8a0-0000-7000-8000-000000000072',
+                    type: 'friend_request',
+                    text: 'Jo Striker sent you a friend request.',
+                    data: { request_id: 41, user_id: 8 },
+                    actions: ['accept', 'decline'],
+                    link: '/friends?tab=requests',
+                    created_at: '2026-01-15T19:12:00+00:00',
+                    read_at: '2026-01-15T19:30:00+00:00',
+                };
+                await stubApi(
+                    page,
+                    signedInStubs({ 'GET /api/notifications': { json: { data: [row], unread: 0 } }, 'GET /api/versus/current': inviteStub('opponent', 12) }),
+                );
+                await page.goto('/');
+                await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
+                const banner = page.getByTestId('invite-banner');
+                await expect(banner).toBeVisible();
+                await page.getByRole('button', { name: 'Notifications' }).click();
+                const list = page.getByRole('dialog', { name: 'Notifications', exact: true });
+                await expect(list.getByTestId('notification')).toHaveCount(1);
+                await expect(banner, 'the invite banner over the open list').toHaveCount(0);
+
+                const targets: [string, Locator][] = [
+                    ['the body link', list.getByTestId('notification-open')],
+                    ['Accept', list.getByRole('button', { name: 'Accept', exact: true })],
+                    ['Decline', list.getByRole('button', { name: 'Decline', exact: true })],
+                    ['Delete notification', list.getByRole('button', { name: 'Delete notification', exact: true })],
+                    ['Delete all', list.getByRole('button', { name: 'Delete all', exact: true })],
+                ];
+                for (const [name, locator] of targets) {
+                    const box = await boxOf(locator, name);
+                    expect(box.height, `${name} height`).toBeGreaterThanOrEqual(48);
+                    expect(box.width, `${name} width`).toBeGreaterThanOrEqual(48);
+                    expect(outside(box, v.width, v.height), `${name} ${describeBox(box)} outside the viewport`).toEqual([]);
+                }
+                await noOverflow(page, 'the open notification list');
+                expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth), 'horizontal overflow of the sheet').toBeLessThanOrEqual(0);
+
+                await list.getByRole('button', { name: 'Close' }).click();
+                await expect(banner, 'the banner is back once the list is closed').toBeVisible();
+            });
         });
     }
 

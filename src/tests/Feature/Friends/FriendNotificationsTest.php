@@ -2,7 +2,10 @@
 
 use App\Accounts\AccountDeleter;
 use App\Enums\NotificationType;
+use App\Events\Realtime\FriendsChanged;
 use App\Events\Realtime\NotificationCreated;
+use App\Events\Realtime\NotificationsDeleted;
+use App\Events\Realtime\NotificationUpdated;
 use App\Friends\FriendGraph;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
@@ -74,13 +77,27 @@ function friendNotifKeys(mixed $value): array
     return $keys;
 }
 
+/**
+ * The events of that class queued for broadcast, in the order they were pushed (needs Queue::fake()).
+ *
+ * @template T of object
+ *
+ * @param  class-string<T>  $class
+ * @return list<T>
+ */
+function friendNotifEvents(string $class): array
+{
+    return Queue::pushed(BroadcastEvent::class, fn (BroadcastEvent $job) => $job->event instanceof $class)
+        ->map(fn (BroadcastEvent $job) => $job->event)->values()->all();
+}
+
 /** The one NotificationCreated broadcast the fake queue holds. */
 function friendNotifBroadcast(): NotificationCreated
 {
-    $pushed = Queue::pushed(BroadcastEvent::class, fn (BroadcastEvent $job) => $job->event instanceof NotificationCreated);
-    expect($pushed)->toHaveCount(1);
+    $events = friendNotifEvents(NotificationCreated::class);
+    expect($events)->toHaveCount(1);
 
-    return $pushed->first()->event;
+    return $events[0];
 }
 
 it('notifies the receiver of a new request and not the sender', function () {
@@ -94,11 +111,15 @@ it('notifies the receiver of a new request and not the sender', function () {
         ->and(friendNotifRows($this->me))->toBe([]);
 
     $item = $this->actingAs($this->ana)->getJson('/api/notifications')->assertOk()->json('data.0');
-    expect(array_keys($item))->toBe(['id', 'type', 'text', 'data', 'created_at', 'read_at'])
+    expect(array_keys($item))->toBe(['id', 'type', 'text', 'data', 'actions', 'link', 'created_at', 'read_at'])
         ->and($item['type'])->toBe('friend_request')
         ->and($item['text'])->toBe('Sam Keeper sent you a friend request.')
         ->and($item['data'])->toBe(['request_id' => $request->id, 'user_id' => $this->me->id])
-        ->and($item['read_at'])->toBeNull();
+        ->and(array_keys($item['data']))->toBe(['request_id', 'user_id'])
+        ->and($item['actions'])->toBe(['accept', 'decline'])
+        ->and($item['link'])->toBe('/friends?tab=requests')
+        ->and($item['read_at'])->toBeNull()
+        ->and(friendNotifKeys($item))->not->toContain('email');
 });
 
 it('notifies the original sender when the receiver accepts, and not the receiver', function () {
@@ -289,45 +310,48 @@ function friendNotifSummary(User $user): array
     return $rows;
 }
 
-it('deletes the receiver\'s request notification when the sender cancels, and keeps their other rows', function () {
-    $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    $request = FriendRequest::query()->where('sender_id', $this->me->id)->sole();
-    friendNotifOtherRows($this->ana);
-    $mine = 'friend_request '.json_encode(['request_id' => $request->id, 'user_id' => $this->me->id]);
-    $others = array_values(array_diff(friendNotifSummary($this->ana), [$mine]));
-    expect(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+/**
+ * The list item of the player's one FriendRequest notification, as the player reads it.
+ *
+ * @return array<string, mixed>
+ */
+function friendNotifRequestItem(User $user): array
+{
+    $items = array_values(array_filter(
+        test()->actingAs($user)->getJson('/api/notifications')->assertOk()->json('data'),
+        fn (array $item) => $item['type'] === 'friend_request',
+    ));
+    expect($items)->toHaveCount(1);
 
-    $this->deleteJson("/api/friends/requests/{$request->id}")->assertNoContent();
+    return $items[0];
+}
 
-    expect(friendNotifRequestRows($this->ana, $request->id))->toBe([])
-        ->and(friendNotifSummary($this->ana))->toBe($others)
-        ->and($others)->toHaveCount(3);
-});
+/** Sam's request to Ana through the API, so Ana has its notification. */
+function friendNotifSend(): FriendRequest
+{
+    test()->actingAs(test()->me)->postJson('/api/friends/requests', ['user_id' => test()->ana->id])->assertCreated();
 
-it('deletes the request notification when the receiver declines, and keeps their other rows', function () {
-    $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    $request = FriendRequest::query()->where('sender_id', $this->me->id)->sole();
-    friendNotifOtherRows($this->ana);
-    $mine = 'friend_request '.json_encode(['request_id' => $request->id, 'user_id' => $this->me->id]);
-    $others = array_values(array_diff(friendNotifSummary($this->ana), [$mine]));
+    return FriendRequest::query()->where('sender_id', test()->me->id)->sole();
+}
 
-    $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/decline")->assertOk();
-
-    expect(friendNotifRequestRows($this->ana, $request->id))->toBe([])
-        ->and(friendNotifSummary($this->ana))->toBe($others)
-        ->and($others)->toHaveCount(3);
-});
-
-it('keeps the request notification when the receiver accepts', function () {
-    $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    $request = FriendRequest::query()->sole();
+it('closes the receiver\'s request notification as accepted when they accept, and notifies the sender once', function () {
+    $request = friendNotifSend();
 
     $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/accept")->assertOk();
 
-    expect(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+    $mine = friendNotifRows($this->me);
+    expect($mine)->toHaveCount(1)
+        ->and($mine[0]->type)->toBe(NotificationType::FriendAccepted)
+        ->and(friendNotifRows($this->ana))->toHaveCount(1);
+
+    $item = friendNotifRequestItem($this->ana);
+    expect($item['data'])->toEqual(['request_id' => $request->id, 'user_id' => $this->me->id, 'outcome' => 'accepted'])
+        ->and($item['text'])->toBe('Sam Keeper sent you a friend request. Accepted.')
+        ->and($item['actions'])->toBe([])
+        ->and($item['link'])->toBe('/friends?tab=requests');
 });
 
-it('keeps the request notification of a request a send accepts', function () {
+it('closes the request notification of a request a send accepts, and notifies the original sender once', function () {
     $this->actingAs($this->ana)->postJson('/api/friends/requests', ['user_id' => $this->me->id])->assertCreated();
     $theirs = FriendRequest::query()->sole();
 
@@ -335,30 +359,149 @@ it('keeps the request notification of a request a send accepts', function () {
         ->assertOk()
         ->assertJsonPath('request.status', 'accepted');
 
-    expect(friendNotifRequestRows($this->me, $theirs->id))->toHaveCount(1);
+    $rows = friendNotifRows($this->ana);
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]->type)->toBe(NotificationType::FriendAccepted)
+        ->and(friendNotifRows($this->me))->toHaveCount(1);
+
+    $item = friendNotifRequestItem($this->me);
+    expect($item['data'])->toEqual(['request_id' => $theirs->id, 'user_id' => $this->ana->id, 'outcome' => 'accepted'])
+        ->and($item['text'])->toBe('Ana Winger sent you a friend request. Accepted.')
+        ->and($item['actions'])->toBe([]);
 });
 
-it('deletes nothing on a cancel or decline that is not found', function () {
-    $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    $request = FriendRequest::query()->sole();
-    $before = Notification::query()->count();
+it('closes the receiver\'s request notification as declined, keeps their other rows and tells the sender nothing', function () {
+    $request = friendNotifSend();
+    friendNotifOtherRows($this->ana);
+    $mine = 'friend_request '.json_encode(friendNotifRequestRows($this->ana, $request->id)[0]->data);
+    $others = array_values(array_diff(friendNotifSummary($this->ana), [$mine]));
+    Queue::fake();
 
-    // The sender can't decline, the receiver can't cancel, and an unknown id is no request.
-    $this->postJson("/api/friends/requests/{$request->id}/decline")->assertNotFound();
-    $this->postJson('/api/friends/requests/999999/decline')->assertNotFound();
-    $this->actingAs($this->ana)->deleteJson("/api/friends/requests/{$request->id}")->assertNotFound();
-    $this->deleteJson('/api/friends/requests/999999')->assertNotFound();
+    $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/decline")->assertOk();
 
-    expect(Notification::query()->count())->toBe($before)
-        ->and(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+    $row = friendNotifRequestRows($this->ana, $request->id)[0];
+    expect($row->data['outcome'])->toBe('declined')
+        ->and($row->payload()['text'])->toBe('Sam Keeper sent you a friend request. Declined.')
+        ->and($row->payload()['actions'])->toBe([])
+        ->and($row->read_at)->toBeNull()
+        ->and(array_values(array_diff(friendNotifSummary($this->ana), ['friend_request '.json_encode($row->data)])))->toBe($others)
+        ->and($others)->toHaveCount(3)
+        ->and(friendNotifRows($this->me))->toBe([])
+        ->and(friendNotifEvents(NotificationCreated::class))->toBe([])
+        ->and(friendNotifEvents(NotificationsDeleted::class))->toBe([])
+        ->and(friendNotifEvents(NotificationUpdated::class))->toHaveCount(1);
 });
 
-it('keeps the request notification when the cancel or decline rolls back after the delete', function (string $how) {
-    $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    $request = FriendRequest::query()->sole();
+it('keeps the receiver\'s request notification as cancelled when the sender cancels, and updates it live', function () {
+    $request = friendNotifSend();
+    friendNotifOtherRows($this->ana);
+    $before = friendNotifRequestRows($this->ana, $request->id)[0];
+    $others = array_values(array_diff(friendNotifSummary($this->ana), ['friend_request '.json_encode($before->data)]));
+    Queue::fake();
+
+    $this->actingAs($this->me)->deleteJson("/api/friends/requests/{$request->id}")->assertNoContent();
+
+    $row = friendNotifRequestRows($this->ana, $request->id)[0];
+    expect($row->id)->toBe($before->id)
+        ->and($row->data['outcome'])->toBe('cancelled')
+        ->and($row->read_at)->toBeNull()
+        ->and(array_values(array_diff(friendNotifSummary($this->ana), ['friend_request '.json_encode($row->data)])))->toBe($others)
+        ->and($others)->toHaveCount(3)
+        ->and(friendNotifEvents(NotificationCreated::class))->toBe([])
+        ->and(friendNotifEvents(NotificationsDeleted::class))->toBe([]);
+
+    $updated = friendNotifEvents(NotificationUpdated::class);
+    expect($updated)->toHaveCount(1)
+        ->and($updated[0]->broadcastOn())->toEqual([new PrivateChannel('users.'.$this->ana->id)])
+        ->and(array_keys($updated[0]->broadcastWith()))
+        ->toBe(['id', 'type', 'text', 'data', 'actions', 'link', 'created_at', 'read_at'])
+        ->and($updated[0]->broadcastWith()['text'])->toBe('Sam Keeper sent you a friend request. Request cancelled.')
+        ->and($updated[0]->broadcastWith()['actions'])->toBe([])
+        ->and(friendNotifKeys($updated[0]->broadcastWith()))->not->toContain('email')
+        ->and(json_encode($updated[0]->broadcastWith()))->not->toContain('@example.com');
+});
+
+it('changes no row on a 404 for a player who is not the receiver, a cancel or an unknown id', function () {
+    $request = friendNotifSend();
+    $bo = User::factory()->create(['name' => 'Bo Striker', 'email' => 'bo@example.com']);
+    $before = friendNotifSummary($this->ana);
+    Queue::fake();
+    $body = ['message' => 'Request not found.'];
+
+    // The sender and a third player can't answer, the receiver can't cancel, and an unknown id is no request.
+    foreach ([$this->me, $bo] as $player) {
+        $this->actingAs($player)->postJson("/api/friends/requests/{$request->id}/accept")->assertNotFound()->assertExactJson($body);
+        $this->actingAs($player)->postJson("/api/friends/requests/{$request->id}/decline")->assertNotFound()->assertExactJson($body);
+    }
+    $this->actingAs($this->me)->postJson('/api/friends/requests/999999/accept')->assertNotFound()->assertExactJson($body);
+    $this->actingAs($this->me)->deleteJson('/api/friends/requests/999999')->assertNotFound()->assertExactJson($body);
+    $this->actingAs($this->ana)->deleteJson("/api/friends/requests/{$request->id}")->assertNotFound()->assertExactJson($body);
+
+    expect(Notification::query()->count())->toBe(1)
+        ->and(friendNotifSummary($this->ana))->toBe($before)
+        ->and(friendNotifRequestRows($this->ana, $request->id)[0]->payload()['actions'])->toBe(['accept', 'decline']);
+    Queue::assertNotPushed(BroadcastEvent::class);
+});
+
+it('closes the caller\'s open notification of a request that is gone as no longer pending, on the 404', function (string $answer) {
+    // A row from before outcomes were stored: its request was answered and deleted, the row never closed.
+    $notifier = app(Notifier::class);
+    $row = $notifier->send($this->ana, NotificationType::FriendRequest, ['request_id' => 4711, 'user_id' => $this->me->id]);
+    $other = $notifier->send($this->me, NotificationType::FriendRequest, ['request_id' => 4711, 'user_id' => $this->ana->id]);
+    $later = $notifier->send($this->ana, NotificationType::FriendRequest, ['request_id' => 4712, 'user_id' => $this->me->id]);
+    $row->markAsRead();
+    $readAt = $row->refresh()->read_at;
+    Queue::fake();
+
+    $this->actingAs($this->ana)->postJson("/api/friends/requests/4711/{$answer}")
+        ->assertNotFound()
+        ->assertExactJson(['message' => 'Request not found.']);
+
+    $row->refresh();
+    expect($row->data['outcome'])->toBe('gone')
+        ->and($row->read_at)->toEqual($readAt)
+        ->and($row->payload()['text'])->toBe('Sam Keeper sent you a friend request. No longer pending.')
+        ->and($row->payload()['actions'])->toBe([])
+        ->and($other->refresh()->data)->not->toHaveKey('outcome')
+        ->and($later->refresh()->data)->not->toHaveKey('outcome');
+
+    $updated = friendNotifEvents(NotificationUpdated::class);
+    expect($updated)->toHaveCount(1)
+        ->and($updated[0]->broadcastOn())->toEqual([new PrivateChannel('users.'.$this->ana->id)])
+        ->and($updated[0]->broadcastWith()['id'])->toBe($row->id)
+        ->and(friendNotifEvents(FriendsChanged::class))->toBe([]);
+})->with(['accept', 'decline']);
+
+it('keeps the outcome of an answered or cancelled request on a later 404', function (string $how, string $outcome) {
+    $request = friendNotifSend();
+    match ($how) {
+        'accept' => $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/accept")->assertOk(),
+        'decline' => $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/decline")->assertOk(),
+        'cancel' => $this->actingAs($this->me)->deleteJson("/api/friends/requests/{$request->id}")->assertNoContent(),
+    };
+    Queue::fake();
+
+    foreach (['accept', 'decline'] as $answer) {
+        $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/{$answer}")
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Request not found.']);
+    }
+
+    expect(friendNotifRequestRows($this->ana, $request->id)[0]->data['outcome'])->toBe($outcome)
+        ->and(friendNotifRequestItem($this->ana)['actions'])->toBe([]);
+    Queue::assertNotPushed(BroadcastEvent::class);
+})->with([
+    ['accept', 'accepted'],
+    ['decline', 'declined'],
+    ['cancel', 'cancelled'],
+]);
+
+it('leaves the request notification open when the cancel or decline rolls back after closing it', function (string $how) {
+    $request = friendNotifSend();
+    Queue::fake();
     $thrown = false;
     DB::listen(function (QueryExecuted $query) use (&$thrown): void {
-        if (! $thrown && str_starts_with($query->sql, 'delete from `notifications`')) {
+        if (! $thrown && str_starts_with($query->sql, 'update `notifications`')) {
             $thrown = true;
             throw new RuntimeException('boom');
         }
@@ -370,10 +513,53 @@ it('keeps the request notification when the cancel or decline rolls back after t
 
     expect($thrown)->toBeTrue()
         ->and(FriendRequest::query()->find($request->id))->not->toBeNull()
-        ->and(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+        ->and(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1)
+        ->and(friendNotifRequestRows($this->ana, $request->id)[0]->data)->not->toHaveKey('outcome');
+    Queue::assertNotPushed(BroadcastEvent::class);
 })->with(['cancel', 'decline']);
 
-it('keeps the receiver\'s Invite through 60 send and cancel cycles from one sender', function () {
+it('replaces the receiver\'s earlier request notifications of a sender on a new send, and tells their tabs', function (string $how) {
+    $request = friendNotifSend();
+    $how === 'cancel'
+        ? $this->actingAs($this->me)->deleteJson("/api/friends/requests/{$request->id}")->assertNoContent()
+        : $this->actingAs($this->ana)->postJson("/api/friends/requests/{$request->id}/decline")->assertOk();
+    $old = friendNotifRequestRows($this->ana, $request->id)[0];
+    $bo = friendNotifOtherRows($this->ana);
+    // A notification of another type from the same sender stays.
+    $accepted = app(Notifier::class)->send($this->ana, NotificationType::FriendAccepted, ['request_id' => 1, 'user_id' => $this->me->id]);
+    Queue::fake();
+
+    $again = friendNotifSend();
+
+    $requests = array_values(array_filter(friendNotifRows($this->ana), fn (Notification $n) => $n->type === NotificationType::FriendRequest));
+    expect(array_map(fn (Notification $n) => $n->data['user_id'], $requests))->toEqualCanonicalizing([$this->me->id, $bo->id])
+        ->and(Notification::query()->find($old->id))->toBeNull()
+        ->and(Notification::query()->find($accepted->id))->not->toBeNull()
+        ->and(friendNotifRequestRows($this->ana, $again->id))->toHaveCount(1)
+        ->and(friendNotifRows($this->ana))->toHaveCount(5);
+
+    $deleted = friendNotifEvents(NotificationsDeleted::class);
+    expect($deleted)->toHaveCount(1)
+        ->and($deleted[0]->broadcastOn())->toEqual([new PrivateChannel('users.'.$this->ana->id)])
+        ->and($deleted[0]->broadcastWith()['ids'])->toBe([$old->id])
+        ->and(friendNotifBroadcast()->broadcastWith()['actions'])->toBe(['accept', 'decline']);
+})->with(['cancel', 'decline']);
+
+it('keeps the sender\'s earlier request notification on a refused send', function () {
+    $request = friendNotifSend();
+    $before = friendNotifSummary($this->ana);
+    Queue::fake();
+
+    $this->actingAs($this->me)->postJson('/api/friends/requests', ['user_id' => $this->ana->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['player' => FriendGraph::PENDING]);
+
+    expect(friendNotifSummary($this->ana))->toBe($before)
+        ->and(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+    Queue::assertNotPushed(BroadcastEvent::class);
+});
+
+it('keeps at most one request notification and the open Invite through 60 send and cancel cycles', function () {
     Queue::fake();
     Carbon::setTestNow(Carbon::parse('2026-12-01 09:00:00'));
     $invite = app(Notifier::class)->send($this->ana, NotificationType::Invite, ['invite_id' => 1, 'challenger_id' => $this->me->id, 'outcome' => null]);
@@ -385,29 +571,46 @@ it('keeps the receiver\'s Invite through 60 send and cancel cycles from one send
         expect($graph->cancel($this->me, $request->id))->toBeTrue();
     }
 
-    $rows = friendNotifRows($this->ana);
-    expect(array_map(fn (Notification $n) => $n->id, $rows))->toBe([$invite->id])
-        ->and(Notification::query()->where('type', NotificationType::FriendRequest)->count())->toBeLessThanOrEqual(1);
+    expect(friendNotifRows($this->ana))->toHaveCount(2)
+        ->and(Notification::query()->where('type', NotificationType::FriendRequest)->count())->toBe(1);
+
+    $data = $this->actingAs($this->ana)->getJson('/api/notifications')->assertOk()->json('data');
+    expect(array_column($data, 'id'))->toContain($invite->id)
+        ->and(collect($data)->firstWhere('id', $invite->id)['actions'])->toBe(['accept', 'decline']);
 });
 
-it('broadcasts nothing for a deleted request notification', function () {
+it('creates and deletes no notification on a cancel or decline, and updates the receiver\'s rows live', function () {
     Queue::fake();
     $bo = User::factory()->create(['name' => 'Bo Striker', 'email' => 'bo@example.com']);
     $this->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
     $this->actingAs($bo)->postJson('/api/friends/requests', ['user_id' => $this->ana->id])->assertCreated();
-    Queue::assertPushed(BroadcastEvent::class, 2);
     $mine = FriendRequest::query()->where('sender_id', $this->me->id)->sole();
     $bos = FriendRequest::query()->where('sender_id', $bo->id)->sole();
 
     $this->actingAs($this->me)->deleteJson("/api/friends/requests/{$mine->id}")->assertNoContent();
     $this->actingAs($this->ana)->postJson("/api/friends/requests/{$bos->id}/decline")->assertOk();
 
-    Queue::assertPushed(BroadcastEvent::class, 2);
-    expect(Notification::query()->count())->toBe(0);
+    expect(friendNotifEvents(NotificationCreated::class))->toHaveCount(2)
+        ->and(friendNotifEvents(NotificationsDeleted::class))->toBe([])
+        ->and(array_map(fn (NotificationUpdated $e) => $e->userId, friendNotifEvents(NotificationUpdated::class)))
+        ->toBe([$this->ana->id, $this->ana->id])
+        ->and(Notification::query()->count())->toBe(2);
 });
 
-// An account delete (App\Accounts\AccountDeleter) removes the pending requests the player sent, so it removes the
-// receivers' notifications for them the same way a cancel does.
+it('leaves the friend request pending when the receiver deletes its notification', function () {
+    $request = friendNotifSend();
+    $row = friendNotifRequestRows($this->ana, $request->id)[0];
+
+    $this->actingAs($this->ana)->deleteJson("/api/notifications/{$row->id}")->assertNoContent();
+
+    expect(Notification::query()->count())->toBe(0)
+        ->and(FriendRequest::query()->find($request->id))->not->toBeNull();
+    $this->getJson('/api/friends/requests/count')->assertOk()->assertExactJson(['incoming' => 1]);
+    $this->getJson('/api/friends/requests')->assertOk()->assertJsonPath('incoming.0.id', $request->id);
+});
+
+// An account delete (App\Accounts\AccountDeleter) removes the pending requests the player sent and the receivers'
+// notifications for them (Notifier::forget()).
 
 it('deletes the receiver\'s notification of a pending request when its sender\'s account is deleted or purged', function (string $how) {
     Queue::fake();
@@ -418,6 +621,7 @@ it('deletes the receiver\'s notification of a pending request when its sender\'s
     app(Notifier::class)->send($this->ana, NotificationType::Invite, ['invite_id' => 1, 'challenger_id' => $bo->id, 'outcome' => null]);
     app(Notifier::class)->send($this->ana, NotificationType::Test);
     expect(friendNotifRequestRows($this->ana, $request->id))->toHaveCount(1);
+    $row = friendNotifRequestRows($this->ana, $request->id)[0];
     $pushed = Queue::pushed(BroadcastEvent::class)->count();
 
     $how === 'delete' ? app(AccountDeleter::class)->delete($this->me) : app(AccountDeleter::class)->purge([$this->me->id]);
@@ -425,8 +629,14 @@ it('deletes the receiver\'s notification of a pending request when its sender\'s
     expect(FriendRequest::query()->find($request->id))->toBeNull()
         ->and(friendNotifRequestRows($this->ana, $request->id))->toBe([])
         ->and(array_map(fn (Notification $n) => $n->type->value, friendNotifRows($this->ana)))
-        ->toEqualCanonicalizing(['friend_request', 'invite', 'test'])
-        ->and(Queue::pushed(BroadcastEvent::class)->count())->toBe($pushed);
+        ->toEqualCanonicalizing(['friend_request', 'invite', 'test']);
+
+    // The only broadcast of the delete is the receiver's deleted row: no friends.changed.
+    $after = Queue::pushed(BroadcastEvent::class)->slice($pushed)->map(fn (BroadcastEvent $job) => $job->event)->values();
+    expect($after)->toHaveCount(1)
+        ->and($after[0])->toBeInstanceOf(NotificationsDeleted::class)
+        ->and($after[0]->userId)->toBe($this->ana->id)
+        ->and($after[0]->broadcastWith()['ids'])->toBe([$row->id]);
 })->with(['delete', 'purge']);
 
 it('leaves no notification rows of an account deleted or purged that received a request', function (string $how) {

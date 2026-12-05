@@ -182,11 +182,15 @@ export interface MeStats {
 
 // One notification as the server sends it (GET /api/notifications, POST /api/notifications/read and the
 // notification.created / notification.updated events): the text is rendered by the server, `data` is scalars only.
+// `actions` are the keys of the buttons the row offers now (none once it has an outcome), `link` the route a tap on
+// the row opens.
 export interface AppNotification {
     id: string;
     type: string;
     text: string;
     data: Record<string, string | number | boolean | null>;
+    actions: string[];
+    link: string | null;
     created_at: string;
     read_at: string | null;
 }

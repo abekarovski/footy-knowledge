@@ -19,8 +19,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   guess, `rounds.payload` or `rounds.secret` (`tests/Feature/Versus/SecrecyTest.php`). A notification's player names
   are rendered at read time from `NotificationType::userIds()`, never stored.
 - Notifications are written only through `App\Notifications\Notifier` (never `$user->notify()`, a Laravel
-  `Notification` class or `Notification::create`). Exempt: `App\Accounts\AccountDeleter` deletes a deleted
-  player's rows. What leaves the server is `Notification::payload()`. Every broadcast event extends
+  `Notification` class or `Notification::create`), and rows are deleted only by its prune, `forget()`, `delete()` and
+  `deleteAll()`. Exempt: `App\Accounts\AccountDeleter` deletes a deleted player's rows. What leaves the server is
+  `Notification::payload()`. Every broadcast event extends
   `App\Events\Realtime\UserEvent` and builds its payload only in `broadcastWith()`, never from a model or public
   properties.
 - Catalogue writes go through `App\Catalogue\EntityWriter`; `puzzle_entities` is derived, never written by hand: only
@@ -396,8 +397,9 @@ docker compose restart reverb queue                                         # af
     of `delete()`; play rounds and guesses cascade), round sets left without plays and without a duel, nulls
     `word_suggestions.reviewed_by` and `puzzles.created_by`, deletes the player's `notifications` rows (no foreign
     key covers them), the friend requests sent or received (for each pending request the account sent, first the
-    receiver's `FriendRequest` notification through `Notifier::forget()`, as a cancel does, not broadcast; their
-    `FriendAccepted` notifications stay, as a historical fact that then reads "Deleted player"), the friendships on
+    receiver's `FriendRequest` notification through `Notifier::forget()`, which broadcasts `notification.deleted` to
+    the receiver (no `FriendsChanged` on an account deletion); their `FriendAccepted` notifications stay, as a
+    historical fact that then reads "Deleted player"), the friendships on
     either side, the sessions and the user identities (`user_identities`: a later Google sign-in with that `sub` starts
     a new account).
 - Google sign-in (Socialite, `laravel/socialite`): `GET /auth/google/redirect` (`throttle:10,1,google-redirect`) and
@@ -455,12 +457,18 @@ docker compose restart reverb queue                                         # af
   pair in either direction (unique `user_one_id, user_two_id` plus `CHECK (user_one_id < user_two_id)`), a request to
   yourself (`CHECK`) and a second request from the same sender to the same receiver (unique). A new request notifies
   the receiver (`FriendRequest`); an accept and an accepting send notify the original sender (`FriendAccepted`), never
-  the player who answered. Each goes through `Notifier`, last, inside the same transaction, under the `users` locks
-  already held (the notified player is one of the two locked rows); a refused or rolled back write leaves no row.
-  Decline, cancel and remove notify nobody; decline and cancel delete that request's `FriendRequest` row of the
-  receiver (`Notifier::forget()`, keyed by `request_id`, the same transaction and locks, only when the request was
-  found and deleted, nothing broadcast), accept and an accepting send keep it. `FriendGraph` takes `Notifier` in its
-  constructor.
+  the player who answered; decline, cancel and remove send no notification. Accept, an accepting send, decline and
+  cancel keep the receiver's `FriendRequest` row of that request and close it with an outcome (`Notifier::close()`,
+  keyed by `request_id`: `accepted`, `declined` or `cancelled`), only when the request was found. Flood guard: before a
+  new request notifies, `send()` deletes the receiver's earlier `FriendRequest` rows from that sender
+  (`Notifier::forget()`, keyed by `user_id`). Each goes through `Notifier`, after the `friend_requests` and
+  `friendships` writes, inside the same transaction, under the `users` locks already held (the notified player is one of
+  the two locked rows); a refused or rolled back write
+  leaves no row. When `accept()` or `decline()` finds no such request, `FriendRequestController` closes the caller's
+  own row of that `request_id` that has no outcome as `gone`, then answers the 404. Every change also sends
+  `FriendsChanged` to both players after the commit: `sent`, `accepted` (accept and accepting send), `declined`,
+  `cancelled`, and `removed` (`request_id` null, only when the friendship row was deleted). `FriendGraph` takes
+  `Notifier` in its constructor.
 - `src/app/Versus/`: versus mode (1v1 battles over the classic match). Two lock orders, which cannot cycle because
   they never share a first lock: paths that lock `users` rows (the invite actions of `VersusService`,
   `AccountDeleter` through `VersusService::leave()`, `GameService::start()`) take the `users` rows in ascending id,
@@ -533,28 +541,44 @@ docker compose restart reverb queue                                         # af
   a page reload is no disconnect; the 30 s are still counted from the drop, so the opponent's notice shows about 4 to
   5 s after it), `restart_check_seconds` 10.
 - `src/app/Notifications/Notifier.php`: `send(User, NotificationType, array $data = [])` (row, prune to the player's
-  newest 50, `NotificationCreated`, one transaction) and `update(Notification, array $data)` (merges `data`, keeps
-  `read_at`, `NotificationUpdated`), `forget(User, NotificationType, string $key, int|string $value)` (deletes the
-  player's rows of that type whose `data->$key` equals the value, under the player's `users` row lock, answers the
-  count, no broadcast: the list drops them on its next load; the only deleter of rows besides the prune and
-  `AccountDeleter`) and `markAllRead(User)` (every unread row of the player, no broadcast; called by
-  `POST /api/notifications/read`). `NotificationType` (`src/app/Enums/`): `text($data, $names)` renders the text
-  when the payload is built (never stored), `userIds($data)` names the users whose names it needs (loaded in one
-  query, so a rename shows); `data` holds scalars only; the client shows `text` as plain text. A new type: a case, its
-  `text()` and `userIds()`, a Unit test of the text; the bell needs no change. Types: `Test`, `Invite` (`data`:
+  newest 50, `NotificationCreated`, one transaction), `update(Notification, array $data)` (merges `data`, keeps
+  `read_at`, `NotificationUpdated`), `close(User $user, NotificationType $type, string $key, int|string $value, string
+  $outcome): int` (under the player's `users` row lock, merges `outcome` into the player's rows of that type whose
+  `data->$key` equals the value and that have no outcome yet, keeps `read_at`, one `NotificationUpdated` per changed
+  row, answers how many changed), `delete(User $user, string $id): bool` (one row of the player; false and no event
+  when there is none), `deleteAll(User $user): int` (every row of the player; no event when there was none),
+  `forget(User, NotificationType, string $key, int|string $value)` (deletes the player's rows of that type whose
+  `data->$key` equals the value, under the player's `users` row lock, answers the count) and `markAllRead(User)`
+  (every unread row of the player, no broadcast; called by `POST /api/notifications/read`). `delete()`, `deleteAll()`
+  and a `forget()` that deleted rows send one `NotificationsDeleted` with the deleted ids and the unread count left.
+  Rows are deleted only by the prune, `forget()`, `delete()`, `deleteAll()` and `AccountDeleter`.
+  `NotificationType` (`src/app/Enums/`): `text($data, $names)` renders the text when the payload is built (never
+  stored), `userIds($data)` names the users whose names it needs (loaded in one query, so a rename shows),
+  `actions($data)` lists the action keys of the row and `link($data)` the route it leads to (or null); `data` holds
+  scalars only; the client shows `text` as plain text. `actions()` and `link()`: `Test` none and null; `Invite`
+  `accept`, `decline` while `data` has no `outcome` (missing or null), else none, and `/versus`; `FriendRequest` the
+  same actions by the same rule, and `/friends?tab=requests`; `FriendAccepted` none, and `/friends`. A new type: a
+  case, its `text()`, `userIds()`, `actions()` and `link()`, a Unit test, and for each action a runner in
+  `resources/js/notifications/actions.ts`; the bell and its list name no type. Types: `Test`, `Invite` (`data`:
   `invite_id`, `challenger_id`, `outcome`: null while the invite is open, then `accepted`, `declined`, `expired` or
   `withdrawn`; the text is "<name> challenged you." plus " Accepted.", " Declined.", " Expired." or " Withdrawn.", the
   name read at payload time and `User::DELETED_NAME` when the account is gone), `FriendRequest` (`data`: `request_id`,
-  `user_id` the sender; "<name> sent you a friend request."), `FriendAccepted` (`data`: `request_id`, `user_id` the
-  player who accepted; "<name> accepted your friend request."); both read the name at payload time and show
+  `user_id` the sender, and `outcome` only once answered; "<name> sent you a friend request." plus, by `outcome`,
+  `accepted` " Accepted.", `declined` " Declined.", `cancelled` " Request cancelled.", `gone` " No longer pending."),
+  `FriendAccepted` (`data`: `request_id`, `user_id` the player who accepted; "<name> accepted your friend
+  request."); both friend types read the name at payload time and show
   `User::DELETED_NAME` when the account is gone. `VersusService` sends one `Invite`
   entry per delivered invite (a Rematch too, none for a refused challenge), stores its id in
   `duel_invites.notification_id`, and calls `Notifier::update()` with the outcome when the invite is answered,
-  withdrawn, expires or its challenger deletes the account (nothing when the entry was pruned). `Notification::payload()` and
-  `payloads()` give `id`, `type`, `text`, `data`, `created_at`, `read_at`.
+  withdrawn, expires or its challenger deletes the account (nothing when the entry was pruned or the player deleted
+  it). `Notification::payload()` and `payloads()` give `id`, `type`, `text`, `data`, `actions` (a list of strings),
+  `link` (string or null), `created_at`, `read_at`.
 - `src/app/Events/Realtime/`: `UserEvent` (abstract: `ShouldBroadcast`, `ShouldDispatchAfterCommit`, private channel
-  `users.{userId}`, abstract `broadcastWith()`), `NotificationCreated` (`notification.created`) and
-  `NotificationUpdated` (`notification.updated`), `VersusInviteChanged` (`versus.invite`: the invite as the
+  `users.{userId}`, abstract `broadcastWith()`), `NotificationCreated` (`notification.created`),
+  `NotificationUpdated` (`notification.updated`), `NotificationsDeleted` (`notification.deleted`,
+  `{ids: list<string>, unread: int}`: the player's other tabs and devices drop those rows; sent by `Notifier`),
+  `FriendsChanged` (`friends.changed`, `{change: 'sent'|'accepted'|'declined'|'cancelled'|'removed', request_id:
+  int|null}`: sent by `FriendGraph` to both players), `VersusInviteChanged` (`versus.invite`: the invite as the
   recipient sees it, `InviteState`, sent to both players after every change: created, accepted, declined, withdrawn,
   expired) and `VersusDuelChanged` (`versus.duel`: `DuelState` for the recipient, sent to both players when the battle
   starts, a score or a round's completion changes, the finish deadline starts, a player goes away or comes back and
@@ -607,8 +631,11 @@ docker compose restart reverb queue                                         # af
   `{data: [{game_id, title, pairs: [[left text, right text], …]}]}` for the caller's 10 newest plays (any mode) that
   have a Connections round, the pairs in solution order, so a browser test can link a generated puzzle.
 - Notifications (auth): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
-  `POST /api/notifications/read` marks all the caller's read and returns the same shape, `POST /api/realtime/ping`
-  sends the caller a `Test` notification (202, 10 a minute).
+  `POST /api/notifications/read` marks all the caller's read and returns the same shape,
+  `DELETE /api/notifications/{id}` deletes one of the caller's rows (204; 404 `{"message":"Notification not found."}`
+  for an unknown, foreign, already deleted or non-uuid id), `DELETE /api/notifications` deletes all of them (204, also
+  on an empty list), `POST /api/realtime/ping` sends the caller a `Test` notification (202, 10 a minute). Deleting a
+  notification changes nothing about the friend request or invite it is about.
 - Versus (auth, `src/routes/api.php`; a battle is played through the game routes below, its play is a game; a refusal
   answers `{message, reason?}`; a guest gets 401):
   - `POST /api/versus/invites` (`{player}`: an account email or a player id; 201 `InviteState` and `now`; 404 "No
@@ -826,6 +853,15 @@ docker compose restart reverb queue                                         # af
   makes the button ready again); imported only by
   Login, Register and Account, so it builds into its own
   lazy chunk).
+- `notifications/actions.ts`: what the buttons of a notification do, the only client file with notification type
+  names; imported only by `stores/notifications.ts` and `components/NotificationsBell.vue`. `runners`, keyed
+  `<type>:<action>` (`friend_request:accept`, `friend_request:decline`, `invite:accept`, `invite:decline`), each
+  `{ label, run(n) }` with the labels "Accept" and "Decline"; `labels` is key to label; `run` answers an
+  `ActionResult`: `done`, `gone` or `failed`. A friend request runs `useFriends().accept|decline` with
+  `data.request_id`: success and a 404 (`gone`, no toast) read the badge count again, any other error toasts (the
+  server's message, else "Could not answer the request. Try again.") and is `failed`. An invite runs
+  `useVersus().accept|decline` with `data.invite_id`: 404 and 409 are `gone`, any other refusal `failed`; the versus
+  store toasts the message.
 - `pwa/` (#63): `installPrompt.ts` (in the entry: `app.ts` calls `captureInstallPrompt()` at start, because Chromium
   fires `beforeinstallprompt` once per page load, often before Home's or Account's chunk; it calls `preventDefault()`
   and keeps the event in `installPrompt`; `appinstalled` clears it and sets `installed`) and `register.ts`
@@ -858,7 +894,16 @@ docker compose restart reverb queue                                         # af
   `/friends` and the shell's invite banner shows the outgoing invite), "Battle history with <name>" (goes to
   `/versus/history?opponent=<id>`) and "Remove <name>" (`Trash2`, red; the same confirm as before);
   Requests has Incoming with Accept and Decline, Outgoing with Cancel and the "Email or player id" form: digits only
-  are sent as `user_id`, anything else as `email`), `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
+  are sent as `user_id`, anything else as `email`; `?tab=requests` selects Requests, on mount and on a change of the
+  query, and a tab chosen by hand while the query is set replaces the URL with `/friends`; the lists are live: on
+  `friends.changed` and on every join of the player's channel (not the call `onUserSubscribed` makes at once on a
+  channel joined already, skipped by a microtask flag, so a real join during the first read reads once more) the page
+  reads friends and requests again without a skeleton (tab, form, busy rows and a Battle refusal stay) and sets the
+  badge from Incoming; one read at a time, calls during it read once more; an answer asked for before the player's
+  own accept, decline, cancel, send or remove is dropped and read again; a failed read keeps the lists, and after a
+  failed first read a later one that succeeds replaces "Something went wrong" with them; an Accept or Decline whose
+  row a live read already took away still toasts (an Accept adds the friend) and lowers the badge no second time),
+  `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
   the "Email or player ID" challenge form, the server's refusal text under the field,
   `data-testid="challenge-error"`; the battle stats from `GET /api/me/versus/stats`; a link to History; an active
   battle sends the player on to `/versus/play`), `VersusHistory` (10 a page, "No battles yet."; the `opponent` query lists only the battles against that player, and
@@ -870,15 +915,17 @@ docker compose restart reverb queue                                         # af
   with Home, Games, Leaderboard, My games, Friends and Account: bottom bar below 1024 px, hidden on `/play` and
   `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
   Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
-  requests", read by `friends.loadCount()` when AppShell mounts, read again by `friends.refreshCount()` on each live
-  `friend_request` notification (`notifications.onArrive`) and on every join of the player's channel, the first
-  included (`onUserSubscribed`; a request made before a join or while the socket was down sent its notification to
-  nobody, and the list load of a join never calls `onArrive`) and set by `pages/Friends` from the
+  requests", read by `friends.loadCount()` when AppShell mounts, read again by `friends.refreshCount()` on each
+  `friends.changed` event and on every join of the player's channel, the first
+  included (`onUserSubscribed`; a change made before a join or while the socket was down sent its event to
+  nobody) and set by `pages/Friends` from the
   Incoming list it loads; one watch on `auth.user?.id` starts and stops realtime, the notifications store and
   versus, so it also stops them on unmount. Versus there: `versus.listen()` first, then `versus.load()`; an active
   battle on any other screen of the shell is a `router.replace('/versus/play')` (a reload or a reopened tab lands in
   the battle, a redirect, not a banner); `kit/InviteBanner` (an async chunk) hosts the open invite between the top
-  bar and the page on every route, the match included: `incoming` for the invited player, `outgoing` (waiting state
+  bar and the page on every route, the match included, but is not rendered while the bell's list is open (the banner
+  would cover the list's first rows, and the invite row carries Accept and Decline itself): `incoming` for the invited
+  player, `outgoing` (waiting state
   with Cancel) for the challenger),
   `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time), Notifications
@@ -914,12 +961,21 @@ docker compose restart reverb queue                                         # af
   `iPod`, or `Macintosh` with `maxTouchPoints > 1`) where a click opens a `ui/Sheet` "Install app" with "Tap Share,
   then Add to Home Screen.", else hidden.
 - `ui/` (no store access, CSS animation only, never imports `fx/motion.ts`): `BaseButton`, `Sheet` (bottom sheet
-  below 768 px, centred dialog from 768 px, `role="dialog"`), `Toast` (renders the `composables/toasts` queue),
+  below 768 px, centred dialog from 768 px, `role="dialog"`; open sheets form a stack: only the last one handles
+  Escape and Tab, and a sheet's layer is `z-index` 50 plus its place in the stack, so the confirm over the bell's list
+  paints above it and Escape closes only the confirm; a lone sheet stays at 50, below `InviteBanner` at 55), `Toast`
+  (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications, `Swords` is Battle, `Trash2` is Remove), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
   above nine; `ring`: each increment shakes the icon, `.fx-shake` on a span keyed by `ring`,
-  `data-testid="bell-ring"`, none at 0 and none under reduced motion; dev kit demo `kit-bell-ring`), `NotificationList`, `OpponentBug` (name, total, one pip per round filled when the opponent finished it;
+  `data-testid="bell-ring"`, none at 0 and none under reduced motion; dev kit demo `kit-bell-ring`), `NotificationList`
+  (props `items`, `highlight`, `labels`, `busy`, `gone`; emits
+  `open`, `act`, `remove`, `removeAll`; it names no type. "Delete all" (`data-testid="notifications-delete-all"`) only
+  with rows; a row `notification` shows the text and time, as the link `notification-open` when it has a `link`, a
+  button per key of its `actions` that `labels["<type>:<key>"]` names, a delete button "Delete notification", and, for
+  an id in `gone`, no action buttons and "No longer pending." (`notification-gone`); dev kit demo
+  `kit-notifications-actions`), `OpponentBug` (name, total, one pip per round filled when the opponent finished it;
   `compact`, `away`), `InviteBanner` (`variant` `incoming` or `outgoing`, `name`, `expiresAtMs`, `offset`, `busy`; a
   countdown in whole seconds, rounded up, from the server clock; emits `accept`, `decline`, `cancel`; fixed at the top
   left of the bell), `VersusIntro` (names slide in and "VS" pops in, about 1.8 s, a tap or key skips it; under reduced
@@ -958,18 +1014,30 @@ docker compose restart reverb queue                                         # af
   answer does not, or have answered after that answer was committed), both read the count again; with none, no
   read), and the friends API calls; imported only from
   lazy chunks, never from the entry, `api.ts` or `stores/auth.ts`), `notifications` (`items`, `open`,
-  `highlight`, `unread`, `start`, `stop`, `openList`, `closeList`: loads each time the player's private channel is joined (first join and every re-join; without a
-  `reverb-key` once at start; a join that takes over 5 s loads anyway), follows `notification.created` and `notification.updated`; opening the list marks all read;
+  `highlight`, `unread`, `busy` (notification id to the action key in flight), `gone`, `start`, `stop`, `openList`,
+  `closeList`, `act(n, key)`, `remove(id)`, `removeAll()`: loads each time the player's private channel is joined (first
+  join and every re-join; without a
+  `reverb-key` once at start; a join that takes over 5 s loads anyway), follows `notification.created`,
+  `notification.updated` and `notification.deleted`; opening the list marks all read;
   each list answer (load, mark read) replaces the list, keeping only the live items it lacks that arrived after its
   request was sent (a sequence number per live arrival): a live item that arrived before the request was committed
-  on the server, so an answer without it means it was deleted (`Notifier::forget()`) or pruned, and it leaves the
-  bell with no event; `onArrive(cb)`
+  on the server, so an answer without it means it was deleted or pruned (the prune sends no event), and it leaves the
+  bell; an id deleted here or by `notification.deleted` is never taken back from a later list answer or event until
+  `stop()`; `act()` runs the runner of `<type>:<key>` (nothing while that row is busy or without a runner), reads the
+  list again, and puts the id in `gone` when the result is `gone` and the row still has actions (an outcome from the
+  server wins); `remove()` and `removeAll()` call the delete endpoints and drop the rows; a 404 on `remove()` drops
+  the row too, any other error toasts "Could not delete the notification." or "Could not delete your notifications."
+  (or the server's message) and keeps the rows; `onArrive(cb)`
   (returns its unsubscribe) calls `cb` and plays `chime` only on a live `notification.created` of an id the list
   does not hold, never on a load; each listener runs in its own `try`/`catch` (a throwing one goes to `console.error`
-  and the others still run); `components/NotificationsBell.vue` counts arrivals into BellButton's `ring`).
+  and the others still run); `components/NotificationsBell.vue` counts arrivals into BellButton's `ring`, hands the
+  list `labels`, `busy` and `gone`, closes the list and pushes a tapped row's `link`, and asks "Delete all
+  notifications?" ("Delete all", `useConfirm()`) before `removeAll()`; it names no type).
   `versus` (`invite`, `duel`, `offset` (server clock minus browser clock, from HTTP `now` only), `heartbeatMs`,
-  `busy`, `load()`, `challenge()`, `accept()`, `decline()`, `cancel()`, `forfeit()`, `rematch()`, `listen()`,
-  `startBeat()`, `stopBeat()`, `reset()`; imported only from lazy chunks. `listen()` follows `versus.invite` and
+  `busy`, `load()`, `challenge()`, `accept(id?)`, `decline(id?)`, `cancel()`, `forfeit()`, `rematch()`, `listen()`,
+  `startBeat()`, `stopBeat()`, `reset()`; imported only from lazy chunks. `accept` and `decline` answer the invite
+  held unless an id is given (a bell row), and drop the held invite only when it is that one; a failed `CallResult`
+  carries the HTTP `status`. `listen()` follows `versus.invite` and
   `versus.duel` and, after every reconnect of the socket, reads the battle and the open invite again. An ended invite
   toasts once ("<B> declined." for the challenger, "<B> did not answer." and "The challenge from <A> expired." for
   expiry, "<A> withdrew the challenge." for the invited player; a player's own decline or cancel is quiet), and a late
@@ -1114,27 +1182,38 @@ docker compose restart reverb queue                                         # af
   the stats once, nothing cut at 360x640, a failed read of the stats, of the games and of both with "Try again", Home
   keeping its three values), `my-stats-live` (#52, real stack: a finished match counts in every stat, a single play
   only in its game's row), `friends` (send by email and by id, the errors,
-  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the badge rises live
-  on a request; each friend row has exactly the three icon buttons, Remove's icon is red), `friends-versus` (the Battle
+  accept, decline, cancel, remove with confirm, the badge at 0 and at N, set on opening `/friends`, the lists and the
+  badge live when a request arrives, is cancelled, accepted or declined and when a friend is removed,
+  `/friends?tab=requests`, the reload after a reconnect and a join during the first read; stubbed: count reads racing
+  the page's own reads and answers, an Accept the live read overtakes, many events during a read giving one more read,
+  a failed read keeping the lists; each friend row has exactly the three icon buttons, Remove's icon is red),
+  `friends-versus` (the Battle
   button on `/friends`: the outgoing banner and the incoming one, the refusals under the friend's row from the real
   stack and stubbed, the battle history filtered to one friend), `games-pages` (`/games`, `/games/:key`,
   `/games/:key/leaderboard`, an unknown key, the Games nav entry; stubbed), `notifications` (the bell: stubbed and on
   the real stack; the ring: shake, chime with Sound on and off, none for loaded items, none before a gesture and no
   queued chime on the first tap (`emulateAutoplayPolicy` in the spec: Playwright's Chromium counts every page as
   activated, so its contexts always run); friend requests, accepts and
-  versus challenges ring, decline, cancel and remove stay quiet; a cancel or a decline removes the request's entry
-  from the list and the unread count after a reload), `realtime` (the real websocket: connect, live Test, reconnect,
+  versus challenges ring, decline, cancel and remove stay quiet; a cancel or a decline keeps the request's entry with
+  its outcome; Accept and Decline on friend request and invite rows (the outcome in place, the URL unchanged except
+  that an accepted invite puts both players on `/versus/play`), a tap on a row to `/friends?tab=requests` or
+  `/versus`, an answer that meets 404, one delete and "Delete all" with its confirm, a second tab following
+  `notification.deleted`, the reload after a reconnect), `sheet-stack` (the confirm over the Rules sheet is on top,
+  keeps Tab and is the only one Escape closes), `realtime` (the real websocket: connect, live Test, reconnect,
   logout, guests, origins),
   `versus` (real API, Reverb and queue, two players in browser contexts: the player ID on the Versus page and Account
   with Copy; challenge by email with the waiting banner and Cancel for A, the incoming banner for B, Accept, the VS
-  intro and both players on `/versus/play`; by player ID; Decline ("<B> declined." and the bell entry reading Declined);
-  Cancel ("<A> withdrew the challenge.", the entry Withdrawn live, a stale Accept refused); both players of a battle
+  intro and both players on `/versus/play`, B's bell entry then reading Accepted with its delete button and no Accept
+  or Decline; by player ID; Decline ("<B> declined." and the bell entry reading Declined); Cancel (the open entry has
+  Accept and Decline; "<A> withdrew the challenge.", the entry Withdrawn live without them, no banner once the list is
+  closed, a stale Accept refused); both players of a battle
   get the same Associations puzzle; the refusals with their
   exact texts and no invite or bell entry (yourself, unknown email or ID, a challenge already waiting sent or received,
   offline, busy, in a battle for the invited player and for the challenger); a sixth invite in a minute is 429; an invite
   over a solo match and the match still there afterwards; the live scoreboard (total and finished round on every
   round); Forfeit with Cancel changing nothing and the confirm ending it with "<A> forfeited."; the result on both
-  pages without a reload; a draw and Rematch with its own bell entry and a new battle; both players get the same 10
+  pages without a reload; a draw and Rematch with its own bell entry (Accept and Decline on it, none on the accepted
+  one) and a new battle; both players get the same 10
   Quickfire questions in the same order and the same Step by Step puzzle), `versus-timers` (raised test
   timeouts: an unanswered invite is declined by the server after 15 s for both players; the finish deadline from 2:00
   counting down, then `devExpire('finish')` and the score so far standing; a closed tab shows "<B> disconnected" with a
@@ -1147,7 +1226,9 @@ docker compose restart reverb queue                                         # af
   in every state, 48 px targets, animations on `transform` and `opacity` only, reduced motion), `fx`
   (sound, haptics), `manifest`,
   `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets; the Friends tab's three icon buttons per friend at
-  least 48x48 and on the page at 390 px and 1280x800; the versus block at 360x640, 390x844, 768x1024,
+  least 48x48 and on the page at 390 px and 1280x800; the open bell list with an actionable row at 390x844 and
+  1280x800: the row link, Accept, Decline, delete and "Delete all" at least 48 px and inside the viewport, and no
+  invite banner while the list is open; the versus block at 360x640, 390x844, 768x1024,
   1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the battle HUD (both bugs, the opponent's pips,
   Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock in view), the line under the HUD
   with a disconnected opponent, the result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a
@@ -1253,23 +1334,32 @@ docker compose restart reverb queue                                         # af
   requests only, and the answers still carry `status` (`accepted`, `declined`). Accept or decline on a request that
   is no longer pending answers 404, the same as an unknown id or another player's request. The nav badge count is
   read from `GET /api/friends/requests/count` when AppShell mounts (app load, refresh, after login), on every join of
-  the player's channel (the first included) and on each live friend request notification (never by adding 1 locally,
-  so a count read and a broadcast that cross cannot count a request twice); opening the Friends page (and its Try
-  again) sets it from the Incoming list it loads; the player's own accept, decline (a 404 on either too) or accepting
-  send lowers it by one, never below 0 (the set and each lowering read the count again when a read was in flight),
-  except an accepting send of a request the Incoming list does not hold (it arrived live after the
-  list loaded), which reads the count again (`friends.refreshCount()`). The open `/friends` Incoming and Outgoing
-  lists do not refresh live: a request that arrives while the player is on `/friends` raises the badge at once and
-  shows in the list after a reload. Notifications: a new request notifies the receiver ("<name> sent you a friend
-  request."); an accept and an accepting send notify the original sender ("<name> accepted your friend request."),
-  never the player who answered; decline, cancel and remove notify nobody. Decline, cancel and the sender's
-  account delete delete the request's notification of the receiver (accept and an accepting send keep it), not live:
-  an open list drops it on its next load or mark read (opening the bell). A send and cancel loop can't fill the
-  receiver's bell or push other entries (an open Invite) out of the newest 50.
+  the player's channel (the first included) and on each `friends.changed` event (never by adding 1 locally,
+  so a count read and a broadcast that cross cannot count a request twice); every read of the lists on the Friends page
+  (on open, on Try again and the live ones) sets it from the Incoming list; the player's own accept, decline (a 404 on
+  either too) or accepting send lowers it by one, never below 0 (the set and each lowering read the count again when a
+  read was in flight), except an accepting send of a request the Incoming list does not hold (not read yet, or taken
+  away by a live read), which reads the count again (`friends.refreshCount()`), and an accept or decline whose row a
+  live read already took away, which lowers nothing. The lists on `/friends` are live: a request that arrives or is
+  cancelled changes Incoming and the badge, an accept or a decline takes the row out of the sender's Outgoing (an accept
+  also puts the new friend in both Friends lists), and a removed friend leaves the other player's list, all without a
+  reload; after a reconnect they are read again. Notifications: a new request notifies
+  the receiver ("<name> sent you a friend request.", with Accept and Decline, leading to `/friends?tab=requests`); an
+  accept and an accepting send notify the original sender ("<name> accepted your friend request."), never the player
+  who answered; decline, cancel and remove notify nobody. Once the request is answered the receiver's entry stays,
+  without buttons, and says what happened: "Accepted.", "Declined.", "Request cancelled." or "No longer pending."
+  (an Accept or Decline that finds no pending request). The sender's account delete deletes the entry, live. A new
+  request deletes the receiver's earlier request entries from that sender, so a send and cancel loop leaves at most
+  one and can't push other entries (an open Invite) out of the newest 50. Known limitation: entries of requests
+  answered before #72 have no outcome and keep their buttons until the first click, which answers 404 and closes them
+  as "No longer pending." (no backfill).
 - The notifications bell, the Live connection row on Account and the realtime connection are new and add no rule.
   Every live `notification.created` rings the bell: the icon shakes (not under reduced motion) and a chime plays only
   with Sound on and only once the player has acted on the page (a running audio context; before that it is skipped,
-  not saved for later); items loaded with the list never ring.
+  not saved for later); items loaded with the list never ring. A friend request and a versus challenge can be answered
+  from their entry (#72): Accept on a challenge enters the battle like the invite banner, Decline stays on the page,
+  and a tap on the entry itself closes the list and opens `/friends?tab=requests` or `/versus`. An entry can be deleted
+  on its own, or all of them with "Delete all" after a confirm; the player's other tabs and devices follow.
 - Associations pool and metadata (new, #89): puzzles generated from the catalogue join the hand-written ones, with
   their own final texts ("Won the …", "Played for … and …"); the original has one hand-written puzzle list. Every
   Associations puzzle has a difficulty (1 easy, 2 medium, 3 hard) and tags that count towards its scopes like its other

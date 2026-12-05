@@ -3,6 +3,7 @@
 namespace App\Friends;
 
 use App\Enums\NotificationType;
+use App\Events\Realtime\FriendsChanged;
 use App\Models\FriendRequest;
 use App\Models\Friendship;
 use App\Models\User;
@@ -28,12 +29,17 @@ use Illuminate\Validation\ValidationException;
  * players can still deadlock on an insert; the rolled back transaction runs again (ATTEMPTS).
  *
  * Notifications: a new request notifies the receiver (NotificationType::FriendRequest); an accept, and a send that
- * accepts the other player's pending request, notify the original sender (NotificationType::FriendAccepted). Each is
- * written last through the Notifier, inside the same transaction, under the users locks already held (the notified
- * player is one of the two locked rows, so the Notifier's own users lock adds no new lock). A refused or rolled back
- * write leaves no notification, and the broadcast goes out only after the commit. Decline and cancel notify nobody
- * and delete the request's FriendRequest notification the same way (Notifier::forget(), nothing broadcast), so a
- * send and cancel loop can't fill the receiver's bell; remove notifies nobody.
+ * accepts the other player's pending request, notify the original sender (NotificationType::FriendAccepted). Accept,
+ * the accepting send, decline and cancel keep the receiver's FriendRequest notification and close it with the outcome
+ * accepted, declined or cancelled (Notifier::close()); a decline, a cancel and a remove notify nobody. A new request
+ * first deletes the receiver's earlier FriendRequest notifications of that sender (Notifier::forget()), so a send and
+ * cancel loop leaves at most one and can't fill the receiver's bell.
+ *
+ * The notifications are written after the friend_requests and friendships writes, through the Notifier, inside the
+ * same transaction, under the users locks already held (the notified player is one of the two locked rows, so the
+ * Notifier's own users lock adds no new lock). Every write that changed something also tells both players' open
+ * screens (App\Events\Realtime\FriendsChanged). A refused or rolled back write changes no notification, and every
+ * broadcast goes out only after the commit.
  */
 class FriendGraph
 {
@@ -88,20 +94,25 @@ class FriendGraph
             if ($theirs !== null) {
                 $this->befriend($from->id, $target->id);
                 $theirs->setRelation('sender', $target);
+                $this->close($from, $theirs->id, 'accepted');
                 $this->notifier->send($target, NotificationType::FriendAccepted, [
                     'request_id' => $theirs->id,
                     'user_id' => $from->id,
                 ]);
+                $this->changed('accepted', $theirs->id, $from->id, $target->id);
 
                 return ['request' => $theirs, 'accepted' => true];
             }
 
             $request = FriendRequest::query()->create(['sender_id' => $from->id, 'receiver_id' => $target->id]);
             $request->setRelation('receiver', $target);
+            // The flood guard: the new notification replaces the ones this sender's earlier requests left behind.
+            $this->notifier->forget($target, NotificationType::FriendRequest, 'user_id', $from->id);
             $this->notifier->send($target, NotificationType::FriendRequest, [
                 'request_id' => $request->id,
                 'user_id' => $from->id,
             ]);
+            $this->changed('sent', $request->id, $from->id, $target->id);
 
             return ['request' => $request, 'accepted' => false];
         }, self::ATTEMPTS);
@@ -120,10 +131,12 @@ class FriendGraph
             $request = $this->addressedTo($receiver, $id)->with('sender:id,name')->lockForUpdate()->first();
             if ($request !== null) {
                 $this->befriend($request->sender_id, $request->receiver_id);
+                $this->close($receiver, $request->id, 'accepted');
                 $this->notifier->send($request->sender, NotificationType::FriendAccepted, [
                     'request_id' => $request->id,
                     'user_id' => $receiver->id,
                 ]);
+                $this->changed('accepted', $request->id, $request->sender_id, $receiver->id);
             }
 
             return $request;
@@ -142,7 +155,8 @@ class FriendGraph
             $this->lockUsers($found->sender_id, $found->receiver_id);
             $request = $this->addressedTo($receiver, $id)->with('sender:id,name')->lockForUpdate()->first();
             if ($request !== null && (bool) $request->delete()) {
-                $this->notifier->forget($receiver, NotificationType::FriendRequest, 'request_id', $request->id);
+                $this->close($receiver, $request->id, 'declined');
+                $this->changed('declined', $request->id, $request->sender_id, $receiver->id);
             }
 
             return $request;
@@ -163,7 +177,8 @@ class FriendGraph
             if ($request === null || ! $request->delete()) {
                 return false;
             }
-            $this->notifier->forget($request->receiver, NotificationType::FriendRequest, 'request_id', $request->id);
+            $this->close($request->receiver, $request->id, 'cancelled');
+            $this->changed('cancelled', $request->id, $sender->id, $request->receiver_id);
 
             return true;
         }, self::ATTEMPTS);
@@ -179,8 +194,12 @@ class FriendGraph
         return DB::transaction(function () use ($me, $otherId): bool {
             $this->lockUsers($me->id, $otherId);
             $friendship = $this->friendship($me->id, $otherId)->lockForUpdate()->first();
+            if ($friendship === null || ! $friendship->delete()) {
+                return false;
+            }
+            $this->changed('removed', null, $me->id, $otherId);
 
-            return $friendship !== null && (bool) $friendship->delete();
+            return true;
         }, self::ATTEMPTS);
     }
 
@@ -230,6 +249,24 @@ class FriendGraph
         }
         $this->pending($a, $b)->delete();
         $this->pending($b, $a)->delete();
+    }
+
+    /** Closes the receiver's notification of an answered or cancelled request with its outcome. */
+    private function close(User $receiver, int $requestId, string $outcome): void
+    {
+        $this->notifier->close($receiver, NotificationType::FriendRequest, 'request_id', $requestId, $outcome);
+    }
+
+    /**
+     * Tells each of these players that their friends or requests changed; broadcast after the commit.
+     *
+     * @param  'sent'|'accepted'|'declined'|'cancelled'|'removed'  $change
+     */
+    private function changed(string $change, ?int $requestId, int ...$userIds): void
+    {
+        foreach ($userIds as $userId) {
+            event(new FriendsChanged($userId, $change, $requestId));
+        }
     }
 
     /**

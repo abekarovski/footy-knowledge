@@ -1,3 +1,8 @@
+<script lang="ts">
+// The open sheets of the app, in the order they opened: the last one is on top.
+const stack: symbol[] = [];
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import BaseButton from './BaseButton.vue';
@@ -5,6 +10,8 @@ import BaseButton from './BaseButton.vue';
 // A modal sheet: a bottom sheet below 768 px, a centred dialog from 768 px. It renders only while open. Focus moves
 // into it on open (the element with data-autofocus, else the first focusable one, else the sheet) and stays inside;
 // on close it goes back to where it was. Escape, the backdrop and the close button ask the parent to close it.
+// Sheets can stack (a confirm over another sheet): the one opened last paints over the others and is the only one
+// that answers Escape and Tab.
 
 const props = withDefaults(
     defineProps<{
@@ -26,6 +33,9 @@ const panel = ref<HTMLElement | null>(null);
 // Under prefers-reduced-motion the sheet only fades (--dur-fade); read on each open.
 const reduced = ref(false);
 const duration = computed(() => (reduced.value ? 120 : { enter: 260, leave: 200 }));
+const id = Symbol();
+// This sheet's place in the stack when it opened; kept while it closes, so it fades out where it was.
+const depth = ref(0);
 let returnTo: HTMLElement | null = null;
 
 const FOCUSABLE =
@@ -36,6 +46,7 @@ function focusables(): HTMLElement[] {
 }
 
 function onKey(e: KeyboardEvent): void {
+    if (stack[stack.length - 1] !== id) return;
     if (e.key === 'Escape') {
         e.preventDefault();
         emit('close');
@@ -63,6 +74,7 @@ function onKey(e: KeyboardEvent): void {
 async function onOpen(): Promise<void> {
     returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     reduced.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    depth.value = stack.push(id) - 1;
     document.addEventListener('keydown', onKey);
     await nextTick();
     const target = panel.value?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? panel.value;
@@ -71,6 +83,8 @@ async function onOpen(): Promise<void> {
 
 function onClose(): void {
     document.removeEventListener('keydown', onKey);
+    const at = stack.indexOf(id);
+    if (at !== -1) stack.splice(at, 1);
     const to = returnTo;
     returnTo = null;
     if (to && to.isConnected) to.focus();
@@ -90,7 +104,7 @@ onBeforeUnmount(() => {
 <template>
     <Teleport to="body">
         <Transition name="ui-sheet" :duration="duration">
-            <div v-if="open" class="ui-sheet-layer">
+            <div v-if="open" class="ui-sheet-layer" :style="{ zIndex: 50 + depth }">
                 <div class="ui-sheet-backdrop" aria-hidden="true" @click="emit('close')" />
                 <div
                     ref="panel"
@@ -130,7 +144,6 @@ onBeforeUnmount(() => {
 @layer kit {
     .ui-sheet-layer {
         position: fixed;
-        z-index: 50;
         inset: 0;
         display: flex;
         flex-direction: column;

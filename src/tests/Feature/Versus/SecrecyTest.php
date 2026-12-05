@@ -126,6 +126,8 @@ it('sends the invite state and the bell entry with ids, names and times only', f
         return true;
     });
     $payload = Notification::query()->sole()->payload();
-    expect(array_keys($payload))->toBe(['id', 'type', 'text', 'data', 'created_at', 'read_at'])
-        ->and(array_keys((array) $payload['data']))->toBe(['invite_id', 'challenger_id', 'outcome']);
+    expect(array_keys($payload))->toBe(['id', 'type', 'text', 'data', 'actions', 'link', 'created_at', 'read_at'])
+        ->and(array_keys((array) $payload['data']))->toBe(['invite_id', 'challenger_id', 'outcome'])
+        ->and($payload['actions'])->toBe(['accept', 'decline'])
+        ->and($payload['link'])->toBe('/versus');
 });

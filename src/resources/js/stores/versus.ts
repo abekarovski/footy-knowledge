@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, status } from '../api';
 import { push } from '../composables/toasts';
 import { liveState, onUserEvent } from '../realtime';
 import router from '../router';
@@ -10,10 +10,13 @@ import type { DuelState, InviteState } from '../types';
 // progress (or the one just finished, kept so its result shows), the clock offset to the server and the heartbeat.
 // The shell loads it once the player is known and listens on the player's channel (`versus.invite`, `versus.duel`);
 // everything the server decides (15 s invites, the 2 minute deadline, the 30 s reconnect time) arrives as state, the
-// store only counts down to the deadlines it is given. Only lazy chunks import this file (AppShell, the pages).
+// store only counts down to the deadlines it is given. Only lazy chunks import this file (AppShell, the pages and the
+// notification actions). Accept and decline take an invite id, so a notification can answer an invite the store does
+// not hold; without one they answer the invite held.
 // Events carry no `now`: the offset comes from HTTP answers only.
 
-export type CallResult = { ok: true } | { ok: false; message: string };
+/** `status` is the HTTP status of a refused call, absent when nothing was sent or no answer came. */
+export type CallResult = { ok: true } | { ok: false; message: string; status?: number };
 
 interface Current {
     invite: InviteState | null;
@@ -212,15 +215,15 @@ export const useVersus = defineStore('versus', () => {
             onOk(await call());
             return { ok: true };
         } catch (e) {
-            return { ok: false, message: errorMessage(e) };
+            return { ok: false, message: errorMessage(e), status: status(e) };
         } finally {
             busy.value = false;
         }
     }
 
-    /** An answer that closes the invite the player holds because the server no longer has it open. */
-    function closeIfGone(e: string): void {
-        if (e === CLOSED) setInvite(null);
+    /** Drops the invite held when it is the one answered and the server says it no longer has it open. */
+    function closeIfGone(message: string, id: number): void {
+        if (message === CLOSED && invite.value?.id === id) setInvite(null);
     }
 
     /** Challenges a player by email or player id. A refusal comes back as the server's message, nothing is toasted. */
@@ -234,50 +237,48 @@ export const useVersus = defineStore('versus', () => {
         );
     }
 
-    /** Accepts the invite held: the answer carries the battle, which both players enter on the start event too. */
-    async function accept(): Promise<CallResult> {
-        const open = invite.value;
-        if (!open) return { ok: false, message: CLOSED };
+    /** Accepts an invite (the one held by default): the answer carries the battle, which both players enter on the start event too. */
+    async function accept(id: number | undefined = invite.value?.id): Promise<CallResult> {
+        if (id === undefined) return { ok: false, message: CLOSED };
         const result = await run(
-            () => api.post<{ invite: InviteState; duel: DuelState; now: number }>(`/versus/invites/${open.id}/accept`),
+            () => api.post<{ invite: InviteState; duel: DuelState; now: number }>(`/versus/invites/${id}/accept`),
             (r) => {
                 calibrate(r.data.now);
                 onInvite(r.data.invite);
                 onDuel(r.data.duel);
             },
         );
-        if (!result.ok) refused(result.message);
+        if (!result.ok) refused(result.message, id);
         return result;
     }
 
-    async function decline(): Promise<CallResult> {
-        return answer('decline');
+    async function decline(id?: number): Promise<CallResult> {
+        return answer('decline', id);
     }
 
     async function cancel(): Promise<CallResult> {
         return answer('cancel');
     }
 
-    async function answer(action: 'decline' | 'cancel'): Promise<CallResult> {
-        const open = invite.value;
-        if (!open) return { ok: false, message: CLOSED };
+    async function answer(action: 'decline' | 'cancel', id: number | undefined = invite.value?.id): Promise<CallResult> {
+        if (id === undefined) return { ok: false, message: CLOSED };
         const result = await run(
-            () => api.post<InviteState>(`/versus/invites/${open.id}/${action}`),
+            () => api.post<InviteState>(`/versus/invites/${id}/${action}`),
             (r) => {
                 calibrate(r.data.now);
                 // The player's own answer needs no toast: settle it quietly, the echo event then finds it settled.
-                settled.add(open.id);
-                if (invite.value?.id === open.id) setInvite(null);
+                settled.add(id);
+                if (invite.value?.id === id) setInvite(null);
             },
         );
-        if (!result.ok) refused(result.message);
+        if (!result.ok) refused(result.message, id);
         return result;
     }
 
     /** A refused answer is a toast, and an invite the server no longer has open goes away. */
-    function refused(message: string): void {
+    function refused(message: string, id: number): void {
         push(message, 'error');
-        closeIfGone(message);
+        closeIfGone(message, id);
     }
 
     /** Forfeits the battle in progress. */

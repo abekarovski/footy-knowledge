@@ -8,11 +8,17 @@ use App\Models\User;
 use App\Notifications\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
-/** The caller's newest 50 notifications with the unread count, and "mark all read". */
+/**
+ * The caller's newest 50 notifications with the unread count, "mark all read", and deleting one or all of them. A
+ * notification that is unknown, already deleted or another player's answers the same 404 body.
+ */
 class NotificationController extends Controller
 {
     private const int LIST = 50;
+
+    private const string NOT_FOUND = 'Notification not found.';
 
     public function index(Request $request): JsonResponse
     {
@@ -26,6 +32,20 @@ class NotificationController extends Controller
 
         // The list comes back with it: a notification created just before the open can't be missed.
         return $this->list($user);
+    }
+
+    public function destroy(Request $request, Notifier $notifier, string $id): Response|JsonResponse
+    {
+        return $notifier->delete($this->user($request), $id)
+            ? response()->noContent()
+            : response()->json(['message' => self::NOT_FOUND], 404);
+    }
+
+    public function destroyAll(Request $request, Notifier $notifier): Response
+    {
+        $notifier->deleteAll($this->user($request));
+
+        return response()->noContent();
     }
 
     private function list(User $user): JsonResponse

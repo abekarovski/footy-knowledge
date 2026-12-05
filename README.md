@@ -132,7 +132,7 @@ Screens:
   challenges a player, the player's battle stats (played, won, drawn, lost, points) and a link to the history. A
   refusal shows under the field. An open invite shows as a banner at the top of every signed-in screen, also during a
   match: Accept and Decline for the invited player, "Waiting for <name>…" and Cancel for the challenger, both with the
-  seconds left.
+  seconds left. The banner is hidden while the notifications list is open.
 - A battle (`/versus/play`): the match screen with the opponent's score bug under the player's (their total and a pip
   for each round they finished), Forfeit in the HUD instead of New game, a countdown line when the opponent
   disconnected or the finish deadline runs, and on the Full Time tab the result instead of the single score: the
@@ -150,14 +150,19 @@ Screens:
   under the row), Battle history (the battles against that friend) and Remove (red, confirmed first).
   Requests has the form "Email or player id" with "Send request", Incoming (Accept, Decline) and Outgoing (Cancel).
   Sending to a player who already asked you accepts their request. Another player's email is never shown.
+  `/friends?tab=requests` opens on Requests. The screen is live: a new request appears under Incoming, a cancelled one
+  disappears, an accepted or declined one leaves the sender's Outgoing (an accept adds the new friend to both Friends
+  lists) and a removed friend leaves the other player's list, all without a reload; after the websocket reconnects the
+  lists are read again.
 - Navigation: Home, Games, Leaderboard, My games, Friends and Account (Versus has no entry of its own: Home's Versus
   card leads to it); a bottom bar on phones (hidden during the
   match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
-  once when the app loads or a page is refreshed, set from the Incoming list when the Friends page opens, and then
-  lowered by the player's own accept, decline or a send that accepts a request; the friends badge is not live, so a
-  request that arrives while the Friends page is open shows after a reload.
+  when the app loads or a page is refreshed, again on every `friends.changed` event and after the websocket joins the
+  player's channel, set from the Incoming list when the Friends page loads it, and lowered by the player's own accept,
+  decline or a send that accepts a request.
 - The notifications bell (Notifications): at the top right of every signed-in screen and in the match HUD, with the
-  unread count as a badge (`9+` above nine); it opens the list in a sheet.
+  unread count as a badge (`9+` above nine); it opens the list in a sheet, where friend requests and challenges are
+  answered and entries deleted.
 - `/dev/kit` (local environment only): every interface part in every state.
 
 ## Tests
@@ -421,8 +426,11 @@ Echo and pusher-js in the browser. The `queue` service runs the broadcasts.
   excludes `broadcasting/`. Only the player may join their own channel.
 - An event extends `App\Events\Realtime\UserEvent`: it is queued (`ShouldBroadcast`), sent after the surrounding
   transaction commits, and its payload comes only from `broadcastWith()`, written out by hand, never a model, a
-  resource, `Puzzle::$solution` or `Round::$secret`. The events so far are `NotificationCreated` and
-  `NotificationUpdated` (Notifications), `VersusInviteChanged` (`versus.invite`) and `VersusDuelChanged`
+  resource, `Puzzle::$solution` or `Round::$secret`. The events so far are `NotificationCreated`,
+  `NotificationUpdated` and `NotificationsDeleted` (`notification.deleted`: `ids`, `unread`) (Notifications),
+  `FriendsChanged` (`friends.changed`: `change` `sent`, `accepted`, `declined`, `cancelled` or `removed`, and
+  `request_id`, null on `removed`; sent to both players after a change of their requests or friendship; the badge and
+  the Friends screen read again), `VersusInviteChanged` (`versus.invite`) and `VersusDuelChanged`
   (`versus.duel`) (Versus) and `SessionsEnded` (`session.ended`, no data): sent after "Log out other
   devices" and a password change; each open tab of the player checks its session, and one whose session is gone is
   sent to the login page and leaves the channel, because Reverb checks `users.{id}` only when a tab subscribes.
@@ -479,31 +487,59 @@ A message to one player, stored in `notifications` and shown in the bell.
 - `App\Notifications\Notifier` is the only writer: `send(User, NotificationType, array $data = [])` stores a row,
   prunes, and broadcasts `NotificationCreated` after the commit; `update(Notification, array $data)` merges `data`
   (`read_at` stays) and broadcasts `NotificationUpdated`. Never `$user->notify()`, a Laravel `Notification` class or
-  `Notification::create`.
+  `Notification::create`. Its other methods:
+  - `close(User $user, NotificationType $type, string $key, int|string $value, string $outcome): int` sets `outcome`
+    on the player's rows of that type whose `data` has that value under `$key` and no outcome yet (`read_at` stays),
+    broadcasts `NotificationUpdated` for each and returns how many changed;
+  - `delete(User $user, string $id): bool` deletes one row of the player; `deleteAll(User $user): int` all of them;
+    `forget(User, NotificationType, string $key, int|string $value)` the player's rows of that type with that value.
+    Each broadcasts one `NotificationsDeleted` when it deleted something;
+  - `markAllRead(User)` marks every unread row read, without a broadcast.
 - The text is not stored: `Notification::payload()` renders it from `NotificationType` and `data` when it is read.
   The payload is the only shape that leaves the server, in the endpoints and in the events:
-  `id`, `type`, `text`, `data`, `created_at`, `read_at`.
+  `id`, `type`, `text`, `data`, `actions`, `link`, `created_at`, `read_at`. `actions` is the list of action keys the
+  entry offers (empty when none), `link` the page it leads to (or null).
 - `GET /api/notifications` (auth) returns `{ data: [the newest 50, newest first], unread }`;
   `POST /api/notifications/read` marks all the caller's notifications read and returns the same shape.
+- `DELETE /api/notifications/{id}` (auth) deletes one of the caller's notifications and answers 204; an unknown id,
+  another player's or one already deleted answers 404 `{"message":"Notification not found."}`.
+  `DELETE /api/notifications` deletes all of the caller's and answers 204, also when there are none. Deleting a
+  notification leaves the friend request or challenge it is about as it was.
 - The bell: a button (`aria-label` "Notifications", 48 px) with the unread count as a badge (none at 0, `9+` above
   nine), at the top right of every signed-in screen and in the match HUD, never on Log in or Register. It opens the
   list in a sheet titled "Notifications" and calls `POST /api/notifications/read`; the notifications that were unread
   stay marked as new until the sheet closes. The list loads each time the player's private channel is joined (the first time and after every re-join following a
   drop; without a Reverb key once when the shell starts); a new notification arrives live, and while the sheet is open it is marked read again. The text shows as
   plain text. Without a websocket the bell still works: the badge changes on the next load.
+- In the list, an entry shows a button for each of its actions ("Accept", "Decline"); the answer stays in the entry's
+  text and the buttons go. An answer that finds nothing left to answer reads the list again and, when the entry still
+  has no outcome, shows "No longer pending.". A tap on the entry itself closes the sheet and opens its `link`. Each
+  entry has a "Delete notification" button, and "Delete all" (shown when the list has entries) deletes them all after a
+  confirm. Deletes reach the player's other tabs and devices live (`notification.deleted`).
 - Add a type:
   1. add a case to `NotificationType` and its `text($data, $names)` (a Unit test of the text goes in
      `src/tests/Unit/NotificationTypeTest.php`);
   2. `data` holds scalars only; when the text names a player, store the id in `data`, return it from
      `userIds($data)` and read the name from `$names` in `text()`: names are loaded at payload time (one query for a
      whole list), so a rename shows;
-  3. call `Notifier::send` inside the transaction of the thing that happened, and `Notifier::update` for later
-     changes;
-  4. the bell shows `text` with no frontend change.
-  The types are `Test`, sent by the Account page's "Test" button, and `Invite` (Versus): `data` has `invite_id`,
-  `challenger_id` and `outcome` (null while the invite is open, then `accepted`, `declined`, `expired` or
-  `withdrawn`); the text reads "<name> challenged you." and then "Accepted.", "Declined.", "Expired." or "Withdrawn.".
-  The entry has no buttons: Accept and Decline are on the invite banner.
+  3. declare its buttons and its page in `actions($data)` and `link($data)`, and for each action add a runner keyed
+     `<type>:<action>`, with its label, to `src/resources/js/notifications/actions.ts`;
+  4. call `Notifier::send` inside the transaction of the thing that happened, and `Notifier::update` or
+     `Notifier::close` for later changes;
+  5. the bell and its list need no change.
+  The types:
+
+  | Type | `data` | Text | Actions | Link |
+  |---|---|---|---|---|
+  | `Test` (the Account page's "Test" button) | empty | "Test notification: the live connection works." | none | none |
+  | `Invite` (Versus) | `invite_id`, `challenger_id`, `outcome` (null while the invite is open, then `accepted`, `declined`, `expired` or `withdrawn`) | "<name> challenged you." and then "Accepted.", "Declined.", "Expired." or "Withdrawn." | `accept`, `decline` while there is no outcome | `/versus` |
+  | `FriendRequest` | `request_id`, `user_id` (the sender), and once answered `outcome` (`accepted`, `declined`, `cancelled` or `gone`) | "<name> sent you a friend request." and then "Accepted.", "Declined.", "Request cancelled." or "No longer pending." | `accept`, `decline` while there is no outcome | `/friends?tab=requests` |
+  | `FriendAccepted` | `request_id`, `user_id` (the player who accepted) | "<name> accepted your friend request." | none | `/friends` |
+
+  A friend request's entry stays with its outcome when the request is accepted, declined or cancelled; the sender is
+  not notified of a decline. A new request deletes the receiver's earlier friend request entries from that sender, and
+  deleting the sender's account deletes the entry of a pending request. Entries of requests answered before outcomes
+  existed (#72) keep their buttons until the first click, which answers 404 and closes them as "No longer pending.".
 
 ## Versus
 
@@ -523,9 +559,11 @@ How to challenge (players):
   sent.
 - The invited player gets a banner at the top of the screen they are on, also in the middle of a match, with Accept,
   Decline and 15 seconds, and a notifications entry ("<name> challenged you." with the outcome added once known). The
-  challenger sees "Waiting for <name>…" with Cancel. Declined, withdrawn and unanswered invites close for both players
-  at once: "<name> declined.", "<name> withdrew the challenge.", "<name> did not answer." and "The challenge from
-  <name> expired.".
+  entry has Accept and Decline too while the invite is open: Accept enters the battle like the banner, Decline leaves
+  the player where they are, and a tap on the entry opens `/versus`. The banner is hidden while the notifications list
+  is open. The challenger sees "Waiting for <name>…" with Cancel. Declined, withdrawn and unanswered invites close for
+  both players at once: "<name> declined.", "<name> withdrew the challenge.", "<name> did not answer." and "The
+  challenge from <name> expired.".
 - On Accept both players go to the battle together: a short "VS" intro (a tap skips it), then the five games. An
   unfinished solo match stays as it was and can be continued after the battle.
 - Full Time is the player's own finish. The first player to reach it starts a 2 minute countdown for the other
