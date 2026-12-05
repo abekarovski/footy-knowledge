@@ -161,7 +161,8 @@ class ConnectionsPool
 
     /**
      * Club to city, for a city the catalogue writes at least twice (clubs.city and stadiums.city, compared by
-     * TextNormalizer::norm()): a spelling seen once is more likely an odd one.
+     * TextNormalizer::norm()): a spelling seen once is more likely an odd one. A club whose name holds the city
+     * (holdsCity()) is left out: the name would give the answer away.
      *
      * @return list<Pair>
      */
@@ -175,7 +176,20 @@ class ConnectionsPool
             }
         }
 
-        return $this->clubColumn($minSitelinks, 'city', fn (array $club, string $city) => TextNormalizer::norm($city) !== '' && $seen[TextNormalizer::norm($city)] >= 2);
+        return $this->clubColumn($minSitelinks, 'city', fn (array $club, string $city) => TextNormalizer::norm($city) !== ''
+            && $seen[TextNormalizer::norm($city)] >= 2 && ! $this->holdsCity($club['name'], $city));
+    }
+
+    /**
+     * Whether a club's name holds its city: as written, letter case aside ("Southampton F.C.", "Udinese Calcio" for
+     * Udine), or as TextNormalizer::norm() reads both, so accents and punctuation aside ("FC Zürich" for Zurich).
+     */
+    private function holdsCity(string $name, string $city): bool
+    {
+        $norm = TextNormalizer::norm($city);
+
+        return str_contains(mb_strtolower($name), mb_strtolower($city))
+            || ($norm !== '' && str_contains(TextNormalizer::norm($name), $norm));
     }
 
     /**
