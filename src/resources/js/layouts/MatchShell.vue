@@ -21,13 +21,15 @@ import type { Tone } from '../ui/ProgressRing.vue';
 import Icon from '../ui/Icon.vue';
 import Sheet from '../ui/Sheet.vue';
 
-// The match screen: HUD (score bug, round rail, Home, Rules, New game, Notifications), stage (the board, in the default slot), dock
-// and, from 1024 px, three columns: the round list, the board and a side panel (the rule, the tried guesses and the
-// top five of the leaderboard: the match's, or the game's for a single play, `leaderboard`). The rail shows the rounds
-// it is given and Full Time: five for a match, one for a single play. It fills the viewport and never scrolls itself: the stage scrolls inside when the
-// board is taller than it. Both rails are in the DOM and CSS shows one: the phone rail below 1024 px, the list from
-// 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the dock: `hideDock` hides it there
-// (it stays mounted, so the boards' teleport targets are kept) and the stage takes its room.
+// The match screen: HUD (score bug, round rail, Home, Rules, New game, Notifications), under it the stage (the board, in
+// the default slot, and the dock below it, both in GameStage's one scroller) and, from 1024 px, three columns: the round
+// list, the stage and a side panel (the rule, the tried guesses and the top five of the leaderboard: the match's, or the
+// game's for a single play, `leaderboard`). The rail shows the rounds it is given and Full Time: five for a match, one
+// for a single play. It fills the viewport and never scrolls itself: the stage's scroller scrolls when the board and the
+// dock are taller than it, and nothing lies over the board. Both rails are in the DOM and CSS shows one: the phone rail
+// below 1024 px, the list from 1024 px, so there is always exactly one visible tablist. Full Time puts nothing in the
+// dock: `hideDock` hides it there (it stays mounted, so the boards' teleport targets are kept) and the stage takes its
+// room.
 //
 // A battle (/versus/play) adds the opponent's score bug under the player's (`opponent`: the OpponentBug with their
 // total and the rounds they finished; the HUD gets the class `is-versus` and its own grid areas), and Forfeit instead
@@ -83,6 +85,8 @@ const root = useTemplateRef<HTMLElement>('root');
 const bug = useTemplateRef<InstanceType<typeof ScoreBug>>('bug');
 const points = useTemplateRef<InstanceType<typeof PointsFly>>('points');
 const rulesOpen = ref(false);
+/** The dock's height as ActionDock measures it: the room GameStage keeps free for it under the board. */
+const reserve = ref<number | null>(null);
 const report = reportSubject();
 const reportOpen = ref(false);
 // The form stays mounted from the first board on, with the last subject: unmounting it while its sheet still fades
@@ -113,7 +117,8 @@ const opponentRounds = computed(() =>
 
 useGameFx();
 
-// Points flights: from the box of the last thing tapped in the stage or the dock, else from the middle of the stage.
+// Points flights: from the box of the last thing tapped in the stage or the dock, else from the middle of the stage
+// as far as its scroller shows it.
 let lastTap: { rect: DOMRect; at: number } | null = null;
 
 function noteTap(event: PointerEvent): void {
@@ -128,7 +133,13 @@ useEventListener(root, 'pointerdown', noteTap, { capture: true, passive: true })
 function flightStart(): DOMRect | null {
     if (lastTap && performance.now() - lastTap.at < TAP_MAX_AGE_MS) return lastTap.rect;
     const stage = root.value?.querySelector('[data-testid="stage"]')?.getBoundingClientRect();
-    return stage ? new DOMRect(stage.left + stage.width / 2, stage.top + stage.height / 2, 0, 0) : null;
+    const view = root.value?.querySelector('[data-testid="stage-scroll"]')?.getBoundingClientRect();
+    if (!stage || !view) return null;
+    const top = Math.max(stage.top, view.top);
+    const bottom = Math.min(stage.bottom, view.bottom);
+    // The stage scrolled out of view altogether (a long dock on a very short screen): the scroller's middle.
+    const y = bottom > top ? (top + bottom) / 2 : view.top + view.height / 2;
+    return new DOMRect(stage.left + stage.width / 2, y, 0, 0);
 }
 
 const offs = [
@@ -237,11 +248,12 @@ offs.push(
             <RoundRail layout="list" :rounds="rounds" :current="current" :panel-id="STAGE_ID" @select="emit('select', $event)" />
         </div>
 
-        <GameStage :id="STAGE_ID" class="stage" :kit="kit" scroll>
+        <GameStage :id="STAGE_ID" class="stage" :kit="kit" :dock="!hideDock" :reserve="reserve">
             <slot />
+            <template #dock>
+                <ActionDock class="dock" @reserve="reserve = $event" />
+            </template>
         </GameStage>
-
-        <ActionDock v-show="!hideDock" class="dock" />
 
         <aside class="side" data-testid="side-panel" aria-label="About this round">
             <template v-if="rule">
@@ -272,16 +284,15 @@ offs.push(
 
 <style scoped>
 @layer kit {
-    /* The match fills the viewport and does not scroll; the stage scrolls inside itself. */
+    /* The match fills the viewport and does not scroll; the stage, with the dock in it, scrolls inside itself. */
     .match {
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
             'hud'
-            'stage'
-            'dock';
+            'stage';
         height: 100dvh;
         overflow: hidden;
     }
@@ -352,14 +363,14 @@ offs.push(
         gap: 2px;
     }
 
-    /* The notice takes no height of its own (lead decision 23): below 1024 px a 14 px line in the gap between the HUD
-       (4 px bottom padding) and the board (the stage's 12 px top padding); from 1024 px a pill in the HUD row. */
+    /* The notice (the finished banner or a battle's countdown) lies over nothing: below 1024 px a 14 px line in a HUD row
+       of its own while it shows, pulled into the row gap above and the HUD's bottom padding so it costs the board 14 px
+       and no more (a finished Associations round still fits a 390x844 phone); from 1024 px a pill in the HUD row. */
     .hud-banner {
-        position: absolute;
-        inset: calc(100% - 3px) 12px auto;
-        z-index: 1;
+        grid-column: 1 / -1;
+        justify-self: center;
         width: fit-content;
-        margin: 0 auto;
+        margin: -4px 0 -2px;
         padding: 0 8px;
         border-radius: var(--r-chip);
         background: var(--c-night-2);
@@ -429,10 +440,6 @@ offs.push(
         min-height: 0;
     }
 
-    .match > .dock {
-        grid-area: dock;
-    }
-
     .rules-text {
         margin: 0;
         font: 400 var(--fs-16) / 1.5 var(--font-text);
@@ -465,7 +472,9 @@ offs.push(
         }
     }
 
-    /* Narrow and short: the score bug and the rail share the row, the three buttons take a row of their own. */
+    /* Narrow and short: the score bug and the rail share the row, the buttons take a row of their own. The row stays
+       while an input has the focus: the dock follows the board under the HUD, so a HUD that changed its height on focus
+       and blur would move Lock in or Guess away under the tap, which blurs the input first. */
     @media (max-height: 639.98px) and (max-width: 639.98px) {
         .hud {
             grid-template-columns: minmax(0, 1fr) auto;
@@ -497,11 +506,6 @@ offs.push(
             width: 44px;
             height: 44px;
         }
-
-        /* The buttons row gives way while a text input has the focus (the on-screen keyboard is up). */
-        .match:has(input:focus) .hud-actions {
-            display: none;
-        }
     }
 
     /* Narrow and short, and below 360 px wide (the rail beside the report button): 40 px tabs with no gaps. */
@@ -515,13 +519,14 @@ offs.push(
         }
     }
 
-    /* On a short screen the dock gives the stage the room: tighter padding and gaps. */
+    /* On a short screen the dock gives the board the room: tighter padding and gaps. The keyboard's room (--dock-lift,
+       ActionDock) stays under it. */
     @media (max-height: 700px) and (max-width: 1023.98px) {
-        .match > .dock {
+        .match .dock {
             --dock-gap: 6px;
 
             padding-top: 8px;
-            padding-bottom: max(8px, env(safe-area-inset-bottom));
+            padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--dock-lift, 0px));
         }
     }
 
@@ -531,8 +536,7 @@ offs.push(
             grid-template-columns: 264px minmax(0, 1fr) 320px;
             grid-template-areas:
                 'hud hud hud'
-                'list stage side'
-                'list dock side';
+                'list stage side';
         }
 
         .hud {
@@ -554,8 +558,8 @@ offs.push(
         }
 
         .hud-banner {
-            position: static;
             grid-area: banner;
+            margin: 0;
             padding: 6px 10px;
             border: 1px solid var(--c-line);
             font-size: var(--fs-14);
@@ -584,7 +588,7 @@ offs.push(
             overflow-y: auto;
         }
 
-        .match > .dock {
+        .match .dock {
             border-radius: var(--r-card);
             margin-bottom: 16px;
         }

@@ -507,7 +507,7 @@ test.describe('stage 5', () => {
             await expect.poll(() => canvases(page), 'canvases added').toBeGreaterThan(0);
         });
 
-        test('"Play again with new letters" removes the confetti within 300 ms', async ({ page }) => {
+        test('"Play again" removes the confetti within 300 ms', async ({ page }) => {
             // The new game takes a while to arrive: the confetti goes with the tap, not with the next game.
             const next = { ...fixture<Record<string, unknown>>('current-game.json'), id: 43 };
             await finishGame(page, 30, null, { 'POST /api/games': { json: next, delay: 800 } });
@@ -521,7 +521,7 @@ test.describe('stage 5', () => {
                 }).observe(document, { childList: true, subtree: true });
             });
 
-            await page.getByRole('button', { name: 'Play again with new letters' }).click();
+            await page.getByRole('button', { name: 'Play again', exact: true }).click();
             await expect(page.locator('canvas')).toHaveCount(0);
             const { tapAt, goneAt } = await page.evaluate(() => {
                 const w = window as unknown as { __tapAt: number; __goneAt: number };

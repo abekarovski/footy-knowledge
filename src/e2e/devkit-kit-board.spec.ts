@@ -32,6 +32,25 @@ async function openKit(page: Page): Promise<Locator> {
     return section;
 }
 
+/**
+ * The element's size and its place in the content of the demo's stage scroller: neither a scroll of the scroller nor
+ * of the dev kit page counts as a move.
+ */
+function placed(demo: Locator, testId: string): Promise<{ x: number; y: number; width: number; height: number }> {
+    return demo.evaluate((root, id) => {
+        const scroller = root.querySelector('[data-testid="stage-scroll"]')!;
+        const outer = scroller.getBoundingClientRect();
+        const r = scroller.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+        return { x: Math.round(r.x - outer.x), y: Math.round(r.y - outer.y + scroller.scrollTop), width: Math.round(r.width), height: Math.round(r.height) };
+    }, testId);
+}
+
+async function box(locator: Locator) {
+    const b = await locator.boundingBox();
+    expect(b, `${locator} has a box`).not.toBeNull();
+    return { ...b!, bottom: b!.y + b!.height };
+}
+
 /** The number of running animations on the element and its descendants. */
 function animationCount(locator: Locator): Promise<number> {
     return locator.evaluate((el) => el.getAnimations({ subtree: true }).length);
@@ -148,34 +167,65 @@ test('shake is off under reduced motion; the flip is a fade', async ({ page }) =
     await expect(flipTarget).toHaveAttribute('data-state', 'open');
 });
 
-test('the dock holds the three teleport targets and the tried row; the stage holds the board', async ({ page }) => {
+test('the stage scroller holds the board and then the dock; the dock holds the teleport targets, the tried row last', async ({ page }) => {
+    // Below 1024 px: the tried row is shown in the dock.
+    await page.setViewportSize({ width: 390, height: 844 });
     await openKit(page);
     const demo = page.getByTestId('kit-stage-demo');
-    const dock = demo.getByTestId('dock');
-    for (const id of ['dock-status', 'dock-action', 'dock-input', 'dock-tried']) {
-        await expect(dock.locator(`#${id}`), id).toHaveCount(1);
-    }
-    const stage = demo.getByTestId('stage');
+    const scroller = demo.getByTestId('stage-scroll');
+    await expect(scroller).toHaveCSS('container-type', 'size');
+    await expect(scroller).toHaveCSS('container-name', /\bstage\b/);
+    await expect(scroller).toHaveCSS('overflow-y', 'auto');
+
+    // The stage (the board only), then the dock under it, both in the scroller.
+    const stage = scroller.getByTestId('stage');
+    const dock = scroller.getByTestId('dock');
     await expect(stage.getByTestId('board')).toBeVisible();
-    await expect(stage).toHaveCSS('container-type', 'size');
-    await expect(stage).toHaveCSS('container-name', /\bstage\b/);
+    await expect(dock).toBeVisible();
+    await expect(stage.getByTestId('dock')).toHaveCount(0);
+    expect(
+        await scroller.evaluate((el) =>
+            Boolean(
+                el.querySelector('[data-testid="stage"]')!.compareDocumentPosition(el.querySelector('[data-testid="dock"]')!) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+        ),
+        'the stage comes before the dock',
+    ).toBe(true);
+    expect((await box(dock)).y, 'the dock starts under the stage').toBeGreaterThanOrEqual((await box(stage)).bottom);
+    expect((await box(dock)).y, 'the dock starts under the board').toBeGreaterThanOrEqual((await box(stage.getByTestId('board'))).bottom);
+
+    expect(await dock.evaluate((el) => [...el.children].map((c) => c.id))).toEqual(['dock-status', 'dock-action', 'dock-input', 'dock-tried']);
+
+    // The tried chips are a row of the dock, in flow, below the action and the input.
+    const tried = dock.locator('#dock-tried');
+    await expect(tried.locator(':scope > *')).toHaveCount(2);
+    await expect(tried).toHaveCSS('position', 'static');
+    const row = await box(tried);
+    expect(row.y, 'the tried row is below the action row').toBeGreaterThanOrEqual((await box(dock.locator('#dock-action'))).bottom);
+    expect(row.y, 'the tried row is below the input').toBeGreaterThanOrEqual((await box(dock.locator('#dock-input form'))).bottom);
+    expect(row.bottom, 'the tried row is inside the dock').toBeLessThanOrEqual((await box(dock)).bottom);
+
     // The board in the stage, the status, the action and the input in the dock (teleported from the board).
     await expect(dock.locator('#dock-status')).toContainText('Tap a tile');
     await expect(dock.locator('#dock-action').getByRole('button')).not.toHaveCount(0);
     await expect(stage.getByRole('textbox')).toHaveCount(0);
     for (const button of await dock.getByRole('button').all()) {
-        const box = (await button.boundingBox())!;
-        expect(box.height, (await button.textContent()) ?? '').toBeGreaterThanOrEqual(48);
+        const b = (await button.boundingBox())!;
+        expect(b.height, (await button.textContent()) ?? '').toBeGreaterThanOrEqual(48);
     }
 });
 
-test('the answer sheet: labelled input, submit emits, focus and opening leave the board in place', async ({ page }) => {
+test('the answer sheet: labelled input, submit emits; focus and opening leave the board its size and place', async ({ page }) => {
     await openKit(page);
     const demo = page.getByTestId('kit-stage-demo');
     await demo.scrollIntoViewIfNeeded();
-    const board = demo.getByTestId('board');
-    const stage = demo.getByTestId('stage');
-    const before = { board: await board.boundingBox(), stage: await stage.boundingBox() };
+    await expect(demo.getByTestId('stage-scroll')).toHaveCount(1);
+    const before = { board: await placed(demo, 'board'), stage: await placed(demo, 'stage') };
+    const unmoved = async (when: string) => {
+        expect(await placed(demo, 'board'), `board ${when}`).toEqual(before.board);
+        expect(await placed(demo, 'stage'), `stage ${when}`).toEqual(before.stage);
+    };
 
     const input = page.getByLabel('Your word', { exact: true });
     await expect(input).toBeVisible();
@@ -183,8 +233,7 @@ test('the answer sheet: labelled input, submit emits, focus and opening leave th
     await expect(input).toHaveAttribute('autocomplete', 'off');
     await expect(input).toHaveAttribute('autocapitalize', 'characters');
     await input.focus();
-    expect(await board.boundingBox()).toEqual(before.board);
-    expect(await stage.boundingBox()).toEqual(before.stage);
+    await unmoved('with the row input focused');
 
     await input.fill('MODRIC');
     await input.press('Enter');
@@ -193,24 +242,36 @@ test('the answer sheet: labelled input, submit emits, focus and opening leave th
     await demo.getByRole('button', { name: 'Lock in' }).click();
     await expect(page.getByTestId('kit-answer-emitted')).toHaveText('submit: KROOS');
 
-    // The sheet variant opens over the stage from the dock, focused, and does not move or resize the board.
+    // The sheet variant opens in the dock's flow, below the action row and over nothing of the board, focused and
+    // scrolled into view; the board neither moves in the scroller nor changes its size.
     await demo.getByRole('button', { name: 'Guess column A' }).click();
     const column = page.getByLabel('Column A', { exact: true });
     await expect(column).toBeFocused();
-    expect(await board.boundingBox()).toEqual(before.board);
-    expect(await stage.boundingBox()).toEqual(before.stage);
+    const sheet = demo.getByTestId('dock').locator('form.kit-answer--sheet');
+    await expect(sheet).toHaveCount(1);
+    await expect(sheet).toHaveCSS('position', 'static');
+    await unmoved('with the sheet open');
+    const open = await box(sheet);
+    expect(open.y, 'the sheet is below the action row').toBeGreaterThanOrEqual((await box(demo.locator('#dock-action'))).bottom);
+    expect(open.y, 'the sheet is not over the board').toBeGreaterThanOrEqual((await box(demo.getByTestId('board'))).bottom);
+    const view = await box(demo.getByTestId('stage-scroll'));
+    const field = await box(column);
+    expect(field.y, 'the input is scrolled into the scroller').toBeGreaterThanOrEqual(view.y);
+    expect(field.bottom, 'the input is scrolled into the scroller').toBeLessThanOrEqual(view.bottom);
     await column.fill('Real Madrid');
     await column.press('Enter');
     await expect(page.getByTestId('kit-answer-emitted')).toHaveText('submit: Real Madrid');
     await expect(column).toHaveCount(0);
+    await unmoved('after the sheet submitted');
 
     await demo.getByRole('button', { name: 'Guess column A' }).click();
     await demo.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByLabel('Column A', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('kit-answer-emitted')).toHaveText('cancel');
+    await unmoved('after Cancel');
 });
 
-test('the dock follows the visual viewport above the keyboard; the stage does not move', async ({ page }) => {
+test('the keyboard adds room under the dock and scrolls the focused input above it; the board keeps its size', async ({ page }) => {
     // A stand-in visual viewport, so the test can open a "keyboard" of 300 px.
     await page.addInitScript(() => {
         const target = new EventTarget();
@@ -220,25 +281,36 @@ test('the dock follows the visual viewport above the keyboard; the stage does no
     });
     await openKit(page);
     const demo = page.getByTestId('kit-stage-demo');
-    await demo.scrollIntoViewIfNeeded();
+    await expect(demo.getByTestId('stage-scroll')).toHaveCount(1);
     const dock = demo.getByTestId('dock');
-    const stage = demo.getByTestId('stage');
-    const before = { dock: (await dock.boundingBox())!, stage: await stage.boundingBox() };
+    const input = demo.getByLabel('Your word', { exact: true });
+    await input.focus();
+    // The demo frame at the bottom of the window, as the match screen is, so the keyboard covers its input.
+    await demo.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    const paddingBottom = () => dock.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    const keyboard = (height: number) =>
+        page.evaluate((h) => {
+            const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
+            vv.height = window.innerHeight - h;
+            vv.dispatchEvent(new Event('resize'));
+        }, height);
+    const above = (await page.evaluate(() => window.innerHeight)) - 300;
+    const before = { padding: await paddingBottom(), height: (await box(dock)).height, board: await placed(demo, 'board') };
+    expect((await box(input)).bottom, 'the input starts where the keyboard will be').toBeGreaterThan(above);
 
-    await page.evaluate(() => {
-        const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
-        vv.height = window.innerHeight - 300;
-        vv.dispatchEvent(new Event('resize'));
-    });
-    await expect.poll(async () => (await dock.boundingBox())!.y).toBeCloseTo(before.dock.y - 300, 0);
-    expect(await stage.boundingBox()).toEqual(before.stage);
+    await keyboard(300);
+    await expect.poll(paddingBottom).toBeCloseTo(before.padding + 300, 0);
+    await expect.poll(async () => (await box(input)).bottom, 'the input is above the keyboard').toBeLessThanOrEqual(above);
+    await expect(input).toBeFocused();
+    await expect(dock).toHaveAttribute('data-lifted', 'true');
+    await expect(dock).toHaveCSS('transform', 'none');
+    expect(await placed(demo, 'board'), 'board with the keyboard open').toEqual(before.board);
 
-    await page.evaluate(() => {
-        const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
-        vv.height = window.innerHeight;
-        vv.dispatchEvent(new Event('resize'));
-    });
-    await expect.poll(async () => (await dock.boundingBox())!.y).toBeCloseTo(before.dock.y, 0);
+    await keyboard(0);
+    await expect.poll(paddingBottom).toBeCloseTo(before.padding, 0);
+    await expect(dock).not.toHaveAttribute('data-lifted', 'true');
+    await expect.poll(async () => (await box(dock)).height).toBeCloseTo(before.height, 0);
+    expect(await placed(demo, 'board'), 'board with the keyboard closed').toEqual(before.board);
 });
 
 test('no horizontal overflow', async ({ page }) => {

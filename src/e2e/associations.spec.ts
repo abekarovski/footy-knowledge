@@ -1,4 +1,4 @@
-import type { Page, Response } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { apiCall, associationsPuzzle, DATA, expect, guessAssociation, kickOff, register, startSingle, status, tab, test, type Content } from './support';
 
 // The Associations board of issue #13 (stage 4): A B over C D with the final in the middle, the guess input in the
@@ -42,6 +42,18 @@ async function guessBox(page: Page, name: string) {
     const b = await page.getByRole('button', { name, exact: true }).boundingBox();
     expect(b, `${name} has a box`).not.toBeNull();
     return b!;
+}
+
+/**
+ * The element's size and its place in the content of the stage scroller, which holds the board and then the dock: a
+ * scroll of the scroller is not a move.
+ */
+function placed(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+    return locator.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.querySelector('[data-testid="stage-scroll"]')!.scrollTop;
+        return { x: Math.round(r.x), y: Math.round(r.y + top), width: Math.round(r.width), height: Math.round(r.height) };
+    });
 }
 
 test.describe('layout', () => {
@@ -90,30 +102,53 @@ test.describe('layout', () => {
         await openRound(page);
         const dock = page.getByTestId('dock');
         const ids = ['A1', 'B1', 'A4', 'B4', 'C4', 'D4', 'C1', 'D1'].map((x) => `field-${x}`);
+        await expect(page.getByTestId('stage-scroll')).toHaveCount(1);
+        const tiles = () => Promise.all(ids.map((id) => placed(page.getByTestId(id))));
+        const buttons = () => Promise.all(['A', 'B', 'C', 'D'].map((c) => placed(page.getByRole('button', { name: `Guess column ${c}`, exact: true }))));
 
-        const before = { board: await box(page, 'board'), dock: await box(page, 'dock'), stage: await box(page, 'stage') };
-        const tiles = await Promise.all(ids.map((id) => box(page, id)));
-        const buttons = await Promise.all(['A', 'B', 'C', 'D'].map((c) => guessBox(page, `Guess column ${c}`)));
+        const before = {
+            board: await placed(page.getByTestId('board')),
+            dock: await placed(dock),
+            stage: await placed(page.getByTestId('stage')),
+            tiles: await tiles(),
+            buttons: await buttons(),
+        };
+        const unmoved = async (when: string) => {
+            expect(await placed(page.getByTestId('board')), `board ${when}`).toEqual(before.board);
+            expect(await placed(page.getByTestId('stage')), `stage ${when}`).toEqual(before.stage);
+            expect(await tiles(), `tiles ${when}`).toEqual(before.tiles);
+            expect(await buttons(), `column buttons ${when}`).toEqual(before.buttons);
+        };
 
         for (const target of ['A', 'D', 'F']) {
             await page.getByRole('button', { name: target === 'F' ? 'Final answer' : `Guess column ${target}`, exact: true }).click();
             const input = dock.getByLabel(target === 'F' ? 'Final answer: what links all four?' : `Column ${target}`, { exact: true });
             await expect(input).toBeVisible();
             await expect(input).toBeFocused();
+            // Opened in the dock's flow and scrolled into view.
+            await expect(input).toBeInViewport({ ratio: 1 });
             // Never in the stage: the board holds no text box and no form.
             await expect(page.getByTestId('stage').getByRole('textbox')).toHaveCount(0);
+            await unmoved(`with the input of ${target} open`);
 
-            expect(await box(page, 'board')).toEqual(before.board);
-            expect(await box(page, 'dock')).toEqual(before.dock);
-            expect(await box(page, 'stage')).toEqual(before.stage);
-            expect(await Promise.all(ids.map((id) => box(page, id)))).toEqual(tiles);
-            expect(await Promise.all(['A', 'B', 'C', 'D'].map((c) => guessBox(page, `Guess column ${c}`)))).toEqual(buttons);
+            // The dock keeps its place and width and grows by the input and one gap; the input is below the action row.
+            const sheet = dock.locator('form.kit-answer--sheet');
+            await expect(sheet).toHaveCount(1);
+            const added = await sheet.evaluate((el) => (el as HTMLElement).offsetHeight + parseFloat(getComputedStyle(el.closest('[data-testid="dock"]')!).rowGap));
+            const grown = await placed(dock);
+            expect({ x: grown.x, y: grown.y, width: grown.width }).toEqual({ x: before.dock.x, y: before.dock.y, width: before.dock.width });
+            expect(Math.abs(grown.height - before.dock.height - added), `dock height ${grown.height}, before ${before.dock.height}, input and gap ${added}`).toBeLessThanOrEqual(1);
+            const form = await placed(sheet);
+            const action = await placed(dock.locator('#dock-action'));
+            expect(form.y, 'the input is below the action row').toBeGreaterThanOrEqual(action.y + action.height);
+            expect(form.y, 'the input is not over the board').toBeGreaterThanOrEqual(before.board.y + before.board.height);
         }
 
         // Cancel closes it and nothing moves back either.
         await dock.getByRole('button', { name: 'Cancel' }).click();
         await expect(dock.getByRole('textbox')).toHaveCount(0);
-        expect(await box(page, 'board')).toEqual(before.board);
+        await unmoved('after Cancel');
+        expect(await placed(dock), 'dock after Cancel').toEqual(before.dock);
     });
 });
 
@@ -194,14 +229,27 @@ test.describe('360x640', () => {
         expect((await overflow()).x).toBeLessThanOrEqual(0);
         expect((await overflow()).y).toBeLessThanOrEqual(0);
 
-        // The input and the dock are inside the viewport.
+        // The input is scrolled into the viewport as it opens; the end of the dock is reached by scrolling the stage
+        // scroller, which does not scroll sideways.
         const view = page.viewportSize()!;
-        for (const b of [await input.boundingBox(), await page.getByTestId('dock').boundingBox()]) {
+        const insideView = async (locator: Locator) => {
+            const b = await locator.boundingBox();
             expect(b).not.toBeNull();
             expect(b!.x).toBeGreaterThanOrEqual(0);
             expect(b!.x + b!.width).toBeLessThanOrEqual(view.width);
+            expect(b!.y).toBeGreaterThanOrEqual(0);
             expect(b!.y + b!.height).toBeLessThanOrEqual(view.height);
-        }
+        };
+        await expect(input).toBeInViewport({ ratio: 1 });
+        await insideView(input);
+        const scroller = page.getByTestId('stage-scroll');
+        expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        const dockBox = (await page.getByTestId('dock').boundingBox())!;
+        expect(dockBox.x).toBeGreaterThanOrEqual(0);
+        expect(dockBox.x + dockBox.width).toBeLessThanOrEqual(view.width);
+        // The dock may be taller than the room with its input open: only its end has to be inside.
+        expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(view.height);
 
         // Targets: every visible control the board and the dock offer is at least 44 x 44.
         const small = await page.evaluate(() =>

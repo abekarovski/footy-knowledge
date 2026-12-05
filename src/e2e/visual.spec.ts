@@ -167,7 +167,7 @@ for (const v of VIEWPORTS) {
                 await expect(page.getByTestId('stage')).toBeVisible();
                 await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
                 await expect(page.getByTestId('final-score')).toHaveText(outOf(played.total, played.max));
-                await expect(page.getByRole('button', { name: 'Play again with new letters' })).toBeEnabled();
+                await expect(page.getByRole('button', { name: 'Play again', exact: true })).toBeEnabled();
                 await expect(page.getByTestId('loading')).toHaveCount(0);
                 await settle(page);
 

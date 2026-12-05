@@ -6,9 +6,10 @@ import BaseButton from '../ui/BaseButton.vue';
 // <label>, the submit button and, when `cancellable`, Cancel. Boards pass today's label texts ("Your word", "Your
 // guess", "Column A", "Final answer: what links all four?") and button texts ("Lock in", "Guess").
 //
-// `row` sits in the dock's flow, for an input that stays during the round (Longest Word, Step by Step). `sheet` opens
-// above the dock over the bottom of the stage, for an input that opens and closes (Associations): it takes no room
-// in the dock, so opening it never moves or resizes the stage. Either way it focuses without scrolling when it opens.
+// `row` sits in the dock's flow, for an input that stays during the round (Longest Word, Step by Step). `sheet` is a
+// card in the dock's flow, for an input that opens and closes (Associations): the dock does not reserve room for it
+// under the board, so opening it never resizes the board; the stage's scroller grows by it. Either way focusing
+// (`autofocus` when it opens, `focus()`) scrolls no further than needed to bring the input into view.
 
 const props = withDefaults(
     defineProps<{
@@ -48,6 +49,7 @@ const input = ref<HTMLInputElement | null>(null);
 
 function focus(): void {
     input.value?.focus({ preventScroll: true });
+    input.value?.scrollIntoView({ block: 'nearest' });
 }
 
 function submit(): void {
@@ -134,18 +136,12 @@ defineExpose({ focus });
         border-color: var(--kit, var(--c-floodlight));
     }
 
-    /* Opens above the dock, over the bottom of the stage, without taking room in the dock. */
+    /* A card of its own in the dock's flow, popping in when it opens. */
     .kit-answer--sheet {
-        position: absolute;
-        right: 0;
-        bottom: 100%;
-        left: 0;
         padding: 14px 16px 16px;
         border: 1px solid var(--c-line);
-        border-bottom: 0;
-        border-radius: var(--r-card) var(--r-card) 0 0;
+        border-radius: var(--r-card);
         background: var(--c-night-2);
-        box-shadow: 0 -12px 32px rgb(0 0 0 / 45%);
         animation: kit-answer-in var(--dur-move) var(--ease-spring) both;
     }
 

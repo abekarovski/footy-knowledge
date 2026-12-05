@@ -313,11 +313,61 @@ test.describe('360x640', () => {
         expect(l.x + l.width).toBeLessThanOrEqual(r.x);
     });
 
-    test('the dock stays in view while the board scrolls inside the stage', async ({ page }) => {
+    // The dock follows the board in the stage's scroller (#73): eight rows and the dock are taller than this screen.
+    test('the board scrolls with the dock after it, nothing covers an item, and Finish is reached by scrolling', async ({ page }) => {
         await openConnections(page);
-        const dock = (await page.getByTestId('dock').boundingBox())!;
-        const inner = await page.evaluate(() => window.innerHeight);
-        expect(dock.y + dock.height, 'dock bottom').toBeLessThanOrEqual(inner);
-        await expect(page.getByTestId('dock').getByRole('button', { name: 'Finish' })).toBeVisible();
+        const scroller = page.getByTestId('stage-scroll');
+        const dock = page.getByTestId('dock');
+        const finish = dock.getByRole('button', { name: 'Finish', exact: true });
+        await expect(finish).toBeVisible();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+        const size = await scroller.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight, overflowY: getComputedStyle(el).overflowY }));
+        expect(size.scroll, 'the board and the dock are taller than the scroller').toBeGreaterThan(size.client);
+        expect(size.overflowY).toBe('auto');
+        await expect(scroller.getByTestId('dock'), 'the dock is in the scroller').toHaveCount(1);
+        const stage = (await page.getByTestId('stage').boundingBox())!;
+        expect((await dock.boundingBox())!.y, 'the dock starts after the stage').toBeGreaterThanOrEqual(stage.y + stage.height - 0.5);
+
+        // From the top of the scroller to its end in steps: an item that is wholly inside it is what a tap on it hits and
+        // the dock does not lie over it; the title and every item are wholly inside at one step at least.
+        const walk = await scroller.evaluate((el) => {
+            const parts = [...el.querySelectorAll('[data-testid="connections-title"], [data-testid="connections-left"] > *, [data-testid="connections-right"] > *')];
+            const seen = parts.map(() => false);
+            const covered: string[] = [];
+            const max = el.scrollHeight - el.clientHeight;
+            for (let top = 0; ; top = Math.min(max, top + 20)) {
+                el.scrollTop = top;
+                const view = el.getBoundingClientRect();
+                const under = el.querySelector('[data-testid="dock"]')!.getBoundingClientRect();
+                parts.forEach((part, i) => {
+                    const r = part.getBoundingClientRect();
+                    if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) return;
+                    seen[i] = true;
+                    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    if (!hit || !part.contains(hit) || under.top < r.bottom - 0.5) covered.push(`${part.textContent?.trim()} at scrollTop ${top}`);
+                });
+                if (top >= max) break;
+            }
+            el.scrollTop = 0;
+            return { parts: parts.length, never: parts.filter((_, i) => !seen[i]).map((part) => part.textContent?.trim()), covered };
+        });
+        expect(walk).toEqual({ parts: 17, never: [], covered: [] });
+
+        // At the end of the scroller the whole dock is on screen and Finish is what a tap on it hits; the page stands.
+        await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        const end = (await dock.boundingBox())!;
+        const view = await page.evaluate(() => ({ inner: window.innerHeight, scroll: document.documentElement.scrollHeight, y: window.scrollY }));
+        expect(end.y + end.height, 'dock bottom').toBeLessThanOrEqual(view.inner + 0.5);
+        expect(view.scroll, 'document scrollHeight').toBeLessThanOrEqual(view.inner);
+        expect(view.y, 'document scroll position').toBe(0);
+        const hit = await finish.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= 0 && r.bottom <= window.innerHeight + 0.5 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+        expect(hit, 'Finish is on screen and uncovered').toBe(true);
+        await finish.click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+        await expect(page.getByTestId('connections-line')).toHaveCount(8);
     });
 });

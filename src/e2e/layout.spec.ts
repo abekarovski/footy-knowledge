@@ -2,15 +2,21 @@ import type { Locator, Page } from '@playwright/test';
 import {
     battleStubs,
     boardLetters,
+    associationsPuzzle,
     BATTLE,
+    bestWord,
+    currentRound,
     DATA,
     expect,
     expectGameLoaded,
     fixture,
     gameWithRoundsDone,
     GUEST,
+    guessAssociation,
     inviteStub,
     kickOff,
+    playConnections,
+    playQuickfire,
     quickfireOption,
     quickfireQuestion,
     register,
@@ -18,6 +24,8 @@ import {
     singlePlayLink,
     startSingle,
     status,
+    stepGuess,
+    stepPuzzle,
     stubApi,
     stubInstallPrompt,
     tab,
@@ -112,9 +120,19 @@ async function expectFriendButtons(page: Page): Promise<void> {
     }
 }
 
-/** Buttons, links, inputs and tabs on the page that are smaller than `min` x `min`, described for the failure message. */
-async function smallTargets(page: Page, min = 44): Promise<string[]> {
-    return page.evaluate((min) => {
+/** The smallest size of the targets that `selector` matches, where it is not smallTargets' `min` x `min`. */
+interface TargetFloor {
+    selector: string;
+    width: number;
+    height: number;
+}
+
+/**
+ * Buttons, links, inputs and tabs on the page that are smaller than `min` x `min` (or than the floor of the first of
+ * `floors` that matches them), described for the failure message.
+ */
+async function smallTargets(page: Page, min = 44, floors: TargetFloor[] = []): Promise<string[]> {
+    return page.evaluate(({ min, floors }) => {
         const found: string[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, [role="tab"]')) {
             const style = getComputedStyle(el);
@@ -125,13 +143,14 @@ async function smallTargets(page: Page, min = 44): Promise<string[]> {
             const target = input && (input.type === 'checkbox' || input.type === 'radio') ? (input.closest('label') ?? el) : el;
             const box = target.getBoundingClientRect();
             if (box.width === 0 || box.height === 0) continue;
-            if (box.width < min || box.height < min) {
+            const floor = floors.find((f) => el.matches(f.selector)) ?? { width: min, height: min };
+            if (box.width < floor.width || box.height < floor.height) {
                 const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? '';
                 found.push(`${el.tagName.toLowerCase()} "${label}" ${Math.round(box.width)}x${Math.round(box.height)}`);
             }
         }
         return found;
-    }, min);
+    }, { min, floors });
 }
 
 test.describe('stage 2', () => {
@@ -453,24 +472,27 @@ test.describe('stage 3', () => {
             });
 
             test('the stage scrolls inside itself, the document does not', async ({ page }) => {
-                // Connections is the tallest old board: eight items a side at 48 px.
+                // Connections is the tallest old board: eight items a side at 48 px. The stage's scroller holds the
+                // board and then the dock (#73).
                 await openMatchWith(page);
                 await tab(page, 'Connections');
                 await expect(page.getByTestId('connections-title')).toBeVisible();
 
-                const stage = page.getByTestId('stage');
-                const metrics = await stage.evaluate((el) => ({
+                const scroller = await stageScroll(page);
+                await expect(scroller.getByTestId('stage'), 'the board is in the scroller').toHaveCount(1);
+                await expect(scroller.getByTestId('dock'), 'the dock is in the scroller, after the board').toHaveCount(1);
+                const metrics = await scroller.evaluate((el) => ({
                     scroll: el.scrollHeight,
                     client: el.clientHeight,
                     overflowY: getComputedStyle(el).overflowY,
                 }));
-                expect(metrics.scroll, 'the board is taller than the stage').toBeGreaterThan(metrics.client);
+                expect(metrics.scroll, 'the board and the dock are taller than the scroller').toBeGreaterThan(metrics.client);
                 expect(['auto', 'scroll']).toContain(metrics.overflowY);
-                const scrolled = await stage.evaluate((el) => {
+                const scrolled = await scroller.evaluate((el) => {
                     el.scrollTop = 80;
                     return el.scrollTop;
                 });
-                expect(scrolled, 'stage scrollTop after scrolling it').toBeGreaterThan(0);
+                expect(scrolled, 'scrollTop after scrolling it').toBeGreaterThan(0);
                 const page_ = await page.evaluate(() => ({ y: window.scrollY, scroll: document.documentElement.scrollHeight, inner: window.innerHeight }));
                 expect(page_.y, 'document scroll position').toBe(0);
                 expect(page_.scroll, 'document scrollHeight').toBeLessThanOrEqual(page_.inner);
@@ -481,10 +503,12 @@ test.describe('stage 3', () => {
                 await tab(page, 'Connections');
                 const dock = page.getByTestId('dock');
                 await expect(dock).toBeVisible();
+                await scrollStage(page, 'end');
                 const box = (await dock.boundingBox())!;
                 const innerHeight = await page.evaluate(() => window.innerHeight);
                 expect(box.y, 'dock top').toBeGreaterThanOrEqual(0);
                 expect(box.y + box.height, 'dock bottom').toBeLessThanOrEqual(innerHeight);
+                expect(await coverProblems(dock, 'dock'), 'the dock scrolled into view').toEqual([]);
             });
         });
     }
@@ -556,6 +580,152 @@ async function settle(page: Page): Promise<void> {
     await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
+// The dock follows the board (#73): under the HUD one scroller (`stage-scroll`) holds the board and then the dock.
+
+/** The scroller under the HUD, once it is there. */
+async function stageScroll(page: Page): Promise<Locator> {
+    const scroller = page.getByTestId('stage-scroll');
+    await expect(scroller, 'the scroller under the HUD').toHaveCount(1);
+    return scroller;
+}
+
+/** Scrolls the stage's scroller (`'end'`: as far as it goes) and returns where it was before. */
+async function scrollStage(page: Page, to: number | 'end'): Promise<number> {
+    const before = await (await stageScroll(page)).evaluate((el, to) => {
+        const was = el.scrollTop;
+        el.scrollTop = to === 'end' ? el.scrollHeight : to;
+        return was;
+    }, to);
+    await settle(page);
+    return before;
+}
+
+/** The box of `locator` with y counted from the top of the scroller's content: scrolling does not change it. */
+async function boxInScroll(page: Page, locator: Locator, what: string): Promise<Box> {
+    const box = await boxOf(locator, what);
+    const top = await (await stageScroll(page)).evaluate((el) => el.scrollTop);
+    return { ...box, y: box.y + top };
+}
+
+/**
+ * The height of what the dock holds beyond what the stage keeps free for it: the tried chip row and an open input
+ * sheet, each with the dock's row gap. The scroller may grow by this much over a board that fits.
+ */
+async function dockExtra(page: Page): Promise<number> {
+    return page.getByTestId('dock').evaluate((dock) => {
+        const gap = parseFloat(getComputedStyle(dock).rowGap) || 0;
+        let extra = 0;
+        for (const el of dock.querySelectorAll<HTMLElement>('#dock-tried, .kit-answer--sheet')) {
+            if (el.childElementCount === 0 || el.offsetHeight === 0) continue;
+            extra += el.offsetHeight + gap;
+        }
+        return extra;
+    });
+}
+
+/**
+ * What is wrong with seeing and tapping `locator` where it is now: it must be wholly inside the viewport, and a tap at
+ * its centre and at the middle of each edge (2 px in) must hit it.
+ */
+async function coverProblems(locator: Locator, what: string): Promise<string[]> {
+    await expect(locator, what).toBeVisible();
+    return locator.evaluate((el, what) => {
+        const r = el.getBoundingClientRect();
+        const at = `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+        if (r.width === 0 || r.height === 0) return [`${what} has no size`];
+        if (r.left < -0.5 || r.top < -0.5 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5) {
+            return [`${what} ${at} is outside the viewport ${window.innerWidth}x${window.innerHeight}`];
+        }
+        const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+        for (const [x, y] of [[cx, cy], [cx, r.top + 2], [cx, r.bottom - 2], [r.left + 2, cy], [r.right - 2, cy]]) {
+            const hit = document.elementFromPoint(x, y);
+            if (!hit || !el.contains(hit)) {
+                const by = hit ? `${hit.tagName.toLowerCase()}.${hit.getAttribute('class') ?? ''} "${(hit.textContent ?? '').trim().slice(0, 30)}"` : 'nothing';
+                return [`${what} ${at} is covered at ${Math.round(x)},${Math.round(y)} by ${by}`];
+            }
+        }
+        return [];
+    }, what);
+}
+
+/** Scrolls `locator` into view when it is not wholly in view, then what is wrong with seeing and tapping it. */
+async function reachProblems(page: Page, locator: Locator, what: string): Promise<string[]> {
+    await expect(locator, what).toBeVisible();
+    await locator.scrollIntoViewIfNeeded();
+    await settle(page);
+    return coverProblems(locator, what);
+}
+
+/**
+ * Scrolls the stage's scroller from its top to its end in 40 px steps. At each step every row of `rows` that is wholly
+ * inside the scroller must be what a tap hits at its centre and at two corners (2 px in, further on a rounded corner,
+ * whose outside is not the row), and must meet neither the HUD, the dock, the finished banner, the versus notice nor a
+ * tried chip. Every row must be wholly inside at one step at least. Returns the failures, one a row; the scroller is
+ * left where it was.
+ */
+async function coveredRows(page: Page, rows: Locator[]): Promise<string[]> {
+    expect(rows.length, 'rows to check').toBeGreaterThan(0);
+    const handles = [];
+    for (const row of rows) handles.push((await row.elementHandle())!);
+    return (await stageScroll(page)).evaluate((scroller, rows) => {
+        const name = (el: Element) => `${el.getAttribute('class')?.split(' ')[0] ?? el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`;
+        const seen = rows.map(() => false);
+        const failed = new Map<number, string>();
+        const was = scroller.scrollTop;
+        const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+        const stops: number[] = [];
+        for (let y = 0; y < max; y += 40) stops.push(y);
+        stops.push(max);
+        for (const stop of stops) {
+            scroller.scrollTop = stop;
+            const frame = scroller.getBoundingClientRect();
+            const left = frame.left + scroller.clientLeft;
+            const top = frame.top + scroller.clientTop;
+            const [right, bottom] = [left + scroller.clientWidth, top + scroller.clientHeight];
+            const covers = [...document.querySelectorAll('header.hud, [data-testid="dock"], [data-testid="finished-banner"], [data-testid="versus-notice"], [data-testid="tried"]')];
+            rows.forEach((row, i) => {
+                const el = row as HTMLElement;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) return;
+                if (r.top < top - 0.5 || r.bottom > bottom + 0.5 || r.left < left - 0.5 || r.right > right + 0.5) return;
+                seen[i] = true;
+                if (failed.has(i)) return;
+                const style = getComputedStyle(el);
+                const inset = (radius: string) => Math.max(2, Math.ceil(Math.min(parseFloat(radius) || 0, r.width / 2, r.height / 2) * 0.3) + 1);
+                const [a, b] = [inset(style.borderTopLeftRadius), inset(style.borderBottomRightRadius)];
+                for (const [x, y] of [[r.left + r.width / 2, r.top + r.height / 2], [r.left + a, r.top + a], [r.right - b, r.bottom - b]]) {
+                    const hit = document.elementFromPoint(x, y);
+                    if (!hit || !el.contains(hit)) {
+                        failed.set(i, `${name(el)}: covered at scrollTop ${stop}, ${Math.round(x)},${Math.round(y)}, by ${hit ? name(hit) : 'nothing'}`);
+                        return;
+                    }
+                }
+                for (const cover of covers) {
+                    const c = cover.getBoundingClientRect();
+                    if (c.width === 0 || c.height === 0) continue;
+                    if (c.left < r.right - 0.5 && r.left < c.right - 0.5 && c.top < r.bottom - 0.5 && r.top < c.bottom - 0.5) {
+                        failed.set(i, `${name(el)}: ${name(cover)} lies over it at scrollTop ${stop}`);
+                        return;
+                    }
+                }
+            });
+        }
+        scroller.scrollTop = was;
+        rows.forEach((row, i) => {
+            if (!seen[i]) failed.set(i, `${name(row as Element)}: never wholly inside the scroller (scrolls ${max} px)`);
+        });
+        return [...failed.values()];
+    }, handles);
+}
+
+/** Every part of whichever board is on screen. */
+function boardRows(page: Page): Promise<Locator[]> {
+    return page
+        .getByTestId('board')
+        .locator('.kit-tile, .lw-top, .lw-slot-empty, .cn-title, .qf-dots, .qf-card, .qf-over, .steps-head, .steps-card, .steps-answer')
+        .all();
+}
+
 /**
  * The rounds in play order, each with what shows once it is open and, for Longest Word and Associations, the move
  * that brings up the rest of the board (the rack and the word input after Stop; a column's guess input).
@@ -619,29 +789,37 @@ function outside(b: Box, w: number, h: number): string[] {
 }
 
 /**
- * Lead decision 23 above 640 px of height, for the board on screen now: the board box is inside the viewport, it is not
- * cut off by the stage (inside the viewport means seen: a board taller than the stage is cut off by it, the rest
- * scrolls inside the stage, behind the dock), the stage does not scroll, and neither the finished banner nor a tried
- * chip lies over the board.
+ * Lead decision 23 above 640 px of height, for the board on screen now: with the scroller at its top the board box is
+ * inside the viewport, wholly inside the scroller and above the dock, the scroller scrolls by no more than the dock's
+ * tried chip row and open input sheet take (#73: those never resize the board; with one of them there, every part of
+ * the board is walked with coveredRows), and neither the finished banner nor a tried chip lies over the board.
  */
 async function fitProblems(page: Page, v: { width: number; height: number }, where: string): Promise<string[]> {
     const problems: string[] = [];
+    const was = await scrollStage(page, 0);
     const board = await boxOf(page.getByTestId('board'), `${where}: board`);
-    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
+    const stage = await boxOf(await stageScroll(page), `${where}: scroller`);
+    const dock = await boxOf(page.getByTestId('dock'), `${where}: dock`);
     const edges = outside(board, v.width, v.height);
     if (edges.length) problems.push(`${where}: board ${describeBox(board)} (${edges.join(', ')})`);
     const cut = outside({ ...board, x: board.x - stage.x, y: board.y - stage.y }, stage.width, stage.height);
-    if (cut.length) problems.push(`${where}: board ${describeBox(board)} cut off by the stage ${describeBox(stage)} (${cut.join(', ')})`);
-    const inner = await page.getByTestId('stage').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
-    if (inner.scroll > inner.client + 1) problems.push(`${where}: the stage scrolls (scrollHeight ${inner.scroll} > clientHeight ${inner.client})`);
+    if (cut.length) problems.push(`${where}: board ${describeBox(board)} cut off by the scroller ${describeBox(stage)} (${cut.join(', ')})`);
+    if (board.y + board.height > dock.y + 0.5) problems.push(`${where}: board ${describeBox(board)} runs under the dock ${describeBox(dock)}`);
+    const extra = await dockExtra(page);
+    const inner = await (await stageScroll(page)).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    if (inner.scroll > inner.client + extra + 1) {
+        problems.push(`${where}: the stage scrolls (scrollHeight ${inner.scroll} > clientHeight ${inner.client} + ${extra} of chips and sheet)`);
+    }
+    if (extra > 0) problems.push(...(await coveredRows(page, await boardRows(page))).map((p) => `${where}: ${p}`));
     // What takes no stage height (the finished banner, the dock's tried chips) covers no part of the board.
     for (const cover of await page.getByTestId('finished-banner').or(page.getByTestId('tried')).all()) {
         const c = await cover.boundingBox();
         if (!c || !c.width) continue;
-        // Half a pixel of rounding allowed: the chip row starts where the board's box ends.
+        // Half a pixel of rounding allowed.
         const overlaps = c.x < board.x + board.width - 0.5 && board.x < c.x + c.width - 0.5 && c.y < board.y + board.height - 0.5 && board.y < c.y + c.height - 0.5;
         if (overlaps) problems.push(`${where}: "${await cover.textContent()}" ${describeBox(c)} covers the board ${describeBox(board)}`);
     }
+    await scrollStage(page, was);
     return problems;
 }
 
@@ -662,8 +840,8 @@ test.describe('stage 4', () => {
     // The issue's four sizes plus the landscape phone of the stage 3 HUD fold.
     for (const v of [...VIEWPORTS, { width: 844, height: 390 }]) {
         // Lead decision 23 (board fit): above 640 px of height every board fits the stage, not cut off and with no
-        // scroll inside it (rows of at least 44 px where 48 do not fit). At 640 px of height and less the stage
-        // scrolls inside itself, so there the board only has to be reachable.
+        // scroll inside it (rows of at least 44 px where 48 do not fit). At 640 px of height and less the stage's
+        // scroller scrolls (the dock follows the board, #73), so there the board only has to be reachable.
         const folded = v.height <= 640;
         test.describe(size(v), () => {
             test.use(viewport(v));
@@ -675,17 +853,17 @@ test.describe('stage 4', () => {
                         problems.push(...(await fitProblems(page, v, where)));
                         return;
                     }
+                    await scrollStage(page, 0);
                     const board = await boxOf(page.getByTestId('board'), `${where}: board`);
                     const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
-                    // Folded: the board is as wide as the viewport at most, the dock is on screen below the stage, the
-                    // stage scrolled to its end shows the lowest part of the board (its last row) above the dock, and
-                    // the document does not scroll.
+                    // Folded: the board is as wide as the viewport at most, the dock follows the stage, the scroller
+                    // scrolled to its end shows the lowest part of the board (its last row) above the dock and the
+                    // whole dock, every part of the board is uncovered on the way, and the document does not scroll.
                     if (board.x < -0.5 || board.x + board.width > v.width + 0.5) problems.push(`${where}: board ${describeBox(board)} wider than ${v.width}`);
                     const dock = await boxOf(page.getByTestId('dock'), `${where}: dock`);
-                    const dockEdges = outside(dock, v.width, v.height);
-                    if (dockEdges.length) problems.push(`${where}: dock ${describeBox(dock)} (${dockEdges.join(', ')})`);
+                    if (dock.x < -0.5 || dock.x + dock.width > v.width + 0.5) problems.push(`${where}: dock ${describeBox(dock)} wider than ${v.width}`);
                     if (stage.y + stage.height > dock.y + 0.5) problems.push(`${where}: stage ${describeBox(stage)} runs under the dock ${describeBox(dock)}`);
-                    const end = await page.getByTestId('stage').evaluate((el) => {
+                    const end = await (await stageScroll(page)).evaluate((el) => {
                         el.scrollTop = el.scrollHeight;
                         const boardEl = el.querySelector('[data-testid="board"]')!;
                         let bottom = boardEl.getBoundingClientRect().bottom;
@@ -693,13 +871,25 @@ test.describe('stage 4', () => {
                             const box = child.getBoundingClientRect();
                             if (box.width > 0 && box.height > 0) bottom = Math.max(bottom, box.bottom);
                         }
-                        const result = { bottom, stageBottom: el.getBoundingClientRect().bottom, scrolled: el.scrollTop };
+                        const frame = el.getBoundingClientRect();
+                        const dockBox = el.querySelector('[data-testid="dock"]')!.getBoundingClientRect();
+                        const result = {
+                            bottom,
+                            stageTop: frame.top,
+                            stageBottom: frame.bottom,
+                            dock: { x: dockBox.x, y: dockBox.y, width: dockBox.width, height: dockBox.height },
+                            scrolled: el.scrollTop,
+                        };
                         el.scrollTop = 0;
                         return result;
                     });
                     const at = `${where}: scrolled ${Math.round(end.scrolled)} px, the board ends at ${Math.round(end.bottom)}`;
-                    if (end.bottom > end.stageBottom + 0.5) problems.push(`${at}, below the stage (${Math.round(end.stageBottom)})`);
-                    if (end.bottom > dock.y + 0.5) problems.push(`${at}, under the dock (${Math.round(dock.y)})`);
+                    if (end.bottom > end.stageBottom + 0.5) problems.push(`${at}, below the scroller (${Math.round(end.stageBottom)})`);
+                    if (end.bottom <= end.stageTop) problems.push(`${at}, above the scroller (${Math.round(end.stageTop)})`);
+                    if (end.bottom > end.dock.y + 0.5) problems.push(`${at}, under the dock (${Math.round(end.dock.y)})`);
+                    const dockEdges = outside(end.dock, v.width, v.height);
+                    if (dockEdges.length) problems.push(`${where}: scrolled to the end, dock ${describeBox(end.dock)} (${dockEdges.join(', ')})`);
+                    problems.push(...(await coveredRows(page, await boardRows(page))).map((p) => `${where}: ${p}`));
                     const doc = await page.evaluate(() => {
                         window.scrollTo(0, 200);
                         return { scroll: document.documentElement.scrollHeight, inner: window.innerHeight, y: window.scrollY };
@@ -715,9 +905,17 @@ test.describe('stage 4', () => {
                 await everyRound(page, async (where) => {
                     const dock = page.getByTestId('dock');
                     await expect(dock, `${where}: dock`).toBeVisible();
+                    // Above 640 px the dock is on screen as the round stands. On a folded screen, and with an input
+                    // sheet open (it opens in the dock's flow, #73), it is on screen with the scroller at its end; an
+                    // open sheet's input is on screen as soon as it opens.
+                    const sheet = dock.locator('.kit-answer--sheet input');
+                    const open = (await sheet.count()) > 0;
+                    if (open && !folded) problems.push(...(await coverProblems(sheet, `${where}: the open input`)));
+                    const was = folded || open ? await scrollStage(page, 'end') : null;
                     const box = await boxOf(dock, `${where}: dock`);
                     const edges = outside(box, v.width, v.height);
                     if (edges.length) problems.push(`${where}: dock ${describeBox(box)} (${edges.join(', ')})`);
+                    if (was !== null) await scrollStage(page, was);
                 });
                 expect(problems, `docks not wholly on screen at ${size(v)}`).toEqual([]);
             });
@@ -862,18 +1060,20 @@ test.describe('stage 4', () => {
             await settle(page);
             compare('Step by Step', before, await boxOf(board, 'board'));
 
-            // Associations: the column input opens in the dock and takes the focus; the board stays as it was before.
+            // Associations: the column input opens in the dock and takes the focus. The board keeps its size and its
+            // place in the scroller (the scroller moves to show the input, #73).
             await tab(page, 'Associations');
             await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
             await settle(page);
-            before = await boxOf(board, 'board');
+            before = await boxInScroll(page, board, 'board');
             await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
             const column = dock.getByLabel('Column A', { exact: true });
             await expect(column).toBeVisible();
             await column.focus();
             await expect(column).toBeFocused();
             await settle(page);
-            compare('Associations', before, await boxOf(board, 'board'));
+            compare('Associations', before, await boxInScroll(page, board, 'board'));
+            expect(await coverProblems(column, 'the column input'), 'the column input is in view').toEqual([]);
 
             expect(changes, 'board boxes changed by the dock input').toEqual([]);
         });
@@ -979,12 +1179,17 @@ test.describe('stage 4', () => {
                     await tab(page, 'Quickfire');
                     await expect(board).toBeVisible();
                     await settle(page);
-                    const first = { board: describeBox(await boxOf(board, 'board')), dock: describeBox(await boxOf(dock, 'dock')) };
+                    // Both boxes as they lie in the scroller, wherever it is scrolled to (#73).
+                    const boxes = async () => ({
+                        board: describeBox(await boxInScroll(page, board, 'board')),
+                        dock: describeBox(await boxInScroll(page, dock, 'dock')),
+                    });
+                    const first = await boxes();
 
                     const changes: string[] = [];
                     await scriptedRound(page, async (where) => {
                         await settle(page);
-                        const now = { board: describeBox(await boxOf(board, 'board')), dock: describeBox(await boxOf(dock, 'dock')) };
+                        const now = await boxes();
                         if (now.board !== first.board) changes.push(`${where}: board ${first.board} became ${now.board}`);
                         if (now.dock !== first.dock) changes.push(`${where}: dock ${first.dock} became ${now.dock}`);
                     });
@@ -993,6 +1198,487 @@ test.describe('stage 4', () => {
             });
         }
     });
+});
+
+// The dock follows the board (#73). The match's third grid row is gone: under the HUD one scroller holds the board and
+// then the dock in normal flow, so nothing lies over the board. Phone viewports, on the real API unless stubbed.
+
+const DOCK_PHONES = [
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+];
+
+const ROUND_TITLES = ['Longest Word', 'Connections', 'Quickfire', 'Step by Step', 'Associations'] as const;
+
+/** The `count` parts of the board on screen that `selector` finds. */
+async function boardParts(page: Page, selector: string, count: number, where: string): Promise<Locator[]> {
+    const found = page.getByTestId('board').locator(selector);
+    await expect(found, `${where}: parts of the board`).toHaveCount(count);
+    return found.all();
+}
+
+/** The parts of every board, during the round and once it is over. */
+const PARTS = {
+    longestWordPlay: ['.lw-top, [data-testid="word-slots"] .lw-cell, [data-testid="rack-tile"]', 25],
+    longestWordDone: ['.lw-word, [data-testid="rack-tile"]', 14],
+    connections: ['.cn-title, .cn-item', 17],
+    quickfirePlay: ['.qf-dots, [data-testid="question"], [data-testid="options"] button', 6],
+    quickfireDone: ['.qf-dots, .qf-over', 2],
+    stepsPlay: ['.steps-head, [data-testid="step-card"], .steps-answer', 9],
+    stepsDone: ['[data-testid="step-card"], .steps-answer', 8],
+    associations: ['.assoc-tile', 21],
+} as const;
+
+/** The parts of the board on screen that cannot be scrolled to, or that something lies over on the way. */
+async function unreachable(page: Page, [selector, count]: readonly [string, number], where: string): Promise<string[]> {
+    await settle(page);
+    return (await coveredRows(page, await boardParts(page, selector, count, where))).map((p) => `${where}: ${p}`);
+}
+
+/** A new player's match, finished with every round open, walked through every round. */
+async function everyFinishedRound(page: Page, check: (where: string) => Promise<void>): Promise<void> {
+    await register(page);
+    await kickOff(page);
+    await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish game' }).click();
+    await expect(page.getByTestId('final-score')).toBeVisible();
+    for (const round of ROUND_TITLES) {
+        await tab(page, round);
+        await expect(page.getByTestId('finished-banner'), `${round}: banner`).toBeVisible();
+        await expect(status(page), `${round}: status`).toBeVisible();
+        await settle(page);
+        await check(`${round} (finished game)`);
+    }
+}
+
+/** The board's top with the scroller at its top: neither the HUD nor the dock overlaps the board, and a tap just under its top edge hits it. */
+async function boardTopProblems(page: Page, where: string): Promise<string[]> {
+    const was = await scrollStage(page, 0);
+    const found = await page.evaluate(() => {
+        const board = document.querySelector('[data-testid="board"]')!;
+        const mine = board.getBoundingClientRect();
+        const problems: string[] = [];
+        for (const [name, selector] of [['the HUD', 'header.hud'], ['the dock', '[data-testid="dock"]']]) {
+            const box = document.querySelector(selector)!.getBoundingClientRect();
+            if (box.height === 0) continue;
+            if (box.left < mine.right - 0.5 && mine.left < box.right - 0.5 && box.top < mine.bottom - 0.5 && mine.top < box.bottom - 0.5) {
+                problems.push(`${name} (${Math.round(box.top)} to ${Math.round(box.bottom)}) overlaps the board (${Math.round(mine.top)} to ${Math.round(mine.bottom)})`);
+            }
+        }
+        for (const share of [0.25, 0.5, 0.75]) {
+            const hit = document.elementFromPoint(mine.left + mine.width * share, mine.top + 2);
+            if (!hit || !board.contains(hit)) problems.push(`the board's top is covered by ${hit ? `${hit.tagName.toLowerCase()}.${hit.getAttribute('class') ?? ''}` : 'nothing'}`);
+        }
+        return problems;
+    });
+    await scrollStage(page, was);
+    return found.map((p) => `${where}: ${p}`);
+}
+
+/** A match whose Connections round has ten pairs, as one from before #86 has, none of them linked (stubbed). */
+function gameWithTenPairs(): unknown {
+    const game = fixture<{ max: number; rounds: { connections: { max: number; view: { left: { id: number; text: string; result: string | null }[]; right: { id: string; text: string; linked: number | null }[]; remaining: number } } } }>(
+        'current-game.json',
+    );
+    const round = game.rounds.connections;
+    while (round.view.left.length < 10) {
+        const n = round.view.left.length;
+        round.view.left.push({ id: n, text: `Left item ${n + 1}`, result: null });
+        round.view.right.push({ id: `extra-${n}`, text: `Right item ${n + 1}`, linked: null });
+    }
+    round.view.remaining = 10;
+    game.max += 20 - round.max;
+    round.max = 20;
+    return game;
+}
+
+/** The ten-pair round on screen: during play (`gameWithTenPairs`) or finished (the fixture of a game from before #86). */
+async function openTenPairs(page: Page, game: unknown): Promise<void> {
+    await openMatchWith(page, game);
+    await tab(page, 'Connections');
+    await expect(page.getByTestId('connections-left').locator('.cn-item')).toHaveCount(10);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await settle(page);
+}
+
+/** The document and `.match` stand where they were: only the stage's scroller scrolls. */
+async function pageStands(page: Page, where: string): Promise<void> {
+    const found = await page.evaluate(() => ({
+        y: window.scrollY,
+        match: document.querySelector('[data-testid="match"]')!.scrollTop,
+        scroll: document.documentElement.scrollHeight,
+        inner: window.innerHeight,
+    }));
+    expect(found.y, `${where}: document scroll position`).toBe(0);
+    expect(found.match, `${where}: .match scroll position`).toBe(0);
+    expect(found.scroll, `${where}: document scrollHeight`).toBeLessThanOrEqual(found.inner);
+}
+
+test.describe('the dock follows the board (#73)', () => {
+    for (const v of DOCK_PHONES) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every board part is reachable and uncovered: each round during play, once finished and on the finished game', async ({ page }) => {
+                const problems: string[] = [];
+                const check = async (parts: readonly [string, number], where: string) => problems.push(...(await unreachable(page, parts, where)));
+                const dock = page.getByTestId('dock');
+                await register(page);
+                await kickOff(page);
+
+                const letters = await boardLetters(page);
+                await check(PARTS.longestWordPlay, 'Longest Word');
+                const word = bestWord(letters);
+                await dock.getByLabel('Your word').fill(word);
+                await dock.getByRole('button', { name: 'Lock in' }).click();
+                await expect(status(page)).toHaveText(`+${word.length * 2} points`);
+                await check(PARTS.longestWordDone, 'Longest Word (round over)');
+
+                await tab(page, 'Connections');
+                await expect(page.getByTestId('connections-title')).toBeVisible();
+                await check(PARTS.connections, 'Connections');
+                await playConnections(page);
+                await check(PARTS.connections, 'Connections (round over)');
+
+                await tab(page, 'Quickfire');
+                await expect(page.getByTestId('question-number')).toHaveText('Question 1 of 10');
+                await check(PARTS.quickfirePlay, 'Quickfire');
+                await playQuickfire(page, (q) => q.answer);
+                await expect(page.getByTestId('question')).toHaveCount(0, { timeout: 15_000 });
+                await check(PARTS.quickfireDone, 'Quickfire (round over)');
+
+                await tab(page, 'Step by Step');
+                await expect(dock.getByLabel('Your guess')).toBeVisible();
+                const steps = await stepPuzzle(page);
+                for (let step = 2; step <= 7; step++) {
+                    await dock.getByRole('button', { name: 'Next step' }).click();
+                    await expect(page.getByTestId('step-card').nth(step - 1)).toHaveAttribute('data-state', 'current');
+                }
+                await check(PARTS.stepsPlay, 'Step by Step (step 7)');
+                await dock.getByLabel('Your guess').fill(stepGuess(steps));
+                await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+                await expect(page.getByTestId('steps-answer')).toHaveText(steps.answer);
+                await check(PARTS.stepsDone, 'Step by Step (round over)');
+
+                await tab(page, 'Associations');
+                await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
+                await check(PARTS.associations, 'Associations');
+                const puzzle = await associationsPuzzle(page);
+                await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
+                await expect(dock.getByLabel('Column A', { exact: true })).toBeVisible();
+                await check(PARTS.associations, 'Associations (column A input open)');
+                await dock.getByLabel('Column A', { exact: true }).fill(puzzle.columns[0].typed);
+                await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+                await expect(page.getByText(`Right, it’s ${puzzle.columns[0].answer}! +5.`)).toBeVisible();
+                await guessAssociation(page, 'F', puzzle.final);
+                await expect(status(page)).toHaveText('Solved, 30 points');
+                await check(PARTS.associations, 'Associations (round over)');
+
+                // Every round is over, so the game is finished: the banner is there too.
+                const done = [PARTS.longestWordDone, PARTS.connections, PARTS.quickfireDone, PARTS.stepsDone, PARTS.associations];
+                for (const [i, round] of ROUND_TITLES.entries()) {
+                    await tab(page, round);
+                    await expect(page.getByTestId('finished-banner'), `${round}: banner`).toBeVisible();
+                    await check(done[i], `${round} (finished game)`);
+                }
+                await pageStands(page, 'after every round');
+                expect(problems, `board parts not reachable or covered at ${size(v)}`).toEqual([]);
+            });
+
+            test('a ten-pair Connections round from before #86: all ten rows a side, during play and finished', async ({ page }) => {
+                const parts = ['.cn-title, .cn-item', 21] as const;
+                await openTenPairs(page, gameWithTenPairs());
+                const problems = await unreachable(page, parts, 'ten pairs');
+                await openTenPairs(page, fixture('finished-game-legacy-connections.json'));
+                await expect(page.getByTestId('finished-banner')).toBeVisible();
+                problems.push(...(await unreachable(page, parts, 'ten pairs (finished)')));
+                await scrollStage(page, 'end');
+                const dock = page.getByTestId('dock');
+                problems.push(...(await coverProblems(dock.getByTestId('round-result'), 'ten pairs (finished): the result plate')));
+                problems.push(...(await coverProblems(dock.getByRole('button', { name: /^(Next: |See your result)/ }), 'ten pairs (finished): Next')));
+                await pageStands(page, 'ten pairs');
+                expect(problems, `ten-pair rows not reachable or covered at ${size(v)}`).toEqual([]);
+            });
+
+            test('the dock is not fixed: on every round it follows the stage in the scroller', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    await expect((await stageScroll(page)).getByTestId('dock'), `${where}: the dock is in the scroller`).toHaveCount(1);
+                    const style = await page.getByTestId('dock').evaluate((el) => ({ position: getComputedStyle(el).position, transform: getComputedStyle(el).transform }));
+                    if (style.position === 'fixed' || style.position === 'sticky') problems.push(`${where}: the dock is position ${style.position}`);
+                    if (style.transform !== 'none') problems.push(`${where}: the dock has transform ${style.transform}`);
+                    const stage = await boxOf(page.getByTestId('stage'), `${where}: stage`);
+                    const dock = await boxOf(page.getByTestId('dock'), `${where}: dock`);
+                    if (dock.y < stage.y + stage.height - 0.5) problems.push(`${where}: the dock ${describeBox(dock)} starts above the end of the stage ${describeBox(stage)}`);
+                    await pageStands(page, where);
+                });
+                expect(problems, `fixed docks at ${size(v)}`).toEqual([]);
+            });
+
+            test('the board top is not covered at scroll position 0, on every round', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    problems.push(...(await boardTopProblems(page, where)));
+                });
+                expect(problems, `covered board tops at ${size(v)}`).toEqual([]);
+            });
+
+            test('the board top is not covered on any round of a finished game (the banner)', async ({ page }) => {
+                const problems: string[] = [];
+                await everyFinishedRound(page, async (where) => {
+                    problems.push(...(await boardTopProblems(page, where)));
+                    problems.push(...(await coveredRows(page, await boardRows(page))).map((p) => `${where}: ${p}`));
+                });
+                expect(problems, `covered boards at ${size(v)}`).toEqual([]);
+            });
+
+            test('a finished Connections round: scrolling to the end shows the result plate and Next, which works', async ({ page }) => {
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Connections');
+                await playConnections(page);
+                const dock = page.getByTestId('dock');
+                const result = dock.getByTestId('round-result');
+                const next = dock.getByRole('button', { name: 'Next: Quickfire' });
+                await scrollStage(page, 0);
+                await scrollStage(page, 'end');
+                expect([...(await coverProblems(result, 'the result plate')), ...(await coverProblems(next, 'Next'))], 'with the scroller at its end').toEqual([]);
+                await scrollStage(page, 0);
+                expect(await reachProblems(page, next, 'Next'), 'Next scrolled into view').toEqual([]);
+                await pageStands(page, 'Connections (round over)');
+                await next.click();
+                await expect(currentRound(page, 'Quickfire')).toBeVisible();
+            });
+
+            test('Step by Step: a wrong guess is a chip that can be reached, and the board keeps its place', async ({ page }) => {
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Step by Step');
+                await expect(page.getByTestId('dock').getByLabel('Your guess')).toBeVisible();
+                await settle(page);
+                // The guess input leaves the dock after a guess, so the board gets its room: its height is not compared.
+                const before = await boxInScroll(page, page.getByTestId('board'), 'board');
+                await wrongGuess(page, 'Step by Step');
+                await settle(page);
+                const after = await boxInScroll(page, page.getByTestId('board'), 'board');
+                expect(describeBox({ ...after, height: 0 }), 'board left, top and width').toBe(describeBox({ ...before, height: 0 }));
+                expect(await reachProblems(page, page.getByTestId('dock').getByTestId('tried'), 'the tried chip')).toEqual([]);
+                await expect(page.getByTestId('dock').locator('#dock-tried')).toHaveCount(1);
+                expect(await page.getByTestId('dock').evaluate((el) => el.querySelector('#dock-tried') === el.lastElementChild), 'the chips are the dock\'s last row').toBe(true);
+                await pageStands(page, 'Step by Step');
+            });
+
+            test('Associations: a wrong guess is a chip that moves neither the board, the status line nor the action', async ({ page }) => {
+                await register(page);
+                await kickOff(page);
+                await tab(page, 'Associations');
+                await expect(page.getByRole('button', { name: 'Open field A1' })).toBeVisible();
+                await settle(page);
+                const dock = page.getByTestId('dock');
+                const boxes = async () => ({
+                    board: describeBox(await boxInScroll(page, page.getByTestId('board'), 'board')),
+                    status: describeBox(await boxInScroll(page, dock.getByTestId('status-head'), 'status head')),
+                    action: describeBox(await boxInScroll(page, dock.getByRole('button', { name: 'Give up and reveal the answers' }), 'action')),
+                });
+                const before = await boxes();
+                await wrongGuess(page, 'Associations');
+                await expect(dock.getByRole('textbox')).toHaveCount(0);
+                await settle(page);
+                expect(await boxes()).toEqual(before);
+                expect(await reachProblems(page, dock.getByTestId('tried'), 'the tried chip')).toEqual([]);
+                expect(await dock.evaluate((el) => el.querySelector('#dock-tried') === el.lastElementChild), 'the chips are the dock\'s last row').toBe(true);
+                expect(await coveredRows(page, await boardRows(page)), 'the board with a tried chip').toEqual([]);
+                await pageStands(page, 'Associations');
+            });
+
+            test('a tried chip next to the guess input takes nothing from the board (stubbed Step by Step)', async ({ page }) => {
+                const at = (tried: string[]) => {
+                    const game = fixture<{ rounds: { steps: { view: Record<string, unknown> } } }>('current-game.json');
+                    Object.assign(game.rounds.steps.view, { step: 2, worth: 18, clues: ['Founded in 1900', 'Plays in red'], tried, guessed_this_step: false });
+                    return game;
+                };
+                await stubApi(page, signedInStubs({ 'GET /api/games/current': { json: at([]) }, 'POST /api/games/42/steps/guess': { json: at(['Nobody At All']) } }));
+                await page.goto('/play');
+                await tab(page, 'Step by Step');
+                const dock = page.getByTestId('dock');
+                await expect(dock.getByLabel('Your guess')).toBeVisible();
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                await settle(page);
+                const boxes = async () => {
+                    const head = await boxInScroll(page, dock.getByTestId('status-head'), 'status head');
+                    return {
+                        board: describeBox(await boxInScroll(page, page.getByTestId('board'), 'board')),
+                        // Its width gives way to the "Wrong" word beside it; its place and height do not.
+                        status: describeBox({ ...head, width: 0 }),
+                        action: describeBox(await boxInScroll(page, dock.getByRole('button', { name: 'Next step' }), 'action')),
+                        input: describeBox(await boxInScroll(page, dock.getByLabel('Your guess'), 'input')),
+                    };
+                };
+                const before = await boxes();
+                await dock.getByLabel('Your guess').fill('Nobody At All');
+                await dock.getByRole('button', { name: 'Guess', exact: true }).click();
+                await expect(dock.getByTestId('tried')).toHaveText(['Nobody At All']);
+                await settle(page);
+                expect(await boxes()).toEqual(before);
+                expect(await reachProblems(page, dock.getByTestId('tried'), 'the tried chip')).toEqual([]);
+            });
+        });
+    }
+
+    // The on-screen keyboard, simulated by a lower viewport: Playwright opens no keyboard.
+    test.describe('390x844, then 390x544 as with the keyboard open', () => {
+        test.use(viewport({ width: 390, height: 844 }));
+
+        const KEYBOARD = { width: 390, height: 544 };
+
+        /** Focuses `input`, lowers the viewport and checks that it, the status line and the buttons can be seen and tapped. */
+        async function withKeyboard(page: Page, input: Locator, buttons: string[]): Promise<void> {
+            const dock = page.getByTestId('dock');
+            await input.focus();
+            await expect(input).toBeFocused();
+            await page.setViewportSize(KEYBOARD);
+            // The focused input is scrolled into view by itself.
+            await expect.poll(() => coverProblems(input, 'the focused input'), { message: 'the focused input after the viewport got lower' }).toEqual([]);
+            const problems: string[] = [];
+            problems.push(...(await reachProblems(page, dock.getByTestId('status-head'), 'the status line')));
+            for (const name of buttons) problems.push(...(await reachProblems(page, dock.getByRole('button', { name, exact: true }), name)));
+            problems.push(...(await reachProblems(page, input, 'the input')));
+            expect(problems, 'dock parts at 390x544').toEqual([]);
+            await pageStands(page, '390x544');
+        }
+
+        test('Longest Word: the word input, the status line and the actions stay usable', async ({ page }) => {
+            await register(page);
+            await kickOff(page);
+            const word = bestWord(await boardLetters(page));
+            const input = page.getByTestId('dock').getByLabel('Your word');
+            await withKeyboard(page, input, ['Lock in', 'Delete', 'Clear', 'No word']);
+            await input.fill(word);
+            await page.getByTestId('dock').getByRole('button', { name: 'Lock in', exact: true }).click();
+            await expect(status(page)).toHaveText(`+${word.length * 2} points`);
+        });
+
+        test('Step by Step: the guess input, the status line and the actions stay usable', async ({ page }) => {
+            await register(page);
+            await kickOff(page);
+            await tab(page, 'Step by Step');
+            const input = page.getByTestId('dock').getByLabel('Your guess');
+            await expect(input).toBeVisible();
+            const puzzle = await stepPuzzle(page);
+            await withKeyboard(page, input, ['Guess', 'Next step']);
+            await input.fill(stepGuess(puzzle));
+            await page.getByTestId('dock').getByRole('button', { name: 'Guess', exact: true }).click();
+            await expect(status(page)).toHaveText('+20 points');
+        });
+
+        test('Associations: the column input, the status line and the actions stay usable', async ({ page }) => {
+            await register(page);
+            await kickOff(page);
+            await tab(page, 'Associations');
+            const puzzle = await associationsPuzzle(page);
+            await page.getByRole('button', { name: 'Guess column A', exact: true }).click();
+            const input = page.getByTestId('dock').getByLabel('Column A', { exact: true });
+            await expect(input).toBeVisible();
+            await withKeyboard(page, input, ['Guess', 'Cancel', 'Give up and reveal the answers']);
+            await input.fill(puzzle.columns[0].typed);
+            await page.getByTestId('dock').getByRole('button', { name: 'Guess', exact: true }).click();
+            await expect(page.getByText(`Right, it’s ${puzzle.columns[0].answer}! +5.`)).toBeVisible();
+        });
+
+        test('Quickfire: the four options and Skip can be seen and tapped', async ({ page }) => {
+            await register(page);
+            await kickOff(page);
+            await tab(page, 'Quickfire');
+            await expect(page.getByTestId('question-number')).toHaveText('Question 1 of 10');
+            await page.setViewportSize(KEYBOARD);
+            await settle(page);
+            const q = await quickfireQuestion(page);
+            const problems: string[] = [];
+            for (const option of q.options) problems.push(...(await reachProblems(page, quickfireOption(page, option), option)));
+            problems.push(...(await reachProblems(page, page.getByTestId('dock').getByRole('button', { name: 'Skip', exact: true }), 'Skip')));
+            expect(problems, 'Quickfire at 390x544').toEqual([]);
+            await pageStands(page, 'Quickfire at 390x544');
+            await quickfireOption(page, q.options[q.answer]).click();
+            await expect(status(page)).toHaveText('Right, +10');
+        });
+    });
+
+    test.describe('390x844 parity', () => {
+        test.use(viewport({ width: 390, height: 844 }));
+
+        // The stage keeps free exactly what the dock takes: with a board that fits, nothing scrolls and the dock ends
+        // at the bottom of the screen, as it did as a fixed row.
+        test('every round as it opens: nothing scrolls and the dock ends at the bottom of the screen', async ({ page }) => {
+            const problems: string[] = [];
+            await everyRound(page, async (where) => {
+                // With the column input open the scroller grows by the sheet.
+                if (where.includes('column A input open')) return;
+                const inner = await (await stageScroll(page)).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+                if (inner.scroll > inner.client + 1) problems.push(`${where}: scrollHeight ${inner.scroll} > clientHeight ${inner.client}`);
+                const dock = await boxOf(page.getByTestId('dock'), `${where}: dock`);
+                if (Math.abs(dock.y + dock.height - 844) > 1) problems.push(`${where}: the dock ${describeBox(dock)} does not end at 844`);
+            });
+            expect(problems, 'rounds where the dock and the room kept for it differ').toEqual([]);
+        });
+    });
+
+    for (const v of [{ width: 320, height: 640 }, ...[...DOCK_PHONES].reverse()]) {
+        test.describe(`${size(v)} widths and targets`, () => {
+            test.use(viewport(v));
+
+            /** Anything wider than the screen, in the document or in the stage's scroller (it would scroll sideways itself). */
+            async function widthProblems(page: Page, where: string): Promise<string[]> {
+                const scroller = await (await stageScroll(page)).evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+                const doc = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                const problems: string[] = [];
+                if (doc.scroll > doc.inner) problems.push(`${where}: document scrollWidth ${doc.scroll} > ${doc.inner}`);
+                if (scroller.scroll > scroller.client) problems.push(`${where}: the stage's scroller scrolls sideways (${scroller.scroll} > ${scroller.client})`);
+                return problems;
+            }
+
+            /**
+             * Targets of the match under 48x48. Smaller on purpose, each held to its own floor: the six round tabs of
+             * the phone rail are 45 px wide at 360 px (40 px below it, beside the report button), the Associations
+             * tiles go down to 44 px high where 48 do not fit (lead decision 23), and below 360 px wide the rack's
+             * letters are 43 px wide and the Associations column input beside Guess and Cancel is at least 44 px.
+             */
+            async function targetProblems(page: Page, where: string): Promise<string[]> {
+                const narrow = v.width < 360;
+                const floors: TargetFloor[] = [
+                    { selector: '.hud [role="tab"]', width: v.width >= 390 ? 48 : narrow ? 40 : 44, height: 48 },
+                    { selector: '.assoc button', width: 48, height: 44 },
+                    ...(narrow
+                        ? [
+                              { selector: '[data-testid="rack"] button', width: 43, height: 48 },
+                              { selector: '[data-testid="dock"] input', width: 44, height: 48 },
+                          ]
+                        : []),
+                ];
+                return (await smallTargets(page, 48, floors)).map((t) => `${where}: ${t}`);
+            }
+
+            test('the match: no horizontal overflow, the touch targets', async ({ page }) => {
+                const problems: string[] = [];
+                await everyRound(page, async (where) => {
+                    problems.push(...(await widthProblems(page, where)), ...(await targetProblems(page, where)));
+                });
+                expect(problems, `the match at ${size(v)}`).toEqual([]);
+            });
+
+            test('a single play: no horizontal overflow, the touch targets, during play and once over', async ({ page }) => {
+                await register(page);
+                await startSingle(page, 'Connections');
+                await expect(page.getByTestId('connections-title')).toBeVisible();
+                await settle(page);
+                const problems = [...(await widthProblems(page, 'during play')), ...(await targetProblems(page, 'during play'))];
+                await playConnections(page);
+                await settle(page);
+                problems.push(...(await widthProblems(page, 'round over')), ...(await targetProblems(page, 'round over')));
+                problems.push(...(await unreachable(page, PARTS.connections, 'round over')));
+                expect(problems, `a single play at ${size(v)}`).toEqual([]);
+            });
+        });
+    }
 });
 
 // Quickfire with the longest texts of the pack (issue #87: about 2 800 questions, the longest several lines on a phone),
@@ -1060,15 +1746,20 @@ async function openQuickfireWith(page: Page, questions: PackQuestion[]): Promise
 
 /** What does not fit on the Quickfire board now. `folded`: the stage may scroll. */
 async function quickfireProblems(page: Page, folded: boolean, where: string): Promise<string[]> {
+    await stageScroll(page);
     const found = await page.evaluate((folded) => {
         const problems: string[] = [];
-        const stage = document.querySelector('[data-testid="stage"]')!;
+        const stage = document.querySelector('[data-testid="stage-scroll"]')!;
         const doc = document.documentElement;
         if (!folded && stage.scrollHeight > stage.clientHeight) problems.push(`the stage overflows by ${stage.scrollHeight - stage.clientHeight} px`);
         if (stage.scrollWidth > stage.clientWidth) problems.push(`the stage is ${stage.scrollWidth - stage.clientWidth} px too wide`);
         if (doc.scrollWidth > window.innerWidth || doc.scrollHeight > window.innerHeight) problems.push(`the page scrolls: ${doc.scrollWidth}x${doc.scrollHeight}`);
+        // On a folded screen the dock is on screen once the scroller is at its end (it follows the board, #73).
+        const was = stage.scrollTop;
+        if (folded) stage.scrollTop = stage.scrollHeight;
         const dock = document.querySelector('[data-testid="dock"]')!.getBoundingClientRect();
         if (dock.bottom > window.innerHeight + 0.5) problems.push(`the dock ends at ${Math.round(dock.bottom)}`);
+        stage.scrollTop = was;
         document.querySelectorAll('[data-testid="options"] button').forEach((button, i) => {
             const box = button.getBoundingClientRect();
             const card = button.querySelector('.kit-tile-front')!.getBoundingClientRect();
@@ -1255,18 +1946,20 @@ async function openStepSeven(page: Page, puzzle: StepPuzzle, { battle = false, s
 
 /**
  * Puts the clues (and, once the round is over, the answer) of each puzzle in turn into the board on screen, all seven
- * cards open, and lists the puzzles for which the stage scrolls or a clue does not fit inside its card.
+ * cards open, and lists the puzzles for which the stage scrolls (beyond the dock's tried chip row, which takes nothing
+ * from the board, #73) or a clue does not fit inside its card.
  */
 async function puzzlesThatDoNotFit(page: Page, puzzles: StepPuzzle[]): Promise<string[]> {
-    return page.getByTestId('stage').evaluate(
-        (stage, list) => {
+    const extra = await dockExtra(page);
+    return (await stageScroll(page)).evaluate(
+        (stage, { list, extra }) => {
             const clues = [...stage.querySelectorAll<HTMLElement>('[data-testid="clue"]')];
             const answer = stage.querySelector<HTMLElement>('[data-testid="steps-answer"]');
             const found: string[] = [];
             for (const puzzle of list) {
                 clues.forEach((clue, i) => (clue.textContent = puzzle.steps[i]));
                 if (answer) answer.textContent = puzzle.answer;
-                const over = stage.scrollHeight - stage.clientHeight;
+                const over = stage.scrollHeight - stage.clientHeight - extra;
                 if (over > 1) found.push(`${puzzle.key}: the stage scrolls by ${over} px`);
                 for (const [i, clue] of clues.entries()) {
                     const text = clue.getBoundingClientRect();
@@ -1276,7 +1969,7 @@ async function puzzlesThatDoNotFit(page: Page, puzzles: StepPuzzle[]): Promise<s
             }
             return found;
         },
-        puzzles.map(({ key, steps, answer }) => ({ key, steps, answer })),
+        { list: puzzles.map(({ key, steps, answer }) => ({ key, steps, answer })), extra },
     );
 }
 
@@ -1585,14 +2278,19 @@ for (const v of VERSUS_VIEWPORTS) {
             expect(outside(bell, v.width, v.height), `bell ${describeBox(bell)} outside the viewport`).toEqual([]);
             expect(await controlsUnder(page), 'controls under the bell').toEqual([]);
 
-            const dock = await boxOf(page.getByTestId('dock'), 'dock');
-            expect(dock.y + dock.height, 'dock bottom').toBeLessThanOrEqual(v.height);
+            // The dock follows the board in the stage's scroller (#73): on screen as the battle opens above 640 px of
+            // height, and with the scroller at its end on every screen.
+            await expect((await stageScroll(page)).getByTestId('dock')).toHaveCount(1);
+            if (v.height > 640) expect(await coverProblems(page.getByTestId('dock'), 'dock'), 'the dock as the battle opens').toEqual([]);
+            const was = await scrollStage(page, 'end');
+            expect(await coverProblems(page.getByTestId('dock'), 'dock'), 'the dock with the scroller at its end').toEqual([]);
+            await scrollStage(page, was);
             // The rail's six tabs are 40 px wide on a 390x560 phone in the solo match as well (not new in a battle).
             const small = (await smallTargets(page)).filter((t) => !/^button "(Longest Word|Connections|Quickfire|Step by Step|Associations|Full Time)"/.test(t));
             expect(small, 'targets under 44x44').toEqual([]);
         });
 
-        test('the line under the HUD (a disconnected opponent) fits and shifts nothing out of the viewport', async ({ page }) => {
+        test('the line under the HUD (a disconnected opponent) fits, lies over nothing and shifts nothing out of the viewport', async ({ page }) => {
             const current = fixture<{ duel: Record<string, unknown> & { opponent: Record<string, unknown> } }>('versus-current.json').duel;
             const away = () => ({ ...current, opponent: { ...current.opponent, away_until_ms: Date.now() + 25_000 } });
             await openBattle(page, {
@@ -1607,6 +2305,24 @@ for (const v of VERSUS_VIEWPORTS) {
             await noOverflow(page, 'a battle with a notice');
             const metrics = await page.evaluate(() => ({ scrollHeight: document.documentElement.scrollHeight, inner: window.innerHeight }));
             expect(metrics.scrollHeight, 'document scrollHeight').toBeLessThanOrEqual(metrics.inner);
+
+            // The notice is a line of its own (#73): over no control or score bug of the HUD and not over the board.
+            await scrollStage(page, 0);
+            const covered = await notice.evaluate((el) => {
+                const mine = el.getBoundingClientRect();
+                const found: string[] = [];
+                for (const other of document.querySelectorAll('header.hud button, header.hud a, header.hud [role="tab"], header.hud .hud-bug, [data-testid="opponent-bug"], [data-testid="board"]')) {
+                    const box = other.getBoundingClientRect();
+                    if (box.width === 0 || box.height === 0 || el.contains(other)) continue;
+                    if (box.left < mine.right - 0.5 && mine.left < box.right - 0.5 && box.top < mine.bottom - 0.5 && mine.top < box.bottom - 0.5) {
+                        found.push(`${other.getAttribute('data-testid') ?? other.getAttribute('aria-label') ?? other.textContent?.trim().slice(0, 30)}`);
+                    }
+                }
+                return found;
+            });
+            expect(covered, 'what the notice lies over').toEqual([]);
+            await scrollStage(page, 'end');
+            expect(await coverProblems(page.getByTestId('dock'), 'dock'), 'the dock with the scroller at its end').toEqual([]);
         });
 
         test('the result: no overflow, both totals and every round show, Rematch is touchable', async ({ page }) => {

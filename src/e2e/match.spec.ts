@@ -216,7 +216,7 @@ test.describe('stage 3', () => {
         const finalScore = page.getByTestId('final-score');
         await finalScore.waitFor({ timeout: 10_000 });
         expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(total, 190));
-        expect(await page.getByRole('button', { name: 'Play again with new letters' }).isEnabled(), 'Play again on the first frame').toBe(true);
+        expect(await page.getByRole('button', { name: 'Play again', exact: true }).isEnabled(), 'Play again on the first frame').toBe(true);
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('heading', { name: /your final score$/ })).toBeVisible();
         await expect(page.getByTestId('score')).toHaveText(outOf(total, 190));
@@ -253,7 +253,7 @@ test.describe('stage 3', () => {
         const finalScore = page.getByTestId('final-score');
         await finalScore.waitFor({ timeout: 10_000 });
         expect(await finalScore.textContent(), 'final-score on its first frame').toMatch(outOf(0, 190));
-        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toBeEnabled();
 
         // A finished game is read only: the rounds show the banner.
         await tab(page, 'Step by Step');
@@ -413,7 +413,7 @@ test.describe('stage 4', () => {
 });
 
 // The selected round is kept in localStorage (footy-tab). Full Time is only ever opened by finishing the game, so a
-// stored Full Time must never show a game in progress: its "Play again with new letters" would end that game unasked.
+// stored Full Time must never show a game in progress: its "Play again" would end that game unasked.
 test.describe('the stored round', () => {
     test('a stored Full Time opens a game in progress on its first round', async ({ page }) => {
         await register(page);
@@ -424,7 +424,7 @@ test.describe('the stored round', () => {
         await expect(currentRound(page, 'Longest Word')).toBeVisible();
         await expect(page.getByTestId('final-score')).toHaveCount(0);
         await expect(page.getByRole('heading', { name: /final score/ })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toHaveCount(0);
         expect(await page.evaluate(() => localStorage.getItem('footy-tab'))).toBe('longest_word');
     });
 
@@ -450,6 +450,6 @@ test.describe('the stored round', () => {
         await page.goto('/play');
         await expect(currentRound(page, 'Longest Word')).toBeVisible();
         await expect(page.getByTestId('final-score')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toHaveCount(0);
     });
 });
