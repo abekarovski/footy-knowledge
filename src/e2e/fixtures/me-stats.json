@@ -1,5 +1,36 @@
 {
     "played": 12,
     "best": 164,
-    "average": 96.5
+    "average": 96.5,
+    "per_game": {
+        "longest_word": { "played": 12, "guesses": 12, "accepted": 8, "accuracy": 66.7 },
+        "connections": { "played": 12, "guesses": 96, "accepted": 60, "accuracy": 62.5 },
+        "quickfire": { "played": 15, "guesses": 150, "accepted": 105, "accuracy": 70.0 },
+        "steps": { "played": 12, "guesses": 30, "accepted": 10, "accuracy": 33.3 },
+        "associations": { "played": 12, "guesses": 0, "accepted": 0, "accuracy": null }
+    },
+    "histogram": [
+        { "from": -50, "to": -1, "count": 1 },
+        { "from": 0, "to": 9, "count": 0 },
+        { "from": 10, "to": 19, "count": 0 },
+        { "from": 20, "to": 29, "count": 0 },
+        { "from": 30, "to": 39, "count": 0 },
+        { "from": 40, "to": 49, "count": 1 },
+        { "from": 50, "to": 59, "count": 0 },
+        { "from": 60, "to": 69, "count": 0 },
+        { "from": 70, "to": 79, "count": 2 },
+        { "from": 80, "to": 89, "count": 0 },
+        { "from": 90, "to": 99, "count": 3 },
+        { "from": 100, "to": 109, "count": 2 },
+        { "from": 110, "to": 119, "count": 0 },
+        { "from": 120, "to": 129, "count": 2 },
+        { "from": 130, "to": 139, "count": 0 },
+        { "from": 140, "to": 149, "count": 0 },
+        { "from": 150, "to": 159, "count": 0 },
+        { "from": 160, "to": 169, "count": 1 },
+        { "from": 170, "to": 179, "count": 0 },
+        { "from": 180, "to": 189, "count": 0 },
+        { "from": 190, "to": 190, "count": 0 }
+    ],
+    "percentile": 73
 }

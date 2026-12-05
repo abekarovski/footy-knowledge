@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api } from '../api';
 import { GAMES } from '../stores/game';
-import type { RoundKey } from '../types';
+import type { MeStats, RoundKey, ScoreBucket } from '../types';
 import AssociationsGlyph from '../components/games/associations/Glyph.vue';
 import ConnectionsGlyph from '../components/games/connections/Glyph.vue';
 import LongestWordGlyph from '../components/games/longest-word/Glyph.vue';
@@ -46,6 +46,26 @@ const title = (key: RoundKey) => GAMES.find((g) => g.key === key)?.title ?? key;
 const date = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
+// "Your stats": read once beside the list. Without an answer the section is simply not there.
+const stats = ref<MeStats | null>(null);
+const accuracy = (value: number | null): string => (value === null ? 'No guesses yet' : `${value.toFixed(1)} %`);
+const range = (b: ScoreBucket): string => (b.from === b.to ? `${b.from}` : `${b.from} to ${b.to}`);
+const histLabel = computed(() => `Match scores. ${(stats.value?.histogram ?? []).map((b) => `${range(b)}: ${b.count}`).join(', ')}`);
+// The fullest bucket is 60 of the chart's 64 high; an empty one stays a 1 high line.
+const bars = computed(() => {
+    const buckets = stats.value?.histogram ?? [];
+    const most = Math.max(...buckets.map((b) => b.count));
+    return buckets.map((b) => ({ ...b, height: b.count === 0 ? 1 : Math.max(2, Math.round((b.count / most) * 60)) }));
+});
+
+async function loadStats(): Promise<void> {
+    try {
+        stats.value = (await api.get<MeStats>('/me/stats')).data;
+    } catch {
+        // No section and no error text: the list of games is the page.
+    }
+}
+
 // Moving between pages keeps the current cards until the next page arrives; a failed load shows the retry block.
 async function load(n = target.value): Promise<void> {
     failed.value = false;
@@ -57,16 +77,63 @@ async function load(n = target.value): Promise<void> {
     }
 }
 
-onMounted(() => load());
+function retry(): void {
+    if (stats.value === null) void loadStats();
+    void load();
+}
+
+onMounted(() => {
+    void loadStats();
+    void load();
+});
 </script>
 
 <template>
     <section class="hist" :aria-busy="page === null && !failed ? 'true' : undefined">
         <h1 class="hist-title t-display">My games</h1>
 
+        <section v-if="stats" class="hist-stats" data-testid="my-stats" aria-labelledby="hist-stats-title">
+            <h2 id="hist-stats-title" class="hist-stats-title t-display">Your stats</h2>
+            <p v-if="stats.percentile !== null" class="hist-percentile" data-testid="my-percentile">Better than {{ stats.percentile }} % of players</p>
+            <ul class="hist-games">
+                <li v-for="key in order" :key="key" class="hist-game" :style="{ '--kit': KIT[key].colour }" :data-testid="`game-stat-${key}`">
+                    <component :is="KIT[key].glyph" :size="20" class="hist-glyph hist-game-glyph" />
+                    <span class="hist-game-title">{{ title(key) }}</span>
+                    <span class="hist-game-played" data-testid="game-stat-played">{{ stats.per_game[key].played }} played</span>
+                    <span class="hist-game-accuracy" :class="{ 'is-none': stats.per_game[key].accuracy === null }" data-testid="game-stat-accuracy">{{
+                        accuracy(stats.per_game[key].accuracy)
+                    }}</span>
+                </li>
+            </ul>
+            <h3 class="hist-scores-title t-display">Match scores</h3>
+            <svg
+                class="hist-chart"
+                role="img"
+                data-testid="my-histogram"
+                :aria-label="histLabel"
+                :viewBox="`0 0 ${bars.length * 10} 64`"
+                preserveAspectRatio="none"
+            >
+                <rect
+                    v-for="(b, i) in bars"
+                    :key="b.from"
+                    data-testid="hist-bucket"
+                    :class="{ 'is-empty': !b.count }"
+                    :x="i * 10 + 1"
+                    :y="64 - b.height"
+                    width="8"
+                    :height="b.height"
+                />
+            </svg>
+            <p class="hist-axis" aria-hidden="true">
+                <span>{{ stats.histogram[0]?.from }}</span>
+                <span>{{ stats.histogram[stats.histogram.length - 1]?.to }}</span>
+            </p>
+        </section>
+
         <div v-if="failed" class="hist-retry">
             <p class="hist-retry-text">Something went wrong</p>
-            <BaseButton variant="secondary" icon="RotateCcw" @click="load()">Try again</BaseButton>
+            <BaseButton variant="secondary" icon="RotateCcw" @click="retry()">Try again</BaseButton>
         </div>
 
         <div v-else-if="page === null" class="hist-loading" data-testid="loading">
@@ -167,6 +234,108 @@ onMounted(() => load());
         border: 1px solid var(--c-line);
         border-radius: var(--r-card);
         background: var(--c-night-2);
+    }
+
+    .hist-stats {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 14px 16px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-card);
+        background: var(--c-night-2);
+    }
+
+    .hist-stats-title {
+        margin: 0;
+        font-size: var(--fs-28);
+    }
+
+    .hist-percentile {
+        margin: 0;
+        color: var(--c-you);
+        font-weight: 600;
+    }
+
+    .hist-games {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    /* Plays under the title, accuracy beside both: four texts side by side do not fit a 360 px phone. */
+    .hist-game {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) auto;
+        grid-template-areas:
+            'glyph title accuracy'
+            'glyph played accuracy';
+        align-content: center;
+        align-items: center;
+        column-gap: 12px;
+        min-height: 48px;
+        padding: 4px 0;
+        border-top: 1px solid var(--c-line);
+        font-size: var(--fs-14);
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .hist-game-glyph {
+        grid-area: glyph;
+        color: var(--kit);
+    }
+
+    .hist-game-title {
+        grid-area: title;
+        font-weight: 600;
+    }
+
+    .hist-game-played {
+        grid-area: played;
+    }
+
+    .hist-game-accuracy {
+        grid-area: accuracy;
+        text-align: right;
+    }
+
+    .hist-game-played,
+    .hist-game-accuracy {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hist-game-played,
+    .hist-game-accuracy.is-none {
+        color: var(--c-mute);
+    }
+
+    .hist-scores-title {
+        margin: 0;
+        font-size: var(--fs-20);
+    }
+
+    .hist-chart {
+        display: block;
+        width: 100%;
+        height: 64px;
+    }
+
+    .hist-chart rect {
+        fill: var(--c-you);
+    }
+
+    .hist-chart rect.is-empty {
+        fill: var(--c-line);
+    }
+
+    .hist-axis {
+        display: flex;
+        justify-content: space-between;
+        margin: -6px 0 0;
+        color: var(--c-mute);
+        font-size: var(--fs-12);
+        font-variant-numeric: tabular-nums;
     }
 
     .hist-head {

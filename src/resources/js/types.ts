@@ -154,6 +154,32 @@ export interface SingleGameStats {
     history: SingleGameHistoryRow[];
 }
 
+// GET /api/me/stats. One game's entry of `per_game`: the finished matches and single plays that include its round, the
+// answers given in them and the accepted ones; `accuracy` is a percentage, null without a guess.
+export interface GameStat {
+    played: number;
+    guesses: number;
+    accepted: number;
+    accuracy: number | null;
+}
+
+// One bar of the histogram: the finished matches whose total lies from `from` to `to`, both included.
+export interface ScoreBucket {
+    from: number;
+    to: number;
+    count: number;
+}
+
+// `played`, `best`, `average`, `histogram` and `percentile` count finished matches only.
+export interface MeStats {
+    played: number;
+    best: number | null;
+    average: number | null;
+    per_game: Record<RoundKey, GameStat>;
+    histogram: ScoreBucket[];
+    percentile: number | null;
+}
+
 // One notification as the server sends it (GET /api/notifications, POST /api/notifications/read and the
 // notification.created / notification.updated events): the text is rendered by the server, `data` is scalars only.
 export interface AppNotification {
