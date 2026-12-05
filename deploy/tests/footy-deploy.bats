@@ -2201,6 +2201,7 @@ last_line() { grep -nF -- "$1" "$STUB_LOG/gh.log" | tail -n 1 | cut -d: -f1; }
     deploy production --issue 35
     assert_success
     [ "$(suite_calls)" = "$MAIN_SHA" ]
+    assert_output_contains "suite   running the full suite on ${MAIN_SHA:0:12} (Pest, static checks, smoke set)"
     at="$(cat "$STUB_LOG/suite.at")"
     # Before the suite: the staging run check and the runner check.
     [ "$(first_line "run view 201 -R $REPO")" -le "$at" ]

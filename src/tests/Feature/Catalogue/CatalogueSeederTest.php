@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
+// The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
+
 afterEach(function () {
     CatalogueFixture::cleanup();
     ContentPackFixture::cleanup();

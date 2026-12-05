@@ -10,8 +10,7 @@ import Sheet from '../../ui/Sheet.vue';
 import Skeleton from '../../ui/Skeleton.vue';
 import Toast from '../../ui/Toast.vue';
 
-// Every ui/ part in every state, for /dev/kit (e2e/devkit-ui.spec.ts and the visual baselines). Each state sits in an
-// element with data-testid="ui-<part>-<state>".
+// Every ui/ part in every state, for /dev/kit. Each state sits in an element with data-testid="ui-<part>-<state>".
 
 const sheetOpen = ref(false);
 const score = ref(0);

@@ -39,16 +39,18 @@ file to write. The calling skill posts it.
 - Catalogue writes outside `App\Catalogue\EntityWriter`; hand-written `puzzle_entities`.
 - Security: authorisation (policies), validation (form requests), mass assignment, SQL built
   from input.
-- Test coverage: a Pest test for every API change and a Playwright spec for every player-facing
-  flow; tests that were deleted while the frontend still uses the behaviour.
+- Test coverage: a Pest test for every API change. A player-facing acceptance criterion is verified
+  by the browser walk (`browser-walk.md`), also when an older issue or plan asks for a Playwright
+  spec. A missing browser spec is never a finding. Report Pest tests that were deleted while the
+  frontend still uses the behaviour.
 - Consistency with the existing patterns.
 
 ## Report
 
 Write the findings file: one finding per item with severity (`blocking` for bugs, security, the answer rule, missing
-tests and anything else high severity; `minor` for style and simplification), `file:line`, what is wrong, the concrete
-failure scenario and the fix; "No findings." when there are none. Its last line is `VERDICT: pass` (no blocking
-findings) or `VERDICT: fail`. When unsure, it blocks.
+Pest tests and anything else high severity; `minor` for style and simplification), `file:line`, what is wrong, the
+concrete failure scenario and the fix; "No findings." when there are none. Its last line is `VERDICT: pass` (no
+blocking findings) or `VERDICT: fail`. When unsure, it blocks.
 
 Return only the verdict line and one line per blocking finding with its `file:line`.
 

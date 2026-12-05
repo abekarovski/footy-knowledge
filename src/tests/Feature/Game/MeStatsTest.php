@@ -7,18 +7,6 @@ use App\Models\RoundSet;
 use App\Models\User;
 use Illuminate\Support\Arr;
 
-/** Finishes a new game for the user with the given number (0 to 10) of right Quickfire answers: 10 points each. */
-function finishGameWithRightAnswers(User $user, int $right): int
-{
-    $game = startGame($user);
-    foreach (array_slice(puzzlesOf($game['id'], Game::Quickfire), 0, $right) as $i => $puzzle) {
-        play($game['id'], 'quickfire/answer', ['index' => $i, 'option' => $puzzle->solution['answer_index']])->assertOk();
-    }
-    play($game['id'], 'finish')->assertOk();
-
-    return $game['id'];
-}
-
 /** Finishes a new match for the user with the first Quickfire questions answered right, then wrong, then skipped. */
 function finishGameWith(User $user, int $right, int $wrong = 0, int $skipped = 0): int
 {

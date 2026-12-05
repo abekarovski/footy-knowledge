@@ -52,10 +52,9 @@ Google sign-in ("Continue with Google") is off until `GOOGLE_CLIENT_ID` and `GOO
 `src/.env` (git-ignored; `src/.env.example` has the three keys empty). Put the local OAuth client's values there and
 leave `GOOGLE_REDIRECT_URI` empty: the callback then follows `APP_URL`
 (`https://local-footy-knowledge.com/auth/google/callback`, the redirect URI registered for local in the Google Cloud
-console). Without both keys the button is hidden and `/auth/google/*` answers 404. The Playwright specs need both
-keys set (any non-empty values): they stub Google and never call it. Issue stacks (`issue-stack.sh`) set them on the
-`php` service themselves (`e2e-client-id`, `e2e-client-secret`); `./e2e.sh` on the main stack needs them in `src/.env`.
-Pest ignores them: only the `php` service of an issue stack gets them.
+console). Without both keys the button is hidden and `/auth/google/*` answers 404. Issue stacks (`issue-stack.sh`) set
+both on the `php` service themselves (`e2e-client-id`, `e2e-client-secret`), so the Google button shows there. Pest
+ignores them: only the `php` service of an issue stack gets them.
 
 Google never links to an existing account by email. "Continue with Google" with the email of an existing account
 (password or another Google login) is refused: `/login` shows "An account with this email already exists. Log in
@@ -75,8 +74,9 @@ the confirmation; passwords are never stored. Confirm with Google and Link Googl
 (https://developers.google.com/identity/siwg/security-bundle: "Google does not support Google Account reauth
 requests"), and a Google-only account's credential is the Google session itself. Guest sign-in sends no `prompt`.
 
-The Playwright specs sign in with stubbed Google profiles: the local-only `App\Auth\E2eGoogleProvider` reads them
-only for `@e2e.test` emails with a `sub` that starts with `e2e-`, and sends every other code to Google.
+The local-only `App\Auth\E2eGoogleProvider` (registered only with `APP_ENV=local`) reads a stubbed Google profile
+from a code `e2e:<base64url JSON>` only for `@e2e.test` emails with a `sub` that starts with `e2e-`, and sends every
+other code to Google.
 
 ## Services
 
@@ -89,7 +89,7 @@ only for `@e2e.test` emails with a `sub` that starts with `e2e-`, and sends ever
 | `reverb` | Laravel Reverb, the websocket server (`artisan reverb:start`), port 8080 inside the network. Its own Traefik router sends only `/app/` to it (`docker/labels/traefik.reverb.labels`); no host port. On issue stacks `127.0.0.1:<port>+30000`. Healthcheck `/up`. |
 | `queue` | The queue worker (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`, so it also runs in maintenance mode; restarted by Docker after the hour) on the database queue: it runs the broadcasts and delayed jobs. |
 | `composer`, `artisan`, `npm` | One-off tool containers (`docker compose run --rm <service> ...`). |
-| `e2e` | Playwright (Chromium) for the browser tests; profile `e2e`, started by `./e2e.sh`. |
+| `e2e` | Playwright (Chromium) for the smoke set, the budget checks, the build tools and the headless browser walk; profile `e2e`. |
 
 ## Aliases
 
@@ -102,7 +102,7 @@ Installed by `init.sh` (open a new terminal or `source ~/.bash_aliases`):
 | `artisan-footy ...` | `php artisan ...` |
 | `composer-footy ...` | `composer ...` |
 | `npm-footy ...` | `npm ...` (e.g. `npm-footy run build`, `npm-footy run build -- --watch`) |
-| `test-footy` | the Pest suite against `mysql-testing` |
+| `test-footy` | the Pest suite against `mysql-testing` (`artisan test --parallel`) |
 | `pint-footy` | Pint (add `--test` to only check) |
 | `stan-footy` | Larastan (level 6, `app` and `database`) |
 
@@ -167,20 +167,29 @@ Screens:
 
 ## Tests
 
-- `test-footy`: Pest against `mysql-testing` (API, data layer, matching). `phpunit.xml` pins
-  `BROADCAST_CONNECTION=null` and `QUEUE_CONNECTION=sync`, so Pest needs no websocket server or worker.
-- `./e2e.sh [playwright args]`: browser tests in `src/e2e` against the running app at
-  https://local-footy-knowledge.com, in the Playwright projects `chromium` (desktop) and `mobile` (Pixel 7), both with
-  reduced motion, and `motion` (Pixel 7, motion on). Each test registers its own `@e2e.test` account; the script
-  hard deletes them afterwards (`artisan e2e:prune`), also those a test deleted through the Account page. Report:
+- `test-footy`: Pest against `mysql-testing` (API, data layer, matching), as `artisan test --parallel`. `phpunit.xml`
+  pins `BROADCAST_CONNECTION=null` and `QUEUE_CONNECTION=sync`, so Pest needs no websocket server or worker.
+  `artisan test --parallel` gives every process its own database `footy_knowledge_testing_test_<n>`;
+  `mysql_conf/testing-grants.sql` grants them to the test user at every start of `mysql-testing`. It takes one path at
+  most: select several files with `--filter` (`test-footy --filter='\\(FooTest|BarTest)::'`, the files' basenames).
+  One run at a time per stack: parallel runs share those databases. A local checkout set up before this change runs
+  `bash init.sh` again (`bash init.sh testing` where that is how it was set up) so its `docker-compose.yml` gets the
+  grant. The run copies `docker/compose/docker-compose.<env>.yml` over `docker-compose.yml`, so a hand edit of that
+  generated file is lost; env files, keys and data stay.
+- `./e2e.sh [playwright args]`: the browser smoke set (`src/e2e/smoke.spec.ts`) and the bundle budget checks
+  (`src/e2e/budget.spec.ts`) against the running app at https://local-footy-knowledge.com, in the Playwright project
+  `chromium` (Desktop Chrome, reduced motion). The production gate runs the same set through `full-suite.sh`. The test
+  accounts are on `@e2e.test`; the script hard deletes them afterwards (`artisan e2e:prune`). Report:
   `src/storage/e2e/report/index.html`.
-- `./e2e.sh --update-snapshots --grep @visual`: regenerates the screenshot baselines
-  (`src/e2e/visual.spec.ts-snapshots/`, chromium).
-- A change is done when its new and affected tests and the static checks for the files it changed pass, and, when it is
-  player-facing, the flow was walked in the browser. The full suite (Pest, Pint, Larastan, vue-tsc, the Vite build and
-  every Playwright spec) runs only before a production release, in `footy-deploy --production`
-  (`bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>` on main's head); a failure releases nothing. Review
-  runs no tests.
+- Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and their agents
+  write no browser spec and no screenshot baseline and run no Playwright spec (owner decision 2026-12-05, #103).
+  `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget checks (`budget.spec.ts`) and the build tools
+  (`tools/`). The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools are not
+  part of it and are run by hand.
+- A change is done when its new and affected Pest tests and the static checks for the files it changed pass, and, when
+  it is player-facing, the flow was walked in the browser. The production gate (`footy-deploy --production`,
+  `bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>` on main's head) runs Pest, Pint, Larastan, vue-tsc,
+  the Vite build, the browser smoke set and the bundle budget checks; a failure releases nothing. Review runs no tests.
 
 ## Deploy
 
@@ -284,8 +293,9 @@ The normal path is the `/footy-deploy --production` skill, or the same script by
 bash .claude/skills/footy-deploy/scripts/deploy.sh production [--tag vX.Y.Z]    # releases main's head, verifies the deploy
 ```
 
-It releases only a main head that deployed to staging successfully. `deploy.sh production` first runs the full suite
-(`full-suite.sh`) on main's head and publishes only when it passes; a failing suite releases nothing. It then tags the
+It releases only a main head that deployed to staging successfully. `deploy.sh production` first runs the production
+gate, the "full suite" (`full-suite.sh`: Pest, Pint, Larastan, vue-tsc, the Vite build, the browser smoke set and the
+bundle budget checks), on main's head and publishes only when it passes; a failure releases nothing. It then tags the
 latest release's patch + 1 (or `--tag`), follows the "Deploy to production" run and checks
 `https://footy-knowledge.com/up`. The fallback without it:
 
@@ -413,8 +423,7 @@ Traefik: `on` fails unless `/` is 503 and `/up` 200, `off` fails unless both are
 - Deploys and restarts keep maintenance on: the state is the file `src/storage/framework/down` in the bind-mounted
   `src/` (git-ignored), which a deploy (`deploy/server-deploy.sh`, from a runner or `deploy/deploy.sh`),
   `docker compose up -d` and `docker compose restart` don't touch. Only `off` (`artisan up`) removes it.
-- Local maintenance must be off before `./e2e.sh`: with it on every page answers 503, and `maintenance.spec.ts`
-  stops when `src/storage/framework/down` already exists.
+- Local maintenance must be off before `./e2e.sh`: with it on every page answers 503.
 
 ## Realtime
 
@@ -629,9 +638,8 @@ Trying it with two players locally:
    anywhere else, so never on staging or production), needs the session cookie and the `X-XSRF-TOKEN` header from the
    `XSRF-TOKEN` cookie, answers 409 when that timer is not set and 403 for a player who is not in the battle. The
    battle's id is `duel.id` of `GET /api/versus/current`.
-4. Tests: `test-footy` runs the Pest files in `src/tests/Feature/Versus/` (with a fake presence, no Reverb);
-   the browser specs `versus`, `versus-timers`, `versus-history` and `devkit-kit-versus` run through `./e2e.sh` on the
-   real stack and use the dev hook for the long timers.
+4. Tests: `test-footy` runs the Pest files in `src/tests/Feature/Versus/` (with a fake presence, no Reverb); the
+   versus test of the smoke set (`./e2e.sh`) plays a battle between two players on the real stack.
 
 ## Data layer
 

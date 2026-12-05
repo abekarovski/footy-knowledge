@@ -16,6 +16,11 @@ use Tests\Fixtures\ContentPackFixture;
 // scopes:resolve, and content:sync, catalogue:sync and db:seed resolve the scopes after a sync that wrote. Scopes are
 // created here directly, so these tests don't depend on the content pack's scopes.json.
 
+// The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
+
 afterEach(function () {
     CatalogueFixture::cleanup();
     ContentPackFixture::cleanup();

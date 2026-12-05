@@ -269,8 +269,8 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         font-size: var(--fs-14);
     }
 
-    /* Four lines reserved: the longest pack questions take four on a phone (e2e/layout.spec.ts asks them), so the card,
-       and the options under it, keep their place from one question to the next. */
+    /* Four lines reserved: the longest pack questions take four on a phone, so the card, and the options under it, keep
+       their place from one question to the next. */
     .qf-text {
         min-height: calc(4 * 1.2em);
         font-size: clamp(var(--fs-16), 5cqw, var(--fs-22));

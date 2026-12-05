@@ -6,11 +6,10 @@ use App\Console\Commands\E2ePrune;
 use Laravel\Socialite\Two\GoogleProvider;
 
 /**
- * The Google driver in the local environment only (AppServiceProvider): the browser tests (e2e/support.ts) stub
- * Google's consent page and come back with the code "e2e:" followed by the base64url JSON of a Google userinfo
- * profile (sub, email, email_verified, name). Such a code for an @e2e.test email and a sub that starts with "e2e-" is
- * read here instead of being sent to Google; every other code goes to Google as usual, so a forged code never carries
- * the sub of a real Google account. The state check of the real driver still runs.
+ * The Google driver in the local environment only (AppServiceProvider). A code "e2e:" followed by the base64url JSON
+ * of a Google userinfo profile (sub, email, email_verified, name), for an @e2e.test email and a sub that starts with
+ * "e2e-", is read here instead of being sent to Google; every other code goes to Google as usual, so a forged code
+ * never carries the sub of a real Google account. The state check of the real driver still runs.
  */
 final class E2eGoogleProvider extends GoogleProvider
 {

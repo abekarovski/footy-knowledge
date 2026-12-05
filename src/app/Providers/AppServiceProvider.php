@@ -54,8 +54,8 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        // Local only: the browser tests sign in through a stubbed Google page (E2eGoogleProvider). Tests run as
-        // testing, the servers as staging or production, so they all keep the real driver.
+        // Local only: a sign-in can come back with a stand-in profile instead of Google's (E2eGoogleProvider). Tests
+        // run as testing, the servers as staging or production, so they all keep the real driver.
         if ($this->app->isLocal()) {
             Socialite::extend('google', fn () => Socialite::buildProvider(E2eGoogleProvider::class, (array) config('services.google')));
         }

@@ -2,6 +2,7 @@
 
 namespace Tests\Fixtures;
 
+use App\Content\ContentPack;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -42,6 +43,28 @@ final class ContentPackFixture
         foreach ($extra as $path => $content) {
             File::ensureDirectoryExists(dirname("$dir/$path"));
             file_put_contents("$dir/$path", $content);
+        }
+
+        return $dir;
+    }
+
+    /**
+     * A copy of the files of the live pack (database/content), no drafts/. Left out are only the generated files
+     * ContentPack reads from content.path (ContentPack::GENERATED, ContentPack::GENERATED_FILES); the generated Step by
+     * Step file, which is read from content.generated_path, is copied like any other file. For a test that needs the
+     * live pack without those generated items: syncing thousands of them costs seconds per sync.
+     */
+    public static function liveWithoutGenerated(): string
+    {
+        $dir = sys_get_temp_dir().'/footy-content-'.bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($dir);
+        self::$made[] = $dir;
+
+        $generated = array_map(fn (string $name) => "$name.json", [ContentPack::GENERATED, ...array_keys(ContentPack::GENERATED_FILES)]);
+        foreach (File::files(database_path('content')) as $file) {
+            if (! in_array($file->getFilename(), $generated, true)) {
+                File::copy($file->getPathname(), "$dir/".$file->getFilename());
+            }
         }
 
         return $dir;

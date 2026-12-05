@@ -8,10 +8,10 @@ import TimerRing from '../../kit/TimerRing.vue';
 import BaseButton from '../../ui/BaseButton.vue';
 import Chip from '../../ui/Chip.vue';
 
-// The kit/ board parts for /dev/kit (e2e/devkit-kit-board.spec.ts and the visual baselines): Tile in every state,
-// flip, shake and the checking state; TimerRing normal and urgent; a GameStage with an ActionDock in its `dock` slot,
-// in a fixed frame, where a demo board teleports its status, action and inputs into the dock as the real boards do.
-// Each state sits in an element with data-testid="kit-<part>-<state>".
+// The kit/ board parts for /dev/kit: Tile in every state, flip, shake and the checking state; TimerRing normal and
+// urgent; a GameStage with an ActionDock in its `dock` slot, in a fixed frame, where a demo board teleports its status,
+// action and inputs into the dock as the real boards do. Each state sits in an element with
+// data-testid="kit-<part>-<state>".
 
 const states: TileState[] = ['closed', 'open', 'right', 'wrong', 'missed', 'selected', 'disabled'];
 const labels: Record<TileState, string> = {

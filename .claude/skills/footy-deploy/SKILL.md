@@ -1,6 +1,6 @@
 ---
 name: footy-deploy
-description: Deploys a GitHub issue of the Footy Knowledge quiz repo (abekarovski/footy-knowledge) end to end — checks its PR can be merged, merges it on GitHub (merge commit), follows the "Deploy to staging" workflow run until it finishes, verifies the run's "deployed <sha>" line and /up on staging, makes sure the issue is closed and Done on the board, comments the result on the issue and removes the issue's worktree and Docker stack. With --production it then runs the full test suite (Pest, Pint, Larastan, vue-tsc, the Vite build and every Playwright spec) on main's head, publishes the next release (vX.Y.Z patch + 1) only when the suite passes, and verifies the "Deploy to production" run and /up on production; --production alone releases main. Use whenever the user wants a footy-knowledge issue or PR merged, deployed, shipped or released, or main released to production ("deploy 33", "merge and deploy 33", "ship 33 to production", "release main to production"). Not for North Plan Digital or Zoho Sprints tickets.
+description: Deploys a GitHub issue of the Footy Knowledge quiz repo (abekarovski/footy-knowledge) end to end — checks its PR can be merged, merges it on GitHub (merge commit), follows the "Deploy to staging" workflow run until it finishes, verifies the run's "deployed <sha>" line and /up on staging, makes sure the issue is closed and Done on the board, comments the result on the issue and removes the issue's worktree and Docker stack. With --production it then runs the full suite (Pest, Pint, Larastan, vue-tsc, the Vite build, the browser smoke set and the bundle budget checks) on main's head, publishes the next release (vX.Y.Z patch + 1) only when the suite passes, and verifies the "Deploy to production" run and /up on production; --production alone releases main. Use whenever the user wants a footy-knowledge issue or PR merged, deployed, shipped or released, or main released to production ("deploy 33", "merge and deploy 33", "ship 33 to production", "release main to production"). Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id> [--production] [--force] [--tag vX.Y.Z] [--pr <n>] [--dry-run] | --production
 ---
 
@@ -51,13 +51,14 @@ the issue skills. The post-deploy step is `sync-skills.sh` there (step 2, "Skill
   `deploy.sh staging` skips the cleanup (step 2) so the session keeps its directory.
 - `deploy.sh` waits up to 70 minutes for a run (up to 30 min queued behind another run of the same concurrency
   group, up to 30 min of job with the 15 min lock wait inside it, 10 min slack), measured by the clock. `production`
-  also runs the full suite before the release: about 1 h 40 min (Pest about 6 min, Playwright about 1.5 h on one
-  worker; measured on #50), with no timeout of its own. A `--production` run can therefore take about 1 h 40 min
-  for the suite plus up to 70 min for a staging run still going plus up to 70 min for the production run. Run
-  `staging` and `production` with Bash `run_in_background: true` and wait for the notification; never poll its
-  output, never kill the suite for being slow.
-- The suite is the only full run of the tests. Never run `issue-stack.sh checks` or `e2e` without a spec file, or
-  `full-suite.sh`, outside `deploy.sh production`, unless the user asks for it.
+  also runs the full suite before the release: Pest, the static checks (Pint, Larastan, vue-tsc, the Vite build) and
+  the browser smoke set with the bundle budget checks. The suite takes minutes and has no timeout of its own. A
+  `--production` run takes the suite's time plus up to 70 min for a staging run still going plus up to 70 min for
+  the production run. Run `staging` and `production` with Bash `run_in_background: true` and wait for the
+  notification; never poll its output, never kill the suite for being slow.
+- The suite is the only full run of the tests, and the only run of the browser smoke set and the bundle budget
+  checks. Never run `issue-stack.sh checks` or `e2e`, or `full-suite.sh`, outside `deploy.sh production`, unless the
+  user asks for it.
 - No AI attribution in comments or anything else posted.
 
 ## 0. Locate the checkout
@@ -245,10 +246,11 @@ Order: main's head, the latest release, the tag, the staging run of main's head 
 then the full suite on main's head, then the release. The suite is `full-suite.sh <main's head sha>`: it fetches
 `origin` (refs only), makes a detached worktree `<parent of $REPO_ROOT>/footy-knowledge-worktrees/release-gate` at
 that commit, starts its stack on port 30000 through `issue-stack.sh`, and runs `checks` and then `e2e` without spec
-files (no e2e when `checks` failed). It prints each step's start and end time. On the machine that runs `deploy.sh`,
-which needs Docker and a main checkout that `init.sh` has set up. Its log is
-`~/.local/state/claude-runs/footy-suite-<time>.log` (the path is the first line it prints). `--dry-run` prints
-`dry-run: would run the full suite on <sha12>` and runs nothing.
+files (no e2e when `checks` failed). `checks` is Pest, Pint, Larastan, vue-tsc and the Vite build; `e2e` without spec
+files is the browser smoke set (`src/e2e/smoke.spec.ts`) and the bundle budget checks (`src/e2e/budget.spec.ts`) in
+chromium. It prints each step's start and end time. It runs on the machine that runs `deploy.sh`, which needs Docker
+and a main checkout that `init.sh` has set up. Its log is `~/.local/state/claude-runs/footy-suite-<time>.log` (the
+path is the first line it prints). `--dry-run` prints `dry-run: would run the full suite on <sha12>` and runs nothing.
 
 - Pass: the last suite line is `suite   pass <sha12>`; the stack and the worktree are removed. `deploy.sh` then reads the
   production runner and main's head again. A runner that went offline is `FAIL    runner production is offline`

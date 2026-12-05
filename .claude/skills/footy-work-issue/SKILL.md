@@ -1,6 +1,6 @@
 ---
 name: footy-work-issue
-description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, has the footy-planner agent (Fable 5.2, high effort, at most 30 minutes of planning time) write the implementation and work plan unless the issue's plan is still current, dispatches as many parallel footy-coder agents (Sonnet) as the plan allows to write the tests first and then the code, verifies with targeted tests and static checks for the changed files (run by Haiku agents), an Opus code review of the local change and a browser walk (no full suite: it runs only before a production release), then commits, opens a PR and posts that review on it (review and targeted QA run again on the PR only when the code changed after the verification), sends every failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging; keeps a recurring session tick that continues the run in the same session after a usage limit reset. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
+description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, has the footy-planner agent (Fable 5.2, high effort, at most 30 minutes of planning time) write the implementation and work plan unless the issue's plan is still current, dispatches as many parallel footy-coder agents (Sonnet) as the plan allows to write the tests first and then the code, dispatches coders on the plan's recommended answers and asks open plan questions while they run, verifies with targeted Pest tests and static checks for the changed files (run by Haiku agents), an Opus code review of the local change and a browser walk (no full suite: it runs only before a production release), then commits, opens a PR and posts that review on it (review and targeted QA run again on the PR only when the code changed after the verification), sends every failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging; keeps a recurring session tick that continues the run in the same session after a usage limit reset; the report lists each phase's wall time. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
 model: claude-sonnet-5-5
 ---
@@ -44,6 +44,49 @@ command and prompt. Every `gh` command takes `-R abekarovski/footy-knowledge`.
 The issue id must be below 10000; stop otherwise. This run's port is `10000 + <issue-id>`.
 `WORKTREES_DIR` is `<parent of $REPO_ROOT>/footy-knowledge-worktrees`, `S` is
 `$REPO_ROOT/.claude/skills/_shared/issue-stack.sh`.
+
+## Phase times
+
+Every run times its phases in `<F>/phases.log` (`<F>`: step 1). At each boundary append one line,
+one Bash call:
+
+```
+echo "$(date -Is) <phase> start" >> <F>/phases.log     # or: <phase> end
+```
+
+The run's first line writes the file anew (`>` instead of `>>`).
+
+| `<phase>` | From, to |
+|---|---|
+| `planning` | step 4a starts, to the plan posted (a reused plan: to the plan in hand) |
+| `waiting` | around every `AskUserQuestion`: `start` right before it, `end` right after the answer |
+| `coding` | the first coder of step 5 dispatched, to the last coder result of step 5 |
+| `verification` | step 6 without the walk, plus steps 12 to 14 |
+| `walk` | the browser walk of step 6 |
+| `deploy` | step 15 |
+
+Fix rounds add to `coding` and `verification`, each time with a new `start` and `end` pair.
+
+The final report, also the one of "Give up", has this table, filled from the log:
+
+| Phase | Wall time |
+|---|---|
+| Planning | |
+| Waiting for the owner | |
+| Coding | |
+| Verification | |
+| Walk | |
+| Deploy | |
+| Total without waiting for the owner | |
+
+A row adds up its phase's pairs. A wait is subtracted only while nothing else of the run is working
+(no agent, no background command): only that part of a `waiting` pair counts. `Waiting for the owner`
+adds up those parts, and one that lies inside another phase's pair is subtracted from that row. When
+an agent finished while a question was open, `agent-clock.py status` (the command of step 4a) right
+after the answer shows when: `idle=<s>`, the seconds since its last row.
+
+`Total without waiting for the owner` is the time from the first line of the log to the last line,
+minus the waits. It is not the sum of the phase rows. A phase that never ran shows `-`.
 
 ## 1. Pull the issue's context and the state of its plan
 
@@ -141,17 +184,29 @@ By the first line of step 1's `plan-status.py`:
        report, `<F>` (a partial `plan-new.md` stays there), and that the issue needs a smaller scope
        or a refinement before the next run.
 
-  Open questions in the report of a planner whose plan was posted (rule 2): ask them with
-  `AskUserQuestion` (its recommendation first), post the answers as one issue comment headed
-  `Owner decisions on the plan's open questions:` and append them to `<F>/followups.md`. An answer
-  other than the recommendation: SendMessage the planner to write the whole rewritten plan to the
-  new file `<F>/plan-new.md` (it can't overwrite `<F>/plan.md`, which it never wrote or read). A
-  complete new plan (the marker line first, and its report doesn't call it incomplete): post it as a
-  new comment and move it to `<F>/plan.md`, with rule 2's two commands. Otherwise (limit reached,
-  writes refused) the run doesn't stop: the posted plan stands, and the owner's answers in
-  `<F>/followups.md` override it.
+**Open plan questions.** Dispatch every workstream on the plan's recommended answers at once and ask
+the open plan questions while the coders run. Hold back only a workstream the plan marks as depending
+on a question. An answer other than the recommendation goes to the coder of the affected workstream
+(SendMessage) with the exact change.
 
-For a reused plan with open questions that `followups.md` doesn't answer, ask them the same way.
+This holds for the questions in the report of a planner whose plan was posted (rule 2) and for those
+of a reused plan that `followups.md` doesn't answer (its "Open questions" section). In this order:
+
+1. The plan is posted (rule 2; a reused plan already is).
+2. Dispatch step 5 at once for every workstream the plan's "Open questions" does not name as depending
+   on a question.
+3. Then ask the questions with `AskUserQuestion` (the plan's recommendation first).
+4. Post the answers as one issue comment headed `Owner decisions on the plan's open questions:` and
+   append them to `<F>/followups.md`.
+5. An answer equal to the recommendation: dispatch the held workstreams, nothing else.
+6. Another answer: SendMessage to the coder of each affected workstream with the exact change; a held
+   workstream has no coder yet and is dispatched with the answer in its prompt. Only when the answer
+   changes more than those workstreams, SendMessage the planner to write the whole rewritten plan to
+   the new file `<F>/plan-new.md` (it can't overwrite `<F>/plan.md`, which it never wrote or read). A
+   complete new plan (the marker line first, and its report doesn't call it incomplete): post it as a
+   new comment and move it to `<F>/plan.md`, with rule 2's two commands. Otherwise (limit reached,
+   writes refused) the run doesn't stop: the posted plan stands, and the owner's answers in
+   `<F>/followups.md` override it.
 
 ## 5. Dispatch the coding to parallel footy-coder agents — don't write the code yourself
 
@@ -159,16 +214,19 @@ Take the workstreams from the plan's "Work plan" (`grep -n '^## \|^### ' <F>/pla
 only that section). A reused plan without one: split it yourself by its files into workstreams
 that share no file, as finely as the files allow.
 
-Dispatch every workstream whose dependencies are done, all Agent calls **in one message**, each
-`subagent_type: "footy-coder"` (Sonnet, test first, no commits), and each further one as soon as
-what it needs is finished. A small or linear change gets one agent; the coding is still delegated.
+Dispatch every workstream whose dependencies are done and that waits for no open question (step
+4a), all Agent calls **in one message**, each `subagent_type: "footy-coder"` (Sonnet, test first, no
+commits), and each further one as soon as what it needs is finished. A small or linear change gets
+one agent; the coding is still delegated.
 
 Each prompt is short and self-contained:
 - The paths of `<F>/issue.md`, `<F>/followups.md` and `<F>/plan.md`, and its workstream id (or the
   plan sections and tasks that are its slice).
 - The files this agent owns (no two agents share a file) and which agents own the neighbouring ones.
 - The worktree `<WORKTREES_DIR>/<branch>`, the port, and the stack script `<S>`, written out.
-- Test first: the failing Pest test / Playwright spec it writes before the code.
+- The test rule, verbatim: "Test first: every API or server change starts with a failing Pest test,
+  then the code. A player-facing change has no browser test: it is verified by the browser walk."
+- The run rule, verbatim: "Run only the tests you wrote or changed."
 - The answer rule, verbatim: "Answers never reach the browser before they are revealed:
   `Puzzle::$solution` and `Round::$secret` are hidden from serialisation (tested). Keep it that
   way for every new field and endpoint."
@@ -184,9 +242,15 @@ the file (SendMessage) with the exact output; when the output doesn't show the c
 `footy-investigator` finds it first.
 
 Don't trust a coder's "it passes". The targeted loop and the code review run **at the same time**
-on the finished code; then the review against the acceptance criteria and the walk. This run never
-runs the full suite (`checks`, or `e2e` without spec files): it runs only before a production
-release, in `footy-deploy --production`.
+on the finished code; then the review against the acceptance criteria, the build and the walk. This
+run never runs `checks` or `e2e`: both belong to `full-suite.sh`, which runs them once before a
+production release, in `footy-deploy --production`.
+
+Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and
+their agents write no browser spec and no screenshot baseline and run no Playwright spec (owner
+decision 2026-12-05, #103). `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget
+checks (`budget.spec.ts`) and the build tools (`tools/`). The smoke set and the budget checks run
+only in the production gate (`full-suite.sh`); the tools are not part of it and are run by hand.
 
 ```
 bash <S> up <WORKTREES_DIR>/<branch> <port>    # picks up new migrations, seeders, packages
@@ -195,13 +259,24 @@ bash <S> tree <WORKTREES_DIR>/<branch> <port>  # note the hash as <tree-before> 
 
 **Targeted loop.** List the files the branch changed and pick the commands by the rules of
 "Targeted runs" in `$REPO_ROOT/.claude/skills/_shared/worktree-conventions.md` (the changed-file
-listing, Pest test files, Playwright specs, Pint, Larastan, vue-tsc, and the test files that use
-a changed test support file), with `<worktree>` = `<WORKTREES_DIR>/<branch>`. Hand them to
-`footy-runner` agents, up to three side by side: the Pest command, the Playwright command, the
-static checks. Each prompt lists its commands verbatim, with the worktree, the port and `<F>/logs`.
-A partial or unclear report is a failure. A change with no test file of its own and none found by
-those rules (CSS only, config, docs, skill files) gets only the static checks for its file types;
-the review decides whether a test is missing.
+listing, Pest test files, Pint, Larastan, vue-tsc, and the test files that use a changed test
+support file), with `<worktree>` = `<WORKTREES_DIR>/<branch>`. Hand them to `footy-runner` agents,
+up to two side by side: the Pest command and the static checks. The build is not theirs ("Build"
+below). Each prompt lists its commands verbatim, with the worktree, the port and `<F>/logs`. A
+partial or unclear report is a failure. A change with no test file of its own and none found by those
+rules (CSS only, config, docs, skill files) gets only the static checks for its file types (a
+frontend-only change: vue-tsc, the build and the walk); the code review decides whether a Pest test
+is missing.
+
+Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and static
+checks. Never add a test file, a check or a run beyond it, not to be safe and not because it is cheap.
+
+No test or static check runs twice on unchanged code in one run. A coder runs only the tests it wrote
+or changed. The verification runs the affected set once. After a fix, only the commands whose input
+changed run again: a Pest file when it or a file the mapping maps to it changed, Pint on the PHP
+files changed since its pass, Larastan when a PHP file under `src/app/` or `src/database/` changed,
+vue-tsc and the build when a frontend file changed (no separate build when a successful `up` ran
+after that change).
 
 **Code review.** In the same message as the runners, one Agent call
 `subagent_type: "footy-reviewer"` (Opus) with the worktree path `<WORKTREES_DIR>/<branch>`, the
@@ -210,42 +285,60 @@ to write, `<F>/review.md` (`<review-file>`; step 12 posts it on the PR). There i
 reads the change with
 `git -C <WORKTREES_DIR>/<branch> diff $(git -C <WORKTREES_DIR>/<branch> merge-base origin/main HEAD)`
 and `git -C <WORKTREES_DIR>/<branch> ls-files --others --exclude-standard`. It passes on its
-`VERDICT: pass`: no correctness bugs, security issues, answer-rule leaks, missing tests or other
-high-severity findings; style and simplification findings don't block.
+`VERDICT: pass`: no correctness bugs, security issues, answer-rule leaks, missing Pest tests or
+other high-severity findings; style and simplification findings don't block.
 
 The failures of the loop and the blocking findings (verbatim) are fixed together, in one fix round.
-Then both again on the new code; the same reviewer re-reviews the fix (SendMessage).
+Then the commands whose input the fix changed run again, and the same reviewer re-reviews the fix
+(SendMessage).
 
 **Review and walk.** When both pass, read the diff against the acceptance criteria: every criterion
-has a test, and the tests were added before or with the code. When the change is player-facing
-(`src/resources/js`, `src/resources/css`, `src/e2e`, or an API the Vue app calls), walk the flow
-yourself on `http://localhost:<port>` with the `claude-in-chrome` skill: register an `@e2e.test`
-account, do what the acceptance criteria describe, compare texts with
-`docs/reference/artifact.html` and the look with the issue's text. For that walk, the detection
-rule in `$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome extension
-when it finds it connected, otherwise that file's headless Playwright fallback; record its
-`Walk method:` line. When no spec ran in the loop since the last frontend change, build first:
-`bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps npm run build`. A failure
-goes back to a coder with the exact output; then the targeted loop and the review again, then the
-walk again. Any code change after the code review goes through the code review again before the
-tree is recorded.
+has a Pest test or, when it is player-facing, is covered by the walk, and the Pest tests were added
+before or with the code. A player-facing acceptance criterion is verified by the browser walk
+(`browser-walk.md`), also when an older issue or plan asks for a Playwright spec. A missing browser
+spec is never a finding.
+
+**Build.** The build is yours, never a coder's. `up` already runs `npm run build`: a successful `up`
+on the unchanged tree counts as the build check, and no separate build runs then. A separate build
+only when a frontend file changed after the last `up` (a file under `src/resources/js/`,
+`src/resources/css/`, `src/resources/views/`, `src/resources/sw/`, `src/vite.config.ts`,
+`src/package.json` or `src/package-lock.json`), on the final tree and before the walk:
+`bash <S> compose <WORKTREES_DIR>/<branch> <port> run --rm -T --no-deps npm run build`; it is then
+the build check and runs once per tree. An `up` that fails at its `npm run build` is a failed build.
+
+When the change is player-facing (`src/resources/js`, `src/resources/css`, `src/resources/views`,
+`src/resources/sw`, or an API the Vue app calls), walk the flow yourself on
+`http://localhost:<port>` with the `claude-in-chrome` skill: register an `@e2e.test` account, do what
+the acceptance criteria describe, compare texts with `docs/reference/artifact.html` and the look with
+the issue's text. For that walk, the detection rule in
+`$REPO_ROOT/.claude/skills/_shared/browser-walk.md` picks the method: the Chrome extension when it
+finds it connected, otherwise that file's headless Playwright fallback; record its `Walk method:`
+line.
+
+A failed build or walk goes back to a coder with the exact output. Then the commands whose input the
+fix changed run again, the same reviewer reviews the fix, and for a player-facing fix the walk runs
+again. Any code change after the code review goes through the code review again before the tree is
+recorded.
 
 **Verified tree.** Only when the loop, the code review, and the review and walk pass, run the
-tree command again, after the last targeted command and the walk:
+tree command again, after the last targeted command, the build and the walk:
 
 ```
 bash <S> tree   <WORKTREES_DIR>/<branch> <port>    # note the hash as <verified-tree>
 ```
 
-`<tree-before>` (taken before the first command of the last passing loop) and `<verified-tree>`
-must be the same hash. When they differ, a file git doesn't ignore changed while the commands ran
-(a build or test output that is not ignored, a late edit): find the cause, then run the loop, the
-code review and the walk again with a new `<tree-before>`. Never record a hash that differs.
+`<tree-before>` is taken before the first command of the loop, and anew after each fix, before
+anything runs again. The last `<tree-before>` and `<verified-tree>` must be the same hash. When they
+differ, a file git doesn't ignore changed while the commands ran (a build or test output that is not
+ignored, a late edit): find the cause, take a new `<tree-before>`, and run what that change touches
+again: the commands whose input it changed, the code review of it and, when it is player-facing, the
+walk. Never record a hash that differs.
 
-Note `<verified-tree>`, the exact targeted commands that ran and their totals (Pest N/N, specs
-N/N, the Pint file count, Larastan and typecheck results); steps 10, 12 and 13 use them. The
-commands are the ones of the last passing loop: when a later change reran only part of it, rerun
-the rest first, so every noted command passed on `<verified-tree>`.
+Note `<verified-tree>`, the exact targeted commands that passed and their totals (Pest N/N, the Pint
+file count, Larastan, the typecheck result and the build result, from `up` or the separate build);
+steps 10, 12 and 13 use them. A command that did
+not run again after a fix keeps its earlier result: its input has not changed since it passed. One
+whose input changed after its last pass runs before the hash is recorded.
 
 ## 7. Pre-commit checks
 
@@ -258,7 +351,7 @@ the rest first, so every noted command passed on `<verified-tree>`.
 
 Stage the files by name (`git -C <worktree> add <files>`), never `git add -A`. Message:
 - Subject `[<issue-id>] <short imperative summary>`.
-- Blank line, then what changed and why, specifically.
+- Blank line, then what changed and why, with exact names.
 - No `Co-Authored-By` or any other attribution line.
 
 ## 9. Leave the app running for the user
@@ -277,9 +370,11 @@ cd <worktree> && gh pr create -R abekarovski/footy-knowledge --head <branch> --b
 ```
 
 The body (scratchpad file) starts with `Closes #<issue-id>`, then a summary of the change and the
-verification (the targeted runs of step 6: each command's files and totals, the static checks, and
-for a player-facing change the `Walk method:` line and the `Browser walk:` result line of
-`browser-walk.md`; the full suite is not run here). No AI attribution or "generated with" line.
+verification (the targeted runs of step 6: each command's files and totals, the static checks, the
+build check of a frontend change (`up` or the separate build), and for a player-facing change the
+`Walk method:` line and the `Browser walk:`
+result line of `browser-walk.md`; the full suite is not run here). No AI attribution or "generated
+with" line.
 
 ## 11. Post the PR link on the issue
 
@@ -305,13 +400,17 @@ git -C <worktree> rev-parse HEAD origin/<branch>     # the same commit twice
   Both verdicts come from step 6: the review verdict from its last code review, the QA verdict
   from the targeted runs (the noted commands and totals, `<verified-tree>`).
 - **Any of them differs (code changed since the verification):** the code step 6 verified is not
-  the code on the PR, so the targeted runs and the review run again. In **one message**, dispatch
+  the code on the PR, so what changed is verified and reviewed. In **one message**, dispatch
   the QA runners and the review; wait for all.
 
-**QA** (only when the code changed since the verification) — list the changed files again and
-build the targeted commands by the rules of "Targeted runs" in `worktree-conventions.md`, and hand
-them to `footy-runner` agents as in step 6. QA passes only when every listed command passed; a
-partial or unclear report is a failure. When no command applies, QA says
+**QA** (only when the code changed since the verification) — list what changed since the
+verification, `git -C <worktree> diff --name-only <verified-tree> <current tree>` (the current tree:
+`bash <S> tree <WORKTREES_DIR>/<branch> <port>`). Of the commands that "Targeted runs" in
+`worktree-conventions.md` picks for the branch, only those whose input is in that list run, by the
+rule of step 6: hand them to `footy-runner` agents as in step 6. For a frontend file in the list, run
+the build yourself unless a successful `up` ran after that file's last change (step 9's `up`
+counts). QA passes only when every one of them passed; a partial or unclear
+report is a failure. The other commands keep their step 6 results. When no command applies, QA says
 "no targeted tests: <reason>".
 
 **Review** (only when the code changed since the verification) — one Agent call
@@ -327,20 +426,21 @@ code that passed.
 - Review passed: on the PR (`gh pr comment`) and the issue (`gh issue comment`), e.g.
   "Review passed, no blocking findings."
 - QA passed: on the issue only, citing the targeted tests and the tree, e.g. "QA passed
-  (targeted, tree `<first 12 characters of the tree>`): Pest tests/Feature/FooTest.php 12/12; e2e
-  e2e/foo.spec.ts 8/8; Pint (3 files); Larastan; typecheck; walk: <result>. Full suite: before the
-  production release (`/footy-deploy --production`)." The tree is `<verified-tree>` without a QA
-  agent, the pushed tree with one. Leave out the commands that did not run, and the walk for a
-  change that is not player-facing.
+  (targeted, tree `<first 12 characters of the tree>`): Pest tests/Feature/FooTest.php 12/12; Pint
+  (3 files); Larastan; typecheck; build; walk: <result>. Full suite: before the production release
+  (`/footy-deploy --production`)." The tree is `<verified-tree>` without a QA agent, the pushed tree
+  with one. Leave out the commands that did not run, and the walk for a change that is not
+  player-facing.
 
 ## 14. Act on the combined outcome
 
 - **Both passed:** move the status to `Ready for merge` (`issue-status-mapping.md`), then step 15.
 - **Either failed, a fix round left:** the status stays `In progress`. Send exactly what failed
   (the review findings with `file:line`, the failing targeted tests or checks with their errors)
-  to the footy-coder agents (steps 5 and 6), then run steps 6 to 9 again (a new commit
-  `[<issue-id>] <what was fixed>`), `git -C <worktree> push origin <branch>` (no second PR; steps
-  10 and 11 are done), and steps 12 to 14 again.
+  to the footy-coder agents (steps 5 and 6), then run steps 6 to 9 again (step 6 only for what the
+  fix touches, "Fix rounds" in `ship-to-staging.md`; a new commit `[<issue-id>] <what was fixed>`),
+  `git -C <worktree> push origin <branch>` (no second PR; steps 10 and 11 are done), and steps 12 to
+  14 again.
 - **Either failed, no round left:** "Give up" in `ship-to-staging.md` (draft PR, `On hold`, the
   work order comment), with "End of run" ("The resume tick") before its report. The run ends there.
 
@@ -352,11 +452,11 @@ code that passed.
 
 ## 16. Report
 
-"End of run" ("The resume tick") first, then "Final report" in `ship-to-staging.md`. A run that
-continued after a usage limit says so in it (when it stopped, when the tick continued it, which
-agents were continued). When the run did not end with `DONE`: say first that the
-issue is not on staging and why, then the PR URL, the worktree path, `http://localhost:<port>` and
-the next command.
+"End of run" ("The resume tick") first, then "Final report" in `ship-to-staging.md`. Every report of
+the run carries the table of "Phase times". A run that continued after a usage limit says so in it
+(when it stopped, when the tick continued it, which agents were continued). When the run did not end
+with `DONE`: say first that the issue is not on staging and why, then the PR URL, the worktree path,
+`http://localhost:<port>` and the next command.
 
 ## The resume tick
 

@@ -153,6 +153,7 @@ last_output_line() { printf '%s\n' "$output" | tail -n 1; }
     assert_success
     assert_output_contains "full-suite.sh"
     assert_output_contains "Usage"
+    assert_output_contains "browser smoke set with the bundle budget checks"
     [ ! -e "$STUB_LOG/stack.log" ]
 }
 

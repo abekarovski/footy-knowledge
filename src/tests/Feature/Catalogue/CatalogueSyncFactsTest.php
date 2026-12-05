@@ -40,6 +40,11 @@ use Tests\Fixtures\ContentPackFixture;
 // the 2022 World Cup semi-final and final in openfootball and martj42, a 2015-16 league of three clubs, a 2008 Champions
 // League final in openfootball only, two martj42-only matches (1986 and a 2019 friendly with a shootout).
 
+// The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
+beforeEach(function () {
+    config(['content.path' => ContentPackFixture::liveWithoutGenerated()]);
+});
+
 afterEach(function () {
     CatalogueFixture::cleanup();
     ContentPackFixture::cleanup();

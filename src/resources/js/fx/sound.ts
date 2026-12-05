@@ -24,7 +24,7 @@ const SOUNDS: Record<SoundName, Sound> = {
     points: { wave: 'triangle', gain: 0.16, notes: [[784, 0, 0.08], [988, 0.07, 0.12]] },
     round: { wave: 'sine', gain: 0.2, notes: [[523, 0, 0.12], [659, 0.11, 0.12], [784, 0.22, 0.24]] },
     final: { wave: 'triangle', gain: 0.2, notes: [[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.5]] },
-    // A new notification (stores/notifications.ts). The e2e tests tell it apart by its 1319 Hz note (support.ts chimes).
+    // A new notification (stores/notifications.ts).
     chime: { wave: 'sine', gain: 0.16, notes: [[1319, 0, 0.12], [1760, 0.1, 0.22]] },
 };
 

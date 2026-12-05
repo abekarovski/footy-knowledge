@@ -17,8 +17,13 @@ each time something fails after it and goes back to development:
 - a red check on the PR at the deploy gate.
 
 One round: footy-coder agents fix every failure known at that moment, verbatim (test first for a bug or a missing
-test), then the whole verification runs again on the new code: targeted loop, code review, review and walk, verified
-tree. When the PR already exists, then also the pre-checks, commit, push and steps 12 and 13 / 13 and 14.
+Pest test), then the verification covers what the fix touches, not everything again. After a fix, only the commands
+whose input changed run again: a Pest file when it or a file the mapping maps to it changed, Pint on the PHP files
+changed since its pass, Larastan when a PHP file under `src/app/` or `src/database/` changed, vue-tsc and the build
+when a frontend file changed (no separate build when a successful `up` ran after that change). The code review
+re-reviews the fix; the walk runs again only for a player-facing fix (a walk that has not run yet still runs); then the
+verified tree is taken. When the PR already exists, then also the pre-checks, commit, push and steps 12 and 13 / 13 and
+14.
 
 A run has **3 fix rounds**, counted together over all the places above. Note the count in each round
 ("fix round 2/3"). A failure with no round left goes to "Give up". A walk that neither method of `browser-walk.md`
@@ -41,7 +46,8 @@ Only when the 3 rounds are used up and something still fails, or the walk could 
    and why) and that 3 fix rounds were used, when they were. That comment is the work order of the next
    `footy-resume-issue`.
 3. A run with a resume tick (`footy-work-issue`) first ends it: 'End of run' in its SKILL.md. Leave the worktree and
-   stack. Report: what still fails, the draft PR URL, the worktree path, `http://localhost:<port>`, and the line
+   stack. Report: what still fails, the phase times (the table of "Final report"), the draft PR URL, the worktree
+   path, `http://localhost:<port>`, and the line
    `/footy-resume-issue <issue-id>`, put on the clipboard with
    `python3 -I ~/.claude/skills/clipboard/scripts/copy.py "/footy-resume-issue <issue-id>"` (on
    `not copied: <reason>`, say so in one line).
@@ -68,7 +74,9 @@ bash <S> up <WORKTREE> <port>
   `footy-reviewer` on the PR (`footy-work-issue` step 12). Resolving conflicts is not a fix round; a failure of those checks starts one.
 - **Clean merge:** run the targeted loop only.
 
-The targeted loop lists the branch's files against the new merge base; add the tests the conflicted files affect.
+The targeted loop lists the branch's files against the new merge base; add the tests the conflicted files affect. A
+successful `up` on the unchanged tree counts as its build check; a separate build only when a frontend file changed
+after the last `up` (a conflict resolved after it).
 When it passes: `git -C <WORKTREE> push origin <branch>`, a short comment on the issue with the merged main commit and
 the targeted totals, and check again that the branch is up to date.
 
@@ -105,3 +113,17 @@ Only after `DONE`. Short:
   walk).
 - How to test it on https://footy-knowledge.tail19737d.ts.net: the steps for each acceptance criterion.
 - Anything footy-deploy warned about (cleanup skipped, a GitHub write that failed).
+- The phase times from `<F>/phases.log` as "Phase times" of `footy-work-issue` says (a `footy-resume-issue` run has no
+  planning phase: `-`). `Total without waiting for the owner` is the time from the first line of the log to the last
+  line minus the waits, not the sum of the phase rows; a wait is subtracted only while nothing else of the run is
+  working:
+
+  | Phase | Wall time |
+  |---|---|
+  | Planning | |
+  | Waiting for the owner | |
+  | Coding | |
+  | Verification | |
+  | Walk | |
+  | Deploy | |
+  | Total without waiting for the owner | |
