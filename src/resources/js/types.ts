@@ -174,7 +174,18 @@ export interface ScoreBucket {
     count: number;
 }
 
-// `played`, `best`, `average`, `histogram` and `percentile` count finished matches only.
+// One game's entry of `games`: the finished matches that include its round, the best and average round score in them
+// (null without one) and the most a new round scores.
+export interface GameFigures {
+    plays: number;
+    best: number | null;
+    average: number | null;
+    max: number;
+}
+
+// `played`, `best`, `average`, `histogram`, `percentile`, `points` (the sum of the totals) and `games` count finished
+// matches only; `per_game` counts finished single plays too; `versus` and `form` (the outcomes of the last battles,
+// newest first) count finished battles that were not abandoned.
 export interface MeStats {
     played: number;
     best: number | null;
@@ -182,6 +193,20 @@ export interface MeStats {
     per_game: Record<RoundKey, GameStat>;
     histogram: ScoreBucket[];
     percentile: number | null;
+    points: number;
+    versus: VersusTotals;
+    games: Record<RoundKey, GameFigures>;
+    form: FormOutcome[];
+}
+
+// One row of GET /api/me/games: a finished match. `rounds_max` is the most each stored round could score.
+export interface MyGameRow {
+    id: number;
+    score: number;
+    max: number;
+    finished_at: string | null;
+    rounds: Partial<Record<RoundKey, number>>;
+    rounds_max: Record<RoundKey, number>;
 }
 
 // One notification as the server sends it (GET /api/notifications, POST /api/notifications/read and the
@@ -276,7 +301,15 @@ export interface VersusStats {
     points: number;
 }
 
-// One row of GET /api/me/versus.
+// `versus` of GET /api/me/stats: the same totals and the share of battles won in whole percent, null without a battle.
+export interface VersusTotals extends VersusStats {
+    win_rate: number | null;
+}
+
+// One entry of `form` of GET /api/me/stats: an abandoned battle is never in it.
+export type FormOutcome = Exclude<VersusOutcome, 'abandoned'>;
+
+// One row of GET /api/me/versus. `rounds` and `rounds_max` are the caller's score and the maximum per round.
 export interface VersusRow {
     id: number;
     opponent: Player;
@@ -285,4 +318,6 @@ export interface VersusRow {
     outcome: VersusOutcome;
     reason: VersusReason | null;
     finished_at: string | null;
+    rounds: Record<RoundKey, number>;
+    rounds_max: Record<RoundKey, number>;
 }

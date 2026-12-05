@@ -27,6 +27,9 @@ function jsonKeys(mixed $value): array
     return $keys;
 }
 
+/** Keys that carry an answer, a guess or a round state: no versus payload has them. */
+const VERSUS_FORBIDDEN_KEYS = ['secret', 'solution', 'state', 'payload', 'guesses', 'guess', 'answer', 'answers', 'best_word', 'seed_word', 'tokens', 'answer_index', 'letters', 'word'];
+
 it('never sends an answer, a guess or a round state to the opponent', function () {
     seedContent();
     $a = User::factory()->create(['name' => 'Ann Alpha']);
@@ -92,7 +95,7 @@ it('never sends an answer, a guess or a round state to the opponent', function (
     $versusOnly = [$responses['current'], $responses['duel'], $responses['show'], $responses['game']['versus'], $responses['play']['versus'], $responses['history'], $responses['history_opponent'], $payloads, $notification];
     foreach ($versusOnly as $value) {
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);
-        expect(array_intersect(jsonKeys($value), ['secret', 'solution', 'state', 'payload', 'guesses', 'guess', 'answer', 'answers', 'best_word', 'seed_word', 'tokens', 'answer_index', 'letters', 'word']))->toBe([])
+        expect(array_intersect(jsonKeys($value), VERSUS_FORBIDDEN_KEYS))->toBe([])
             ->and($json)->not->toContain('Zebrafinch')->not->toContain('seed_word')->not->toContain('best_word')->not->toContain('answer_index');
     }
 
@@ -108,6 +111,36 @@ it('never sends an answer, a guess or a round state to the opponent', function (
     $round = Round::query()->where('round_set_id', $setId)->where('game', Game::LongestWord)->sole();
     expect($round->secret)->toHaveKey('seed_word')
         ->and(json_encode($round->toArray()))->not->toContain('seed_word');
+});
+
+it('sends only scores, maxima and outcomes of a finished battle to the history and my stats', function () {
+    seedContent();
+    $a = User::factory()->create(['name' => 'Ann Alpha']);
+    $b = User::factory()->create(['name' => 'Ben Beta']);
+    $duel = startDuel($a, $b);
+    $this->actingAs($b);
+    play(duelPlayOf($duel, $b)->id, 'steps/guess', ['guess' => 'Zebrafinch Uniqueguess'])->assertOk();
+    duelScore($duel, $b, 1);
+    duelFinish($duel, $a);
+    duelFinish($duel, $b);
+
+    $this->actingAs($a);
+    foreach (['/api/me/versus', "/api/me/versus?opponent={$b->id}"] as $uri) {
+        $body = $this->getJson($uri)->assertOk()->json();
+
+        expect(array_intersect(jsonKeys($body), VERSUS_FORBIDDEN_KEYS))->toBe([])
+            ->and(json_encode($body, JSON_UNESCAPED_UNICODE))->not->toContain('Zebrafinch')
+            ->and($body['data'])->toHaveCount(1);
+        foreach ($body['data'] as $row) {
+            expect($row['rounds'])->toHaveCount(5)->each->toBeInt()
+                ->and($row['rounds_max'])->toHaveCount(5)->each->toBeInt();
+        }
+    }
+
+    // per_game.<key>.guesses of my stats is a count, so the key list does not apply there.
+    $stats = $this->getJson('/api/me/stats')->assertOk()->json();
+    expect(json_encode($stats, JSON_UNESCAPED_UNICODE))->not->toContain('Zebrafinch')
+        ->and($stats['form'])->toBe(['loss']);
 });
 
 it('sends the invite state and the bell entry with ids, names and times only', function () {

@@ -170,8 +170,8 @@ Every target is strict (Playwright's strict mode), in every action that takes on
 `strict mode violation: <locator> resolved to N elements:`, then each element with a locator that
 matches it alone (`aka …`). Narrow the target (`exact`, a `role` with its name, `css` on a
 `data-testid`) or pick one with `nth`. Seen on a fresh player's Home: `role` `link`, `text`
-`Games` resolves to 3 elements (the main nav link to `/games`, "My games" to `/history` and the
-`home-versus` card to `/versus`), so the main nav link needs `"exact": true`.
+`Games` resolves to 2 elements (the main nav link to `/games` and the `home-versus` card to
+`/versus`), so the main nav link needs `"exact": true`.
 
 ### Failures, screenshots, output
 

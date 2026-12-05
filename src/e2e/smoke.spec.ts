@@ -73,7 +73,7 @@ test('a new player registers, logs out and logs in again', async ({ page }) => {
     await expect(page.getByRole('link', { name: 'Continue match' })).toHaveCount(0);
 });
 
-test('a full match: every round scored, Full Time, the leaderboard and My games', async ({ page }) => {
+test('a full match: every round scored, Full Time, the leaderboard and Stats', async ({ page }) => {
     test.setTimeout(180_000);
     const player = await register(page);
     await kickOff(page);
@@ -118,7 +118,7 @@ test('a full match: every round scored, Full Time, the leaderboard and My games'
     await expect(row.getByTestId('you-chip')).toHaveText('You');
     await expect(page.getByTestId('you-chip')).toHaveCount(1);
 
-    await page.goto('/history');
+    await page.goto('/stats');
     await expect(page.getByTestId('game-card')).toHaveCount(1);
     await expect(page.getByTestId('game-card').getByTestId('game-score')).toHaveText(outOf(total, 190));
 });

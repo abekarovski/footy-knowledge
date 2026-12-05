@@ -11,7 +11,7 @@ const devKit: RouteRecordRaw[] = document.querySelector('meta[name="dev-kit"]')
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, My games, Friends and Account, and the match
+        // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, Stats, Friends and Account, and the match
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
         // it: they have no nav, and opening them makes no guest player. meta.account: Friends, Account and Versus, which a
@@ -24,7 +24,8 @@ const router = createRouter({
                 { path: '', name: 'home', component: () => import('./pages/Home.vue') },
                 { path: 'play', name: 'play', component: () => import('./pages/Play.vue'), meta: { match: true } },
                 { path: 'leaderboard', name: 'leaderboard', component: () => import('./pages/Leaderboard.vue') },
-                { path: 'history', name: 'history', component: () => import('./pages/History.vue') },
+                { path: 'stats', name: 'stats', component: () => import('./pages/Stats.vue') },
+                { path: 'history', redirect: '/stats' },
                 { path: 'games', name: 'games', component: () => import('./pages/Games.vue') },
                 {
                     path: 'games/:key',

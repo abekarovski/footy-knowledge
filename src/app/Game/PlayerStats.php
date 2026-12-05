@@ -9,9 +9,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The player's stats beyond the three match values: accuracy per game over finished matches and single plays, the
- * histogram of the finished match totals and the percentile of the best one. Reads only, and answers only counts and
- * bounds.
+ * The player's stats beyond the three match values: accuracy per game over finished matches and single plays, plays,
+ * best and average score per game over finished matches, the histogram of the finished match totals and the
+ * percentile of the best one. Reads only, and answers only counts, scores and bounds.
  */
 final class PlayerStats
 {
@@ -93,6 +93,44 @@ final class PlayerStats
         }
 
         return $stats;
+    }
+
+    /**
+     * Per game, over the player's finished matches that include its round: the matches, the best and the average score
+     * of that round (a round without a play round scores 0; null without a match) and the maximum of a new round.
+     * Single plays and battles don't count.
+     *
+     * @return array<string, array{plays: int, best: int|null, average: float|null, max: int}> keyed by API round key, play order
+     */
+    public function games(User $user): array
+    {
+        $rows = DB::table('plays')
+            ->join('round_sets', 'round_sets.id', '=', 'plays.round_set_id')
+            ->join('rounds', 'rounds.round_set_id', '=', 'round_sets.id')
+            ->leftJoin('play_rounds', fn ($join) => $join
+                ->on('play_rounds.play_id', '=', 'plays.id')
+                ->on('play_rounds.round_id', '=', 'rounds.id'))
+            ->where('plays.user_id', $user->id)
+            ->whereNotNull('plays.finished_at')
+            ->where('round_sets.kind', RoundSetKind::Solo->value)
+            ->groupBy('rounds.game')
+            ->selectRaw('rounds.game as game, count(distinct plays.id) as plays, max(coalesce(play_rounds.score, 0)) as best, avg(coalesce(play_rounds.score, 0)) as average')
+            ->get();
+
+        $games = [];
+        foreach (Rounds::all() as $handler) {
+            $row = $rows->first(fn (object $row) => Game::from($row->game) === $handler->game());
+            $plays = (int) ($row->plays ?? 0);
+
+            $games[$handler->key()] = [
+                'plays' => $plays,
+                'best' => $plays > 0 ? (int) ($row->best ?? 0) : null,
+                'average' => $plays > 0 ? round((float) ($row->average ?? 0), 1) : null,
+                'max' => $handler->max(),
+            ];
+        }
+
+        return $games;
     }
 
     /**

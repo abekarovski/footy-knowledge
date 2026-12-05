@@ -57,7 +57,7 @@ final class SitePages
 
     /** The pages for players only, or personal or play pages: known (200) but noindex. */
     private const array PRIVATE = [
-        '/login', '/register', '/account', '/play', '/games', '/leaderboard', '/history', '/friends',
+        '/login', '/register', '/account', '/play', '/games', '/leaderboard', '/history', '/stats', '/friends',
         '/versus', '/versus/play', '/versus/history',
     ];
 

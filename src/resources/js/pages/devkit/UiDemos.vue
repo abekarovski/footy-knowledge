@@ -25,7 +25,7 @@ const iconNames = Object.keys(ICONS) as IconName[];
         <h3 class="ui-demos-sub t-display">BaseButton</h3>
         <div class="ui-demos-row">
             <BaseButton data-testid="ui-button-primary">Kick off</BaseButton>
-            <BaseButton data-testid="ui-button-secondary" variant="secondary">My games</BaseButton>
+            <BaseButton data-testid="ui-button-secondary" variant="secondary">Stats</BaseButton>
             <BaseButton data-testid="ui-button-ghost" variant="ghost">Cancel</BaseButton>
             <BaseButton data-testid="ui-button-danger" variant="danger">New game</BaseButton>
             <BaseButton data-testid="ui-button-pressed" variant="secondary" :pressed="toggled" @click="toggled = !toggled">

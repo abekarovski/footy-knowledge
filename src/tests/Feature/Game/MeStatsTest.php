@@ -2,6 +2,7 @@
 
 use App\Enums\Game;
 use App\Enums\RoundSetKind;
+use App\Game\Rounds\Rounds;
 use App\Models\Play;
 use App\Models\RoundSet;
 use App\Models\User;
@@ -56,6 +57,13 @@ function emptyStats(): array
         'per_game' => ['longest_word' => $none, 'connections' => $none, 'quickfire' => $none, 'steps' => $none, 'associations' => $none],
         'histogram' => array_map(fn (array $b) => ['from' => $b[0], 'to' => $b[1], 'count' => 0], $buckets),
         'percentile' => null,
+        'points' => 0,
+        'versus' => ['played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0, 'win_rate' => null, 'points' => 0],
+        'games' => array_map(
+            fn (int $max) => ['plays' => 0, 'best' => null, 'average' => null, 'max' => $max],
+            ['longest_word' => 24, 'connections' => 16, 'quickfire' => 100, 'steps' => 20, 'associations' => 30],
+        ),
+        'form' => [],
     ];
 }
 
@@ -153,13 +161,16 @@ it('leaves out the finished play of a running battle', function () {
     expect($this->getJson('/api/me/games')->assertOk()->json('data'))->toBe([]);
 });
 
-it('answers the match values first, then the three new keys, with the games in play order', function () {
+it('answers the match values first, then the later keys in the order they were added, with the games in play order', function () {
     seedContent();
     $this->actingAs(User::factory()->create());
 
     $stats = myStats();
 
-    expect(array_keys($stats))->toBe(['played', 'best', 'average', 'per_game', 'histogram', 'percentile'])
+    expect(array_keys($stats))->toBe(['played', 'best', 'average', 'per_game', 'histogram', 'percentile', 'points', 'versus', 'games', 'form'])
+        ->and(array_keys($stats['versus']))->toBe(['played', 'won', 'drawn', 'lost', 'win_rate', 'points'])
+        ->and(array_keys($stats['games']))->toBe(['longest_word', 'connections', 'quickfire', 'steps', 'associations'])
+        ->and(array_keys($stats['games']['quickfire']))->toBe(['plays', 'best', 'average', 'max'])
         ->and(array_keys($stats['per_game']))->toBe(['longest_word', 'connections', 'quickfire', 'steps', 'associations'])
         ->and(array_keys($stats['per_game']['quickfire']))->toBe(['played', 'guesses', 'accepted', 'accuracy'])
         ->and(array_keys($stats['histogram'][0]))->toBe(['from', 'to', 'count']);
@@ -312,4 +323,61 @@ it('gives no percentile without a finished match, whatever other players and sin
         ->and(basics($stats))->toBe(['played' => 0, 'best' => null, 'average' => null])
         ->and($stats['histogram'])->toBe(emptyStats()['histogram'])
         ->and($stats['per_game']['quickfire'])->toBe(['played' => 1, 'guesses' => 1, 'accepted' => 1, 'accuracy' => 100.0]);
+});
+
+it('sums the points of the finished matches', function () {
+    seedContent();
+    $user = User::factory()->create();
+    finishGameWithRightAnswers($user, 1);
+    finishGameWithRightAnswers($user, 10);
+    $open = startGame($user);
+    play($open['id'], 'quickfire/answer', ['index' => 0, 'option' => puzzlesOf($open['id'], Game::Quickfire)[0]->solution['answer_index']])->assertOk();
+
+    expect(myStats()['points'])->toBe(110);
+});
+
+it('gives plays, best and average per game over finished matches', function () {
+    seedContent();
+    $user = User::factory()->create();
+    finishGameWithRightAnswers($user, 1);
+    finishGameWithRightAnswers($user, 10);
+
+    $games = myStats()['games'];
+
+    expect($games['quickfire'])->toBe(['plays' => 2, 'best' => 100, 'average' => 55.0, 'max' => 100])
+        ->and($games['quickfire']['average'])->toBeFloat()
+        ->and($games['steps'])->toBe(['plays' => 2, 'best' => 0, 'average' => 0.0, 'max' => 20]);
+    foreach ($games as $key => $game) {
+        expect($game['max'])->toBe(Rounds::forKey($key)->max());
+    }
+});
+
+it('counts no single play and no battle in points and games', function () {
+    seedContent();
+    $user = User::factory()->create();
+    finishGameWithRightAnswers($user, 1);
+    $single = startSingle('quickfire', $user);
+    answerQuickfire($single['id'], 5);
+    play($single['id'], 'finish')->assertOk();
+    $other = User::factory()->create();
+    $duel = startDuel($user, $other);
+    duelScore($duel, $user, 3);
+    duelScore($duel, $other, 1);
+    duelFinish($duel, $user);
+    duelFinish($duel, $other);
+
+    $stats = myStats($user);
+
+    expect($stats['points'])->toBe(10)
+        ->and($stats['games']['quickfire'])->toBe(['plays' => 1, 'best' => 10, 'average' => 10.0, 'max' => 100]);
+});
+
+it('counts a stored match without rounds in points only', function () {
+    $user = User::factory()->create();
+    storedMatch($user, 150);
+
+    $stats = myStats($user);
+
+    expect($stats['points'])->toBe(150)
+        ->and(array_column($stats['games'], 'plays'))->toBe([0, 0, 0, 0, 0]);
 });

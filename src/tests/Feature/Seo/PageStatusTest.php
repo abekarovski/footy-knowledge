@@ -24,7 +24,7 @@ function seoGameKeys(): array
 function seoPrivatePaths(): array
 {
     $paths = [
-        '/login', '/register', '/account', '/play', '/games', '/leaderboard', '/history', '/friends',
+        '/login', '/register', '/account', '/play', '/games', '/leaderboard', '/history', '/stats', '/friends',
         '/versus', '/versus/play', '/versus/history', '/versus/123',
     ];
 
