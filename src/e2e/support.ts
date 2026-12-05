@@ -457,11 +457,11 @@ export async function logout(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/login/);
 }
 
-/** The match page (/play) shows a game (a round's status or the final score, and no error box). */
+/** The match page (/play) shows a game (a round's action, a round's result or the final score, and no error box). */
 export async function expectGameLoaded(page: Page): Promise<void> {
     await expect(page.getByRole('tab', { name: 'Longest Word' })).toBeVisible();
     await expect(page.getByRole('tab', { selected: true })).toBeVisible();
-    await expect(page.getByTestId('status-head').or(page.getByTestId('final-score')).first()).toBeVisible();
+    await expect(page.locator('#dock-action button').or(page.getByTestId('round-result')).or(page.getByTestId('final-score')).first()).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
     await expect(page.getByTestId('loading')).toHaveCount(0);
 }
@@ -716,7 +716,7 @@ export function signedInNoGameStubs(extra: Stubs = {}): Stubs {
 /** Longest Word: stops the letters and returns the 12 on the board. */
 export async function boardLetters(page: Page): Promise<string[]> {
     await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(status(page)).toHaveText('Make your word');
+    await expect(page.getByLabel('Your word')).toBeVisible();
     return page.getByRole('button', { name: /^Letter [A-Z]$/ }).evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
 }
 
@@ -810,7 +810,7 @@ export async function playQuickfire(page: Page, pick: (q: Content['quickfire'][n
         } else {
             await quickfireOption(page, q.options[option]).click();
         }
-        await expect(page.getByText(`The answer is ${q.options[q.answer]}.`)).toBeVisible();
+        await expect(page.getByTestId('quickfire-dot').nth(i)).toHaveAttribute('data-state', option === null ? 'skipped' : option === q.answer ? 'right' : 'wrong');
     }
     return asked;
 }

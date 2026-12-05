@@ -2,8 +2,8 @@
 // The round result plate, shown in the dock when a round ends: the board's end heading (data-testid="status-head"),
 // its detail text (the `detail` prop or the default slot), the round's points and the "Next: …" or "See your result"
 // buttons in the `actions` slot (BaseButton). The edge carries the round's kit colour. It is a polite live region.
-// In the dock it fills the box of the status line and the action row it replaces (ActionDock), the buttons at the
-// bottom, so the dock keeps its height when a round ends.
+// In the dock it takes the place of the action row and is at least --dock-result-h high (ActionDock), the buttons at the
+// bottom.
 
 withDefaults(
     defineProps<{

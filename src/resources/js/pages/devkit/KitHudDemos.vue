@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The HUD parts of kit/ for /dev/kit: ScoreBug, RoundRail in both layouts, StatusLine, RoundResult, RoundIntro,
-// PointsFly and the notifications bell with its list, each state in an element with data-testid="kit-<part>-<state>".
+// The HUD parts of kit/ for /dev/kit: ScoreBug, RoundRail in both layouts, RoundResult, RoundIntro, PointsFly and the
+// notifications bell with its list, each state in an element with data-testid="kit-<part>-<state>".
 // Titles and the rule text come from GAMES, as the match shell's will.
 import { computed, ref, useTemplateRef, type Component } from 'vue';
 import AssociationsGlyph from '../../components/games/associations/Glyph.vue';
@@ -15,7 +15,6 @@ import RoundIntro from '../../kit/RoundIntro.vue';
 import RoundRail, { type RailRound } from '../../kit/RoundRail.vue';
 import RoundResult from '../../kit/RoundResult.vue';
 import ScoreBug from '../../kit/ScoreBug.vue';
-import StatusLine from '../../kit/StatusLine.vue';
 import { GAMES } from '../../stores/game';
 import type { AppNotification } from '../../types';
 import BaseButton from '../../ui/BaseButton.vue';
@@ -160,15 +159,6 @@ function introDone(reason: string): void {
             <p id="kit-rail-list-panel" class="hud-demos-text" role="tabpanel">
                 Selected: <b data-testid="kit-rail-selected">{{ listCurrent }}</b>
             </p>
-        </div>
-
-        <h3 class="hud-demos-sub t-display">StatusLine</h3>
-        <div class="hud-demos-grid">
-            <StatusLine data-testid="kit-status-neutral" head="Question 3 of 10" detail="Pick one of the four answers." />
-            <StatusLine data-testid="kit-status-right" state="right" head="Correct, +10" detail="Luka Modrić" />
-            <StatusLine data-testid="kit-status-wrong" state="wrong" head="Not that one, −5">
-                The answer was <b>Toni Kroos</b>.
-            </StatusLine>
         </div>
 
         <h3 class="hud-demos-sub t-display">RoundResult</h3>

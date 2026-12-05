@@ -990,7 +990,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   paints above it and Escape closes only the confirm; a lone sheet stays at 50, below `InviteBanner` at 55), `Toast`
   (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications, `Swords` is Battle, `Trash2` is Remove), `NumberRoll`, `ProgressRing`, `Chip`.
-- `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `StatusLine`, `RoundResult`, `RoundIntro`,
+- `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `RoundResult`, `RoundIntro`,
   `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
   above nine; `ring`: each increment shakes the icon, `.fx-shake` on a span keyed by `ring`,
   `data-testid="bell-ring"`, none at 0 and none under reduced motion; dev kit demo `kit-bell-ring`), `NotificationList`
@@ -1079,19 +1079,27 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `realtime/client.ts`, which only `realtime/index.ts` imports, dynamically. `components/NotificationsBell.vue` is the
   bell with its list in a `ui/Sheet`. `pages/Account.vue` has a "Live connection" row (`data-testid="live-state"`)
   and a "Test" button that calls `POST /api/realtime/ping`.
-- Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
-  result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
+- Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Round result, main
+  action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`, in that order, so the tried chips are the dock's last
-  row); tried guesses go to `#side-tried` (side panel) from 1024 px instead, rendered once. MatchShell starts PointsFly
-  from the last pointerdown in the stage or dock; boards pass a `pendingKey` to `act()` so the tapped tile shows
-  `aria-busy` until the response.
+  row); tried guesses go to `#side-tried` (side panel) from 1024 px instead, rendered once. `#dock-status` holds only
+  the round result plate (`kit/RoundResult`) and is empty during a round. A board shows no message of its own: a
+  refusal no board element shows is a toast (`composables/toasts`), and `act()` in `stores/game.ts` toasts every failed
+  move except a 401. MatchShell starts PointsFly from the last pointerdown in the stage or dock; boards pass a
+  `pendingKey` to `act()` so the tapped tile shows `aria-busy` until the response.
 - Stage and dock (#73): GameStage's root (`data-testid="stage-scroll"`) is the one scroller under the HUD and holds the
   board (`stage`) and then the dock (its `dock` slot) in normal flow. It is the `stage` size container, and its bottom
   padding reserves the dock's height (GameStage's props `dock`, a dock is shown, and `reserve`, in px; ActionDock emits
   `reserve`: its height with its bottom margin, without the keyboard room, the tried row and an answer sheet). With a
   board that fits, the dock sits at the bottom and nothing scrolls; a taller board pushes the dock down. A tried chip
-  and the Associations input (`AnswerSheet` variant `sheet`) never resize the board. While the on-screen keyboard covers
-  the page, the dock's bottom padding grows by its height (`--dock-lift`) and the focused input is scrolled into view.
+  and the Associations input (`AnswerSheet` variant `sheet`) never resize the board. Below 1024 px Step by Step and
+  Associations bring a new wrong guess into view themselves (`useTriedReveal`, exported by `kit/ActionDock`, called
+  after the player's own wrong guess, never on mount): the scroller goes to the dock's end and the chip row sideways to
+  the new chip (last in Step by Step, first in Associations). During a round the dock is the
+  action row and, where a game has them, the input and the tried row (#105: no status line); the result plate keeps
+  `--dock-result-h` (the box it had before #105), so the board takes the smaller room once when a round ends. While the
+  on-screen keyboard covers the page, the dock's bottom padding grows by its height (`--dock-lift`) and the focused
+  input is scrolled into view.
   GameStage's root is a flex column: the two floodlight layers (`.floodlit-dim`, `base.css`) are sticky, come first and
   take no room, so they stay put while the content scrolls; they cover the whole scroller, the dock's room included,
   so the turf glow and the stripes at its bottom lie behind the dock. The dock's wrapper (`.kit-stage-dock`) keeps the
@@ -1099,7 +1107,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   empty and a board that fits leaves nothing to scroll. On a screen too low for a board, the board grows and the
   scroller scrolls: Quickfire's options box has no `min-height: 0`, so the board grows with its four options (none
   spills out under the dock), and Step by Step scrolls the scroller to the current (or solved) card when its board
-  mounts and when the step or `done` changes, never for a wrong guess that changes neither.
+  mounts and when the step or `done` changes, not for a wrong guess that changes neither (that one scrolls to the new
+  chip).
 - CSS: `src/resources/css/tokens.css` (prefixed tokens `--c-*`, `--kit-*`, `--fs-*`, `--r-*`, `--dur-*`, `--ease-*`,
   `--font-*`; `color-scheme: dark`) and `base.css` (`@layer reset, tokens, base, kit, game`; fonts, reset, ground,
   floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
@@ -1218,9 +1227,12 @@ the developer machine.
 - Log out and the Sound switch are on the Account page (`/account`).
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
-- Longest Word: the status sentence says "Tap a letter in your word to take it back." instead of "Tap a lit letter to
-  take it back." (a used rack letter stays as an empty, disabled socket). Lock in is the submit button of the
-  "Your word" AnswerSheet in the dock.
+- Longest Word: Lock in is the submit button of the "Your word" AnswerSheet in the dock.
+- No status panel during a round (#105): the original's status box (heading, instructions, counters, right and wrong
+  messages, the Right/Wrong badge) is not shown in any of the five games, in the match, the single play and the battle.
+  The board shows right and wrong (tile colours, dots, lines, tried guesses). A refusal no board element shows is a
+  toast: "Pick an item on the left first.", "That word uses letters that aren’t on the board." and the server's message
+  for a refused move. The end-of-round result plate is unchanged. Rules and scoring are unchanged.
 - `/api/me/stats`: `played`, `best`, `average`, `histogram` and `percentile` count every finished match and nothing
   else; `per_game` also counts finished single plays (owner decision 2026-12-01, #52).
 - "Your stats" on My games (new, #52) adds no rule: accuracy is accepted guesses over all guesses, a Quickfire skip

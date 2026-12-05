@@ -100,7 +100,8 @@ test('a full match: every round scored, Full Time, the leaderboard and My games'
     await page.getByRole('button', { name: 'Next: Associations' }).click();
     const assoc = await associationsPuzzle(page);
     await guessAssociation(page, 'A', assoc.columns[0].typed);
-    await expect(page.getByText(`Right, it’s ${assoc.columns[0].answer}! +5.`)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Guess column A' })).toHaveCount(0);
+    await expect(page.locator('.assoc-solution[data-state="right"]')).toHaveCount(1);
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
 

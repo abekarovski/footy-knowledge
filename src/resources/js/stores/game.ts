@@ -189,8 +189,8 @@ export const useGame = defineStore('game', () => {
                 }
             }
             const message = errorMessage(e);
-            // A refused move (the rules said no) is also a toast; the board keeps its own status line.
-            if (code === 409 || code === 422) push(message, 'error');
+            // A failed move is a toast: the boards show no message of their own. A 401 goes to the login page (app.ts).
+            if (code !== 401) push(message, 'error');
             return { ok: false, message, status: code };
         } finally {
             busy.value = false;

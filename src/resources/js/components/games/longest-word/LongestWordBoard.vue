@@ -2,10 +2,10 @@
 import { useMediaQuery, useWindowSize } from '@vueuse/core';
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { useTicker } from '../../../composables/ticker';
+import { push } from '../../../composables/toasts';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
 import { useReportSubject } from '../../../kit/report';
 import RoundResult from '../../../kit/RoundResult.vue';
-import StatusLine from '../../../kit/StatusLine.vue';
 import TimerRing from '../../../kit/TimerRing.vue';
 import { useGame, type TabKey } from '../../../stores/game';
 import type { LongestWordView, RoundBase } from '../../../types';
@@ -15,8 +15,8 @@ import Rack from './Rack.vue';
 import WordSlots from './WordSlots.vue';
 
 // The Longest Word board: the ring clock on top, the word slots, and the rack of 12 letters at the bottom of the
-// stage. Everything else sits in the dock (teleported): the status line or the round result, Stop / Delete, Clear,
-// No word / Next, and the "Your word" input with Lock in. The clock and the reveal run on server time (the ticker
+// stage. Everything else sits in the dock (teleported): the round result, Stop / Delete, Clear, No word / Next, and
+// the "Your word" input with Lock in. The clock and the reveal run on server time (the ticker
 // plus the game's offset); a reveal step also sets its own timer for the exact 250 ms mark, so a letter lands on
 // the server's rhythm and not on the next 90 ms tick. State first: a tap changes the word at once, the letter's
 // flight (transform only) runs on top and never blocks the next tap.
@@ -35,7 +35,6 @@ const SECONDS = 60;
 const AZ = 'ABCDEFGHIJKLMNOPRSTUVZ';
 
 const input = ref('');
-const msg = ref('');
 const stopping = ref(false);
 let autoSent = false;
 
@@ -190,26 +189,20 @@ async function focus(): Promise<void> {
 
 async function stop(): Promise<void> {
     stopping.value = true;
-    const r = await store.act('longest-word/stop', {}, 'stop');
+    await store.act('longest-word/stop', {}, 'stop');
     stopping.value = false;
-    if (!r.ok) msg.value = r.message;
 }
 
 async function finish(w: string | null, pending: string): Promise<void> {
     const r = await store.act('longest-word/submit', { word: w }, pending);
-    if (r.ok) {
-        msg.value = '';
-    } else {
-        msg.value = r.message;
-        await focus();
-    }
+    if (!r.ok) await focus();
 }
 
 async function submit(): Promise<void> {
     const w = word.value;
     if (!playing.value || !w || store.busy) return;
     if (!canMake(w, bag.value)) {
-        msg.value = 'That word uses letters that aren’t on the board.';
+        push('That word uses letters that aren’t on the board.', 'error');
         await focus();
         return;
     }
@@ -240,8 +233,7 @@ const note = computed(() => {
 });
 
 async function toggleAccept(): Promise<void> {
-    const r = await store.act('longest-word/accept', { accept: !view.value.accepted }, 'accept');
-    if (!r.ok) msg.value = r.message;
+    await store.act('longest-word/accept', { accept: !view.value.accepted }, 'accept');
 }
 
 // A report is about the word on screen: the player's, else the computer's once shown, else the round. With both on
@@ -301,30 +293,16 @@ const ringSize = computed(() => (height.value < 700 ? 68 : 88));
         <Rack ref="rack" class="lw-rack-end" :letters="bag" :phase="phase" :got="got" :used="used" :spin="spinLetter" @tap="tap" />
     </div>
 
-    <Teleport to="#dock-status" defer>
+    <Teleport v-if="phase === 'done'" to="#dock-status" defer>
         <RoundResult
-            v-if="phase === 'done'"
             :head="scored ? `+${scored} points` : 'No points'"
-            :detail="msg || (scored ? 'Nice one.' : 'Better luck in the next round.')"
+            :detail="scored ? 'Nice one.' : 'Better luck in the next round.'"
             kit="--kit-longest-word"
         >
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'longest_word'))">{{ nextLabel(store.game, 'longest_word') }}</BaseButton>
             </template>
         </RoundResult>
-        <StatusLine v-else-if="playing" head="Make your word">
-            Tap the letters or type to make a footballer, club or football word. Tap a letter in your word to take it back.
-            <template v-if="msg"
-                ><br />{{ msg }}</template
-            >
-        </StatusLine>
-        <StatusLine v-else :head="revealing ? 'Stopping the letters…' : 'Pick the letters'">
-            <template v-if="revealing">{{ LETTERS - got }} to go. The clock starts when the last one lands.</template>
-            <template v-else>Tap Stop once and the letters lock in one by one. Then the 60-second clock starts.</template>
-            <template v-if="msg"
-                ><br />{{ msg }}</template
-            >
-        </StatusLine>
     </Teleport>
 
     <Teleport v-if="phase === 'pick' || phase === 'reveal'" to="#dock-action" defer>

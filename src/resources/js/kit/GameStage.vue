@@ -61,9 +61,9 @@ const style = computed(() => ({
         container: stage / size;
     }
 
-    /* Until the dock is measured: its padding, border, status, gap and action (the values of ActionDock.vue). */
+    /* Until the dock is measured: its padding, border and action (the values of ActionDock.vue). */
     .kit-stage-wrap[data-dock] {
-        --dock-reserve: calc(12px + 1px + 80px + 10px + 52px + max(12px, env(safe-area-inset-bottom)));
+        --dock-reserve: calc(12px + 1px + 52px + max(12px, env(safe-area-inset-bottom)));
     }
 
     /* The floodlight (base.css) covers the scroller's whole box and stays there while the content scrolls: both layers
