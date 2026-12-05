@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** The 20 best finished matches, ties to the one finished first; `is_me` marks the caller's rows. */
+/** The 20 best finished ranked matches, ties to the one finished first; `is_me` marks the caller's rows. */
 class LeaderboardController extends Controller
 {
     private const int SIZE = 20;
@@ -21,6 +21,7 @@ class LeaderboardController extends Controller
         $rows = Play::query()
             ->with(['user:id,name', 'playRounds.round:id,game,payload'])
             ->whereNotNull('finished_at')
+            ->where('ranked', true)
             ->matches()
             ->orderByDesc('total_score')
             ->orderBy('finished_at')

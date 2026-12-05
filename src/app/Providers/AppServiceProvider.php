@@ -10,9 +10,12 @@ use App\Support\AnswerMatcher;
 use App\Versus\Presence;
 use App\Versus\PresenceListener;
 use App\Versus\ReverbPresence;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Reverb\Events\ChannelCreated;
 use Laravel\Reverb\Events\ChannelRemoved;
@@ -35,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         JsonResource::withoutWrapping();
+
+        // POST /api/guest: 10 a minute per IP, whoever is signed in (throttle:10,1 would count a signed-in caller by id).
+        RateLimiter::for('guest', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
 
         // Versus: the realtime server (reverb:start) tells when a player's socket is created or removed. Registered here,
         // not in app/Listeners, which Laravel discovers on its own.

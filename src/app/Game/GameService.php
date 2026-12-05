@@ -289,6 +289,8 @@ class GameService
             'user_id' => $user->id,
             'round_set_id' => $set->id,
             'started_at' => now(),
+            // A guest's play is on no leaderboard, and stays off it when the guest signs up.
+            'ranked' => ! $user->guest,
         ]);
         foreach ($rows as $i => $row) {
             $play->playRounds()->create([

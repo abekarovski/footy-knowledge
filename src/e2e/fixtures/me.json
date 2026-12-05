@@ -3,6 +3,7 @@
         "id": 7,
         "name": "Sam Keeper",
         "email": "sam.keeper@e2e.test",
-        "has_password": true
+        "has_password": true,
+        "guest": false
     }
 }

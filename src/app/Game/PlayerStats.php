@@ -113,8 +113,8 @@ final class PlayerStats
 
     /**
      * The share, in percent, of the players with a finished match whose best total is below $best; deleted accounts
-     * are left out. $best is the caller's best finished match, so the caller is one of the players and never below.
-     * Null without a best.
+     * and guests are left out. $best is the caller's best finished match, so a caller with an account is one of the
+     * players and never below. Null without a best.
      */
     public function percentile(?int $best): ?int
     {
@@ -127,6 +127,7 @@ final class PlayerStats
             ->join('users', 'users.id', '=', 'plays.user_id')
             ->where('round_sets.kind', RoundSetKind::Solo->value)
             ->whereNull('users.deleted_at')
+            ->where('users.guest', false)
             ->whereNotNull('plays.finished_at')
             ->groupBy('plays.user_id')
             ->selectRaw('max(plays.total_score) as best');

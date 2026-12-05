@@ -2,10 +2,14 @@
 
 export interface User {
     id: number;
+    /** Empty for a guest. */
     name: string;
-    email: string;
+    /** Null for a guest. */
+    email: string | null;
     /** False for an account made with Google that has no password yet (Account then confirms with Google). */
     has_password: boolean;
+    /** A player without an account, made for this browser by POST /api/guest. */
+    guest: boolean;
 }
 
 // Another player as the friends API shows them (PlayerResource): never an email.

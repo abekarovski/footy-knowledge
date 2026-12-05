@@ -22,7 +22,8 @@
 #              (HEAD and whether the checkout is clean, the commit --ref resolves to with what is fetched, the
 #              footy-knowledge-db volume's creation time, the sha256 of docker/env/mysql.env, whether APP_KEY is
 #              set with a short sha256 fingerprint, the mtime of the frontend build's manifest.json, the pending
-#              migrations, the state of the reverb and queue containers, the Traefik container, the /up code).
+#              migrations, the state of the reverb, queue and scheduler containers, the Traefik container, the /up
+#              code).
 #              Run it before and after a deploy to compare.
 #
 # What it does, as the user that owns the checkout, no sudo:
@@ -44,10 +45,10 @@
 #      empty or missing, and kept after that; the output says "generated" and never shows a value;
 #   3. creates the footy-knowledge network and connects the server's Traefik (traefik-reverse-proxy-*) to it;
 #   4. builds the images, composer install --no-dev, npm ci, npm run build, APP_KEY once, migrate, db:seed, optimize;
-#   5. docker compose up -d, restarts php, nginx, reverb and queue (they read the code and the caches at start),
-#      waits until reverb and queue are healthy, then checks /up through the server's Traefik for --domain and a
-#      websocket handshake on /app/<REVERB_APP_KEY> through it (HTTP 101); prints the deployed commit. Every deploy
-#      restarts reverb and drops every open socket; the browsers reconnect on their own.
+#   5. docker compose up -d, restarts php, nginx, reverb, queue and scheduler (they read the code and the caches
+#      at start), waits until reverb, queue and scheduler are healthy, then checks /up through the server's Traefik
+#      for --domain and a websocket handshake on /app/<REVERB_APP_KEY> through it (HTTP 101); prints the deployed
+#      commit. Every deploy restarts reverb and drops every open socket; the browsers reconnect on their own.
 # Never runs artisan up/down, git clean, docker compose down or removes a volume: maintenance mode, untracked files
 # and the database stay as they are. Prints no secret (MySQL passwords, APP_KEY): the workflow logs are public. Safe to
 # run again: every re-run is the update.
@@ -159,7 +160,7 @@ if [ "$dry_run" = true ]; then
     if [ -d "$dir/.git" ] && [ -f docker-compose.yml ]; then
         all_services="$(docker compose ps -a --format '{{.Service}} {{.Status}}' 2>/dev/null || true)"
     fi
-    for svc in reverb queue; do
+    for svc in reverb queue scheduler; do
         # Every line is read (no early exit), so the writer never meets a closed pipe.
         state="$(awk -v s="$svc" '$1 == s { sub(/^[^ ]+ /, ""); print }' <<<"$all_services")"
         state="${state%%$'\n'*}"
@@ -363,10 +364,11 @@ artisan optimize
 step "Start"
 docker compose up -d --remove-orphans
 # php-fpm reads the code at start; the caches above were built by the artisan container, so restart php for them.
-# reverb and queue are long-running PHP processes: they hold the code and the cached config they started with.
-docker compose restart php nginx reverb queue
-docker compose up -d --wait reverb queue \
-    || { docker compose logs --tail 40 reverb queue; die "reverb or queue is not healthy."; }
+# reverb, queue and scheduler are long-running PHP processes: they hold the code and the cached config they started
+# with.
+docker compose restart php nginx reverb queue scheduler
+docker compose up -d --wait reverb queue scheduler \
+    || { docker compose logs --tail 40 reverb queue scheduler; die "reverb, queue or scheduler is not healthy."; }
 
 step "Health"
 code=""
