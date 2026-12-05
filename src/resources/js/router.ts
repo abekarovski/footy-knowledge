@@ -14,8 +14,9 @@ const router = createRouter({
         // The app shell (nav bar or rail) wraps Home, Games, Leaderboard, Stats, Friends and Account, and the match
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
-        // it: they have no nav, and opening them makes no guest player. meta.account: Friends, Account and Versus, which a
-        // guest does not get.
+        // it: they have no nav, and opening them makes no guest player. Neither does reading / or a game's page as a
+        // visitor: the server renders those and the app is not mounted on them (app.ts). meta.account: Friends, Account
+        // and Versus, which a guest does not get.
         {
             path: '/',
             name: 'shell',
@@ -77,9 +78,10 @@ const router = createRouter({
 });
 
 // A visitor without a session who opens a shell page is signed in as a guest player; when that fails (the rate limit of
-// POST /api/guest) they get the login page. An account page (meta.account) makes no guest: a visitor goes to the login
-// page, a guest to Register. Log in and Register (meta.guest) are for visitors and guests; accounts skip them. Open
-// pages are for everyone.
+// POST /api/guest) they get the login page. The exception is / and a game's page, which the server renders for a visitor:
+// a navigation there from another path loads the server page. An account page (meta.account) makes no guest: a visitor
+// goes to the login page, a guest to Register. Log in and Register (meta.guest) are for visitors and guests; accounts
+// skip them. Open pages are for everyone.
 router.beforeEach(async (to) => {
     const auth = useAuth();
     await auth.load();
@@ -87,6 +89,12 @@ router.beforeEach(async (to) => {
     const login = { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} };
     if (!auth.user) {
         if (to.meta.guest) return true;
+        // / and a game's page are rendered by the server for a visitor: coming from another path, load that page (no
+        // guest is made). On the path the server answered with the shell itself, go on as before.
+        if ((to.name === 'home' || to.name === 'game') && to.path !== window.location.pathname) {
+            window.location.assign(to.fullPath);
+            return false;
+        }
         return to.meta.account || !(await auth.startGuest()) ? login : true;
     }
     if (auth.user.guest) return to.meta.account ? { name: 'register' } : true;

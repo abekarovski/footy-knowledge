@@ -2,11 +2,14 @@
 
 namespace App\Seo;
 
+use App\Game\GameTexts;
+
 /**
  * The paths of the Vue router (resources/js/router.ts) the server knows, and the head of each. SpaController answers
  * a known path with 200 and an unknown one with 404; the public pages are indexable and make up the sitemap, the
- * others carry noindex. tests/Feature/Seo/DriftTest.php fails when a router path is missing here, a path here is
- * missing from the router, or a game's title or description differs from GAMES in resources/js/stores/game.ts.
+ * others carry noindex. tests/Feature/Seo/DriftTest.php fails when a router path is missing here or a path here is
+ * missing from the router. The game titles and descriptions come from resources/js/games.json (App\Game\GameTexts),
+ * the file GAMES in resources/js/stores/game.ts reads too.
  */
 final class SitePages
 {
@@ -28,30 +31,6 @@ final class SitePages
         '/terms' => [
             'title' => 'Terms of service – Footy Knowledge',
             'description' => 'The terms of service of Footy Knowledge: acceptable use, no warranty and account termination.',
-        ],
-    ];
-
-    /** The games by API key, in play order: title and description exactly as GAMES in stores/game.ts. */
-    private const array GAMES = [
-        'longest_word' => [
-            'title' => 'Longest Word',
-            'description' => 'Stop the 12 letters, then make the longest footballer, club or football word you can in 60 seconds. 2 points a letter.',
-        ],
-        'connections' => [
-            'title' => 'Connections',
-            'description' => 'Link each item on the left to its match on the right. One try per item, 2 points a link.',
-        ],
-        'quickfire' => [
-            'title' => 'Quickfire',
-            'description' => 'Ten questions. Right is +10, wrong is −5, skipping is 0.',
-        ],
-        'steps' => [
-            'title' => 'Step by Step',
-            'description' => 'Seven clues, hardest first. One guess per step: 20 points on step 1 down to 8 on step 7.',
-        ],
-        'associations' => [
-            'title' => 'Associations',
-            'description' => 'Open fields and guess columns or the final whenever you like. Columns 5 / 4 / 3 / 2 by fields opened; the final is 10 plus 5 for each unsolved column.',
         ],
     ];
 
@@ -84,10 +63,12 @@ final class SitePages
             return $this->page($path, self::LEGAL[$path]['title'], self::LEGAL[$path]['description']);
         }
 
-        if (preg_match('#^/games/([a-z_]+)(/play|/leaderboard)?$#i', $original, $m) === 1 && isset(self::GAMES[$m[1]])) {
-            $game = self::GAMES[$m[1]];
+        $gamePath = $this->gamePath($original);
+        if ($gamePath !== null) {
+            [$key, $sub] = $gamePath;
+            $game = $this->games()[$key];
 
-            return isset($m[2]) ? $this->privatePage($path) : $this->page($path, $game['title'].' – '.self::SITE_NAME, $game['description']);
+            return $sub ? $this->privatePage($path) : $this->page($path, $game['title'].' – '.self::SITE_NAME, $game['description']);
         }
 
         if (in_array($path, self::PRIVATE, true) || preg_match('#^/versus/[0-9]+$#', $path) === 1) {
@@ -103,6 +84,17 @@ final class SitePages
     }
 
     /**
+     * The key of the game whose own page (/games/<key>) is at this path, matched as find() matches it; null for the
+     * game's play and leaderboard pages and for every other path.
+     */
+    public function gameKey(string $path): ?string
+    {
+        $gamePath = $this->gamePath('/'.mb_trim($path, '/'));
+
+        return $gamePath === null || $gamePath[1] ? null : $gamePath[0];
+    }
+
+    /**
      * Every path find() knows, concrete: /versus/123 stands for /versus/<digits>, /dev/kit only in the local
      * environment. tests/Feature/Seo/DriftTest.php checks each is a path of the Vue router.
      *
@@ -111,7 +103,7 @@ final class SitePages
     public function knownPaths(): array
     {
         $paths = ['/', ...array_keys(self::LEGAL), ...self::PRIVATE, '/versus/123'];
-        foreach (array_keys(self::GAMES) as $key) {
+        foreach (array_keys($this->games()) as $key) {
             array_push($paths, "/games/{$key}", "/games/{$key}/play", "/games/{$key}/leaderboard");
         }
 
@@ -131,7 +123,7 @@ final class SitePages
      */
     public function indexable(): array
     {
-        return ['/', ...array_map(fn (string $key) => "/games/{$key}", array_keys(self::GAMES)), ...array_keys(self::LEGAL)];
+        return ['/', ...array_map(fn (string $key) => "/games/{$key}", array_keys($this->games())), ...array_keys(self::LEGAL)];
     }
 
     /**
@@ -141,7 +133,7 @@ final class SitePages
      */
     public function games(): array
     {
-        return self::GAMES;
+        return GameTexts::all();
     }
 
     /** The absolute URL of a path: always https, on the host of APP_URL (/ gives https://<host>/). */
@@ -150,6 +142,22 @@ final class SitePages
         $host = parse_url(config()->string('app.url'), PHP_URL_HOST);
 
         return 'https://'.(is_string($host) ? $host : '').$path;
+    }
+
+    /**
+     * The game of a path under /games/<key>: its key and whether the path is a page below the game's own (play,
+     * leaderboard); null for any other path and for an unknown key.
+     *
+     * @param  string  $path  with one leading and no trailing slash
+     * @return array{string, bool}|null
+     */
+    private function gamePath(string $path): ?array
+    {
+        if (preg_match('#^/games/([a-z_]+)(/play|/leaderboard)?$#i', $path, $m) !== 1 || ! isset($this->games()[$m[1]])) {
+            return null;
+        }
+
+        return [$m[1], isset($m[2])];
     }
 
     /** @param  array<string, string>|null  $jsonLd */

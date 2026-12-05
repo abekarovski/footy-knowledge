@@ -129,6 +129,14 @@ it('marks a report delivered once every request of its send got a 204, and does 
     expect($script)->toContain('.sent = true')->toContain('.sent === true');
 });
 
+it('counts a visitor\'s public page as mounted, in the snapshot and in the choice of probes', function () {
+    $script = reporterScript($this->get('/')->getContent());
+
+    // The server renders / and the game pages for a visitor and Vue never mounts there (#64): not a failed mount.
+    expect(mb_substr_count($script, "D.querySelector('#app[data-v-app], #app > [data-public]')"))->toBe(2)
+        ->and($script)->not->toContain("D.querySelector('#app[data-v-app]')");
+});
+
 it('has no reporter on the maintenance page', function () {
     // artisan down and up write and remove the shared storage/framework/down: never switch off a maintenance mode that was on.
     if (file_exists(storage_path('framework/down'))) {
