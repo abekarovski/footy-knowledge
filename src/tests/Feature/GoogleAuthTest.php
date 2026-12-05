@@ -2,6 +2,9 @@
 
 use App\Auth\E2eGoogleProvider;
 use App\Enums\IdentityProvider;
+use App\Enums\RoundSetKind;
+use App\Models\Play;
+use App\Models\RoundSet;
 use App\Models\User;
 use App\Models\UserIdentity;
 use App\Providers\AppServiceProvider;
@@ -225,6 +228,114 @@ it('counts the string "true" as verified', function () {
     googleAuthCallback()->assertRedirect('/');
 
     expect(User::query()->sole()->email)->toBe('new@example.com');
+});
+
+// A guest (users.guest) counts as signed out; signing up turns its row into the account
+
+/** A guest signed in on this browser, with one finished match (30 points) and one in progress, both unranked. */
+function googleAuthGuest(): User
+{
+    $guest = User::factory()->guest()->create();
+    foreach ([now(), null] as $finishedAt) {
+        Play::query()->create([
+            'user_id' => $guest->id, 'round_set_id' => RoundSet::query()->create(['kind' => RoundSetKind::Solo])->id,
+            'started_at' => now()->subMinutes(5), 'finished_at' => $finishedAt, 'total_score' => 30, 'ranked' => false,
+        ]);
+    }
+    test()->actingAs($guest, 'web');
+
+    return $guest;
+}
+
+it('sends a guest to Google as a visitor: no prompt and no started-by mark', function () {
+    googleAuthGuest();
+    $this->withSession(['auth.google_started_by' => 999]);
+
+    $location = (string) $this->get('/auth/google/redirect')
+        ->assertRedirect()
+        ->assertSessionMissing('auth.google_started_by')
+        ->headers->get('Location');
+
+    parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+    expect($location)->toStartWith('https://accounts.google.com/')
+        ->and($query)->not->toHaveKey('prompt');
+});
+
+it('turns the guest row into the account when a guest signs up with Google', function () {
+    $guest = googleAuthGuest();
+    $plays = $guest->plays()->orderBy('id')->pluck('id')->all();
+    $token = $guest->remember_token;
+    $this->get('/auth/google/redirect')->assertRedirect();
+    googleAuthFake('sub-guest-new', 'new@example.com', 'Gary Lineker');
+
+    $response = googleAuthCallback()->assertRedirect('/');
+
+    $this->assertAuthenticatedAs($guest, 'web');
+    $account = User::query()->sole();
+    expect($account->id)->toBe($guest->id)
+        ->and($account->guest)->toBeFalse()
+        ->and($account->name)->toBe('Gary Lineker')
+        ->and($account->email)->toBe('new@example.com')
+        ->and($account->password)->toBeNull()
+        ->and($account->email_verified_at)->not->toBeNull()
+        ->and($account->last_seen_at)->toBeNull()
+        ->and($account->remember_token)->not->toBe($token)
+        ->and(UserIdentity::query()->sole()->only(['user_id', 'provider_user_id']))
+        ->toBe(['user_id' => $guest->id, 'provider_user_id' => 'sub-guest-new'])
+        ->and($account->plays()->orderBy('id')->pluck('id')->all())->toBe($plays)
+        ->and($account->plays()->get()->map->ranked->all())->toBe([false, false]);
+
+    googleAuthMeWithOnly(Auth::guard('web')->getRecallerName(), googleAuthRecaller($response))
+        ->assertOk()
+        ->assertJsonPath('user.id', $guest->id)
+        ->assertJsonPath('user.guest', false);
+});
+
+it('signs a guest in to the account of a known Google sub and leaves the guest row its plays', function () {
+    $account = User::factory()->withoutPassword()->create(['email' => 'old@example.com']);
+    googleAuthLink($account, 'sub-known');
+    $guest = googleAuthGuest();
+    googleAuthFake('sub-known', 'old@example.com');
+
+    googleAuthCallback()->assertRedirect('/');
+
+    $this->assertAuthenticatedAs($account, 'web');
+    expect(User::query()->count())->toBe(2)
+        ->and($guest->fresh()->guest)->toBeTrue()
+        ->and($guest->plays()->count())->toBe(2)
+        ->and($account->plays()->count())->toBe(0)
+        ->and(UserIdentity::query()->sole()->user_id)->toBe($account->id);
+});
+
+it('leaves a guest a guest when Google is refused', function () {
+    $account = User::factory()->create(['email' => 'sam@example.com']);
+    $guest = googleAuthGuest();
+    googleAuthFake('sub-guest-taken', 'sam@example.com');
+
+    googleAuthCallback()->assertRedirect('/login?error=google_email_taken');
+
+    $this->assertAuthenticatedAs($guest, 'web');
+    expect(User::query()->count())->toBe(2)
+        ->and($guest->fresh()->guest)->toBeTrue()
+        ->and($guest->fresh()->email)->toBeNull()
+        ->and($guest->plays()->count())->toBe(2)
+        ->and($account->plays()->count())->toBe(0)
+        ->and(UserIdentity::query()->count())->toBe(0);
+});
+
+it('refuses a round trip started signed in that comes back to a guest row', function () {
+    $user = googleAuthMode('link');
+    $this->get('/auth/google/redirect')->assertRedirect()->assertSessionHas('auth.google_started_by', $user?->id);
+    // The sign-in ended while the session stayed, and the browser became a guest in it.
+    app('auth')->forgetGuards();
+    $guest = googleAuthGuest();
+    googleAuthFake('sub-new', 'new@example.com');
+
+    googleAuthCallback()->assertRedirect('/login?error=google_failed');
+
+    expect($guest->fresh()->guest)->toBeTrue()
+        ->and(User::query()->count())->toBe(2)
+        ->and(UserIdentity::query()->count())->toBe(0);
 });
 
 // Callback: failures
@@ -535,15 +646,16 @@ it('refuses password login for a Google-only account', function (string $passwor
     $this->assertGuest('web');
 })->with(['a password' => 'secret123', 'one character' => 'x']);
 
-it('answers /api/auth/me with id, name, email and has_password only, nothing about Google', function () {
+it('answers /api/auth/me with id, name, email, has_password and guest only, nothing about Google', function () {
     $user = User::factory()->withoutPassword()->create(['name' => 'Gary', 'email' => 'g@example.com']);
     googleAuthLink($user, 'sub-10');
     $this->actingAs($user, 'web');
 
     $response = $this->getJson('/api/auth/me')->assertOk();
 
-    expect(array_keys($response->json('user')))->toBe(['id', 'name', 'email', 'has_password'])
-        ->and($response->json('user.has_password'))->toBeFalse();
+    expect(array_keys($response->json('user')))->toBe(['id', 'name', 'email', 'has_password', 'guest'])
+        ->and($response->json('user.has_password'))->toBeFalse()
+        ->and($response->json('user.guest'))->toBeFalse();
     foreach (['google', 'sub', 'provider', 'token', 'user_identities', 'identities'] as $word) {
         expect($response->getContent())->not->toContain($word);
     }

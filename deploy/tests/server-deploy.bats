@@ -112,7 +112,7 @@ call_line() {
 @test "--dry-run changes nothing and prints the settings and the state" {
     clone_at "$SHA_A"
     stub_when docker 'volume inspect *--format*' 0 '2026-01-02T03:04:05Z'
-    stub_when docker 'compose ps -a --format*' 0 $'php Up 2 hours (healthy)\nreverb Up 2 hours (healthy)\nqueue Restarting (1) 5 seconds ago'
+    stub_when docker 'compose ps -a --format*' 0 $'php Up 2 hours (healthy)\nreverb Up 2 hours (healthy)\nqueue Restarting (1) 5 seconds ago\nscheduler Up 3 minutes (healthy)'
     stub_when docker 'compose ps *' 0 'php'
     stub_when docker 'compose exec -T php php artisan migrate:status --pending*' 0 'INFO  No pending migrations.'
     stub_docker volume
@@ -137,6 +137,7 @@ call_line() {
     assert_output_contains "No pending migrations"
     assert_output_contains "reverb: Up 2 hours (healthy)"
     assert_output_contains "queue: Restarting (1) 5 seconds ago"
+    assert_output_contains "scheduler: Up 3 minutes (healthy)"
     assert_output_contains "traefik: traefik-reverse-proxy-1"
     assert_output_contains "/up: 200"
     refute_output_contains "SENTINEL"
@@ -173,7 +174,7 @@ STUB
     refute_output_contains "php is not running"
 }
 
-@test "--dry-run says not created for reverb and queue that have no container" {
+@test "--dry-run says not created for reverb, queue and scheduler that have no container" {
     clone_at "$SHA_A"
     stub_docker
     cp "$CO/docker/compose/docker-compose.server.yml" "$CO/docker-compose.yml"
@@ -181,6 +182,7 @@ STUB
     assert_success
     assert_output_contains "reverb: not created"
     assert_output_contains "queue: not created"
+    assert_output_contains "scheduler: not created"
 }
 
 @test "--dry-run without a checkout clones nothing" {
@@ -743,8 +745,8 @@ STUB
         'compose run --rm -T artisan db:seed --force' \
         'compose run --rm -T artisan optimize' \
         'compose up -d --remove-orphans' \
-        'compose restart php nginx reverb queue' \
-        'compose up -d --wait reverb queue'; do
+        'compose restart php nginx reverb queue scheduler' \
+        'compose up -d --wait reverb queue scheduler'; do
         n="$(call_line "$c")"
         [ "$n" -gt "$prev" ] || { echo "out of order or missing: $c (line $n, after $prev)"; stub_calls docker; false; }
         prev="$n"
@@ -776,13 +778,13 @@ STUB
     refute_output_contains "deployed "
 }
 
-@test "reverb or queue that does not get healthy fails the deploy and shows their logs" {
-    stub_when docker 'compose up -d --wait reverb queue*' 1 'container footy-knowledge-reverb-1 is unhealthy'
+@test "reverb, queue or scheduler that does not get healthy fails the deploy and shows their logs" {
+    stub_when docker 'compose up -d --wait reverb queue scheduler*' 1 'container footy-knowledge-reverb-1 is unhealthy'
     stub_docker
     deploy --env staging --dir co --repo "$ORIGIN"
     assert_failure
-    assert_output_contains "reverb or queue is not healthy"
-    assert_log_contains docker "compose logs --tail 40 reverb queue"
+    assert_output_contains "reverb, queue or scheduler is not healthy"
+    assert_log_contains docker "compose logs --tail 40 reverb queue scheduler"
     refute_output_contains "deployed "
     refute_log_contains curl "Upgrade: websocket"
 }
@@ -933,7 +935,7 @@ STUB
     refute_output_contains "$key"
     refute_output_contains "$secret"
 
-    stub_when docker 'compose up -d --wait reverb queue*' 1 'unhealthy'
+    stub_when docker 'compose up -d --wait reverb queue scheduler*' 1 'unhealthy'
     deploy --env staging --dir co --repo "$ORIGIN"
     assert_failure
     refute_output_contains "$key"

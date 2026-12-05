@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
  * Google sign-in and sign-up. Accounts are matched by the Google sub (it stays when the Google email changes), never
  * by email: an unknown sub with the email of an existing account is refused, because the app does not verify emails
  * and anyone could have registered that address. Google is added to an existing account only by the signed-in player
- * from /account (link()). An unknown sub with a new verified email gets a new account without a password. An account
- * has at most one Google identity. No Google token is stored.
+ * from /account (link()). An unknown sub with a new verified email gets a new account without a password; for a guest
+ * the guest row becomes that account (GuestClaim). An account has at most one Google identity. No Google token is
+ * stored.
  */
 final class GoogleSignIn
 {
@@ -27,15 +28,18 @@ final class GoogleSignIn
         return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
     }
 
-    /** The account the Google profile signs in to, or why it signs in to none. */
-    public static function resolve(string $sub, string $email, bool $emailVerified, ?string $name): User|GoogleSignInRefusal
+    /**
+     * The account the Google profile signs in to, or why it signs in to none. $guest is the guest signed in on the
+     * browser: only a sign-up uses it, a known sub and every refusal leave it alone.
+     */
+    public static function resolve(string $sub, string $email, bool $emailVerified, ?string $name, ?User $guest = null): User|GoogleSignInRefusal
     {
         try {
-            return self::find($sub, $email, $emailVerified, $name);
+            return self::find($sub, $email, $emailVerified, $name, $guest);
         } catch (UniqueConstraintViolationException) {
             // Two callbacks raced on the same sub or email; the other one has made the rows by now.
             try {
-                return self::find($sub, $email, $emailVerified, $name);
+                return self::find($sub, $email, $emailVerified, $name, $guest);
             } catch (UniqueConstraintViolationException) {
                 return GoogleSignInRefusal::Failed;
             }
@@ -75,9 +79,9 @@ final class GoogleSignIn
         }
     }
 
-    private static function find(string $sub, string $email, bool $emailVerified, ?string $name): User|GoogleSignInRefusal
+    private static function find(string $sub, string $email, bool $emailVerified, ?string $name, ?User $guest): User|GoogleSignInRefusal
     {
-        return DB::transaction(function () use ($sub, $email, $emailVerified, $name): User|GoogleSignInRefusal {
+        return DB::transaction(function () use ($sub, $email, $emailVerified, $name, $guest): User|GoogleSignInRefusal {
             $identity = self::googleIdentity($sub);
             if ($identity !== null) {
                 return $identity->user()->firstOrFail();
@@ -92,9 +96,13 @@ final class GoogleSignIn
                 return GoogleSignInRefusal::EmailTaken;
             }
 
-            $user = new User(['name' => GoogleName::from($name, $email), 'email' => $email, 'password' => null]);
-            $user->email_verified_at = now();
-            $user->save();
+            $attributes = ['name' => GoogleName::from($name, $email), 'email' => $email, 'password' => null];
+            $user = $guest !== null ? GuestClaim::claim($guest, $attributes, true) : null;
+            if ($user === null) {
+                $user = new User($attributes);
+                $user->email_verified_at = now();
+                $user->save();
+            }
             $user->identities()->create(['provider' => IdentityProvider::Google, 'provider_user_id' => $sub]);
 
             return $user;

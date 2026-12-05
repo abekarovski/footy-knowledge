@@ -42,6 +42,18 @@ export const useAuth = defineStore('auth', () => {
         loaded.value = true;
     }
 
+    /** Signs this browser in as a guest player (a visitor on a shell page, router.ts). False when that failed. */
+    async function startGuest(): Promise<boolean> {
+        try {
+            await csrf();
+            user.value = (await api.post<{ user: User }>('/guest')).data.user;
+            loaded.value = true;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     async function logout(): Promise<void> {
         await api.post('/auth/logout');
         user.value = null;
@@ -94,5 +106,5 @@ export const useAuth = defineStore('auth', () => {
         user.value = null;
     }
 
-    return { user, loaded, load, login, register, logout, updateName, updateEmail, updatePassword, logoutOtherDevices, deleteAccount, checkSession, forget };
+    return { user, loaded, load, login, register, startGuest, logout, updateName, updateEmail, updatePassword, logoutOtherDevices, deleteAccount, checkSession, forget };
 });
