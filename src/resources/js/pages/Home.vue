@@ -18,7 +18,7 @@ import Skeleton from '../ui/Skeleton.vue';
 
 // Home: the way into a match. It reads the match in progress (a 404 is the normal "no game" answer, not an error),
 // the last five finished matches, the top three of the leaderboard and the player's stats, and shows them together.
-// Single plays (the Games tab) show nowhere here: every endpoint it reads counts matches only.
+// Single plays (the Games tab) show nowhere here: the values it shows count matches only.
 
 interface RecentGame {
     id: number;

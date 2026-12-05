@@ -33,7 +33,13 @@ it('stores one bell entry for a delivered invite, with ids and no name', functio
         ->and($notification->type)->toBe(NotificationType::Invite)
         ->and($notification->data)->toBe(['invite_id' => $invite->id, 'challenger_id' => $this->a->id, 'outcome' => null])
         ->and($invite->fresh()->notification_id)->toBe($notification->id)
-        ->and($notification->payload()['text'])->toBe('Ann Alpha challenged you.');
+        ->and($notification->payload()['text'])->toBe('Ann Alpha challenged you.')
+        ->and($notification->payload()['actions'])->toBe(['accept', 'decline'])
+        ->and($notification->payload()['link'])->toBe('/versus');
+
+    $item = $this->actingAs($this->b)->getJson('/api/notifications')->assertOk()->json('data.0');
+    expect($item['actions'])->toBe(['accept', 'decline'])
+        ->and($item['link'])->toBe('/versus');
     Event::assertDispatchedTimes(NotificationCreated::class, 1);
     Event::assertDispatched(NotificationCreated::class, fn ($e) => $e->userId === $this->b->id);
 });
@@ -57,7 +63,9 @@ it('sets the outcome of the entry when the invite is accepted, declined, withdra
     $notification = Notification::query()->sole();
     expect($notification->data['outcome'])->toBe($outcome)
         ->and($notification->data['invite_id'])->toBe($invite->id)
-        ->and($notification->payload()['text'])->toBe("Ann Alpha challenged you. {$text}");
+        ->and($notification->payload()['text'])->toBe("Ann Alpha challenged you. {$text}")
+        ->and($notification->payload()['actions'])->toBe([])
+        ->and($notification->payload()['link'])->toBe('/versus');
     Event::assertDispatchedTimes(NotificationUpdated::class, 1);
 })->with([
     ['accept', 'accepted', 'Accepted.'],
@@ -65,6 +73,17 @@ it('sets the outcome of the entry when the invite is accepted, declined, withdra
     ['cancel', 'withdrawn', 'Withdrawn.'],
     ['expire', 'expired', 'Expired.'],
 ]);
+
+it('offers no actions after a second answer to a declined invite', function () {
+    $invite = $this->versus->challenge($this->a, (string) $this->b->id);
+    $this->actingAs($this->b)->postJson("/api/versus/invites/{$invite->id}/decline")->assertOk();
+
+    $this->postJson("/api/versus/invites/{$invite->id}/accept")->assertConflict();
+
+    $item = $this->getJson('/api/notifications')->assertOk()->json('data.0');
+    expect($item['actions'])->toBe([])
+        ->and($item['text'])->toBe('Ann Alpha challenged you. Declined.');
+});
 
 it('creates no entry for a refused challenge', function () {
     $this->presence->offline($this->b->id);

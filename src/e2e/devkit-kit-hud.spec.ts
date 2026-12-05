@@ -26,6 +26,7 @@ const STATES = [
     'kit-bell-ring',
     'kit-notifications-empty',
     'kit-notifications-list',
+    'kit-notifications-actions',
 ];
 
 /** The rail's tabs in play order, their kit colour token and the demo's done state and score. */
@@ -156,6 +157,54 @@ test('the notification list shows the empty text, and read and unread entries ne
     const stamps = await rows.locator('time').evaluateAll((els) => els.map((el) => el.getAttribute('datetime')));
     expect(stamps, 'fixed times, newest first').toEqual(['2026-01-15T19:58:00+00:00', '2026-01-15T19:30:00+00:00', '2026-01-14T08:15:00+00:00']);
     for (const row of await rows.all()) await expect(row.locator('time')).not.toHaveText('');
+});
+
+test('a notification offers the actions it has a label for, an outcome or a gone row none, and one row is busy', async ({ page }) => {
+    const section = await openHud(page);
+    const demo = section.getByTestId('kit-notifications-actions');
+    const rows = demo.getByTestId('notification');
+    await expect(rows).toHaveCount(4);
+    const button = (row: Locator, name: string) => row.getByRole('button', { name, exact: true });
+
+    // An open friend request: Accept, Decline, delete, and its body is a link.
+    const open = rows.nth(0);
+    await expect(button(open, 'Accept')).toBeVisible();
+    await expect(button(open, 'Decline')).toBeVisible();
+    await expect(button(open, 'Delete notification')).toBeVisible();
+    await expect(open.getByRole('button')).toHaveCount(3);
+    await expect(open.getByTestId('notification-open')).toHaveAttribute('href', '/friends?tab=requests');
+
+    // One with an outcome: the delete button alone.
+    const answered = rows.nth(1);
+    await expect(answered.locator('p')).toContainText('Declined.');
+    await expect(answered.getByRole('button')).toHaveCount(1);
+    await expect(button(answered, 'Delete notification')).toBeVisible();
+    await expect(answered.getByTestId('notification-gone')).toHaveCount(0);
+
+    // A gone one: the local note outside the text, no actions.
+    const gone = rows.nth(2);
+    await expect(gone.getByTestId('notification-gone')).toHaveText('No longer pending.');
+    await expect(gone.locator('p')).toHaveCount(1);
+    await expect(gone.locator('p')).not.toContainText('No longer pending.');
+    await expect(gone.getByRole('button')).toHaveCount(1);
+    await expect(button(gone, 'Delete notification')).toBeVisible();
+
+    // An invite whose Accept is in flight.
+    const busy = rows.nth(3);
+    await expect(button(busy, 'Accept')).toHaveAttribute('aria-busy', 'true');
+    await expect(button(busy, 'Decline')).toBeDisabled();
+    await expect(busy.getByTestId('notification-open')).toHaveAttribute('href', '/versus');
+
+    // "Delete all" is on every list with rows, not on the empty one.
+    await expect(button(demo, 'Delete all')).toBeVisible();
+    await expect(section.getByTestId('kit-notifications-list').getByRole('button', { name: 'Delete all', exact: true })).toBeVisible();
+    await expect(section.getByTestId('kit-notifications-empty').getByRole('button')).toHaveCount(0);
+
+    for (const target of await demo.locator('a, button').all()) {
+        const box = (await target.boundingBox())!;
+        expect(box.height, await target.innerText()).toBeGreaterThanOrEqual(48);
+        expect(box.width, await target.innerText()).toBeGreaterThanOrEqual(48);
+    }
 });
 
 test('the score bug shows the name and the total out of the maximum, and rolls to a new total', async ({ page }) => {

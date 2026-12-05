@@ -300,14 +300,14 @@ it('keeps single plays out of the leaderboard, my games and my stats', function 
 
     $this->getJson('/api/leaderboard')->assertOk()->assertExactJson(['data' => []]);
     $this->getJson('/api/me/games')->assertOk()->assertJsonPath('total', 0)->assertJsonPath('data', []);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 0)->assertJsonPath('best', null)->assertJsonPath('average', null);
 
     $match = startGame($user);
     play($match['id'], 'finish')->assertOk();
 
     expect(array_column($this->getJson('/api/leaderboard')->json('data'), 'game_id'))->toBe([$match['id']])
         ->and(array_column($this->getJson('/api/me/games')->json('data'), 'id'))->toBe([$match['id']]);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 1, 'best' => 0, 'average' => 0.0]);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 0)->assertJsonPath('average', 0.0);
 });
 
 it('returns no best and no average without finished single plays', function () {

@@ -5,6 +5,7 @@ use App\Enums\RoundSetKind;
 use App\Models\Play;
 use App\Models\RoundSet;
 use App\Models\User;
+use Illuminate\Support\Arr;
 
 /** Finishes a new game for the user with the given number (0 to 10) of right Quickfire answers: 10 points each. */
 function finishGameWithRightAnswers(User $user, int $right): int
@@ -18,11 +19,79 @@ function finishGameWithRightAnswers(User $user, int $right): int
     return $game['id'];
 }
 
+/** Finishes a new match for the user with the first Quickfire questions answered right, then wrong, then skipped. */
+function finishGameWith(User $user, int $right, int $wrong = 0, int $skipped = 0): int
+{
+    $game = startGame($user);
+    answerQuickfire($game['id'], $right, $wrong, $skipped);
+    play($game['id'], 'finish')->assertOk();
+
+    return $game['id'];
+}
+
+/** Answers the play's Quickfire questions in order: right ones, then wrong ones, then skips. */
+function answerQuickfire(int $playId, int $right, int $wrong = 0, int $skipped = 0): void
+{
+    $puzzles = puzzlesOf($playId, Game::Quickfire);
+    for ($i = 0; $i < $right + $wrong + $skipped; $i++) {
+        $answer = $puzzles[$i]->solution['answer_index'];
+        $option = match (true) {
+            $i < $right => $answer,
+            $i < $right + $wrong => ($answer + 1) % 4,
+            default => null,
+        };
+        play($playId, 'quickfire/answer', ['index' => $i, 'option' => $option])->assertOk();
+    }
+}
+
+/** A finished match stored directly, with the given total and no rounds. */
+function storedMatch(User $user, int $total): void
+{
+    $set = RoundSet::query()->create(['kind' => RoundSetKind::Solo]);
+    Play::query()->create(['user_id' => $user->id, 'round_set_id' => $set->id, 'started_at' => now(), 'total_score' => $total, 'finished_at' => now()]);
+}
+
+/** The whole answer of a player without a finished play. */
+function emptyStats(): array
+{
+    $none = ['played' => 0, 'guesses' => 0, 'accepted' => 0, 'accuracy' => null];
+    $buckets = [
+        [-50, -1], [0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 69], [70, 79], [80, 89], [90, 99],
+        [100, 109], [110, 119], [120, 129], [130, 139], [140, 149], [150, 159], [160, 169], [170, 179], [180, 189],
+        [190, 190],
+    ];
+
+    return [
+        'played' => 0,
+        'best' => null,
+        'average' => null,
+        'per_game' => ['longest_word' => $none, 'connections' => $none, 'quickfire' => $none, 'steps' => $none, 'associations' => $none],
+        'histogram' => array_map(fn (array $b) => ['from' => $b[0], 'to' => $b[1], 'count' => 0], $buckets),
+        'percentile' => null,
+    ];
+}
+
+/** The three match values of an answer. */
+function basics(array $json): array
+{
+    return Arr::only($json, ['played', 'best', 'average']);
+}
+
+/** The stats of the given player, or of the one acting. */
+function myStats(?User $user = null): array
+{
+    if ($user !== null) {
+        test()->actingAs($user);
+    }
+
+    return test()->getJson('/api/me/stats')->assertOk()->json();
+}
+
 it('returns no best and no average without finished games', function () {
     seedContent();
     $this->actingAs(User::factory()->create());
 
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
 });
 
 it('counts the finished solo games of the caller', function () {
@@ -33,7 +102,7 @@ it('counts the finished solo games of the caller', function () {
 
     $stats = $this->getJson('/api/me/stats')->assertOk()->json();
 
-    expect($stats)->toBe(['played' => 2, 'best' => 100, 'average' => 55.0])
+    expect(basics($stats))->toBe(['played' => 2, 'best' => 100, 'average' => 55.0])
         ->and($stats['average'])->toBeFloat();
 });
 
@@ -44,7 +113,7 @@ it('leaves out a game in progress', function () {
     $open = startGame($user);
     play($open['id'], 'quickfire/answer', ['index' => 0, 'option' => puzzlesOf($open['id'], Game::Quickfire)[0]->solution['answer_index']])->assertOk();
 
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
 });
 
 it('leaves out the games of other players', function () {
@@ -54,10 +123,10 @@ it('leaves out the games of other players', function () {
     finishGameWithRightAnswers($user, 1);
 
     $this->actingAs($user);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
 
     $this->actingAs(User::factory()->create());
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
 });
 
 it('leaves out a finished duel play', function () {
@@ -67,10 +136,10 @@ it('leaves out a finished duel play', function () {
     Play::query()->create(['user_id' => $user->id, 'round_set_id' => $set->id, 'started_at' => now(), 'total_score' => 150, 'finished_at' => now()]);
     $this->actingAs($user);
 
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
 
     finishGameWithRightAnswers($user, 1);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
 });
 
 it('rounds the average to one decimal', function () {
@@ -80,7 +149,7 @@ it('rounds the average to one decimal', function () {
     finishGameWithRightAnswers($user, 1);
     finishGameWithRightAnswers($user, 2);
 
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 3, 'best' => 20, 'average' => 13.3]);
+    expect(basics(myStats()))->toBe(['played' => 3, 'best' => 20, 'average' => 13.3]);
 });
 
 it('leaves out the finished play of a running battle', function () {
@@ -92,6 +161,167 @@ it('leaves out the finished play of a running battle', function () {
     duelFinish($duel, $a);
 
     $this->actingAs($a);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
     expect($this->getJson('/api/me/games')->assertOk()->json('data'))->toBe([]);
+});
+
+it('answers the match values first, then the three new keys, with the games in play order', function () {
+    seedContent();
+    $this->actingAs(User::factory()->create());
+
+    $stats = myStats();
+
+    expect(array_keys($stats))->toBe(['played', 'best', 'average', 'per_game', 'histogram', 'percentile'])
+        ->and(array_keys($stats['per_game']))->toBe(['longest_word', 'connections', 'quickfire', 'steps', 'associations'])
+        ->and(array_keys($stats['per_game']['quickfire']))->toBe(['played', 'guesses', 'accepted', 'accuracy'])
+        ->and(array_keys($stats['histogram'][0]))->toBe(['from', 'to', 'count']);
+});
+
+it('counts finished matches and finished single plays per game, and matches only elsewhere', function () {
+    seedContent();
+    $user = User::factory()->create();
+    finishGameWith($user, 2, 1);
+    $single = startSingle('quickfire', $user);
+    answerQuickfire($single['id'], 1);
+    play($single['id'], 'finish')->assertOk();
+
+    $stats = myStats();
+
+    expect($stats['per_game']['quickfire'])->toBe(['played' => 2, 'guesses' => 4, 'accepted' => 3, 'accuracy' => 75.0]);
+    foreach (['longest_word', 'connections', 'steps', 'associations'] as $key) {
+        expect($stats['per_game'][$key])->toBe(['played' => 1, 'guesses' => 0, 'accepted' => 0, 'accuracy' => null]);
+    }
+    expect(basics($stats))->toBe(['played' => 1, 'best' => 15, 'average' => 15.0])
+        ->and($stats['histogram'][2])->toBe(['from' => 10, 'to' => 19, 'count' => 1])
+        ->and(array_sum(array_column($stats['histogram'], 'count')))->toBe(1);
+});
+
+it('counts a Quickfire skip as a wrong answer', function () {
+    seedContent();
+    finishGameWith(User::factory()->create(), 1, 0, 1);
+
+    $quickfire = myStats()['per_game']['quickfire'];
+
+    expect($quickfire)->toBe(['played' => 1, 'guesses' => 2, 'accepted' => 1, 'accuracy' => 50.0])
+        ->and($quickfire['accuracy'])->toBeFloat();
+});
+
+it('rounds the accuracy to one decimal', function () {
+    seedContent();
+    finishGameWith(User::factory()->create(), 1, 2);
+
+    expect(myStats()['per_game']['quickfire']['accuracy'])->toBe(33.3);
+});
+
+it('reports Step by Step under the steps key', function () {
+    seedContent();
+    $game = startGame();
+    $answer = puzzleOf($game['id'], Game::StepByStep)->solution['answer']['text'];
+    play($game['id'], 'steps/guess', ['guess' => 'Somebody Else'])->assertOk();
+    play($game['id'], 'steps/next')->assertOk();
+    play($game['id'], 'steps/guess', ['guess' => $answer])->assertOk();
+    play($game['id'], 'finish')->assertOk();
+
+    $perGame = myStats()['per_game'];
+
+    expect($perGame['steps'])->toBe(['played' => 1, 'guesses' => 2, 'accepted' => 1, 'accuracy' => 50.0])
+        ->and($perGame)->not->toHaveKey('step_by_step');
+});
+
+it('changes none of the new values for duel plays and plays in progress', function () {
+    seedContent();
+    storedMatch(User::factory()->create(), 0);
+    $user = User::factory()->create();
+    finishGameWith($user, 1, 1);
+    $before = myStats();
+
+    $match = startGame($user);
+    answerQuickfire($match['id'], 10);
+    $single = startSingle('quickfire', $user);
+    answerQuickfire($single['id'], 2);
+    $duel = startDuel($user, User::factory()->create());
+    duelScore($duel, $user, 3);
+    duelFinish($duel, $user);
+
+    $after = myStats($user);
+
+    expect($before['percentile'])->toBe(50)
+        ->and($after['per_game'])->toBe($before['per_game'])
+        ->and($after['histogram'])->toBe($before['histogram'])
+        ->and($after['percentile'])->toBe($before['percentile']);
+});
+
+it('counts the match totals in buckets of 10, empty ones included', function () {
+    seedContent();
+    $user = User::factory()->create();
+    finishGameWith($user, 1);
+    finishGameWith($user, 10);
+    finishGameWith($user, 0, 1);
+    finishGameWith($user, 0);
+
+    $histogram = myStats()['histogram'];
+    // -5, 0, 10 and 100.
+    $expected = emptyStats()['histogram'];
+    foreach ([0, 1, 2, 11] as $index) {
+        $expected[$index]['count'] = 1;
+    }
+
+    expect($histogram)->toHaveCount(21)->toBe($expected);
+});
+
+it('counts a stored total above the maximum in the last bucket', function () {
+    $user = User::factory()->create();
+    storedMatch($user, 194);
+
+    $histogram = myStats($user)['histogram'];
+
+    expect($histogram[20])->toBe(['from' => 190, 'to' => 190, 'count' => 1])
+        ->and(array_sum(array_column($histogram, 'count')))->toBe(1);
+});
+
+it('gives the share of players whose best match is below the caller\'s best', function () {
+    [$a, $b, $c, $d, $e] = User::factory()->count(5)->create()->all();
+    storedMatch($a, 100);
+    storedMatch($b, 10);
+    storedMatch($c, 10);
+    storedMatch($c, 50);
+
+    expect(myStats($c)['percentile'])->toBe(33)
+        ->and(myStats($a)['percentile'])->toBe(67)
+        ->and(myStats($b)['percentile'])->toBe(0)
+        ->and(myStats($d)['percentile'])->toBeNull();
+
+    // A tie is not below.
+    storedMatch($e, 50);
+    expect(myStats($c)['percentile'])->toBe(25);
+});
+
+it('leaves a deleted player out of the percentile', function () {
+    [$user, $other, $gone] = User::factory()->count(3)->create()->all();
+    storedMatch($user, 100);
+    storedMatch($other, 10);
+    expect(myStats($user)['percentile'])->toBe(50);
+
+    storedMatch($gone, 90);
+    expect(myStats($user)['percentile'])->toBe(67);
+
+    $gone->delete();
+    expect(Play::query()->where('user_id', $gone->id)->count())->toBe(1)
+        ->and(myStats($user)['percentile'])->toBe(50);
+});
+
+it('gives no percentile without a finished match, whatever other players and single plays hold', function () {
+    seedContent();
+    storedMatch(User::factory()->create(), 100);
+    $user = User::factory()->create();
+    $single = startSingle('quickfire', $user);
+    answerQuickfire($single['id'], 1);
+    play($single['id'], 'finish')->assertOk();
+
+    $stats = myStats();
+
+    expect($stats['percentile'])->toBeNull()
+        ->and(basics($stats))->toBe(['played' => 0, 'best' => null, 'average' => null])
+        ->and($stats['histogram'])->toBe(emptyStats()['histogram'])
+        ->and($stats['per_game']['quickfire'])->toBe(['played' => 1, 'guesses' => 1, 'accepted' => 1, 'accuracy' => 100.0]);
 });

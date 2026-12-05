@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { errorMessage, status } from '../api';
 import { fieldErrors } from '../composables/fieldErrors';
 import { push } from '../composables/toasts';
+import { onUserEvent, onUserSubscribed } from '../realtime';
 import { useConfirm } from '../stores/confirm';
 import { useFriends } from '../stores/friends';
 import { useVersus } from '../stores/versus';
@@ -17,16 +18,23 @@ import AccountField from './account/AccountField.vue';
 // keeps the player here, where the shell's invite banner shows the outgoing invite and a refusal shows under that
 // friend's row; Battle history opens /versus/history filtered to the friend (`?opponent=<id>`); Remove drops the friend
 // after a confirm. Requests has the form to send a request to an email or a player id, the incoming
-// requests (Accept, Decline) and the outgoing ones (Cancel). Loading the lists (on open and on Try again) sets the nav
-// badge to the number of Incoming requests (stores/friends.ts); after that Accept, Decline and a send that accepted a
-// request listed under Incoming lower it by one. The lists are not live: a request that arrives while the page is open
-// raises the badge (AppShell reads the count again) and shows under Incoming after a reload; a send that accepted a
-// request not listed under Incoming reads the count again. An Accept or Cancel the API no longer finds (404: answered
-// elsewhere, or the other player accepted it) re-reads the friend list, so a friendship made meanwhile shows.
+// requests (Accept, Decline) and the outgoing ones (Cancel). `/friends?tab=requests` (a friend request notification's
+// link) selects Requests; a tab chosen by hand drops the query, so the same link works again.
+//
+// Reading the lists (on open and on Try again) sets the nav badge to the number of Incoming requests
+// (stores/friends.ts); after that Accept, Decline and a send that accepted a request listed under Incoming lower it by
+// one, and a send that accepted a request not listed there reads the count again.
+//
+// The lists are live: every `friends.changed` on the player's channel (a request sent, accepted, declined or cancelled,
+// a friend removed, by either player) and every join of the channel after a drop reads them again, quietly: no
+// skeleton, and the tab, the form, the busy rows and a Battle refusal stay. A read that fails keeps the lists. An
+// Accept or Cancel the API no longer finds (404: answered elsewhere, or the other player accepted it) re-reads the
+// friend list, so a friendship made meanwhile shows even without the event.
 
 const friends = useFriends();
 const confirm = useConfirm();
 const versus = useVersus();
+const route = useRoute();
 const router = useRouter();
 
 type Tab = 'friends' | 'requests';
@@ -54,25 +62,83 @@ const busy = ref<Record<string, string>>({});
 /** The refusal of the last Battle click (the server's message), shown under that friend's row; one at a time. */
 const battleError = ref<{ id: number; message: string } | null>(null);
 
-async function load(): Promise<void> {
-    failed.value = false;
-    list.value = null;
-    const since = friends.mark();
-    try {
-        const [players, requests] = await Promise.all([friends.list(), friends.requests()]);
-        incoming.value = requests.incoming;
-        outgoing.value = requests.outgoing;
-        list.value = players;
-        friends.set(requests.incoming.length, since);
-    } catch {
-        failed.value = true;
+/** A read of the lists is in flight: there is one at a time. */
+let reading = false;
+/** The lists may have changed since the read in flight was asked for: it is followed by one more. */
+let again = false;
+/** Counts the player's own changes to the lists on screen: an answer asked for before one may predate it. */
+let edits = 0;
+
+/**
+ * Reads the three lists and sets the badge from Incoming. A call while a read is in flight makes that one read once more
+ * when it has answered, however many calls come; so does a change the player made meanwhile, whose answer is then
+ * dropped (it could bring an answered request back). A read that fails keeps what is on screen; with nothing on screen
+ * the page offers Try again.
+ */
+async function reload(): Promise<void> {
+    if (reading) {
+        again = true;
+        return;
     }
+    reading = true;
+    do {
+        again = false;
+        const since = friends.mark();
+        const asked = edits;
+        try {
+            const [players, requests] = await Promise.all([friends.list(), friends.requests()]);
+            if (asked !== edits) {
+                again = true;
+                continue;
+            }
+            incoming.value = requests.incoming;
+            outgoing.value = requests.outgoing;
+            list.value = players;
+            friends.set(requests.incoming.length, since);
+        } catch {
+            // The lists on screen stay.
+        }
+    } while (again);
+    reading = false;
+    failed.value = list.value === null;
 }
 
-onMounted(load);
+/** The first read and Try again: the skeleton until it answers. */
+function load(): void {
+    failed.value = false;
+    list.value = null;
+    void reload();
+}
+
+let stops: (() => void)[] = [];
+
+onMounted(() => {
+    // The call onUserSubscribed makes at once on a channel joined already (a microtask) is skipped: the first read is
+    // starting. Every later join reads again: what changed before it, or while the socket was down, no event announced.
+    let atOnce = true;
+    stops = [
+        onUserEvent('friends.changed', () => void reload()),
+        onUserSubscribed(() => {
+            if (!atOnce) void reload();
+        }),
+    ];
+    queueMicrotask(() => (atOnce = false));
+    load();
+});
+
+onBeforeUnmount(() => stops.forEach((off) => off()));
+
+watch(
+    () => route.query.tab,
+    (query) => {
+        if (query === 'requests') tab.value = 'requests';
+    },
+    { immediate: true },
+);
 
 function select(key: Tab, focus = false): void {
     tab.value = key;
+    if (route.query.tab !== undefined) void router.replace({ path: '/friends' });
     if (focus) document.getElementById(`${ids.tab}-${key}`)?.focus();
 }
 
@@ -133,9 +199,10 @@ async function send(): Promise<void> {
         const since = friends.mark();
         const request = await friends.send(target.value);
         target.value = '';
+        edits++;
         if (request.status === 'accepted') {
-            // A request listed under Incoming was counted when the list loaded: one less. One that arrived later may have
-            // been counted by its live notification (or not, when the player was offline): the server's number.
+            // A request listed under Incoming was counted with the list: one less. One the list does not hold (not read
+            // yet, or the live read took it away already) may or may not be in the badge: the server's number.
             const listed = incoming.value.some((r) => r.user.id === request.user.id);
             incoming.value = incoming.value.filter((r) => r.user.id !== request.user.id);
             addFriend(request.user);
@@ -157,15 +224,19 @@ async function send(): Promise<void> {
 
 /**
  * Accept or Decline an incoming request; both buttons of the row are locked while either runs. Its row goes (on a 404
- * too: it is no longer pending) and the badge drops; a 404 re-reads the friend list (it may be accepted elsewhere).
+ * too: it is no longer pending) and the badge drops; a 404 re-reads the friend list (it may be accepted elsewhere). The
+ * live read may have taken the row away before this answer came: it has set the badge from the server's list then.
  */
 async function respond(request: FriendRequest, action: 'accept' | 'decline'): Promise<void> {
     const run = () => (action === 'accept' ? friends.accept(request.id) : friends.decline(request.id));
     const since = friends.mark();
     const result = await act(`respond:${request.id}`, run, 'Could not answer the request. Try again.', action);
-    if (result === 'failed' || !incoming.value.some((r) => r.id === request.id)) return;
-    incoming.value = incoming.value.filter((r) => r.id !== request.id);
-    friends.lower(since);
+    if (result === 'failed') return;
+    edits++;
+    if (incoming.value.some((r) => r.id === request.id)) {
+        incoming.value = incoming.value.filter((r) => r.id !== request.id);
+        friends.lower(since);
+    }
     if (result === 'gone') return refreshFriends();
     if (action === 'accept') {
         addFriend(request.user);
@@ -178,6 +249,7 @@ async function respond(request: FriendRequest, action: 'accept' | 'decline'): Pr
 async function cancel(request: FriendRequest): Promise<void> {
     const result = await act(`cancel:${request.id}`, () => friends.cancel(request.id), 'Could not cancel the request. Try again.');
     if (result === 'failed') return;
+    edits++;
     outgoing.value = outgoing.value.filter((r) => r.id !== request.id);
     if (result === 'done') push('Request cancelled.', 'success');
     else await refreshFriends();
@@ -205,6 +277,7 @@ async function remove(player: Player): Promise<void> {
     if (!(await confirm.ask(`Remove ${player.name} from your friends?`, 'Remove'))) return;
     const result = await act(`remove:${player.id}`, () => friends.remove(player.id), 'Could not remove the friend. Try again.');
     if (result === 'failed') return;
+    edits++;
     list.value = (list.value ?? []).filter((p) => p.id !== player.id);
     if (battleError.value?.id === player.id) battleError.value = null;
     if (result === 'done') push(`${player.name} is no longer your friend.`, 'success');

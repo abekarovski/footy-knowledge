@@ -177,7 +177,7 @@ test.describe('stage 5', () => {
 
         test('the bell, its store and the realtime module stay out of the entry closure', async () => {
             // The code of the store, the bell and the realtime module holds these strings; the entry's code does not.
-            const held = entryClosure(manifest()).filter((file) => /notifications\/read|reverb-key|users\.\$\{/.test(readFileSync(buildPath(file), 'utf8')));
+            const held = entryClosure(manifest()).filter((file) => /notifications\/read|reverb-key|users\.\$\{|friends\.changed|notification\.deleted/.test(readFileSync(buildPath(file), 'utf8')));
             expect(held, 'entry chunks that hold the notifications store or the realtime module').toEqual([]);
         });
 

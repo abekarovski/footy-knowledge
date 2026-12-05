@@ -80,3 +80,59 @@ it('shows a missing name of a friend accepted notification as Deleted player', f
     expect(NotificationType::FriendAccepted->text($data))->toBe('Deleted player accepted your friend request.')
         ->and(NotificationType::FriendAccepted->text($data, [8 => 'Other']))->toBe('Deleted player accepted your friend request.');
 });
+
+it('gives the test notification no actions and no link', function () {
+    expect(NotificationType::Test->actions([]))->toBe([])
+        ->and(NotificationType::Test->link([]))->toBeNull();
+});
+
+it('offers accept and decline while an invite or a friend request has no outcome', function (NotificationType $type, array $data) {
+    expect($type->actions($data))->toBe(['accept', 'decline']);
+})->with([
+    'invite, outcome missing' => [NotificationType::Invite, ['invite_id' => 3, 'challenger_id' => 7]],
+    'invite, outcome null' => [NotificationType::Invite, ['invite_id' => 3, 'challenger_id' => 7, 'outcome' => null]],
+    'friend request, outcome missing' => [NotificationType::FriendRequest, ['request_id' => 3, 'user_id' => 7]],
+    'friend request, outcome null' => [NotificationType::FriendRequest, ['request_id' => 3, 'user_id' => 7, 'outcome' => null]],
+]);
+
+it('offers no actions once an invite has an outcome', function (string $outcome) {
+    expect(NotificationType::Invite->actions(['invite_id' => 3, 'challenger_id' => 7, 'outcome' => $outcome]))->toBe([]);
+})->with(['accepted', 'declined', 'expired', 'withdrawn', 'weird']);
+
+it('offers no actions once a friend request has an outcome', function (string $outcome) {
+    expect(NotificationType::FriendRequest->actions(['request_id' => 3, 'user_id' => 7, 'outcome' => $outcome]))->toBe([]);
+})->with(['accepted', 'declined', 'cancelled', 'gone', 'weird']);
+
+it('offers no actions on an accepted friend request notification', function () {
+    expect(NotificationType::FriendAccepted->actions(['request_id' => 3, 'user_id' => 9]))->toBe([]);
+});
+
+it('links each type to its screen, with or without an outcome', function () {
+    $invite = ['invite_id' => 3, 'challenger_id' => 7, 'outcome' => null];
+    $request = ['request_id' => 3, 'user_id' => 7];
+
+    expect(NotificationType::Invite->link($invite))->toBe('/versus')
+        ->and(NotificationType::Invite->link([...$invite, 'outcome' => 'declined']))->toBe('/versus')
+        ->and(NotificationType::FriendRequest->link($request))->toBe('/friends?tab=requests')
+        ->and(NotificationType::FriendRequest->link([...$request, 'outcome' => 'accepted']))->toBe('/friends?tab=requests')
+        ->and(NotificationType::FriendAccepted->link(['request_id' => 3, 'user_id' => 9]))->toBe('/friends');
+});
+
+it('renders the outcome of an answered friend request after the text', function (?string $outcome, string $text) {
+    $data = ['request_id' => 3, 'user_id' => 7, 'outcome' => $outcome];
+
+    expect(NotificationType::FriendRequest->text($data, [7 => 'Sam Keeper']))
+        ->toBe("Sam Keeper sent you a friend request.{$text}");
+})->with([
+    [null, ''],
+    ['accepted', ' Accepted.'],
+    ['declined', ' Declined.'],
+    ['cancelled', ' Request cancelled.'],
+    ['gone', ' No longer pending.'],
+    ['weird', ''],
+]);
+
+it('shows a missing name of an answered friend request as Deleted player', function () {
+    expect(NotificationType::FriendRequest->text(['request_id' => 3, 'user_id' => 7, 'outcome' => 'cancelled']))
+        ->toBe('Deleted player sent you a friend request. Request cancelled.');
+});

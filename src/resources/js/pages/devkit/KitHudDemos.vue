@@ -51,11 +51,43 @@ function award(delta: number, event: MouseEvent): void {
 }
 
 // Notifications: fixed times, newest first, the first one unread and the other two read.
+function note(id: string, createdAt: string, readAt: string | null): AppNotification {
+    return { id, type: 'test', text: 'Test notification: the live connection works.', data: {}, actions: [], link: null, created_at: createdAt, read_at: readAt };
+}
 const notes: AppNotification[] = [
-    { id: 'demo-3', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-15T19:58:00+00:00', read_at: null },
-    { id: 'demo-2', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-15T19:30:00+00:00', read_at: '2026-01-15T19:40:00+00:00' },
-    { id: 'demo-1', type: 'test', text: 'Test notification: the live connection works.', data: {}, created_at: '2026-01-14T08:15:00+00:00', read_at: '2026-01-14T09:00:00+00:00' },
+    note('demo-3', '2026-01-15T19:58:00+00:00', null),
+    note('demo-2', '2026-01-15T19:30:00+00:00', '2026-01-15T19:40:00+00:00'),
+    note('demo-1', '2026-01-14T08:15:00+00:00', '2026-01-14T09:00:00+00:00'),
 ];
+
+// Rows with actions and links: an open friend request, an answered one, one the list shows as gone and an invite whose
+// Accept is in flight. The labels are the ones the bell passes (notifications/actions.ts, which brings stores along).
+function offer(id: string, type: 'friend_request' | 'invite', text: string, open: boolean): AppNotification {
+    return {
+        id,
+        type,
+        text,
+        data: {},
+        actions: open ? ['accept', 'decline'] : [],
+        link: type === 'invite' ? '/versus' : '/friends?tab=requests',
+        created_at: '2026-01-15T19:45:00+00:00',
+        read_at: '2026-01-15T19:50:00+00:00',
+    };
+}
+const offers: AppNotification[] = [
+    offer('demo-offer-open', 'friend_request', 'Jo Striker sent you a friend request.', true),
+    offer('demo-offer-answered', 'friend_request', 'Pat Sweeper sent you a friend request. Declined.', false),
+    offer('demo-offer-gone', 'friend_request', 'Lee Fullback sent you a friend request.', true),
+    offer('demo-offer-busy', 'invite', 'Alex Winger challenged you.', true),
+];
+const offerLabels: Record<string, string> = {
+    'friend_request:accept': 'Accept',
+    'friend_request:decline': 'Decline',
+    'invite:accept': 'Accept',
+    'invite:decline': 'Decline',
+};
+const offerBusy: Record<string, string> = { 'demo-offer-busy': 'accept' };
+const offerGone = ['demo-offer-gone'];
 
 // The ringing bell: each "Ring" is a notification arriving live (the badge rises, the icon shakes).
 const rings = ref(0);
@@ -169,6 +201,9 @@ function introDone(reason: string): void {
             </div>
             <div class="hud-demos-sheet" data-testid="kit-notifications-list">
                 <NotificationList :items="notes" :highlight="[]" />
+            </div>
+            <div class="hud-demos-sheet" data-testid="kit-notifications-actions">
+                <NotificationList :items="offers" :highlight="[]" :labels="offerLabels" :busy="offerBusy" :gone="offerGone" />
             </div>
         </div>
 

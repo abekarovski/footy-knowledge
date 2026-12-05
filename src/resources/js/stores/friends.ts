@@ -4,17 +4,17 @@ import { api } from '../api';
 import type { FriendRequest, Player } from '../types';
 
 // Friends (/api/friends*) and the nav badge's incoming request count. The count is read when the app shell mounts (app
-// load, refresh, after login) and read again each time a friend request notification arrives live and on every join of
-// the player's channel, the first included (AppShell: notifications.onArrive, onUserSubscribed); the Friends page sets
-// it from the Incoming list it loads, and the player's own accept, decline or send that accepted a request lowers it.
-// Only the badge is live: the lists change on a reload. Lazy: only AppShell and pages/Friends import this store, never
-// the entry (budget.spec.ts).
+// load, refresh, after login) and read again on every `friends.changed` on the player's channel and on every join of
+// it, the first included (AppShell: onUserEvent, onUserSubscribed); the Friends page sets it from the Incoming list it
+// reads, and the player's own accept, decline or send that accepted a request lowers it. The page's lists are live too:
+// it reads them again on the same event and joins (pages/Friends). Lazy: only AppShell, pages/Friends and
+// notifications/actions.ts (the bell's Accept and Decline) import this store, never the entry (budget.spec.ts).
 
 export const useFriends = defineStore('friends', () => {
     /** Pending requests addressed to the player; null before the read and after a failed one (no badge either way). */
     const incoming = ref<number | null>(null);
 
-    // Only the newest read writes (a shell that mounts again, or a notification that arrives, while an older read is in
+    // Only the newest read writes (a shell that mounts again, or an event that arrives, while an older read is in
     // flight). A set() or a lower() wins over every read already started, and reads the count again when a read was in
     // flight or one started after the page's own request was sent (`mark()`): that read may hold a request the page's
     // answer does not, or have answered after the page's answer was committed.
@@ -42,9 +42,9 @@ export const useFriends = defineStore('friends', () => {
     }
 
     /**
-     * Reads the count again after a friend request notification arrived live. The server's number, never the old one
-     * plus 1: a count read on load may already hold the request whose notification lands just after the channel join.
-     * The badge keeps its value until the answer, and after a failed read.
+     * Reads the count again (`friends.changed`, a join of the channel, an answer given from the bell). The server's
+     * number, never the old one plus 1: a count read on load may already hold the request whose event lands just after
+     * the channel join. The badge keeps its value until the answer, and after a failed read.
      */
     async function refreshCount(): Promise<void> {
         await read();

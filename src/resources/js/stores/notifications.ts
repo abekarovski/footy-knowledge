@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, status } from '../api';
 import { push } from '../composables/toasts';
 import { play } from '../fx/sound';
+import { runners } from '../notifications/actions';
 import { onUserEvent, onUserSubscribed, realtimeConfigured } from '../realtime';
 import type { AppNotification, NotificationPage } from '../types';
 
@@ -18,8 +19,12 @@ import type { AppNotification, NotificationPage } from '../types';
 // its count again). What comes with a list load never rings.
 // The server's answer is the list: a live item it lacks stays only when it arrived after the request was sent (the
 // answer may predate its insert). One that arrived before was committed (the broadcast goes out after the commit), so
-// an answer without it means it was deleted (Notifier::forget(): a cancelled or declined friend request) or pruned:
-// it leaves the bell then, with no event of its own.
+// an answer without it means it was deleted or pruned: it leaves the bell then.
+// A row leaves at once when the player deletes it (one or all) and when `notification.deleted` names it (deleted in
+// another tab or by the server); a deleted id never comes back, whatever a late list answer or event still holds.
+// A row's actions run through notifications/actions.ts, after which the list is read again: the server's row, with its
+// outcome and without buttons, wins. Only when an action found nothing open and the row read back still offers actions
+// (a row without an outcome) is it kept in `gone`, so the bell can close it itself.
 
 const LIMIT = 50;
 /** A notification that arrives while the list is open is marked read again after this pause (a burst makes one call). */
@@ -33,6 +38,11 @@ function isNotification(value: unknown): value is AppNotification {
     return typeof n.id === 'string' && typeof n.text === 'string' && typeof n.created_at === 'string';
 }
 
+/** A notification with `actions` and `link` always there, also when the payload leaves them out. */
+function normal(n: AppNotification): AppNotification {
+    return { ...n, actions: Array.isArray(n.actions) ? n.actions : [], link: typeof n.link === 'string' ? n.link : null };
+}
+
 function newestFirst(a: AppNotification, b: AppNotification): number {
     return Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : -1);
 }
@@ -42,6 +52,10 @@ export const useNotifications = defineStore('notifications', () => {
     const open = ref(false);
     const highlight = ref<string[]>([]);
     const unread = computed(() => items.value.filter((n) => n.read_at === null).length);
+    /** Per notification id, the key of the action in flight. */
+    const busy = ref<Record<string, string>>({});
+    /** The ids of the rows whose action found nothing open although the row still offers actions. */
+    const gone = ref<string[]>([]);
 
     let stops: (() => void)[] = [];
     /** Called for each notification that arrives live; kept across stop() (the shell's and the bell's own lifetimes). */
@@ -57,11 +71,25 @@ export const useNotifications = defineStore('notifications', () => {
     /** Counts the live arrivals; `arrivedAt` holds, per item the list holds that arrived live, its number. */
     let seq = 0;
     const arrivedAt = new Map<string, number>();
+    /** The ids deleted here or announced as deleted: a list answer asked for before the delete cannot bring one back. */
+    const removed = new Set<string>();
 
-    /** Forgets the arrival numbers of the items that left the list. */
-    function forgetGone(): void {
+    /**
+     * Run after every change of the list: forgets the arrival numbers of the items that left it, and the `gone` mark of a
+     * row that left it or that the server has closed (no actions left).
+     */
+    function tidy(): void {
         const held = new Set(items.value.map((n) => n.id));
         for (const id of [...arrivedAt.keys()]) if (!held.has(id)) arrivedAt.delete(id);
+        gone.value = gone.value.filter((id) => items.value.some((n) => n.id === id && n.actions.length > 0));
+    }
+
+    /** Takes rows out of the list for good. */
+    function drop(ids: string[]): void {
+        ids.forEach((id) => removed.add(id));
+        items.value = items.value.filter((n) => !removed.has(n.id));
+        highlight.value = highlight.value.filter((id) => !removed.has(id));
+        tidy();
     }
 
     /**
@@ -71,12 +99,13 @@ export const useNotifications = defineStore('notifications', () => {
      * the list and bumps the generation, which drops a late answer.
      */
     function apply(page: NotificationPage, since: number): void {
-        const known = new Set(page.data.map((n) => n.id));
+        const data = page.data.filter((n) => !removed.has(n.id)).map(normal);
+        const known = new Set(data.map((n) => n.id));
         const ahead = items.value.filter((n) => !known.has(n.id) && (arrivedAt.get(n.id) ?? 0) > since);
-        items.value = [...ahead, ...page.data].sort(newestFirst).slice(0, LIMIT);
-        forgetGone();
+        items.value = [...ahead, ...data].sort(newestFirst).slice(0, LIMIT);
+        tidy();
         if (open.value) {
-            const fresh = page.data.filter((n) => n.read_at === null).map((n) => n.id);
+            const fresh = data.filter((n) => n.read_at === null).map((n) => n.id);
             if (fresh.length > 0) {
                 highlight.value = [...new Set([...highlight.value, ...fresh])];
                 void markRead();
@@ -115,19 +144,20 @@ export const useNotifications = defineStore('notifications', () => {
     }
 
     function onCreated(data: unknown): void {
-        if (!isNotification(data) || items.value.some((n) => n.id === data.id)) return;
-        items.value = [data, ...items.value].sort(newestFirst).slice(0, LIMIT);
-        arrivedAt.set(data.id, ++seq);
-        forgetGone();
-        if (open.value && data.read_at === null) {
-            highlight.value = [...highlight.value, data.id];
+        if (!isNotification(data) || removed.has(data.id) || items.value.some((n) => n.id === data.id)) return;
+        const created = normal(data);
+        items.value = [created, ...items.value].sort(newestFirst).slice(0, LIMIT);
+        arrivedAt.set(created.id, ++seq);
+        tidy();
+        if (open.value && created.read_at === null) {
+            highlight.value = [...highlight.value, created.id];
             scheduleRead();
         }
         play('chime');
         // Every listener runs: one that throws is a bug to report, not a reason to skip the others (the bell's ring).
         arrivals.forEach((cb) => {
             try {
-                cb(data);
+                cb(created);
             } catch (e) {
                 console.error(e);
             }
@@ -143,13 +173,69 @@ export const useNotifications = defineStore('notifications', () => {
     }
 
     function onUpdated(data: unknown): void {
-        if (!isNotification(data)) return;
+        if (!isNotification(data) || removed.has(data.id)) return;
         const at = items.value.findIndex((n) => n.id === data.id);
         if (at === -1) return;
         // A notification this page has marked read stays read: the pushed copy may be older than the read.
         const next = [...items.value];
-        next[at] = { ...data, read_at: items.value[at].read_at ?? data.read_at };
+        next[at] = { ...normal(data), read_at: items.value[at].read_at ?? data.read_at };
         items.value = next;
+        tidy();
+    }
+
+    /** `notification.deleted`: the rows named are gone on the server. */
+    function onDeleted(data: unknown): void {
+        const ids = (data as { ids?: unknown } | null | undefined)?.ids;
+        if (Array.isArray(ids)) drop(ids.filter((id): id is string => typeof id === 'string'));
+    }
+
+    /**
+     * Runs one of a row's actions and reads the list again. One action per row at a time; an action without a runner does
+     * nothing.
+     */
+    async function act(n: AppNotification, key: string): Promise<void> {
+        const runner = runners[`${n.type}:${key}`];
+        if (!runner || busy.value[n.id]) return;
+        const mine = generation;
+        busy.value[n.id] = key;
+        try {
+            const result = await runner.run(n);
+            if (mine !== generation) return;
+            await load();
+            if (mine !== generation || result !== 'gone') return;
+            if (items.value.some((row) => row.id === n.id && row.actions.length > 0)) gone.value = [...gone.value, n.id];
+        } finally {
+            if (mine === generation) delete busy.value[n.id];
+        }
+    }
+
+    /** Deletes one notification. A 404 means it is already gone. */
+    async function remove(id: string): Promise<void> {
+        const mine = generation;
+        try {
+            await api.delete(`/notifications/${id}`);
+        } catch (e) {
+            if (status(e) !== 404) {
+                if (mine === generation) push(errorMessage(e, 'Could not delete the notification.'), 'error');
+                return;
+            }
+        }
+        if (mine === generation) drop([id]);
+    }
+
+    /** Deletes every notification of the player. */
+    async function removeAll(): Promise<void> {
+        const mine = generation;
+        // The rows held now: one that arrives while the call runs may be newer than the delete, and if the delete took it
+        // too, `notification.deleted` names it.
+        const ids = items.value.map((n) => n.id);
+        try {
+            await api.delete('/notifications');
+        } catch (e) {
+            if (mine === generation) push(errorMessage(e, 'Could not delete your notifications.'), 'error');
+            return;
+        }
+        if (mine === generation) drop(ids);
     }
 
     /**
@@ -164,6 +250,7 @@ export const useNotifications = defineStore('notifications', () => {
         stops = [
             onUserEvent('notification.created', onCreated),
             onUserEvent('notification.updated', onUpdated),
+            onUserEvent('notification.deleted', onDeleted),
             onUserSubscribed(() => void load()),
         ];
         if (!realtimeConfigured()) {
@@ -187,6 +274,9 @@ export const useNotifications = defineStore('notifications', () => {
         clearTimeout(joinTimer);
         items.value = [];
         arrivedAt.clear();
+        removed.clear();
+        busy.value = {};
+        gone.value = [];
         open.value = false;
         highlight.value = [];
     }
@@ -203,5 +293,5 @@ export const useNotifications = defineStore('notifications', () => {
         clearTimeout(readTimer);
     }
 
-    return { items, open, highlight, unread, start, stop, openList, closeList, onArrive };
+    return { items, open, highlight, unread, busy, gone, start, stop, openList, closeList, onArrive, act, remove, removeAll };
 });

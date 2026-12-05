@@ -110,7 +110,7 @@ function friendsLockingPositions(array $transactions, string $pattern): array
 }
 
 /**
- * The one transaction sends exactly one such statement (insert into, delete from) to notifications, after the users
+ * The one transaction sends exactly one such statement (insert into, update) to notifications, after the users
  * lock and after every friend_requests and friendships write: the notification is the last write, under the locks
  * already held.
  *
@@ -184,24 +184,26 @@ it('locks both users rows first, then reads with locking reads, on an accept', f
 
 it('locks both users rows first, then reads with locking reads, on a decline', function () {
     $request = FriendRequest::query()->create(['sender_id' => $this->ana->id, 'receiver_id' => $this->me->id]);
+    app(Notifier::class)->send($this->me, NotificationType::FriendRequest, ['request_id' => $request->id, 'user_id' => $this->ana->id]);
 
     $transactions = friendsLockingTransactions(
         fn () => $this->postJson("/api/friends/requests/{$request->id}/decline")->assertOk(),
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
-    friendsLockingNotifiesLast($transactions, 'delete from');
+    friendsLockingNotifiesLast($transactions, 'update');
 });
 
 it('locks both users rows first, then reads with locking reads, on a cancel', function () {
     $request = FriendRequest::query()->create(['sender_id' => $this->me->id, 'receiver_id' => $this->ana->id]);
+    app(Notifier::class)->send($this->ana, NotificationType::FriendRequest, ['request_id' => $request->id, 'user_id' => $this->me->id]);
 
     $transactions = friendsLockingTransactions(
         fn () => $this->deleteJson("/api/friends/requests/{$request->id}")->assertNoContent(),
     );
 
     friendsLockingExpect($transactions, [$this->me->id, $this->ana->id]);
-    friendsLockingNotifiesLast($transactions, 'delete from');
+    friendsLockingNotifiesLast($transactions, 'update');
 });
 
 it('locks both users rows first, then reads with locking reads, on a remove', function () {

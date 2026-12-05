@@ -59,7 +59,16 @@ function viewport(v: { width: number; height: number }) {
 const SCREENS: { name: string; path: string; guest?: boolean; ready: (page: Page) => Locator }[] = [
     { name: 'Home', path: '/', ready: (page) => page.getByRole('link', { name: 'Continue match' }) },
     { name: 'Leaderboard', path: '/leaderboard', ready: (page) => page.getByTestId('leaderboard-row').first() },
-    { name: 'My games', path: '/history', ready: (page) => page.getByTestId('game-card').first() },
+    {
+        name: 'My games',
+        path: '/history',
+        // The page's section once both of its reads are in: the list of games and "Your stats".
+        ready: (page) =>
+            page
+                .locator('section', { has: page.getByTestId('game-card') })
+                .filter({ has: page.getByTestId('game-stat-associations') })
+                .first(),
+    },
     { name: 'Games', path: '/games', ready: (page) => singlePlayLink(page, 'associations') },
     { name: 'Quickfire game page', path: '/games/quickfire', ready: (page) => page.getByTestId('single-history-row').first() },
     { name: 'Account', path: '/account', ready: (page) => page.getByRole('heading', { name: 'Account', level: 1 }) },
@@ -368,6 +377,50 @@ test.describe('Install app', () => {
                     expect(widths.scroll, `scrollWidth of ${screen.name}`).toBeLessThanOrEqual(widths.inner);
                 });
             }
+        });
+    }
+});
+
+// "Your stats" on My games (issue #52), stubbed (fixtures/me-stats.json): one row per game and the histogram of match
+// scores, inside the page's width with no text cut.
+test.describe('Your stats on My games', () => {
+    for (const v of VIEWPORTS) {
+        test.describe(size(v), () => {
+            test.use(viewport(v));
+
+            test('every row is at least 48 px high with its texts uncut, the rows and the histogram fit the width', async ({ page }) => {
+                await openScreen(page, SCREENS.find((s) => s.path === '/history')!);
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                const problems: string[] = [];
+                const inWidth = (what: string, b: Box): void => {
+                    if (b.x < -0.5 || b.x + b.width > v.width + 0.5) problems.push(`${what} ${describeBox(b)}: outside the width`);
+                };
+
+                for (const key of ['longest_word', 'connections', 'quickfire', 'steps', 'associations']) {
+                    const row = page.getByTestId(`game-stat-${key}`);
+                    const box = await boxOf(row, `game-stat-${key}`);
+                    inWidth(key, box);
+                    if (box.height < 47.5) problems.push(`${key} ${describeBox(box)}: under 48 px high`);
+                    // The row itself and its three texts (title, plays, accuracy).
+                    const cut = await row.evaluate((el) => {
+                        const texts = Array.from(el.querySelectorAll<HTMLElement>('span'));
+                        return {
+                            texts: texts.length,
+                            cut: [el as HTMLElement, ...texts].filter((t) => t.scrollWidth > t.clientWidth).map((t) => t.textContent?.trim() ?? ''),
+                        };
+                    });
+                    expect(cut.texts, `${key}: texts in the row`).toBe(3);
+                    for (const text of cut.cut) problems.push(`${key}: "${text}" is cut`);
+                }
+
+                const histogram = await boxOf(page.getByTestId('my-histogram'), 'my-histogram');
+                inWidth('my-histogram', histogram);
+                expect(histogram.height, 'my-histogram: height').toBeGreaterThan(0);
+
+                expect(problems, 'Your stats').toEqual([]);
+                const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+                expect(widths.scroll, 'scrollWidth of My games').toBeLessThanOrEqual(widths.inner);
+            });
         });
     }
 });
@@ -2027,6 +2080,50 @@ test.describe('notifications bell', () => {
                 await register(page);
                 await startSingle(page, 'Quickfire');
                 await expectBellPlaced(page, v, '/games/quickfire/play');
+            });
+
+            test('the open list with an actionable row: its targets are touchable and inside, and no invite banner lies over it', async ({ page }) => {
+                const row = {
+                    id: '0194f8a0-0000-7000-8000-000000000072',
+                    type: 'friend_request',
+                    text: 'Jo Striker sent you a friend request.',
+                    data: { request_id: 41, user_id: 8 },
+                    actions: ['accept', 'decline'],
+                    link: '/friends?tab=requests',
+                    created_at: '2026-01-15T19:12:00+00:00',
+                    read_at: '2026-01-15T19:30:00+00:00',
+                };
+                await stubApi(
+                    page,
+                    signedInStubs({ 'GET /api/notifications': { json: { data: [row], unread: 0 } }, 'GET /api/versus/current': inviteStub('opponent', 12) }),
+                );
+                await page.goto('/');
+                await expect(page.getByRole('link', { name: 'Continue match' })).toBeVisible();
+                const banner = page.getByTestId('invite-banner');
+                await expect(banner).toBeVisible();
+                await page.getByRole('button', { name: 'Notifications' }).click();
+                const list = page.getByRole('dialog', { name: 'Notifications', exact: true });
+                await expect(list.getByTestId('notification')).toHaveCount(1);
+                await expect(banner, 'the invite banner over the open list').toHaveCount(0);
+
+                const targets: [string, Locator][] = [
+                    ['the body link', list.getByTestId('notification-open')],
+                    ['Accept', list.getByRole('button', { name: 'Accept', exact: true })],
+                    ['Decline', list.getByRole('button', { name: 'Decline', exact: true })],
+                    ['Delete notification', list.getByRole('button', { name: 'Delete notification', exact: true })],
+                    ['Delete all', list.getByRole('button', { name: 'Delete all', exact: true })],
+                ];
+                for (const [name, locator] of targets) {
+                    const box = await boxOf(locator, name);
+                    expect(box.height, `${name} height`).toBeGreaterThanOrEqual(48);
+                    expect(box.width, `${name} width`).toBeGreaterThanOrEqual(48);
+                    expect(outside(box, v.width, v.height), `${name} ${describeBox(box)} outside the viewport`).toEqual([]);
+                }
+                await noOverflow(page, 'the open notification list');
+                expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth), 'horizontal overflow of the sheet').toBeLessThanOrEqual(0);
+
+                await list.getByRole('button', { name: 'Close' }).click();
+                await expect(banner, 'the banner is back once the list is closed').toBeVisible();
             });
         });
     }
