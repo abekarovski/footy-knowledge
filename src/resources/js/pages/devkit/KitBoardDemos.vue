@@ -9,9 +9,9 @@ import BaseButton from '../../ui/BaseButton.vue';
 import Chip from '../../ui/Chip.vue';
 
 // The kit/ board parts for /dev/kit (e2e/devkit-kit-board.spec.ts and the visual baselines): Tile in every state,
-// flip, shake and the checking state; TimerRing normal and urgent; a GameStage with an ActionDock in a fixed frame,
-// where a demo board teleports its status, action and inputs into the dock as the real boards do. Each state sits in
-// an element with data-testid="kit-<part>-<state>".
+// flip, shake and the checking state; TimerRing normal and urgent; a GameStage with an ActionDock in its `dock` slot,
+// in a fixed frame, where a demo board teleports its status, action and inputs into the dock as the real boards do.
+// Each state sits in an element with data-testid="kit-<part>-<state>".
 
 const states: TileState[] = ['closed', 'open', 'right', 'wrong', 'missed', 'selected', 'disabled'];
 const labels: Record<TileState, string> = {
@@ -53,6 +53,7 @@ function check(): void {
 onBeforeUnmount(() => clearTimeout(timer));
 
 // The stage demo: a 2 x 2 board, the dock with status, action, a row input and a sheet input.
+const reserve = ref<number | null>(null);
 const word = ref('');
 const emitted = ref('');
 const columnOpen = ref(false);
@@ -124,7 +125,7 @@ const tried = ['Pirlo', 'Kroos'];
 
         <h3 class="kb-demos-sub t-display">GameStage and ActionDock</h3>
         <div class="kb-demos-frame" data-testid="kit-stage-demo">
-            <GameStage kit="associations">
+            <GameStage kit="associations" dock :reserve="reserve">
                 <div class="kb-demos-board">
                     <Tile
                         v-for="c in ['A', 'B', 'C', 'D']"
@@ -171,8 +172,10 @@ const tried = ['Pirlo', 'Kroos'];
                         "
                     />
                 </Teleport>
+                <template #dock>
+                    <ActionDock @reserve="reserve = $event" />
+                </template>
             </GameStage>
-            <ActionDock />
         </div>
         <p class="kb-demos-text">Emitted: <b data-testid="kit-answer-emitted">{{ emitted }}</b></p>
     </section>
@@ -226,10 +229,9 @@ const tried = ['Pirlo', 'Kroos'];
         min-width: 160px;
     }
 
-    /* A phone-sized match screen: the stage takes what the dock leaves. */
+    /* A phone-sized match screen: the stage, with the dock under the board, fills the frame. */
     .kb-demos-frame {
-        display: grid;
-        grid-template-rows: minmax(0, 1fr) auto;
+        display: block;
         width: min(100%, 390px);
         height: 560px;
         overflow: hidden;
@@ -242,7 +244,8 @@ const tried = ['Pirlo', 'Kroos'];
         grid-template-columns: 1fr 1fr;
         align-content: center;
         gap: 12px;
-        height: 100%;
+        /* The stage's height: the board wrapper only has a minimum height, so a percentage would not resolve. */
+        min-height: 100cqh;
     }
 
     .kb-demos-status {

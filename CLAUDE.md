@@ -863,11 +863,14 @@ docker compose restart reverb queue                                         # af
   `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time), Notifications
   (`NotificationsBell.hud-bell`, grid area `bell`; the button labels are hidden below 640 px, the ScoreBug is compact
-  below 480 px, the bell is 44 px in the narrow-short layout); stage; dock; from
-  1024 px the round list and the side panel with the rule, `#side-tried` and the top five of the leaderboard from the
-  `leaderboard` prop (default `/leaderboard`, null for none); sound and haptics through `useGameFx`). A battle adds
-  four props: `opponent` (the opponent's `DuelSide`: `OpponentBug` under the ScoreBug, the HUD gets `is-versus` and its
-  own grid areas `opp` and `forfeit`), `forfeit` (Forfeit, `data-testid="hud-forfeit"`, replaces New game; emits
+  below 480 px, the bell is 44 px in the narrow-short layout, below 640 px of width and of height, where the buttons
+  take a HUD row of their own that stays while an input has the focus, so the dock under the board does not move under
+  a tap on its buttons); under the HUD the stage (`GameStage`) with the dock (`ActionDock`) in its `dock` slot, hidden
+  on Full Time; below 1024 px the finished banner and the versus notice are a HUD row of their own while shown (the
+  board is 14 px lower and shorter then); from 1024 px the round list and the side panel with the rule, `#side-tried`
+  and the top five of the leaderboard from the `leaderboard` prop (default `/leaderboard`, null for none); sound and
+  haptics through `useGameFx`). A battle adds four props: `opponent` (the opponent's `DuelSide`: `OpponentBug` under
+  the ScoreBug, the HUD gets `is-versus` and its own grid areas `opp` and `forfeit`), `forfeit` (Forfeit, `data-testid="hud-forfeit"`, replaces New game; emits
   `forfeit`), `notice` (`VersusNotice` in the banner's place, `kind` `away` or `deadline`) and `offset` (server clock
   minus browser clock for the notice). `Play` decides what they are: the scope `{ mode: 'versus' }` loads
   `GET /api/versus/current/game` and never starts a game (no battle in progress leaves for `/versus`); the VS intro
@@ -969,15 +972,32 @@ docker compose restart reverb queue                                         # af
   and a "Test" button that calls `POST /api/realtime/ping`.
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Status line, round
   result, main action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
-  #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`); tried guesses go to `#side-tried` (side panel) from
-  1024 px instead, rendered once. MatchShell starts PointsFly from the last pointerdown in the stage or dock; boards
-  pass a `pendingKey` to `act()` so the tapped tile shows `aria-busy` until the response.
+  #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`, in that order, so the tried chips are the dock's last
+  row); tried guesses go to `#side-tried` (side panel) from 1024 px instead, rendered once. MatchShell starts PointsFly
+  from the last pointerdown in the stage or dock; boards pass a `pendingKey` to `act()` so the tapped tile shows
+  `aria-busy` until the response.
+- Stage and dock (#73): GameStage's root (`data-testid="stage-scroll"`) is the one scroller under the HUD and holds the
+  board (`stage`) and then the dock (its `dock` slot) in normal flow. It is the `stage` size container, and its bottom
+  padding reserves the dock's height (GameStage's props `dock`, a dock is shown, and `reserve`, in px; ActionDock emits
+  `reserve`: its height with its bottom margin, without the keyboard room, the tried row and an answer sheet). With a
+  board that fits, the dock sits at the bottom and nothing scrolls; a taller board pushes the dock down. A tried chip
+  and the Associations input (`AnswerSheet` variant `sheet`) never resize the board. While the on-screen keyboard covers
+  the page, the dock's bottom padding grows by its height (`--dock-lift`) and the focused input is scrolled into view.
+  GameStage's root is a flex column: the two floodlight layers (`.floodlit-dim`, `base.css`) are sticky, come first and
+  take no room, so they stay put while the content scrolls; they cover the whole scroller, the dock's room included,
+  so the turf glow and the stripes at its bottom lie behind the dock. The dock's wrapper (`.kit-stage-dock`) keeps the
+  12 px under the stage as `padding-top`, not as a margin: with a dock as high as the reserve its margin box is then
+  empty and a board that fits leaves nothing to scroll. On a screen too low for a board, the board grows and the
+  scroller scrolls: Quickfire's options box has no `min-height: 0`, so the board grows with its four options (none
+  spills out under the dock), and Step by Step scrolls the scroller to the current (or solved) card when its board
+  mounts and when the step or `done` changes, never for a wrong guess that changes neither.
 - CSS: `src/resources/css/tokens.css` (prefixed tokens `--c-*`, `--kit-*`, `--fs-*`, `--r-*`, `--dur-*`, `--ease-*`,
   `--font-*`; `color-scheme: dark`) and `base.css` (`@layer reset, tokens, base, kit, game`; fonts, reset, ground,
   floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
   `<style scoped>` with an `@layer kit { … }` (ui/, kit/, layouts, pages) or `@layer game { … }` (boards, Full
   Time) block in plain CSS. Rules: colours, sizes, radii and durations from the tokens only; animate `transform`
-  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44); real
+  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (layout.spec.ts fails under 44; the match's
+  smaller targets on narrow phones, accepted by the owner for #73, are listed with `layout` under Browser tests); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
 - Budgets (`e2e/budget.spec.ts`): entry JS with its static imports at most 70 kB gzip, all CSS at most 20 000 B gzip -9 (`CSS_BUDGET`, summed over the CSS files),
@@ -1007,6 +1027,8 @@ docker compose restart reverb queue                                         # af
   dynamically, that `sw.js` carries a 16-hex `VERSION` and exactly the three `PRECACHE` paths, and that
   `offline.html` inlines `tokens.css` and the two built font URLs with no hex colour of its own.
   #87: CSS measured 15 362 B gzip -9 (limit 20 000 B).
+  #73 (the dock follows the board): CSS measured 15 415 B gzip -9 (`style-DBSc7gNR.css`), the entry closure 69 436 B
+  (limit 70 000 B).
 
 ### Browser tests (`src/e2e`)
 
@@ -1082,7 +1104,9 @@ docker compose restart reverb queue                                         # af
   `quickfire`, `step-by-step`, `associations` (a generated player column accepts the family name, and no difficulty or
   tag reaches the board); `quickfire` also checks a match's ten questions against the pack's
   levels (4 easy, 4 medium, 2 hard) and that before an answer the board shows no difficulty, tag or QID and no `/api/`
-  answer holds a `difficulty` or `tags` key; `longest-word` on the real stack also locks in a catalogue surname the
+  answer holds a `difficulty` or `tags` key; on 390x560 and 844x390 `quickfire` also keeps every option inside the board
+  and above the dock, and `step-by-step` checks that the current or solved card is scrolled into view and that a wrong
+  guess leaves the player at the dock (#73); `longest-word` on the real stack also locks in a catalogue surname the
   board makes ("Football word", 2 points a letter) and a non-word ("Not in the football list"): its fixed `SURNAMES`
   list, none in `words.json`, has one for every pack word that can seed a board, checked by a test), `connections-fit`
   (stubbed, Chromium only: the 8-pair board at the viewports of `layout` and 844x390, targets at least 48x48, no
@@ -1121,23 +1145,37 @@ docker compose restart reverb queue                                         # af
   player forfeited." and the name stays in the history, stats and detail), `devkit-kit-versus` (the versus kit parts
   in every state, 48 px targets, animations on `transform` and `opacity` only, reduced motion), `fx`
   (sound, haptics), `manifest`,
-  `devkit*`, `layout` (viewports, no overflow, no scroll during play, targets; the Friends tab's three icon buttons per friend at
-  least 48x48 and on the page at 390 px and 1280x800; the versus block at 360x640, 390x844, 768x1024,
-  1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the battle HUD (both bugs, the opponent's pips,
-  Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock in view), the line under the HUD
-  with a disconnected opponent, the result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a
-  finished battle's result, inside the viewport, at the top, clear of the bell, buttons at least 48 px; Quickfire with
-  the longest pack questions, option and answer on the stubbed API, latin-ext fonts delayed 1 s, at 320x700, 360x640,
-  390x844, 1024x768, 1280x800, 390x560 and 844x390: nothing overflows or spills its tile (below 640 px of height the
-  stage scrolls) and nothing shifts without recent input; Step by Step with long clues (#88) on the stubbed API at
-  390x844, 768x1024, 1024x844 and 1280x800: on step 7 with all seven clues open, the board of the generated puzzle with
-  the most clue text and of the one with the longest clue fits the stage (inside the viewport, not cut off, no stage
-  scroll, no tried chip over it), and with every published puzzle's clues put into the board, in a match, in a battle
-  and on a round solved on step 7, the stage does not scroll and every clue stays in its card), `visual`
-  (`@visual` screenshots, baselines in `visual.spec.ts-snapshots/`; "stage 5 (versus)": Versus, battle HUD, battle HUD
-  with the opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
+  `devkit*`, `layout` (viewports, no overflow, no page scroll during play, targets; the dock follows the board (#73),
+  at 390x844 and 360x640: every board element of the five rounds, during play, once over and on a finished game, and
+  every row of a stubbed ten-pair Connections round from before #86, can be reached by scrolling `stage-scroll` and is
+  never covered; the dock is in the scroller after the stage, neither fixed, sticky nor transformed; the board's top is
+  uncovered; a finished Connections round's result plate and Next; the tried chips; at 390x844 lowered to 390x544, as
+  with a keyboard, the inputs, the status line and the buttons (Quickfire: the options and Skip) stay usable; at 390x844
+  no round scrolls as it opens and the dock ends at the bottom of the screen; at 320x640, 360x640 and 390x844 no
+  horizontal overflow in the match and a single play and targets of at least 48x48, except the sizes the owner accepted
+  for #73, which the spec holds as explicit floors: the round rail tabs are 45 px wide at 360 px (floor 44) and 40 px
+  at 320 px, the Associations tiles and buttons 45 px high at 390x844 and 44 px at 360x640 and 320x640, and at 320 px
+  only the Longest Word rack letters are 43 px wide and the Associations column input beside Guess and Cancel 46 px
+  wide (floor 44 for a dock input); the Friends tab's three icon buttons per friend at least 48x48 and on the page at
+  390 px and 1280x800; the versus block at 360x640, 390x844,
+  768x1024, 1280x800, 390x560 and 844x390 on the stubbed battle: the Versus page, the battle HUD (both bugs, the
+  opponent's pips, Forfeit and the bell inside the viewport and not overlapping, no page scroll, the dock reachable in
+  `stage-scroll`), the line under the HUD with a disconnected opponent (over neither a HUD control nor the board), the
+  result with Rematch, and the incoming and outgoing invite banners on `/`, `/play` and a finished battle's result,
+  inside the viewport, at the top, clear of the bell, buttons at least 48 px; Quickfire with the longest pack
+  questions, option and answer on the stubbed API, latin-ext fonts delayed 1 s, at 320x700, 360x640, 390x844, 1024x768,
+  1280x800, 390x560 and 844x390: nothing overflows or spills its tile (below 640 px of height `stage-scroll` scrolls)
+  and nothing shifts without recent input; Step by Step with long clues (#88) on the stubbed API at 390x844, 768x1024,
+  1024x844 and 1280x800: on step 7 with all seven clues open, the board of the generated puzzle with the most clue text
+  and of the one with the longest clue fits the stage (inside the viewport, not cut off, `stage-scroll` scrolls by no
+  more than the dock's tried chip row, no chip over it), and with every published puzzle's clues put into the board, in a
+  match, in a battle and on a round solved on step 7, `stage-scroll` scrolls by no more than that row and every clue
+  stays in its card), `visual` (`@visual`
+  screenshots, baselines in `visual.spec.ts-snapshots/`; "stage 5 (versus)": Versus, battle HUD, battle HUD with the
+  opponent disconnected, invite banner over Home and the result, on a fixed clock (`page.clock.install` and
   `setFixedTime`; the `/dev/kit` shot uses `setFixedTime` too, so the versus demos' countdowns read the same on every
-  run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow; writes and
+  run), with the VS and round intros marked as seen), `budget`, `motion`, `maintenance` (503 page and bypass flow;
+  writes and
   removes `src/storage/framework/down` itself and stops when one already exists; the last test lets the worker run in
   its own context: the bypass loads the app and its worker, then without the cookie `/` and `/account` answer 503
   through the worker with the 503 page, never the offline screen or a cached page), `install` (#63, stubbed, Home and
@@ -1185,6 +1223,7 @@ docker compose restart reverb queue                                         # af
   Every Step by Step puzzle has a `difficulty` (1 easy, 2 medium, 3 hard) and `tags`, never sent to the browser; the
   pick stays random with no difficulty mix. Rules, texts, points and `AnswerMatcher` are unchanged.
 - Opening Full Time finishes the game; with rounds still open the player confirms first. A finished game is read only.
+- Full Time's button reads "Play again" (the original: "Play again with new letters"); it starts a new game as before.
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with
   no word the next time the game is read.
 - Longest Word (#85): footballer, club and nation words derived from the catalogue (`lexicon_words` source `entity`,
@@ -1199,6 +1238,10 @@ docker compose restart reverb queue                                         # af
 - Dark only; there is no light theme.
 - The rule text shows in the round intro, the Rules sheet (below 1024 px) and the match side panel (from 1024 px),
   never above the board.
+- The match dock is no fixed footer (#73): under the HUD one scroller (GameStage, `data-testid="stage-scroll"`) holds
+  the board and then the dock; the page itself never scrolls and no part of the match lies over the board: the tried
+  chips are the dock's last row, the Associations input opens in the dock, the finished banner and the versus notice are
+  a HUD row below 1024 px, and the keyboard adds room under the dock instead of lifting it.
 - The round intro, the Full Time sequence, confetti, sound and haptics are new and add no rule. Confetti plays right
   after a game finishes when its total is above 0 and equal to or above the previous best (any total above 0 when
   there is no previous game), not under reduced motion: for a match the best from `/api/me/stats`, for a single play
@@ -1330,5 +1373,5 @@ import: `<LazyMotion :features="domAnimation"><m.div :animate="{ opacity: 1 }" /
   in its lazy chunk. `componentIdGenerator` gives scoped styles short ids (about 350 B gzip).
 - lucide-vue-next stays at 1.0.0 (owner decision), although npm marks it deprecated ("Package deprecated. Please use
   @lucide/vue instead.", `npm view lucide-vue-next@1.0.0 deprecated`).
-- Real devices: open: owner to check the dock above the keyboard and the frame rate on a real iPhone and a real
-  Android phone.
+- Real devices: open: owner to check the dock input scrolled above the keyboard and the frame rate on a real iPhone
+  and a real Android phone.

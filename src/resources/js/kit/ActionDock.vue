@@ -1,55 +1,102 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core';
-import { computed, onMounted, ref } from 'vue';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
-// The dock under the stage. Boards place their parts here with <Teleport to="#dock-…" defer>: the tried guesses
-// below 1024 px (#dock-tried, a chip row; from 1024 px they go to the side panel), the status line (#dock-status),
-// the main action (#dock-action) and the answer input (#dock-input). An empty target takes no room. The chip row
-// takes none either: it sits on the dock's top edge, in the stage's bottom padding and the dock's top padding, so a
-// wrong guess never shrinks the stage (lead decision 23).
+// The dock under the board, in the flow of the stage's scroller (GameStage's `dock` slot): it is no fixed footer and
+// nothing in it lies over the board. Boards place their parts here with <Teleport to="#dock-…" defer>: the status line
+// (#dock-status), the main action (#dock-action), the answer input (#dock-input) and, below 1024 px, the tried guesses
+// (#dock-tried, a chip row, the dock's last row; from 1024 px they go to the side panel). An empty target takes no
+// room.
 //
 // The status and the action keep their size while a round runs: the status line reserves its height
 // (--dock-status-h: StatusLine's padding, heading and two detail lines), the action row --dock-action-h (one
 // BaseButton), and a round result plate that takes the place of both fills exactly that box (status, gap, action).
 //
+// `reserve` is the height the stage keeps free under the board for the dock, in px (GameStage's `reserve`): the dock
+// with its bottom margin, but without the keyboard room, the tried row and an answer sheet, so none of those three
+// resizes the board; they only make the scroller scroll further. A hidden dock reserves nothing.
+//
 // The dock follows the visual viewport: when the on-screen keyboard covers the bottom of the layout viewport, the
-// dock is lifted by that much with a transform, so the input sits above the keyboard and the stage and the board
-// neither move nor resize. useWindowSize({ type: 'visual' }) of @vueuse/core has no offsetTop and does not listen to
-// the visual viewport's scroll, so this listens itself. While the page is pinch-zoomed (scale above 1) the dock
-// stays where it is.
+// dock's bottom padding grows by that much (--dock-lift) and the focused input is scrolled into view above the
+// keyboard; the board does not resize. useWindowSize({ type: 'visual' }) of @vueuse/core has no offsetTop and does not
+// listen to the visual viewport's scroll, so this listens itself. While the page is pinch-zoomed (scale above 1) the
+// dock gets no keyboard room.
 
 const props = withDefaults(
     defineProps<{
-        /** Lift the dock above the on-screen keyboard. */
+        /** Make room under the dock for the on-screen keyboard. */
         followKeyboard?: boolean;
     }>(),
     { followKeyboard: true },
 );
 
+const emit = defineEmits<{ reserve: [px: number] }>();
+
+const root = useTemplateRef<HTMLDivElement>('root');
 const lift = ref(0);
+let reserved: number | null = null;
+
+/** Keeps a focused control of the dock in view after the keyboard, the window or the reserve changed. */
+async function reveal(): Promise<void> {
+    await nextTick();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && root.value?.contains(active)) active.scrollIntoView({ block: 'nearest' });
+}
+
+function measure(): void {
+    const dock = root.value;
+    if (!dock) return;
+    let px = 0;
+    if (dock.offsetHeight > 0) {
+        const style = getComputedStyle(dock);
+        const gap = parseFloat(style.rowGap) || 0;
+        // The rows the board does not make room for; one that is not displayed takes neither height nor gap.
+        let extra = 0;
+        for (const part of dock.querySelectorAll<HTMLElement>('#dock-tried, .kit-answer--sheet')) {
+            if (part.offsetHeight > 0) extra += part.offsetHeight + gap;
+        }
+        px = Math.max(0, dock.offsetHeight + (parseFloat(style.marginBottom) || 0) - lift.value - extra);
+    }
+    if (px === reserved) return;
+    reserved = px;
+    emit('reserve', px);
+    void reveal();
+}
 
 function update(): void {
     const vv = window.visualViewport;
     if (!props.followKeyboard || !vv || vv.scale > 1.01) {
         lift.value = 0;
-        return;
+    } else {
+        lift.value = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
     }
-    lift.value = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    // After the render, so the dock's height already holds the new lift.
+    void nextTick(measure);
 }
 
 useEventListener(() => window.visualViewport, ['resize', 'scroll'], update, { passive: true });
-useEventListener(window, 'resize', update, { passive: true });
+useEventListener(
+    window,
+    'resize',
+    () => {
+        update();
+        void reveal();
+    },
+    { passive: true },
+);
+useResizeObserver(root, measure, { box: 'border-box' });
+watch(lift, () => void reveal());
 onMounted(update);
 
 const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
 </script>
 
 <template>
-    <div class="kit-dock" data-testid="dock" :data-lifted="lift > 0 ? 'true' : undefined" :style="style">
-        <div id="dock-tried" class="kit-dock-tried"></div>
+    <div ref="root" class="kit-dock" data-testid="dock" :data-lifted="lift > 0 ? 'true' : undefined" :style="style">
         <div id="dock-status" class="kit-dock-status"></div>
         <div id="dock-action" class="kit-dock-action"></div>
         <div id="dock-input" class="kit-dock-input"></div>
+        <div id="dock-tried" class="kit-dock-tried"></div>
         <slot />
     </div>
 </template>
@@ -64,26 +111,28 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         --dock-gap: 10px;
 
         position: relative;
-        z-index: 2;
         display: grid;
+        align-content: start;
         gap: var(--dock-gap);
-        padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        padding: 12px max(16px, env(safe-area-inset-right)) calc(max(12px, env(safe-area-inset-bottom)) + var(--dock-lift, 0px))
+            max(16px, env(safe-area-inset-left));
         border-top: 1px solid var(--c-line);
         border-radius: var(--r-card) var(--r-card) 0 0;
         background: var(--c-night-2);
-        transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
-        transition: transform var(--dur-quick) var(--ease-out);
     }
 
     .kit-dock > :empty {
         display: none;
     }
 
-    /* Tried guesses as one row of 20 px chips on the dock's top edge (12 px above it, in the stage's bottom padding,
-       8 px into the dock's top padding), scrolling sideways rather than wrapping into more rows. */
+    /* A focused input scrolls into view above the keyboard, with a little air under it. */
+    .kit-dock :deep(input) {
+        scroll-margin-bottom: calc(var(--dock-lift, 0px) + 12px);
+    }
+
+    /* Tried guesses as one row of 20 px chips, the dock's last row, scrolling sideways rather than wrapping into more
+       rows. */
     .kit-dock-tried {
-        position: absolute;
-        inset: -12px 16px auto;
         display: flex;
         gap: 6px;
         overflow-x: auto;
@@ -118,8 +167,7 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         min-height: 48px;
     }
 
-    /* No box of its own: a row input is a block of the dock, a sheet input is positioned above the dock and takes
-       no room (no track, no gap), so opening it does not change the dock's height. */
+    /* No box of its own: the input, a row or a sheet, is a block of the dock. */
     .kit-dock-input {
         display: contents;
     }
@@ -128,12 +176,6 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
     @media (min-width: 1024px) {
         .kit-dock-tried {
             display: none;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .kit-dock {
-            transition: none;
         }
     }
 }

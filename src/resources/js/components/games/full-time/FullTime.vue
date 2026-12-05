@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
             </tbody>
         </table>
 
-        <BaseButton class="ft-again" size="lg" block :disabled="store.loading" @click="playAgain">Play again with new letters</BaseButton>
+        <BaseButton class="ft-again" size="lg" block :disabled="store.loading" @click="playAgain">Play again</BaseButton>
     </section>
 </template>
 

@@ -343,6 +343,57 @@ test.describe('Quickfire board', () => {
         expect(await states(page)).toEqual(Array(10).fill('skipped'));
     });
 
+    // #73: the dock follows the board in the stage's scroller, so on a screen too low for the board the board has to
+    // grow with its options: an option that spills out of the board lies under the dock.
+    for (const viewport of [
+        { width: 390, height: 560 },
+        { width: 844, height: 390 },
+    ]) {
+        test.describe(`on a short ${viewport.width}x${viewport.height} screen`, () => {
+            test.use({ viewport, hasTouch: true });
+
+            test('every option is inside the board box and none is under the dock', async ({ page }) => {
+                await onQuickfire(page);
+                await expect(page.getByTestId('round-intro')).toHaveCount(0);
+
+                async function expectClear(label: string): Promise<void> {
+                    const m = await page.evaluate(() => {
+                        const box = (e: Element) => e.getBoundingClientRect();
+                        return {
+                            board: box(document.querySelector('[data-testid="board"]')!).toJSON() as DOMRect,
+                            dockTop: box(document.querySelector('[data-testid="dock"]')!).top,
+                            options: [...document.querySelectorAll('[data-testid="options"] button')].map((e) => box(e).toJSON() as DOMRect),
+                        };
+                    });
+                    expect(m.options, `${label}: options`).toHaveLength(4);
+                    for (const [i, o] of m.options.entries()) {
+                        expect(o.height, `${label}: option ${i} height`).toBeGreaterThanOrEqual(48);
+                        expect(o.top, `${label}: option ${i} top inside the board`).toBeGreaterThanOrEqual(m.board.top - 0.5);
+                        expect(o.bottom, `${label}: option ${i} bottom inside the board`).toBeLessThanOrEqual(m.board.bottom + 0.5);
+                        expect(o.bottom, `${label}: option ${i} above the dock`).toBeLessThanOrEqual(m.dockTop + 0.5);
+                    }
+                }
+
+                await expectClear('question');
+                // Scrolled to, every option is what a tap on its middle hits.
+                for (const [i, option] of (await page.getByTestId('options').getByRole('button').all()).entries()) {
+                    await option.scrollIntoViewIfNeeded();
+                    const hit = await option.evaluate((el) => {
+                        const r = el.getBoundingClientRect();
+                        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+                    });
+                    expect(hit, `option ${i} is uncovered`).toBe(true);
+                }
+                expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+
+                const q = await quickfireQuestion(page);
+                await quickfireOption(page, q.options[(q.answer + 1) % 4]).click();
+                await expect(status(page)).toHaveText('Wrong, -5');
+                await expectClear('answer shown');
+            });
+        });
+    }
+
     test.describe('on a 360x640 phone', () => {
         test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
 
@@ -352,7 +403,9 @@ test.describe('Quickfire board', () => {
             async function expectFits(label: string): Promise<void> {
                 const m = await page.evaluate(() => {
                     const doc = document.documentElement;
+                    const scroller = document.querySelector('[data-testid="stage-scroll"]')!;
                     const stage = document.querySelector('[data-testid="stage"]')!;
+                    const dock = document.querySelector('[data-testid="dock"]')!;
                     const board = document.querySelector('[data-testid="board"]')!;
                     const s = stage.getBoundingClientRect();
                     const inside = [...board.querySelectorAll('button, [data-testid="question"]')].map((e) => {
@@ -366,9 +419,10 @@ test.describe('Quickfire board', () => {
                         innerHeight: window.innerHeight,
                         boardScrollW: board.scrollWidth,
                         boardClientW: board.clientWidth,
-                        stageScrollH: stage.scrollHeight,
-                        stageClientH: stage.clientHeight,
+                        stageScrollH: scroller.scrollHeight,
+                        stageClientH: scroller.clientHeight,
                         stage: [s.left, s.top, s.right, s.bottom],
+                        dockTop: dock.getBoundingClientRect().top,
                         inside,
                     };
                 });
@@ -381,6 +435,7 @@ test.describe('Quickfire board', () => {
                     expect(e.r[2], `${label}: element ${i} right`).toBeLessThanOrEqual(m.stage[2] + 0.5);
                     expect(e.r[1], `${label}: element ${i} top`).toBeGreaterThanOrEqual(m.stage[1] - 0.5);
                     expect(e.r[3], `${label}: element ${i} bottom`).toBeLessThanOrEqual(m.stage[3] + 0.5);
+                    expect(e.r[3], `${label}: element ${i} above the dock`).toBeLessThanOrEqual(m.dockTop + 0.5);
                 }
                 for (const b of await page.getByTestId('options').getByRole('button').all()) {
                     expect((await b.boundingBox())!.height, `${label}: option height`).toBeGreaterThanOrEqual(48);

@@ -81,20 +81,23 @@ function cardState(i: number): CardState {
     return i < v.clues.length ? 'open' : 'locked';
 }
 
-/** Keeps the card of the current step in view when the ladder is taller than the stage (a short phone): the stage scrolls. */
+/** Brings the card of the current step into view when the board is taller than the room (a short screen): the stage's
+ *  scroller, which holds the board and the dock, scrolls. */
 async function showCurrent(): Promise<void> {
     await nextTick();
-    const stage = ladder.value?.closest<HTMLElement>('[data-testid="stage"]');
+    const scroller = ladder.value?.closest<HTMLElement>('[data-testid="stage-scroll"]');
     const card = ladder.value?.querySelector<HTMLElement>('[data-state="current"], [data-state="right"]');
-    if (!stage || !card) return;
+    if (!scroller || !card) return;
     const c = card.getBoundingClientRect();
-    const s = stage.getBoundingClientRect();
-    if (c.bottom > s.bottom) stage.scrollBy({ top: c.bottom - s.bottom + 8 });
-    else if (c.top < s.top) stage.scrollBy({ top: c.top - s.top - 8 });
+    const s = scroller.getBoundingClientRect();
+    if (c.bottom > s.bottom) scroller.scrollBy({ top: c.bottom - s.bottom + 8 });
+    else if (c.top < s.top) scroller.scrollBy({ top: c.top - s.top - 8 });
 }
 
 onMounted(showCurrent);
-watch(() => [view.value.step, view.value.done], showCurrent);
+// Only when a step opens or the round ends (each source compared on its own): after a wrong guess, which changes
+// neither, the scroller stays where it is, so the dock under the board, with the "is wrong" line, stays in view.
+watch([() => view.value.step, () => view.value.done], showCurrent);
 
 const head = computed(() => (view.value.win ? `+${view.value.points} points` : 'Not solved'));
 </script>
@@ -186,7 +189,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
         flex-direction: column;
         gap: 6px;
         /* At least the stage's height (the stage's content box is the query container), so the cards share it; taller
-           than the stage, the stage scrolls inside itself. */
+           than the stage, the stage's scroller scrolls. */
         min-height: 100cqh;
     }
 
@@ -222,9 +225,9 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
     }
 
     /* Seven cards share the height left by the head and the answer slot. Lead decision 23: tight gaps, and the cards
-       go down to 44 px where 48 do not fit; below that the stage scrolls (only on screens 640 px high or less). Each
-       row is as tall as its own clue needs (two lines fit in 44 px, a third makes only that card taller), and what is
-       left over is shared out. */
+       go down to 44 px where 48 do not fit; below that the stage's scroller scrolls (only on screens 640 px high or
+       less). Each row is as tall as its own clue needs (two lines fit in 44 px, a third makes only that card taller),
+       and what is left over is shared out. */
     .steps-ladder {
         display: grid;
         flex: 1 1 auto;

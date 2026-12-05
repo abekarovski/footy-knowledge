@@ -52,7 +52,7 @@ test.describe('Full Time of a finished game that just loads', () => {
         // The name is the account's (fixtures/me.json).
         await expect(page.getByRole('heading', { name: 'Sam Keeper, your final score' })).toBeVisible();
         await expect(page.getByTestId('final-score')).toHaveText(outOf(PLAYED.total, PLAYED.max));
-        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toBeEnabled();
 
         const table = page.getByRole('table');
         await expect(table).toHaveCount(1);
@@ -121,15 +121,42 @@ test.describe('Full Time of a finished game that just loads', () => {
         expect(unexpected, 'API calls the test did not stub').toEqual([]);
     });
 
-    for (const width of [360, 390]) {
-        test(`no horizontal overflow at ${width}px, and Play again is at least 48px tall`, async ({ page }) => {
-            await page.setViewportSize({ width, height: 740 });
+    for (const { width, height } of [
+        { width: 320, height: 740 },
+        { width: 360, height: 640 },
+        { width: 390, height: 844 },
+    ]) {
+        test(`no horizontal overflow at ${width}x${height}, and Play again is one line, at least 48px tall`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
             const unexpected = await openFinishedGame(page);
+            const again = page.getByRole('button', { name: 'Play again', exact: true });
+            await expect(again).toBeEnabled();
+            await page.evaluate(() => document.fonts.ready);
 
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-            expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+            // Neither the page nor anything that holds the button (the stage scrolls on its own) is wider than its box.
+            const overflow = await again.evaluate((button) => {
+                const wider: string[] = [];
+                for (let el = button.parentElement; el; el = el.parentElement) {
+                    if (el.scrollWidth > el.clientWidth) wider.push(`${el.tagName} ${el.className}: ${el.scrollWidth - el.clientWidth}px`);
+                }
+                return wider;
+            });
+            expect(overflow, 'horizontal overflow').toEqual([]);
 
-            const box = await page.getByRole('button', { name: 'Play again with new letters' }).boundingBox();
+            // The lines of the button's text: a Range over the text node has one box for each line it takes.
+            const lines = await again.evaluate((button) => {
+                const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    if (!node.textContent?.trim()) continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    return range.getClientRects().length;
+                }
+                return 0;
+            });
+            expect(lines, 'lines of the button text').toBe(1);
+
+            const box = await again.boundingBox();
             expect(box, 'Play again box').not.toBeNull();
             expect(box!.height).toBeGreaterThanOrEqual(48);
             expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -139,13 +166,13 @@ test.describe('Full Time of a finished game that just loads', () => {
     }
 });
 
-test('Play again with new letters works from the first frame of a game that was just finished', async ({ page }) => {
+test('Play again works from the first frame of a game that was just finished', async ({ page }) => {
     await register(page);
     await kickOff(page);
 
     await page.getByRole('tab', { name: 'Full Time', exact: true }).click();
     await page.getByRole('button', { name: 'Finish game' }).click();
-    const again = page.getByRole('button', { name: 'Play again with new letters' });
+    const again = page.getByRole('button', { name: 'Play again', exact: true });
     await again.waitFor();
     expect(await again.isEnabled(), 'Play again on its first frame').toBe(true);
 

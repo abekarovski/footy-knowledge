@@ -366,13 +366,109 @@ test.describe('narrow screen', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(360);
         await expect(page.getByTestId('dock')).toBeVisible();
-        // Every card is reachable: the stage scrolls inside itself when the ladder is taller than it.
+        // Every card is reachable: the stage's scroller scrolls when the ladder is taller than the room.
         await page.getByTestId('step-card').last().scrollIntoViewIfNeeded();
         await expect(page.getByTestId('step-card').last()).toBeVisible();
         const dockBox = await page.getByTestId('dock').boundingBox();
         expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(640);
     });
 });
+
+/** How far the card of the current step (of the solved one once the round is won) is outside the stage's scroller. */
+function cardOutside(page: Page): Promise<{ above: number; below: number }> {
+    return page.getByTestId('stage-scroll').evaluate((scroller) => {
+        const card = scroller.querySelector('[data-testid="step-card"]:is([data-state="current"], [data-state="right"])')!;
+        const c = card.getBoundingClientRect();
+        const s = scroller.getBoundingClientRect();
+        return { above: Math.max(0, s.top - c.top - 0.5), below: Math.max(0, c.bottom - s.bottom - 0.5) };
+    });
+}
+
+async function expectCardInView(page: Page, label: string): Promise<void> {
+    await expect.poll(() => cardOutside(page), { message: label }).toEqual({ above: 0, below: 0 });
+}
+
+/** Scrolls the stage's scroller to its top or its end and answers where it landed. */
+function scrollStage(page: Page, to: 'top' | 'end'): Promise<number> {
+    return page.getByTestId('stage-scroll').evaluate((el, to) => {
+        el.scrollTop = to === 'top' ? 0 : el.scrollHeight;
+        return el.scrollTop;
+    }, to);
+}
+
+/** Presses a dock button without Playwright scrolling it into view first, so only the board moves the scroller. */
+async function pressInDock(page: Page, name: string): Promise<void> {
+    await page
+        .getByTestId('dock')
+        .getByRole('button', { name })
+        .evaluate((button: HTMLElement) => button.click());
+}
+
+// #73: the dock follows the board in the stage's scroller, which is what has to bring the current card into view.
+// Only the lowest screen has cards below its first view; 390x560 holds all seven when the scroller is at the top.
+test.describe('current card below the first view of an 844x390 screen', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+    test('a step opened with the scroller at the top brings the card up from below', async ({ page }) => {
+        await openSteps(page);
+        await expect(page.getByTestId('round-intro')).toHaveCount(0);
+        for (let step = 2; step <= 7; step++) {
+            expect(await scrollStage(page, 'top')).toBe(0);
+            await pressInDock(page, 'Next step');
+            await expect(status(page)).toHaveText(new RegExp(`^Step ${step} · `));
+            await expectCardInView(page, `step ${step}`);
+        }
+        // The last card is not on the first screen: the scroller had to move for it.
+        expect(await page.getByTestId('stage-scroll').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+        // The board put on the screen again (another round and back) opens on the current card too.
+        await tab(page, 'Quickfire');
+        await expect(page.getByTestId('question')).toBeVisible();
+        await scrollStage(page, 'top');
+        await tab(page, 'Step by Step');
+        await expect(page.getByTestId('clue')).toHaveCount(7);
+        await expectCardInView(page, 'step 7 after coming back');
+    });
+});
+
+for (const viewport of [
+    { width: 390, height: 560 },
+    { width: 844, height: 390 },
+]) {
+    test.describe(`current card on a short ${viewport.width}x${viewport.height} screen`, () => {
+        test.use({ viewport, hasTouch: true });
+
+        test('a step opened from the dock at the end of the scroller brings the card down from above', async ({ page }) => {
+            await openSteps(page);
+            await expect(page.getByTestId('round-intro')).toHaveCount(0);
+            expect(await scrollStage(page, 'end'), 'the board and the dock are taller than the screen').toBeGreaterThan(0);
+            expect((await cardOutside(page)).above, 'the first card is off the screen from the end').toBeGreaterThan(0);
+            await pressInDock(page, 'Next step');
+            await expect(status(page)).toHaveText(/^Step 2 · /);
+            await expectCardInView(page, 'step 2');
+        });
+
+        test('a wrong guess leaves the player at the dock; a right one shows the card it was solved on', async ({ page }) => {
+            await openSteps(page);
+            await expect(page.getByTestId('round-intro')).toHaveCount(0);
+            const puzzle = await stepPuzzle(page);
+
+            await page.getByLabel('Your guess').fill('Nobody At All');
+            await scrollStage(page, 'end');
+            await pressInDock(page, 'Guess');
+            await expect(page.getByTestId('tried')).toHaveText(['Nobody At All']);
+            await expect(page.getByTestId('status-head')).toBeInViewport({ ratio: 1 });
+
+            await pressInDock(page, 'Next step');
+            await expect(status(page)).toHaveText(/^Step 2 · /);
+            await page.getByLabel('Your guess').fill(stepGuess(puzzle));
+            await scrollStage(page, 'end');
+            await pressInDock(page, 'Guess');
+            await expect(status(page)).toHaveText('+18 points');
+            await expectCardInView(page, 'the solved card');
+        });
+    });
+}
 
 test.describe('motion on', () => {
     test.use({ ...PHONE, reducedMotion: 'no-preference' });

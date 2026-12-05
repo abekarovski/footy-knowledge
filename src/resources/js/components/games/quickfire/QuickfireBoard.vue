@@ -194,7 +194,8 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         flex-direction: column;
         gap: clamp(6px, 2cqh, 12px);
         width: 100%;
-        /* The stage is a size container: fill its height, and grow past it (the stage scrolls) when it is short. */
+        /* The stage is a size container: fill its height, and grow past it (the stage's scroller scrolls) when it is
+           short. */
         min-height: 100cqh;
     }
 
@@ -303,12 +304,13 @@ const state = computed<'neutral' | 'right' | 'wrong'>(() => {
         }
     }
 
+    /* The options share the height left under the card. No min-height: 0 here: the block is never lower than its four
+       48 px tiles, so on a short screen the board grows with them instead of letting them spill out under the dock. */
     .qf-options {
         display: flex;
         flex: 1 1 0;
         flex-direction: column;
         gap: clamp(6px, 1.6cqh, 10px);
-        min-height: 0;
     }
 
     .qf-option {

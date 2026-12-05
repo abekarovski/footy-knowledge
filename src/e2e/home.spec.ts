@@ -94,7 +94,7 @@ function homeLink(page: Page) {
 
 // "Continue match" opens the game Home shows. The match keeps the game it last showed in memory (Pinia), so a game
 // started elsewhere, or a session that ended, must not leave an old game for /play to open: on a finished game's
-// Full Time, "Play again with new letters" would end the game in progress unasked.
+// Full Time, "Play again" would end the game in progress unasked.
 test.describe('the game Home shows is the game /play opens', () => {
     test('after a new game was started in another tab, "Continue match" opens it, not the finished game', async ({ page }) => {
         await register(page);
@@ -119,7 +119,7 @@ test.describe('the game Home shows is the game /play opens', () => {
         await expect(page).toHaveURL(/\/play$/);
         await expect(currentRound(page, 'Longest Word')).toBeVisible();
         await expect(page.getByTestId('final-score')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Play again with new letters' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Play again', exact: true })).toHaveCount(0);
     });
 
     test('a session that ends (401) forgets the game: after logging in again, /play reads the game from the server', async ({ page }) => {
