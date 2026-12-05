@@ -1151,7 +1151,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
   (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
   is its own async chunk; Play prefetches the next round's board when idle. The Connections board has two columns of
-  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. `pages/Stats` takes
+  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. Once a round is done the
+  right column is rendered in the left column's order (`rightItems`, from the view's `solution`), so every line is
+  horizontal; a round that ends while the board is open slides the right tiles to their rows (`connections-slide`,
+  `--dur-show`) with the lines redrawn every frame, then draws the missed lines (`--dur-reveal`); under reduced motion
+  the board fades (`--dur-fade`) and nothing slides; a board mounted on a finished round shows the order at once
+  (#112). `pages/Stats` takes
   each round's maximum from the row's `rounds_max`. `full-time/FullTime.vue` is the Full Time
   tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`. `versus-result/VersusResult.vue`: the headline
   ("<name> wins.", "Draw." or "Abandoned"), the reason ("<name> forfeited.", "<name> disconnected." or "Both players
@@ -1337,6 +1342,10 @@ the developer machine.
   Connections maximum of 16). A round picks a category uniformly, then a puzzle. The pool is the two pack puzzles and
   the generated ones: six categories, difficulty 1 to 5 from Wikidata sitelink counts, players and clubs with at least
   `content.connections.min_sitelinks` (30) sitelinks. No player can filter by category or difficulty yet.
+- Connections board (#112): the pair colour of left item 2 is the green `#34d363` (the original's palette has the
+  salmon `#ff7a7f` there, which read as wrong), and at the end of a round the right column is rearranged so every
+  right item sits in the row of its left match, linked or missed (the original keeps the shuffled order and crossing
+  lines). It adds no rule, text or score.
 - Step by Step (#88): puzzles are also generated from the catalogue (`step-by-step-generated.json`), with templated
   clues. Their accepted short forms are extra aliases, a player's family name first of all, also when another player
   shares it; catalogue aliases that are words many clubs share (`City`, `United`) stay accepted (owner decision).
