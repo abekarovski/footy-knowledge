@@ -283,10 +283,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     support a pair and count against uniqueness; only the fact is left out, the entities stay in every other pair.
     `player_club` needs exactly one open club spell, started 2018 or later. Per category: `club_stadium` (the club's one
     open `club_stadiums` row, at a stadium no other club has an open row at), `club_city` (a city text found at least
-    twice across `clubs.city` and `stadiums.city`), `club_founded` (`founded_year`; not when the club's name gives it
-    away with the full year or its last two digits, e.g. "Como 1907", "Schalke 04"), `player_national_team` (50 or more league apps
-    at the men's national teams of one nation; the right text is the nation's name), `player_club` (such a player, his
-    one open club spell at a recent club), `winner_year` (per competition, editions with one `honours` row: winner to
+    twice across `clubs.city` and `stadiums.city`; not when the club's name holds the city, as written in any letter
+    case or as `TextNormalizer::norm()` reads both, e.g. "Southampton F.C.", "Udinese Calcio" for Udine, "FC Zürich"
+    for Zurich (#97); an exonym stays, e.g. "1. FC Köln" for Cologne), `club_founded` (`founded_year`; not when the
+    club's name gives it away with the full year or its last two digits, e.g. "Como 1907", "Schalke 04"),
+    `player_national_team` (50 or more league apps at the men's national teams of one nation; the right text is the
+    nation's name), `player_club` (such a player, his one open club spell at a recent club), `winner_year` (per
+    competition, editions with one `honours` row: winner to
     season, `context_id` the competition; fewer than 8 distinct eligible winners, e.g. the Premier League's 7, make no
     puzzle and add a note). `PairComposer` (pure, seeded, deterministic) makes puzzles of 8 pairs in which no two
     pairs clash (no entity, left or right text twice, no player next to another of his clubs); a pair added to or
