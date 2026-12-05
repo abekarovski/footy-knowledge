@@ -113,7 +113,10 @@ for (const v of VIEWPORTS) {
             });
 
             test('My games', async ({ page }) => {
-                await shoot(page, 'my-games', signedInStubs(), '/history', () => expect(page.getByTestId('game-card')).toHaveCount(10));
+                await shoot(page, 'my-games', signedInStubs(), '/history', async () => {
+                    await expect(page.getByTestId('game-card')).toHaveCount(10);
+                    await expect(page.getByTestId('game-stat-associations')).toBeVisible();
+                });
             });
 
             test('Account', async ({ page }) => {

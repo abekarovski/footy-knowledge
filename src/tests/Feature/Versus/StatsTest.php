@@ -63,11 +63,11 @@ it('leaves versus plays out of the match stats, the games list and the leaderboa
     play($solo['id'], 'finish')->assertOk();
 
     $this->actingAs($this->a);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 10)->assertJsonPath('average', 10.0);
     expect($this->getJson('/api/me/games')->assertOk()->json('data'))->toHaveCount(1)
         ->and($this->getJson('/api/leaderboard')->assertOk()->json('data'))->toHaveCount(1);
     $this->actingAs($this->b);
-    $this->getJson('/api/me/stats')->assertOk()->assertExactJson(['played' => 0, 'best' => null, 'average' => null]);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 0)->assertJsonPath('best', null)->assertJsonPath('average', null);
     expect($this->getJson('/api/me/games')->json('data'))->toBe([]);
 });
 
