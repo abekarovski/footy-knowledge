@@ -253,3 +253,140 @@
         }
     }
 }
+
+/* The public pages the server renders for a visitor (views/public/home.blade.php and views/public/game.blade.php,
+   #64). They are plain Blade without a component, so their styles live here. */
+@layer kit {
+    .pub {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 100dvh;
+        padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+            max(16px, env(safe-area-inset-left));
+        overflow-x: clip;
+    }
+
+    .pub-brand {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        color: var(--c-floodlight);
+        font-size: var(--fs-28);
+        text-align: center;
+        text-decoration: none;
+    }
+
+    h1.pub-brand {
+        margin: 0;
+        font-size: var(--fs-40);
+    }
+
+    .pub-lead,
+    .pub-rule {
+        max-width: 720px;
+        color: var(--c-chalk);
+    }
+
+    .pub-lead {
+        margin: 0;
+        text-align: center;
+    }
+
+    .pub-rule {
+        margin: 0 0 20px;
+    }
+
+    .pub-cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+    }
+
+    .pub-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 120px;
+        min-height: 52px;
+        padding: 0 20px;
+        border: 2px solid var(--c-line);
+        border-radius: var(--r-tile);
+        color: var(--c-chalk);
+        font-family: var(--font-display);
+        font-size: var(--fs-20);
+        font-style: italic;
+        font-weight: 800;
+        text-transform: uppercase;
+        text-decoration: none;
+    }
+
+    .pub-btn--primary {
+        border-color: transparent;
+        background: var(--c-floodlight);
+        color: var(--c-night);
+    }
+
+    .pub-games {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        max-width: 720px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .pub-card {
+        width: 100%;
+        max-width: 720px;
+        padding: 20px;
+        border: 1px solid var(--c-line);
+        border-radius: var(--r-card);
+        background: var(--c-night-2);
+        overflow-wrap: anywhere;
+    }
+
+    .pub-games p {
+        margin: 4px 0 0;
+    }
+
+    .pub-game {
+        margin: 0;
+        font-size: var(--fs-28);
+    }
+
+    .pub-game a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        color: var(--c-floodlight);
+    }
+
+    .pub-title {
+        margin: 0 0 8px;
+        font-size: var(--fs-40);
+    }
+
+    .pub-more,
+    .pub-legal {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        column-gap: 20px;
+    }
+
+    .pub-more a,
+    .pub-legal a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 4px;
+        color: var(--c-floodlight);
+        font-weight: 600;
+    }
+}

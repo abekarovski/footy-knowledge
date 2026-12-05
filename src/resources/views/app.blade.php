@@ -23,6 +23,6 @@
     @vite('resources/js/app.ts')
 </head>
 <body>
-    <div id="app"></div>
+    <div id="app">@isset($public)@include($public)@endisset</div>
 </body>
 </html>

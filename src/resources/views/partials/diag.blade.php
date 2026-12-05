@@ -366,7 +366,7 @@
                 online: N.onLine === undefined ? null : N.onLine,
                 readyState: D.readyState,
                 marks: { dcl: marks.dcl, load: marks.load },
-                mounted: !!D.querySelector('#app[data-v-app]'),
+                mounted: !!D.querySelector('#app[data-v-app], #app > [data-public]'),
                 rtFull: rtFull,
                 appChildren: guard(function () { return D.getElementById('app').childElementCount; }, null),
                 nav: navRecord()
@@ -502,7 +502,7 @@
 
         function snapshot(snap) {
             try {
-                var mounted = !!D.querySelector('#app[data-v-app]');
+                var mounted = !!D.querySelector('#app[data-v-app], #app > [data-public]');
                 // The probes this snapshot reports are the ones started for it, before this call starts others.
                 var run = probed && probesFor === snap ? probed : null;
                 Promise.all([guard(workers, Promise.resolve(null)), guard(cacheList, Promise.resolve(null))]).then(function (r) {

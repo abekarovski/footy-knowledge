@@ -2,35 +2,16 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, errorMessage, status } from '../api';
 import { push } from '../composables/toasts';
+import texts from '../games.json';
 import type { Game, GameScope, RoundKey } from '../types';
 import { emitChanges } from './gameEvents';
 
 /** A round of the play, or Full Time. */
 export type TabKey = RoundKey | 'end';
 
+// The five games, their titles and rule texts come from games.json, which the server reads too (App\Game\GameTexts).
 export const GAMES: { key: TabKey; title: string; description?: string }[] = [
-    {
-        key: 'longest_word',
-        title: 'Longest Word',
-        description: 'Stop the 12 letters, then make the longest footballer, club or football word you can in 60 seconds. 2 points a letter.',
-    },
-    {
-        key: 'connections',
-        title: 'Connections',
-        description: 'Link each item on the left to its match on the right. One try per item, 2 points a link.',
-    },
-    { key: 'quickfire', title: 'Quickfire', description: 'Ten questions. Right is +10, wrong is −5, skipping is 0.' },
-    {
-        key: 'steps',
-        title: 'Step by Step',
-        description: 'Seven clues, hardest first. One guess per step: 20 points on step 1 down to 8 on step 7.',
-    },
-    {
-        key: 'associations',
-        title: 'Associations',
-        description:
-            'Open fields and guess columns or the final whenever you like. Columns 5 / 4 / 3 / 2 by fields opened; the final is 10 plus 5 for each unsolved column.',
-    },
+    ...(texts as { key: RoundKey; title: string; description: string }[]),
     { key: 'end', title: 'Full Time' },
 ];
 

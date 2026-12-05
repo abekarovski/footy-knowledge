@@ -11,7 +11,6 @@ import { useAuth } from './stores/auth';
 const app = createApp(App);
 const pinia = createPinia();
 app.use(pinia);
-app.use(router);
 
 // A session that ended (401 on any API call) sends the player back to the login page and forgets the game, as logging
 // out does: after the next login /play reads the game from the server. The game store is imported on demand so it stays
@@ -43,4 +42,20 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => void import('./pwa/register').then((m) => m.registerServiceWorker()).catch(() => {}), { once: true });
 }
 
-app.mount('#app');
+// A public page the server rendered for a visitor (/, /games/<key>; SpaController) stays as it is: no router, no
+// mount, so no guest player is made by reading it. Only when the API knows a player does the app take the page over.
+async function boot(): Promise<void> {
+    if (document.querySelector('#app > [data-public]')) {
+        const auth = useAuth(pinia);
+        try {
+            await auth.load();
+        } catch {
+            return;
+        }
+        if (!auth.user) return;
+    }
+    app.use(router);
+    app.mount('#app');
+}
+
+void boot();

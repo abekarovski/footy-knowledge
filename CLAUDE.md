@@ -364,7 +364,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   4.8 s on the 101 seed words (peak 83 MB) and 2.5 s unchanged (no write), and `db:seed` with a full catalogue sync
   before it peaks at 232 MB of the 512 MB limit. A pending `word_suggestions` row for a derived word stays
   `pending`; the word counts because its row is enabled.
-- `src/app/Game/`: the game API. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
+- `src/app/Game/`: the game API. `GameTexts` (#64; static `all()`, `find($key)`): the titles and descriptions of the
+  five games by API key, in play order, read from `resources/js/games.json`, their one source, which `GAMES` in
+  `stores/game.ts` reads too. `GameService` (start(user, ?scope), current, refresh, finish, act under a row lock)
   stores a match as a `RoundSet` (kind solo, `scope_id`) with one `Play`; `startSingle()`/`currentSingle()` do the
   same for a single play of one game (kind single, one round at position 1, no scope). A player has one match and one
   single play per game in progress at once; starting one finishes only the play in progress of the same scope. A play
@@ -833,17 +835,23 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   returns a `SeoPage` or null for an unknown path, in any letter case like the router but a game key only as
   written (`/PLAY` 200, `/games/Quickfire` 404), with the lowercase path as canonical; `knownPaths()`, every path
   `find()` knows, concrete (`/versus/123`, `/dev/kit` local only); `indexable()`, the sitemap's paths: `/`, `/games/<key>` for the
-  five keys, `/privacy`, `/terms`; `games()`, the game titles and descriptions, the exact strings of `GAMES` in
-  `stores/game.ts`; `url($path)`, `https://<host of APP_URL><path>`; `notFound()`). Public pages are indexable;
+  five keys, `/privacy`, `/terms`; `games()`, `GameTexts::all()`; `gameKey($path)`, the key when the path is a game's
+  own page (`/games/<key>`, matched as `find()` does, slashes at either end ignored), else null (its play and
+  leaderboard pages too); `url($path)`, `https://<host of APP_URL><path>`; `notFound()`). Public pages are indexable;
   `/login`, `/register`, `/account`, `/play`, `/games`, `/games/<key>/play`, `/games/<key>/leaderboard`,
   `/leaderboard`, `/history`, `/friends`, `/versus`, `/versus/play`, `/versus/history`, `/versus/<digits>` (no
   database lookup) and `/dev/kit` (local only) are known but noindex. `SeoPage` (readonly: `title`, `description`,
-  `url`, `image`, `indexable`, `jsonLd`), built from config and constants only, never a model. A new router path or
-  game needs an entry here: `tests/Feature/Seo/DriftTest.php` reads `router.ts` and `stores/game.ts` and fails
-  otherwise, and when a path of `knownPaths()` is missing from `router.ts`.
+  `url`, `image`, `indexable`, `jsonLd`), built from config, constants and `games.json` only, never a model. A new
+  router path needs an entry here and a new game one in `games.json`: `tests/Feature/Seo/DriftTest.php` reads
+  `router.ts` and fails when one of its paths is unknown here or a path of `knownPaths()` is missing from it, when the
+  games differ from the round handlers' keys, and when `stores/game.ts` does not import `games.json` or has a
+  `description:` string of its own.
 - `src/routes/web.php`: the Google routes, `/robots.txt` and `/sitemap.xml` (`CrawlerController`), then the SPA
   catch-all (`SpaController`, same `where` as before, name `spa`): a path `SitePages` knows answers 200, any other 404
   with the same shell (the SPA still renders); a page that is not indexable and the 404 add `X-Robots-Tag: noindex`.
+  For a visitor (`$request->user()` null; a guest is a user) it renders a public page inside the app element (#64):
+  `public.home` at `/`, `public.game` at `/games/<key>` (`gameKey()`). A guest, an account, every other path and the
+  404 get the empty shell.
   The two crawler routes run `withoutMiddleware` of `EncryptCookies`, `AddQueuedCookiesToResponse`, `StartSession`,
   `ShareErrorsFromSession` and `PreventRequestForgery`: no cookie, no `sessions` row (they were static files).
   `CrawlerController`: in production robots.txt is `User-agent: *`, an empty `Disallow:` and
@@ -852,9 +860,17 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   file in `src/public` before Laravel. `Http/Middleware/NoIndexOutsideProduction` (prepended to the global middleware
   in `src/bootstrap/app.php`) sets `X-Robots-Tag: noindex` on every response outside production, 404s, API, `/up` and
   the maintenance 503 included; static files nginx serves itself carry no header.
+- `src/resources/views/public/` (#64): `home.blade.php` (h1, `SitePages::HOME_DESCRIPTION`, Play to `/play`, Log in,
+  Register, the five games with their texts and links to their pages), `game.blade.php` (brand link to `/`, the
+  game's title as h1 and its text, Play to `/games/<key>/play`, Log in, Register, links to the other four games) and
+  `legal.blade.php` (Privacy policy, Terms of service; included by both). The root is
+  `<main class="pub floodlit" data-public>`, a direct child of `#app` (`app.ts` looks for it); plain `<a href>` links,
+  no script or form, static texts only, never a model: they read without JavaScript
+  (`tests/Feature/PublicPagesTest.php`, whose game texts are a literal copy of the artifact's).
 - `src/resources/views/app.blade.php`: the page shell (`viewport-fit=cover`, `theme-color`, the manifest
-  `src/public/manifest.webmanifest` with `src/public/icons/`), the head from `partials/seo.blade.php` (`$seo`, the
-  only view data: title and description on every page; on an indexable page the canonical, Open Graph with
+  `src/public/manifest.webmanifest` with `src/public/icons/`; `<div id="app">` is empty unless `SpaController` passes
+  the public view `$public` with its `games` (and `key`, `game`)), the head from `partials/seo.blade.php` (`$seo`, the
+  only view data of the head: title and description on every page; on an indexable page the canonical, Open Graph with
   `og:image` `https://<host>/images/og-card.png` 1200 x 630, the Twitter card `summary_large_image`, and on `/` one
   `WebSite` JSON-LD script; on any other page `<meta name="robots" content="noindex">`), the `reverb-key` meta (the public app key; none
   without it) and `reverb-port` meta (from `REVERB_CLIENT_PORT`, when set; the secret is never rendered) and the
@@ -871,7 +887,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `static.cloudflareinsights.com` only) loaded and their timing, error messages with every query string and fragment
   cut, the user agent, whether the app runs installed, the service worker and offline cache URLs, the names of cookies and
   localStorage keys; URLs cut to origin plus path; the stylesheets and style preloads of the site's own origin only, a sheet
-  of another origin (an extension's, a third party's) only as the count `sheetsForeign`; a lone surrogate in a message becomes U+FFFD). It reads no cookie value, no storage value except its own `footy-diag-last` report, and no csrf token. The last
+  of another origin (an extension's, a third party's) only as the count `sheetsForeign`; a lone surrogate in a message becomes U+FFFD). Mounted means Vue's `#app[data-v-app]` or the server-rendered
+  public page `#app > [data-public]`: a visitor's public page never mounts Vue and counts as mounted (#64). It reads no cookie value, no storage value except its own `footy-diag-last` report, and no csrf token. The last
   snapshot stays in localStorage `footy-diag-last` and goes out as `previous` of the next load's snapshot 1 only when it
   was not delivered: a stored snapshot is marked `sent: true` once every request of its send got a 204 (nginx's; no
   answer, a proxy's 502 or a load that ended first leave it unmarked), and the next load attaches no marked report; while a report is unsent
@@ -934,6 +951,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   makes the button ready again); imported only by
   Login, Register and Account, so it builds into its own
   lazy chunk).
+- `games.json` (#64): the five games in play order (`key`, `title`, `description`), the one source of their texts:
+  `GAMES` in `stores/game.ts` is this list plus Full Time, and PHP reads it through `App\Game\GameTexts`.
+- `app.ts` `boot()` (#64) installs the router and mounts. On a public page (`#app > [data-public]`) it first awaits
+  `auth.load()`: without a user, or when that throws, it does neither, so the server page and its URL stay and no guest
+  is made; with a user the app takes the page over. Keep that second case: `budget.spec.ts` "/ requests no motion-*.js"
+  stubs `GET /api/auth/me` with a player while the server sees a visitor, and expects Home.
 - `notifications/actions.ts`: what the buttons of a notification do, the only client file with notification type
   names; imported only by `stores/notifications.ts` and `components/NotificationsBell.vue`. `runners`, keyed
   `<type>:<action>` (`friend_request:accept`, `friend_request:decline`, `invite:accept`, `invite:decline`), each
@@ -964,10 +987,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - Guests in the frontend (#51): `types.ts` `User` has `email: string | null` and `guest: boolean`;
   `auth.startGuest(): Promise<boolean>` (`stores/auth.ts`: the CSRF cookie, `POST /api/guest`, sets `user`; false on any
   error). The first `router.beforeEach`, after `auth.load()`: meta `open` passes; with no user, meta `guest` (Log in,
-  Register) passes, meta `account` (`account`, `friends`, `versus`, `versus-play`, `versus-history`, `versus-battle`)
-  goes to `/login?next=…` and creates no guest, and any other route calls `startGuest()` (false, e.g. a 429: to
-  Log in); a guest on meta `account` goes to `/register` and passes everywhere else, Log in and Register included; an
-  account on meta `guest` goes to `/`. The 401 interceptor of `app.ts` reloads the page for a guest (its row is gone;
+  Register) passes, route `home` or `game` with a path other than `window.location.pathname` is loaded from the server
+  (`window.location.assign`, #64: the visitor's public page, no guest; the catch-all's redirect to `/` too; with equal
+  paths, as on a shell the server answered at `/games/<unknown>`, the guard goes on, so no reload loop), meta `account`
+  (`account`, `friends`, `versus`, `versus-play`, `versus-history`, `versus-battle`) goes to `/login?next=…` and
+  creates no guest, and any other navigation calls `startGuest()` (false, e.g. a 429: to Log in); a guest on meta
+  `account` goes to `/register` and passes everywhere else, Log in and Register included; an account on meta `guest`
+  goes to `/`. The 401 interceptor of `app.ts` reloads the page for a guest (its row is gone;
   the guard makes a new one). `router.ts`, `app.ts` and `stores/auth.ts` are in the entry closure: they import nothing
   more for guests.
 - `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it; no
@@ -1192,8 +1218,10 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `--font-*`; `color-scheme: dark`) and `base.css` (`@layer reset, tokens, base, kit, game`; fonts, reset, ground,
   floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
   `<style scoped>` with an `@layer kit { … }` (ui/, kit/, layouts, pages) or `@layer game { … }` (boards, Full
-  Time) block in plain CSS. Rules: colours, sizes, radii and durations from the tokens only; animate `transform`
-  and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (the match's smaller targets on narrow phones,
+  Time) block in plain CSS. `base.css` also holds the `pub-*` classes (an `@layer kit` block) of the public Blade views
+  (`views/public/`, #64), which have no component. Rules: colours, sizes, radii and durations from the tokens only;
+  animate `transform` and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (the match's smaller
+  targets on narrow phones,
   accepted by the owner for #73: the round rail tabs are 45 px wide at 360 px and 40 px at 320 px, the Associations
   tiles and buttons 45 px high at 390x844 and 44 px at 360x640 and 320x640, and at 320 px only the Longest Word rack
   letters are 43 px wide and the Associations column input beside Guess and Cancel 46 px wide); real
@@ -1230,6 +1258,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   #73 (the dock follows the board; figures from its branch before the merge with #52 and #72, `budget.spec.ts`
   passes on the merged tree): CSS measured 15 415 B gzip -9 (`style-DBSc7gNR.css`), the entry closure 69 436 B
   (limit 70 000 B).
+  #64 (public pages): CSS measured 15 810 B gzip -9 (limit 20 000 B), the entry closure 69 528 B (limit 70 000 B).
 
 ### Browser tests (`src/e2e`)
 
@@ -1403,7 +1432,8 @@ the developer machine.
   - Versus needs the `reverb` and `queue` services: the invite, the deadlines and the disconnect timers are delayed
     queue jobs and fire with no browser open; the battle's screens react to events on the player's private channel.
 - Playing without an account (new, #51): a visitor plays matches and single plays as a guest; it adds no rule, text or
-  score to the five games. The guest is created on the first visit to a page of the shell that needs no account. Guests
+  score to the five games. The guest is created on the first visit to a page of the shell that needs no account (for
+  `/` and a game's page see the public pages, #64, below). Guests
   get Home, Games, Leaderboard, My games (their own plays) and the play screens; Account, Friends and Versus send a
   guest to Register; there is no notifications bell, realtime connection or "Report a problem".
   - A guest's plays are unranked (`plays.ranked` false): on no board, match or single game, for any viewer, also after
@@ -1412,6 +1442,13 @@ the developer machine.
   - Signing up in the same browser (email and password, or Google) turns the guest into the account, so its plays,
     finished and in progress, are the account's. Logging in to an existing account moves nothing.
   - A guest not seen for 30 days is deleted with its plays (`guests:prune`, daily).
+- Public landing page and game pages (new, #64): they add no rule and no game text (one text per game, `games.json`;
+  the line under the h1 of `/` is #65's `/` description). A visitor (no session) at `/` or `/games/<key>` gets the
+  server page, which stays (owner decision 2026-12-05; #51 replaces the #64 issue's "playing requires an account"):
+  Play starts a guest match or single play at once, with no login, and reading the page makes no guest row, so a
+  crawler makes none. A guest and an account get Home and the game's page of the app. A visitor inside the app (Log
+  in, Register, `/privacy`, `/terms`) who follows a link to `/` or `/games/<key>` loads the server page. An unknown
+  key stays a 404 with the shell.
 
 ## Frontend spikes (#13)
 
