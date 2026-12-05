@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\NotificationType;
 use App\Friends\FriendGraph;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Friends\SendFriendRequestRequest;
 use App\Http\Resources\FriendRequestResource;
 use App\Models\FriendRequest;
 use App\Models\User;
+use App\Notifications\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -15,7 +17,9 @@ use Illuminate\Http\Response;
 /**
  * The signed-in player's pending friend requests: list, incoming count, send, accept, decline, cancel. A request the
  * caller may not answer or cancel, an unknown id and an already handled request all answer the same 404 body, so
- * the answer never tells whether a request exists. Other players appear only as PlayerResource (no email).
+ * the answer never tells whether a request exists. Other players appear only as PlayerResource (no email). A 404 on
+ * accept or decline also closes the caller's own notification of that request, if one is still open, as "gone", so
+ * its buttons do not stay.
  */
 class FriendRequestController extends Controller
 {
@@ -46,18 +50,24 @@ class FriendRequestController extends Controller
             : $this->answer(new FriendRequestResource($sent['request']), 201);
     }
 
-    public function accept(Request $request, FriendGraph $graph, string $id): JsonResponse
+    public function accept(Request $request, FriendGraph $graph, Notifier $notifier, string $id): JsonResponse
     {
-        $accepted = $graph->accept($this->user($request), (int) $id);
+        $user = $this->user($request);
+        $accepted = $graph->accept($user, (int) $id);
 
-        return $accepted === null ? $this->notFound() : $this->answer(new FriendRequestResource($accepted, 'accepted'));
+        return $accepted === null
+            ? $this->noLongerPending($notifier, $user, (int) $id)
+            : $this->answer(new FriendRequestResource($accepted, 'accepted'));
     }
 
-    public function decline(Request $request, FriendGraph $graph, string $id): JsonResponse
+    public function decline(Request $request, FriendGraph $graph, Notifier $notifier, string $id): JsonResponse
     {
-        $declined = $graph->decline($this->user($request), (int) $id);
+        $user = $this->user($request);
+        $declined = $graph->decline($user, (int) $id);
 
-        return $declined === null ? $this->notFound() : $this->answer(new FriendRequestResource($declined, 'declined'));
+        return $declined === null
+            ? $this->noLongerPending($notifier, $user, (int) $id)
+            : $this->answer(new FriendRequestResource($declined, 'declined'));
     }
 
     public function destroy(Request $request, FriendGraph $graph, string $id): Response|JsonResponse
@@ -77,6 +87,18 @@ class FriendRequestController extends Controller
     private function answer(FriendRequestResource $resource, int $status = 200): JsonResponse
     {
         return response()->json(['request' => $resource], $status);
+    }
+
+    /**
+     * The 404 of an accept or decline. Only a notification of the caller without an outcome changes: one from before
+     * outcomes were stored. A request answered or cancelled since keeps its outcome, and a caller who is not the
+     * receiver has no notification of it.
+     */
+    private function noLongerPending(Notifier $notifier, User $user, int $id): JsonResponse
+    {
+        $notifier->close($user, NotificationType::FriendRequest, 'request_id', $id, 'gone');
+
+        return $this->notFound();
     }
 
     private function notFound(): JsonResponse

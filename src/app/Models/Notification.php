@@ -27,7 +27,7 @@ class Notification extends DatabaseNotification
      * The payloads of several rows, with one query for all the names they need (none when they need none).
      *
      * @param  iterable<Notification>  $notifications
-     * @return list<array{id: string, type: string, text: string, data: object, created_at: string, read_at: string|null}>
+     * @return list<array{id: string, type: string, text: string, data: object, actions: list<string>, link: string|null, created_at: string, read_at: string|null}>
      */
     public static function payloads(iterable $notifications): array
     {
@@ -47,7 +47,7 @@ class Notification extends DatabaseNotification
      * The item the list endpoints and the live events carry. The text is rendered here with the current names
      * of the users it names.
      *
-     * @return array{id: string, type: string, text: string, data: object, created_at: string, read_at: string|null}
+     * @return array{id: string, type: string, text: string, data: object, actions: list<string>, link: string|null, created_at: string, read_at: string|null}
      */
     public function payload(): array
     {
@@ -77,7 +77,7 @@ class Notification extends DatabaseNotification
 
     /**
      * @param  array<int, string>  $names
-     * @return array{id: string, type: string, text: string, data: object, created_at: string, read_at: string|null}
+     * @return array{id: string, type: string, text: string, data: object, actions: list<string>, link: string|null, created_at: string, read_at: string|null}
      */
     private function payloadWith(array $names): array
     {
@@ -86,6 +86,8 @@ class Notification extends DatabaseNotification
             'type' => $this->type->value,
             'text' => $this->type->text($this->data, $names),
             'data' => (object) $this->data,
+            'actions' => $this->type->actions($this->data),
+            'link' => $this->type->link($this->data),
             'created_at' => $this->created_at->toIso8601String(),
             'read_at' => $this->read_at?->toIso8601String(),
         ];

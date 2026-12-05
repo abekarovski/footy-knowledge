@@ -132,7 +132,7 @@ describe('ping', function () {
         $item = json_decode($this->getJson('/api/notifications')->assertOk()->getContent())->data[0];
         $payload = Queue::pushed(BroadcastEvent::class)->first()->event->broadcastWith();
 
-        expect(array_keys($payload))->toBe(['id', 'type', 'text', 'data', 'created_at', 'read_at'])
+        expect(array_keys($payload))->toBe(['id', 'type', 'text', 'data', 'actions', 'link', 'created_at', 'read_at'])
             ->and(json_encode($payload))->toBe(json_encode($item));
     });
 

@@ -1,12 +1,16 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import {
+    apiCall,
     bellMoved,
     chimes,
     exact,
     expect,
+    expectBattleLoaded,
     expectHomeWithoutGame,
+    expectOnline,
     fakeRealtime,
     fixture,
+    friendsBadge,
     friendsLink,
     inviteBanner,
     kickOff,
@@ -28,6 +32,7 @@ import {
     test,
     watchBellMotion,
     watchLive,
+    type Contender,
     type Player,
     type Stubs,
 } from './support';
@@ -38,15 +43,18 @@ import {
 // The ring (issue #50): every live `notification.created` shakes the bell's icon (not under reduced motion) and plays
 // the chime when Sound is on; what comes with a list load never rings. The chime is seen through the page's Web Audio
 // oscillators (recordOscillators, chimes), the shake through the icon's computed transform (watchBellMotion,
-// bellMoved). Friend requests and acceptances notify (issue #50); decline, cancel and remove do not, and a cancel or a
-// decline deletes the request's notification on the server (nothing is broadcast for it: the list drops it on its
-// next load).
+// bellMoved). Friend requests and acceptances notify (issue #50); decline, cancel and remove create no notification.
+// Actions, links and deletes (issue #72): a row offers the buttons its `actions` name, a tap on its body opens its
+// `link`, and an answered, declined or cancelled request or invite stays as a row with its outcome and no buttons. A row
+// is deleted on its own or with all the others ("Delete all", behind the confirm), in every tab of the player.
 
 interface Item {
     id: string;
     type: string;
     text: string;
     data: Record<string, unknown>;
+    actions: string[];
+    link: string | null;
     created_at: string;
     read_at: string | null;
 }
@@ -59,18 +67,48 @@ function item(n: number, text: string, readAt: string | null = null): Item {
         type: 'test',
         text,
         data: {},
+        actions: [],
+        link: null,
         created_at: `2026-01-15T19:${String(n).padStart(2, '0')}:00+00:00`,
         read_at: readAt,
     };
 }
 
+/** A friend request's row as the server sends it while the request is open. */
+function requestItem(n: number, requestId: number, name: string, readAt: string | null = NOW): Item {
+    return {
+        ...item(n, `${name} sent you a friend request.`, readAt),
+        type: 'friend_request',
+        data: { request_id: requestId, user_id: 8 },
+        actions: ['accept', 'decline'],
+        link: '/friends?tab=requests',
+    };
+}
+
+/** A versus invite's row as the server sends it while the invite is open. */
+function inviteItem(n: number, inviteId: number, name: string, readAt: string | null = NOW): Item {
+    return {
+        ...item(n, `${name} challenged you.`, readAt),
+        type: 'invite',
+        data: { invite_id: inviteId, challenger_id: 8, outcome: null },
+        actions: ['accept', 'decline'],
+        link: '/versus',
+    };
+}
+
+/** The same row once it has an outcome: the outcome in the text and the data, no actions. */
+function closed(open: Item, outcome: string, suffix: string): Item {
+    return { ...open, text: `${open.text} ${suffix}`, data: { ...open.data, outcome }, actions: [] };
+}
+
 /**
  * The API of the notifications, as the server keeps it: GET answers the list and counts the loads, POST read marks
- * every item read and counts the calls. `deliver` is what the server does when a notification is created: it stores
+ * every item read and counts the calls, DELETE removes one of the initial items (`deleted` holds their ids) or all of
+ * them (`deletedAll` counts the calls). `deliver` is what the server does when a notification is created: it stores
  * it, then the websocket pushes it.
  */
 function notificationsApi(initial: Item[]) {
-    const state = { items: structuredClone(initial), loads: 0, reads: 0 };
+    const state = { items: structuredClone(initial), loads: 0, reads: 0, deleted: [] as string[], deletedAll: 0 };
     const body = () => ({ data: state.items, unread: state.items.filter((i) => i.read_at === null).length });
     const stubs: Stubs = {
         'GET /api/notifications': () => {
@@ -82,8 +120,20 @@ function notificationsApi(initial: Item[]) {
             state.items = state.items.map((i) => ({ ...i, read_at: i.read_at ?? NOW }));
             return { json: body() };
         },
+        'DELETE /api/notifications': () => {
+            state.deletedAll++;
+            state.items = [];
+            return { status: 204 };
+        },
     };
-    return { state, stubs };
+    for (const { id } of initial) {
+        stubs[`DELETE /api/notifications/${id}`] = () => {
+            state.deleted.push(id);
+            state.items = state.items.filter((i) => i.id !== id);
+            return { status: 204 };
+        };
+    }
+    return { state, stubs, body };
 }
 
 function bell(page: Page) {
@@ -95,13 +145,38 @@ function badge(page: Page) {
 }
 
 function list(page: Page) {
-    return page.getByRole('dialog', { name: 'Notifications' });
+    return page.getByRole('dialog', { name: 'Notifications', exact: true });
 }
 
-/** Home of a signed-in stubbed player, the fake socket connected and the bell loaded. */
-async function openHome(page: Page, initial: Item[] = []) {
+/** An action button of a row. */
+function action(row: Locator, name: 'Accept' | 'Decline') {
+    return row.getByRole('button', { name, exact: true });
+}
+
+function deleteButton(row: Locator) {
+    return row.getByRole('button', { name: 'Delete notification', exact: true });
+}
+
+/** The list's "Delete all". */
+function deleteAll(page: Page) {
+    return list(page).getByTestId('notifications-delete-all');
+}
+
+/** The confirm "Delete all" asks, over the list. */
+function confirmDelete(page: Page) {
+    return page.getByRole('dialog', { name: 'Delete all notifications?', exact: true });
+}
+
+/** A row that offers no action: its only button deletes it. */
+async function expectNoActions(row: Locator): Promise<void> {
+    await expect(row.getByRole('button')).toHaveCount(1);
+    await expect(deleteButton(row)).toBeVisible();
+}
+
+/** Home of a signed-in stubbed player, the fake socket connected and the bell loaded. `extra` adds or replaces stubs. */
+async function openHome(page: Page, initial: Item[] = [], extra: (api: ReturnType<typeof notificationsApi>) => Stubs = () => ({})) {
     const api = notificationsApi(initial);
-    const unexpected = await stubApi(page, signedInNoGameStubs(api.stubs));
+    const unexpected = await stubApi(page, signedInNoGameStubs({ ...api.stubs, ...extra(api) }));
     const fake = await fakeRealtime(page);
     await page.goto('/');
     await expectHomeWithoutGame(page);
@@ -248,6 +323,245 @@ test.describe('the bell on a stubbed API', () => {
         fake.drop();
         await expect.poll(() => fake.opened(), 'the client reconnected').toBe(2);
         await expect.poll(() => api.state.loads, 'GET /api/notifications after the reconnect').toBeGreaterThan(before);
+    });
+});
+
+test.describe('actions, links and deletes on a stubbed API', () => {
+    /** The answer of a friend request call: the row it closes on the server, as the next list answer shows it. */
+    const answerRequest = (api: ReturnType<typeof notificationsApi>, requestId: number, outcome: 'accepted' | 'declined', suffix: string) => () => {
+        api.state.items = api.state.items.map((i) => (i.data.request_id === requestId ? closed(i, outcome, suffix) : i));
+        return { json: { request: { id: requestId, status: outcome } }, delay: 1000 };
+    };
+
+    test('a row shows Accept and Decline when its actions name them, a delete button on every row and a link only where it has one', async ({ page }) => {
+        const { unexpected } = await openHome(page, [requestItem(2, 41, 'Jo Striker'), item(1, 'Plain one', NOW)]);
+        await bell(page).click();
+        const request = rows(page).nth(0);
+        await expectPlainText(request, 'Jo Striker sent you a friend request.');
+        await expect(action(request, 'Accept')).toBeVisible();
+        await expect(action(request, 'Decline')).toBeVisible();
+        await expect(deleteButton(request)).toBeVisible();
+        await expect(request.getByRole('button')).toHaveCount(3);
+        await expect(request.getByTestId('notification-open')).toHaveAttribute('href', '/friends?tab=requests');
+
+        const plain = rows(page).nth(1);
+        await expectPlainText(plain, 'Plain one');
+        await expectNoActions(plain);
+        await expect(plain.getByRole('link')).toHaveCount(0);
+        await expect(plain.getByTestId('notification-open')).toHaveCount(0);
+        await expect(list(page).getByTestId('notification-gone')).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('"Delete all" is there with rows and not on an empty list', async ({ page }) => {
+        const { api, fake } = await openHome(page);
+        await bell(page).click();
+        await expect(list(page)).toContainText('No notifications yet.');
+        await expect(deleteAll(page)).toHaveCount(0);
+        await deliver(api, fake, item(1, 'One'));
+        await expect(deleteAll(page)).toHaveAccessibleName('Delete all');
+    });
+
+    for (const [what, row, url] of [
+        ['friend request', requestItem(1, 41, 'Jo Striker'), /\/friends\?tab=requests$/],
+        ['invite', inviteItem(1, 5, 'Jo Striker'), /\/versus$/],
+    ] as const) {
+        test(`a tap on the body of the ${what} row closes the sheet and opens its link`, async ({ page }) => {
+            const { unexpected } = await openHome(page, [row], () => ({
+                'GET /api/me/versus/stats': { json: { played: 0, won: 0, drawn: 0, lost: 0, points: 0 } },
+            }));
+            await bell(page).click();
+            await rows(page).first().getByTestId('notification-open').click();
+            await expect(page).toHaveURL(url);
+            await expect(list(page)).toHaveCount(0);
+            if (what === 'invite') await expect(page.getByRole('heading', { name: 'Versus', level: 1 })).toBeVisible();
+            else await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toHaveAttribute('aria-selected', 'true');
+            expect(unexpected, 'API calls the test did not stub').toEqual([]);
+        });
+    }
+
+    test('Accept and Decline on a friend request row answer it in place: busy while it runs, the outcome, no buttons, the same URL', async ({ page }) => {
+        const { unexpected } = await openHome(page, [requestItem(2, 41, 'Jo Striker'), requestItem(1, 42, 'Lee Fullback')], (api) => ({
+            'POST /api/friends/requests/41/accept': answerRequest(api, 41, 'accepted', 'Accepted.'),
+            'POST /api/friends/requests/42/decline': answerRequest(api, 42, 'declined', 'Declined.'),
+        }));
+        await bell(page).click();
+        const first = rows(page).nth(0);
+        const second = rows(page).nth(1);
+
+        await action(first, 'Accept').click();
+        await expect(action(first, 'Accept')).toHaveAttribute('aria-busy', 'true');
+        await expect(action(first, 'Decline')).toBeDisabled();
+        await expect(action(second, 'Accept')).toBeEnabled();
+        await expectPlainText(first, 'Jo Striker sent you a friend request. Accepted.');
+        await expectNoActions(first);
+        await expect(action(second, 'Decline')).toBeVisible();
+
+        await action(second, 'Decline').click();
+        await expectPlainText(second, 'Lee Fullback sent you a friend request. Declined.');
+        await expectNoActions(second);
+        await expect(list(page).getByTestId('notification-gone')).toHaveCount(0);
+        await expect(list(page)).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe('/');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('an invite Accept refused with 409 reads the list again and shows the row it answers', async ({ page }) => {
+        const invite = inviteItem(1, 5, 'Jo Striker');
+        const { api, unexpected } = await openHome(page, [invite], (api) => ({
+            'POST /api/versus/invites/5/accept': () => {
+                api.state.items = [closed(invite, 'expired', 'Expired.')];
+                return { status: 409, json: { message: 'This challenge is no longer open.' } };
+            },
+        }));
+        await bell(page).click();
+        const row = rows(page).first();
+        const loads = api.state.loads;
+        await action(row, 'Accept').click();
+        await expectPlainText(row, 'Jo Striker challenged you. Expired.');
+        await expectNoActions(row);
+        await expect(row.getByTestId('notification-gone')).toHaveCount(0);
+        expect(api.state.loads, 'the list was read again').toBeGreaterThan(loads);
+        await expect(page.getByText('This challenge is no longer open.')).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe('/');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('an Accept answered 404 whose row still offers actions reads "No longer pending." and has no buttons', async ({ page }) => {
+        // A request answered before rows had outcomes: the server knows nothing to write on its row.
+        const { api, unexpected } = await openHome(page, [requestItem(1, 41, 'Jo Striker')], () => ({
+            'POST /api/friends/requests/41/accept': { status: 404, json: { message: 'Request not found.' } },
+        }));
+        await bell(page).click();
+        const row = rows(page).first();
+        const loads = api.state.loads;
+        await action(row, 'Accept').click();
+        await expect(row.getByTestId('notification-gone')).toHaveText('No longer pending.');
+        await expectNoActions(row);
+        await expectPlainText(row, 'Jo Striker sent you a friend request.');
+        expect(api.state.loads, 'the list was read again').toBeGreaterThan(loads);
+        await expect(page.getByText('Request not found.')).toHaveCount(0);
+        expect(new URL(page.url()).pathname).toBe('/');
+
+        // It stays closed when the list is opened again.
+        await list(page).getByRole('button', { name: 'Close' }).click();
+        await bell(page).click();
+        await expect(rows(page).first().getByTestId('notification-gone')).toBeVisible();
+        await expectNoActions(rows(page).first());
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('the delete button removes its row, and an unread one lowers the badge', async ({ page }) => {
+        // The read call is held back, so the rows stay unread while the list is open.
+        let release = (): void => {};
+        const held = new Promise<void>((done) => (release = done));
+        const [three, two, one] = [item(3, 'Three'), item(2, 'Two'), item(1, 'One', NOW)];
+        const { api, unexpected } = await openHome(page, [three, two, one], (api) => ({
+            'POST /api/notifications/read': async () => {
+                await held;
+                api.state.items = api.state.items.map((i) => ({ ...i, read_at: i.read_at ?? NOW }));
+                return { json: api.body() };
+            },
+        }));
+        await expect(badge(page)).toHaveText('2');
+        await bell(page).click();
+        await expect(rows(page)).toHaveCount(3);
+
+        await deleteButton(rows(page).filter({ hasText: 'Two' })).click();
+        await expect(rows(page)).toHaveCount(2);
+        await expect(list(page)).not.toContainText('Two');
+        await expect(badge(page)).toHaveText('1');
+
+        await deleteButton(rows(page).filter({ hasText: 'One' })).click();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(badge(page)).toHaveText('1');
+        expect(api.state.deleted, 'DELETE /api/notifications/{id}').toEqual([two.id, one.id]);
+
+        release();
+        await expect(badge(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(1);
+        await expect(list(page)).toContainText('Three');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('a delete answered 404 removes the row all the same, without an error', async ({ page }) => {
+        const gone = item(2, 'Already gone', NOW);
+        const { unexpected } = await openHome(page, [gone, item(1, 'Kept', NOW)], () => ({
+            [`DELETE /api/notifications/${gone.id}`]: { status: 404, json: { message: 'Notification not found.' } },
+        }));
+        await bell(page).click();
+        await deleteButton(rows(page).first()).click();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(list(page)).toContainText('Kept');
+        await expect(page.getByText('Notification not found.')).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('"Delete all": Cancel keeps the list, confirming empties it', async ({ page }) => {
+        const { api, unexpected } = await openHome(page, [item(2, 'Two', NOW), item(1, 'One', NOW)]);
+        await bell(page).click();
+        await deleteAll(page).click();
+        await confirmDelete(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(confirmDelete(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(2);
+        expect(api.state.deletedAll, 'DELETE /api/notifications after Cancel').toBe(0);
+
+        await deleteAll(page).click();
+        await confirmDelete(page).getByRole('button', { name: 'Delete all', exact: true }).click();
+        await expect(confirmDelete(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(0);
+        await expect(list(page)).toContainText('No notifications yet.');
+        await expect(deleteAll(page)).toHaveCount(0);
+        expect(api.state.deletedAll, 'DELETE /api/notifications').toBe(1);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('Escape on the "Delete all" confirm closes only the confirm', async ({ page }) => {
+        const { api } = await openHome(page, [item(2, 'Two', NOW), item(1, 'One', NOW)]);
+        await bell(page).click();
+        await deleteAll(page).click();
+        await expect(confirmDelete(page).getByRole('button', { name: 'Delete all', exact: true })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(confirmDelete(page)).toHaveCount(0);
+        await expect(list(page)).toBeVisible();
+        await expect(rows(page)).toHaveCount(2);
+        expect(api.state.deletedAll, 'DELETE /api/notifications').toBe(0);
+        await page.keyboard.press('Escape');
+        await expect(list(page)).toHaveCount(0);
+    });
+
+    test('a pushed notification.deleted removes the rows and lowers the badge, with the list closed or open', async ({ page }) => {
+        const [three, two, one] = [item(3, 'Three'), item(2, 'Two'), item(1, 'One')];
+        const { api, fake, unexpected } = await openHome(page, [three, two, one]);
+        await expect(badge(page)).toHaveText('3');
+        api.state.items = [two, one];
+        await fake.push('notification.deleted', { ids: [three.id], unread: 2 });
+        await expect(badge(page)).toHaveText('2');
+
+        await bell(page).click();
+        await expect(rows(page)).toHaveCount(2);
+        await expect(list(page)).not.toContainText('Three');
+        api.state.items = [];
+        await fake.push('notification.deleted', { ids: [two.id, one.id], unread: 0 });
+        await expect(rows(page)).toHaveCount(0);
+        await expect(list(page)).toContainText('No notifications yet.');
+        await expect(deleteAll(page)).toHaveCount(0);
+        await expect(badge(page)).toHaveCount(0);
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
+    });
+
+    test('after a dropped socket the list and the unread count are the server’s again', async ({ page }) => {
+        const { api, fake, unexpected } = await openHome(page, [item(1, 'Before the drop')]);
+        await expect(badge(page)).toHaveText('1');
+        api.state.items = [item(3, 'Second answer, newest'), item(2, 'Second answer, older')];
+        fake.drop();
+        await expect.poll(() => fake.opened(), 'the client reconnected').toBe(2);
+        await expect(badge(page)).toHaveText('2');
+        await bell(page).click();
+        await expect(rows(page)).toHaveCount(2);
+        await expectPlainText(rows(page).nth(0), 'Second answer, newest');
+        await expectPlainText(rows(page).nth(1), 'Second answer, older');
+        expect(unexpected, 'API calls the test did not stub').toEqual([]);
     });
 });
 
@@ -558,8 +872,8 @@ test.describe('a notification that arrives while the list is loading', () => {
 });
 
 test.describe('a live notification the server no longer holds', () => {
-    // Notifier::forget() deletes a cancelled or declined request's notification and broadcasts nothing: the next list
-    // answer, asked for after the item arrived, leaves it out, and the bell drops it.
+    // A row deleted on the server whose `notification.deleted` never reached the page (or a pruned one, which has no
+    // event): the next list answer, asked for after the item arrived, leaves it out, and the bell drops it.
 
     test('a list load asked for after the push and answering without it drops it, and the badge clears', async ({ page }) => {
         const { api, fake, unexpected } = await openHome(page);
@@ -764,6 +1078,13 @@ async function respond(page: Page, name: string, action: 'Accept' | 'Decline'): 
     expect((await answered).status()).toBe(200);
 }
 
+/** Cancels the outgoing request to `name` on `page`, which stands on the Requests tab, and waits for the API's 204. */
+async function cancelRequest(page: Page, name: string): Promise<void> {
+    const cancelled = page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/requests\/\d+$/.test(new URL(r.url()).pathname));
+    await requestRow(page, 'Outgoing', name).getByRole('button', { name: 'Cancel' }).click();
+    expect((await cancelled).status()).toBe(204);
+}
+
 /** Reloads the page and waits for the bell's list it loads (GET /api/notifications). */
 async function reloadList(page: Page): Promise<void> {
     const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications' && r.request().method() === 'GET' && r.status() === 200);
@@ -845,7 +1166,7 @@ test.describe('the ring on the real stack', () => {
         await expectQuiet(page, 0, 0);
     });
 
-    test('a cancelled request leaves the receiver quiet', async ({ page, newPlayerPage }) => {
+    test('a cancel updates the receiver’s row in place and rings nothing', async ({ page, newPlayerPage }) => {
         await readyForRing(page);
         const b = await registerOnline(page);
         const a = await newPlayerPage();
@@ -854,11 +1175,11 @@ test.describe('the ring on the real stack', () => {
         await expect.poll(() => chimes(page)).toBe(1);
         await readAll(page);
 
-        const cancelled = a.page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/requests\/\d+$/.test(new URL(r.url()).pathname));
-        await requestRow(a.page, 'Outgoing', b.player.name).getByRole('button', { name: 'Cancel' }).click();
-        expect((await cancelled).status()).toBe(204);
-        // The cancel deleted the request's notification: the list loaded when the bell opens holds only the Test one.
-        await expectQuiet(page, 0, 1);
+        await cancelRequest(a.page, b.player.name);
+        // No new notification: the list holds the request's row, now with its outcome, and the Test one.
+        await expectQuiet(page, 1, 1);
+        await expectPlainText(rows(page).nth(1), `${a.player.name} sent you a friend request. Request cancelled.`);
+        await expectNoActions(rows(page).nth(1));
     });
 
     test('a removed friend stays quiet', async ({ page, newPlayerPage }) => {
@@ -883,26 +1204,24 @@ test.describe('the ring on the real stack', () => {
         await expectQuiet(page, 1, 1);
     });
 
-    test('a cancelled request’s notification is gone from the receiver’s list and unread count after a reload', async ({ page, newPlayerPage }) => {
+    test('a cancelled request’s notification stays after a reload, unread, with its outcome and no buttons', async ({ page, newPlayerPage }) => {
         const b = await registerOnline(page);
         const a = await newPlayerPage();
         expect((await sendFriendRequest(a.page, b.player.email)).status()).toBe(201);
         // Live first: the request's notification has arrived before the cancel and the reload.
         await expect(badge(page)).toHaveText('1');
 
-        const cancelled = a.page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/requests\/\d+$/.test(new URL(r.url()).pathname));
-        await requestRow(a.page, 'Outgoing', b.player.name).getByRole('button', { name: 'Cancel' }).click();
-        expect((await cancelled).status()).toBe(204);
+        await cancelRequest(a.page, b.player.name);
 
         await reloadList(page);
-        await expect(badge(page)).toHaveCount(0);
+        await expect(badge(page)).toHaveText('1');
         await bell(page).click();
-        await expect(list(page)).toContainText('No notifications yet.');
-        await expect(rows(page)).toHaveCount(0);
-        await expect(list(page)).not.toContainText(`${a.player.name} sent you a friend request.`);
+        await expect(rows(page)).toHaveCount(1);
+        await expectPlainText(rows(page).first(), `${a.player.name} sent you a friend request. Request cancelled.`);
+        await expectNoActions(rows(page).first());
     });
 
-    test('a declined request’s notification is gone from the decliner’s list and unread count after a reload', async ({ page, newPlayerPage }) => {
+    test('a request declined on the Friends page stays in the decliner’s list after a reload, with its outcome and no buttons', async ({ page, newPlayerPage }) => {
         const b = await registerOnline(page);
         const a = await newPlayerPage();
         expect((await sendFriendRequest(a.page, b.player.email)).status()).toBe(201);
@@ -911,14 +1230,14 @@ test.describe('the ring on the real stack', () => {
         await respond(page, a.player.name, 'Decline');
 
         await reloadList(page);
-        await expect(badge(page)).toHaveCount(0);
+        await expect(badge(page)).toHaveText('1');
         await bell(page).click();
-        await expect(list(page)).toContainText('No notifications yet.');
-        await expect(rows(page)).toHaveCount(0);
-        await expect(list(page)).not.toContainText(`${a.player.name} sent you a friend request.`);
+        await expect(rows(page)).toHaveCount(1);
+        await expectPlainText(rows(page).first(), `${a.player.name} sent you a friend request. Declined.`);
+        await expectNoActions(rows(page).first());
     });
 
-    test('a request cancelled while the receiver’s tab is open leaves that tab’s bell when it opens: one read call, the badge clears', async ({
+    test('a request cancelled while the receiver’s tab is open shows its outcome when the bell opens: one read call, the badge clears', async ({
         page,
         newPlayerPage,
     }) => {
@@ -927,9 +1246,7 @@ test.describe('the ring on the real stack', () => {
         expect((await sendFriendRequest(a.page, b.player.email)).status()).toBe(201);
         await expect(badge(page)).toHaveText('1');
 
-        const cancelled = a.page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/friends\/requests\/\d+$/.test(new URL(r.url()).pathname));
-        await requestRow(a.page, 'Outgoing', b.player.name).getByRole('button', { name: 'Cancel' }).click();
-        expect((await cancelled).status()).toBe(204);
+        await cancelRequest(a.page, b.player.name);
 
         let reads = 0;
         page.on('request', (r) => {
@@ -937,14 +1254,15 @@ test.describe('the ring on the real stack', () => {
         });
         await bell(page).click();
         await expect(badge(page)).toHaveCount(0);
-        await expect(list(page)).toContainText('No notifications yet.');
-        await expect(rows(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(1);
+        await expectPlainText(rows(page).first(), `${a.player.name} sent you a friend request. Request cancelled.`);
+        await expectNoActions(rows(page).first());
         await page.waitForTimeout(1000);
         expect(reads, 'POST /api/notifications/read').toBe(1);
 
         await list(page).getByRole('button', { name: 'Close' }).click();
         await bell(page).click();
-        await expect(rows(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(1);
         await page.waitForTimeout(1000);
         expect(reads, 'POST /api/notifications/read after opening again').toBe(1);
     });
@@ -963,5 +1281,214 @@ test.describe('the ring on the real stack', () => {
         await bell(page).click();
         await expect(rows(page)).toHaveCount(1);
         await expectPlainText(rows(page).first(), `${a.player.name} challenged you.`);
+    });
+});
+
+// Answering from the bell on the real stack (issue #72). `page` is the player who is asked (B); A is a newPlayerPage.
+
+/** The answer of the POST whose path matches. */
+function answerOf(page: Page, path: RegExp) {
+    return page.waitForResponse((r) => r.request().method() === 'POST' && path.test(new URL(r.url()).pathname));
+}
+
+const REQUEST_ANSWER = /\/api\/friends\/requests\/\d+\/(accept|decline)$/;
+const INVITE_ANSWER = /\/api\/versus\/invites\/\d+\/(accept|decline)$/;
+
+/** A sends `page`'s player a friend request while their bell is closed: the Friends badge and the bell's rise live. */
+async function receiveRequest(page: Page, newPlayerPage: () => Promise<Contender>): Promise<{ a: Contender; b: Contender }> {
+    const b: Contender = { page, ...(await registerOnline(page)) };
+    const a = await newPlayerPage();
+    await expect(friendsBadge(page)).toHaveCount(0);
+    await expect(badge(page)).toHaveCount(0);
+    expect((await sendFriendRequest(a.page, b.player.email)).status()).toBe(201);
+    await expect(friendsBadge(page)).toHaveText('1');
+    await expect(badge(page)).toHaveText('1');
+    return { a, b };
+}
+
+/** Opens the bell and returns its only row, which shows `text` with Accept and Decline. */
+async function openOffer(page: Page, text: string): Promise<Locator> {
+    await bell(page).click();
+    await expect(rows(page)).toHaveCount(1);
+    const row = rows(page).first();
+    await expectPlainText(row, text);
+    await expect(action(row, 'Accept')).toBeVisible();
+    await expect(action(row, 'Decline')).toBeVisible();
+    return row;
+}
+
+test.describe('friend requests answered from the bell, on the real stack', () => {
+    test('Accept: the row reads Accepted without buttons, the Friends badge drops and the sender is told live', async ({ page, newPlayerPage }) => {
+        const { a, b } = await receiveRequest(page, newPlayerPage);
+        const row = await openOffer(page, `${a.player.name} sent you a friend request.`);
+
+        const answered = answerOf(page, REQUEST_ANSWER);
+        await action(row, 'Accept').click();
+        expect((await answered).status()).toBe(200);
+        await expectPlainText(row, `${a.player.name} sent you a friend request. Accepted.`);
+        await expectNoActions(row);
+        await expect(friendsBadge(page)).toHaveCount(0);
+        await expect(list(page)).toBeVisible();
+        expect(new URL(page.url()).pathname, 'no navigation').toBe('/');
+
+        await expect(badge(a.page)).toHaveText('1');
+        await bell(a.page).click();
+        await expect(rows(a.page)).toHaveCount(1);
+        await expectPlainText(rows(a.page).first(), `${b.player.name} accepted your friend request.`);
+    });
+
+    test('Decline: the row reads Declined without buttons, the Friends badge drops and the sender gets nothing', async ({ page, newPlayerPage }) => {
+        const { a } = await receiveRequest(page, newPlayerPage);
+        const row = await openOffer(page, `${a.player.name} sent you a friend request.`);
+
+        const answered = answerOf(page, REQUEST_ANSWER);
+        await action(row, 'Decline').click();
+        expect((await answered).status()).toBe(200);
+        await expectPlainText(row, `${a.player.name} sent you a friend request. Declined.`);
+        await expectNoActions(row);
+        await expect(friendsBadge(page)).toHaveCount(0);
+        expect(new URL(page.url()).pathname, 'no navigation').toBe('/');
+
+        const theirs = await apiCall<{ data: unknown[] }>(a.page, 'GET', '/notifications');
+        expect(theirs.json.data, 'the sender’s notifications').toEqual([]);
+        await expect(badge(a.page)).toHaveCount(0);
+    });
+
+    test('a cancel while the receiver’s bell is open turns the row into Request cancelled, without a reload', async ({ page, newPlayerPage }) => {
+        const { a, b } = await receiveRequest(page, newPlayerPage);
+        const row = await openOffer(page, `${a.player.name} sent you a friend request.`);
+
+        await cancelRequest(a.page, b.player.name);
+        await expectPlainText(row, `${a.player.name} sent you a friend request. Request cancelled.`);
+        await expectNoActions(row);
+        await expect(rows(page)).toHaveCount(1);
+        await expect(friendsBadge(page)).toHaveCount(0);
+    });
+
+    test('accepted in another tab: Accept on the stale row gets 404 and the row reads Accepted without buttons', async ({ page, newPlayerPage }) => {
+        // This tab's socket is a fake one: it gets no live update, as a tab that has not heard yet.
+        await fakeRealtime(page);
+        const player = await register(page);
+        const a = await newPlayerPage();
+        expect((await sendFriendRequest(a.page, player.email)).status()).toBe(201);
+        await reloadList(page);
+        await expect(badge(page)).toHaveText('1');
+        const row = await openOffer(page, `${a.player.name} sent you a friend request.`);
+
+        const requests = await apiCall<{ incoming: { id: number }[] }>(page, 'GET', '/friends/requests');
+        const elsewhere = await apiCall(page, 'POST', `/friends/requests/${requests.json.incoming[0].id}/accept`);
+        expect(elsewhere.status, 'the accept in the other tab').toBe(200);
+        await expect(action(row, 'Accept')).toBeVisible();
+
+        const answered = answerOf(page, REQUEST_ANSWER);
+        await action(row, 'Accept').click();
+        expect((await answered).status()).toBe(404);
+        await expectPlainText(row, `${a.player.name} sent you a friend request. Accepted.`);
+        await expectNoActions(row);
+        await expect(row.getByTestId('notification-gone')).toHaveCount(0);
+        await expect(page.getByText('Request not found.')).toHaveCount(0);
+    });
+
+    test('a tap on the row closes the sheet and opens the Requests tab with the request under Incoming', async ({ page, newPlayerPage }) => {
+        const { a } = await receiveRequest(page, newPlayerPage);
+        const row = await openOffer(page, `${a.player.name} sent you a friend request.`);
+
+        await row.getByTestId('notification-open').click();
+        await expect(page).toHaveURL(/\/friends\?tab=requests$/);
+        await expect(list(page)).toHaveCount(0);
+        await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toHaveAttribute('aria-selected', 'true');
+        await expect(requestRow(page, 'Incoming', a.player.name)).toBeVisible();
+    });
+});
+
+// The invite is open for 15 seconds from the challenge.
+test.describe('invites answered from the bell, on the real stack', () => {
+    /** A challenges `page`'s player and that player opens the bell on the invite's row. */
+    async function challenged(page: Page, newPlayerPage: () => Promise<Contender>): Promise<{ a: Contender; row: Locator }> {
+        const b = await registerOnline(page);
+        const a = await newPlayerPage();
+        await sendChallenge(a.page, b.player.email);
+        await expect(badge(page)).toHaveText('1');
+        return { a, row: await openOffer(page, `${a.player.name} challenged you.`) };
+    }
+
+    test('Decline: the row reads Declined without buttons, the banner goes for both and the URL stays', async ({ page, newPlayerPage }) => {
+        const { a, row } = await challenged(page, newPlayerPage);
+
+        const answered = answerOf(page, INVITE_ANSWER);
+        await action(row, 'Decline').click();
+        expect((await answered).status()).toBe(200);
+        await expectPlainText(row, `${a.player.name} challenged you. Declined.`);
+        await expectNoActions(row);
+        expect(new URL(page.url()).pathname, 'no navigation').toBe('/');
+        await expect(inviteBanner(a.page)).toHaveCount(0);
+        // The open list hides the banner anyway: it is looked for once the list is closed.
+        await list(page).getByRole('button', { name: 'Close' }).click();
+        await expect(list(page)).toHaveCount(0);
+        await expect(inviteBanner(page)).toHaveCount(0);
+    });
+
+    test('Accept: both players go into the battle and the row reads Accepted without buttons', async ({ page, newPlayerPage }) => {
+        const { a, row } = await challenged(page, newPlayerPage);
+
+        const answered = answerOf(page, INVITE_ANSWER);
+        await action(row, 'Accept').click();
+        expect((await answered).status()).toBe(201);
+        await expectBattleLoaded(page);
+        await expectBattleLoaded(a.page);
+        await expect(list(page)).toHaveCount(0);
+
+        await bell(page).click();
+        await expectPlainText(rows(page).first(), `${a.player.name} challenged you. Accepted.`);
+        await expectNoActions(rows(page).first());
+    });
+
+    test('a tap on the row closes the sheet and opens /versus', async ({ page, newPlayerPage }) => {
+        const { row } = await challenged(page, newPlayerPage);
+
+        await row.getByTestId('notification-open').click();
+        await expect(page).toHaveURL(/\/versus$/);
+        await expect(list(page)).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Versus', level: 1 })).toBeVisible();
+    });
+});
+
+test.describe('deletes reach the player’s other tab, on the real stack', () => {
+    test('one deleted row leaves the other tab, and "Delete all" empties it, without a reload', async ({ page }) => {
+        await registerOnline(page);
+        const other = await page.context().newPage();
+        watchLive(other);
+        await other.goto('/');
+        await expectHomeWithoutGame(other);
+        await expectOnline(other);
+
+        expect(await ping(page)).toBe(202);
+        expect(await ping(page)).toBe(202);
+        await expect(badge(page)).toHaveText('2');
+        await expect(badge(other)).toHaveText('2');
+        await bell(other).click();
+        await expect(rows(other)).toHaveCount(2);
+        await bell(page).click();
+        await expect(rows(page)).toHaveCount(2);
+
+        const one = page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/notifications\/[^/]+$/.test(new URL(r.url()).pathname));
+        await deleteButton(rows(page).first()).click();
+        expect((await one).status()).toBe(204);
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(other)).toHaveCount(1);
+
+        expect(await ping(page)).toBe(202);
+        await expect(rows(page)).toHaveCount(2);
+        await expect(rows(other)).toHaveCount(2);
+        const every = page.waitForResponse((r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname === '/api/notifications');
+        await deleteAll(page).click();
+        await confirmDelete(page).getByRole('button', { name: 'Delete all', exact: true }).click();
+        expect((await every).status()).toBe(204);
+        await expect(rows(page)).toHaveCount(0);
+        await expect(rows(other)).toHaveCount(0);
+        await expect(list(other)).toContainText('No notifications yet.');
+
+        const left = await apiCall<{ data: unknown[]; unread: number }>(page, 'GET', '/notifications');
+        expect(left.json).toEqual({ data: [], unread: 0 });
     });
 });

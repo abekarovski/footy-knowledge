@@ -295,14 +295,16 @@ const SINGLE_GAME_READ = /^\/api\/single-games\/[a-z_]+(\/current|\/leaderboard)
 const SINGLE_GAME_CURRENT = /^\/api\/single-games\/[a-z_]+\/current$/;
 const FRIEND_REQUEST = /^\/api\/friends\/requests\/\d+$/;
 const FRIEND_REQUEST_ANSWER = /^\/api\/friends\/requests\/\d+\/(accept|decline)$/;
+const NOTIFICATION = /^\/api\/notifications\/[^/]+$/;
 
 /**
  * API answers the app expects in normal use: the guest check, "no game yet" (the app then starts one; a match or a
  * single play of one game), a wrong login or an account change with wrong input (422, Link Google's password too), a
  * friend request the API refuses (422: no such player, yourself, already friends, already pending), the rules refusing
- * a move (409) or an input (422), the stats of a player's first visit, a page read cut off by logging out and a friend
+ * a move (409) or an input (422), the stats of a player's first visit, a page read cut off by logging out, a friend
  * request answered or cancelled that is no longer pending (404 "Request not found.": the other player or another tab
- * got there first). Anything else 4xx or 5xx fails the test.
+ * got there first) and a delete of a notification that is already gone (404 "Notification not found."). Anything else
+ * 4xx or 5xx fails the test.
  */
 async function expectedApiError(r: Response): Promise<boolean> {
     const method = r.request().method();
@@ -317,6 +319,9 @@ async function expectedApiError(r: Response): Promise<boolean> {
     if (code === 422 && method === 'POST' && ['/api/auth/login', '/api/auth/register', '/api/friends/requests'].includes(path)) return true;
     if (code === 404 && ((method === 'POST' && FRIEND_REQUEST_ANSWER.test(path)) || (method === 'DELETE' && FRIEND_REQUEST.test(path)))) {
         return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'Request not found.';
+    }
+    if (code === 404 && method === 'DELETE' && NOTIFICATION.test(path)) {
+        return ((await r.json().catch(() => ({}))) as { message?: string }).message === 'Notification not found.';
     }
     if (code === 422 && ['PUT', 'DELETE'].includes(method) && ['/api/account', '/api/account/name', '/api/account/email', '/api/account/password'].includes(path)) {
         return true;

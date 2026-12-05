@@ -72,7 +72,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::post('notifications/read', [NotificationController::class, 'read']);
-    // The proof event: a test notification to the caller. The only notification endpoint that writes on request.
+    Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);
+    Route::delete('notifications', [NotificationController::class, 'destroyAll']);
+    // The proof event: a test notification to the caller. The only notification endpoint that creates one on request.
     Route::post('realtime/ping', RealtimePingController::class)->middleware('throttle:10,1,realtime-ping');
 
     // One game on its own; {key} is a round's API key, resolved (and 404 when unknown) by the controller.

@@ -41,7 +41,8 @@ use Illuminate\Support\Facades\DB;
  * the pointer is nulled (word_suggestions.reviewed_by, puzzles.created_by). Every friendship of the account and
  * every friend request it sent or received go too, so the other players' friend and request lists lose it. The
  * receiver of a pending request the account sent loses that request's FriendRequest notification (Notifier::forget(),
- * as a cancel does; nothing is broadcast); the FriendAccepted notifications of other players stay.
+ * which broadcasts the deleted id to the receiver; no FriendsChanged is sent); the FriendAccepted notifications of
+ * other players stay.
  *
  * Both transactions first lock, in one statement in id order, the deleted users rows and the rows of the receivers of
  * the pending requests they sent, the lock every friends write takes first (App\Friends\FriendGraph): a send or

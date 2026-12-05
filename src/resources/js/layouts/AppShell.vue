@@ -13,10 +13,10 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 // a left rail from 1024 px) and the page. The match (/play and /games/:key/play, route meta `match`) has no top bar
 // (its HUD has the bell) and no bottom bar and brings its own <main>; from 1024 px it keeps the rail. Friends is the
 // fifth nav link: its badge shows the incoming friend requests, read when the shell mounts (app load, refresh, after
-// login), read again each time a friend request notification arrives live (`notifications.onArrive`) and on every join
-// of the player's channel, the first included (a request made before a join or while the socket was down sent its
-// notification to nobody), and lowered by the player's own answers on the Friends page. Account is the sixth and last:
-// the Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
+// login), read again on every `friends.changed` on the player's channel (a request or a friendship changed, whichever
+// player did it) and on every join of that channel, the first included (what changed before a join or while the socket
+// was down sent its event to nobody), and lowered by the player's own answers on the Friends page. Account is the sixth
+// and last: the Account page (/account) has the name, the Sound switch, the Live connection row and "Log out".
 //
 // The shell is also where the realtime connection lives: it opens once the player is known and closes when the
 // player is gone (logout, deleted account) or the shell unmounts. This chunk is lazy, so the connection, the
@@ -26,6 +26,8 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 // (stores/versus), follows `versus.invite` and `versus.duel` on the player's channel and beats while a battle runs. A
 // battle in progress takes the player to /versus/play from any screen of the shell (a reload, a reopened tab). The
 // invite banner is on every route of the shell, the match included, and loads as its own chunk when an invite is open.
+// It is not rendered while the notifications list is open: fixed at the top above the sheet, it would cover the first
+// rows, and the invite's row there has Accept and Decline itself. Closing the list shows it again.
 
 const route = useRoute();
 const router = useRouter();
@@ -79,19 +81,17 @@ watch(
 // that made the change still has its session and stays.
 const stopSessionEnded = onUserEvent('session.ended', () => void auth.checkSession());
 
-// A friend request that arrives live raises the Friends badge: the count is read again (the server's number), the
-// Friends page's lists stay as they were loaded.
-const stopArrive = notifications.onArrive((n) => {
-    if (n.type === 'friend_request') void friends.refreshCount();
-});
+// A friend request or a friendship that changes reads the Friends badge's count again (the server's number). The Friends
+// page reads its own lists on the same event.
+const stopChanged = onUserEvent('friends.changed', () => void friends.refreshCount());
 
-// Every join of the channel: a request made between the mount's read and the first join, or while the socket was down,
-// sent its notification to nobody, and the notifications the store loads on a join never arrive live.
+// Every join of the channel: what changed between the mount's read and the first join, or while the socket was down,
+// sent its event to nobody.
 const stopJoined = onUserSubscribed(() => void friends.refreshCount());
 
 onBeforeUnmount(() => {
     stopSessionEnded();
-    stopArrive();
+    stopChanged();
     stopJoined();
     notifications.stop();
     stopRealtime();
@@ -158,7 +158,7 @@ function current(l: (typeof links)[number], exact: boolean): 'page' | undefined 
         </header>
 
         <InviteBanner
-            v-if="banner"
+            v-if="banner && !notifications.open"
             :variant="banner.variant"
             :name="banner.name"
             :expires-at-ms="banner.until"
