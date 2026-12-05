@@ -65,7 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('leaderboard', LeaderboardController::class);
     Route::get('me/games', MyGamesController::class);
     Route::get('me/stats', MeStatsController::class);
-    // Versus battles are their own list and stats: they never count in the match leaderboard, my games or my stats.
+    // Versus battles are their own list and stats: they never count in the match leaderboard, the solo games list or
+    // the match values of my stats; /api/me/stats carries their totals under `versus` and `form`.
     // ?opponent=<id> lists only the battles between the caller and that player (422 unless a positive integer).
     Route::get('me/versus', MyVersusController::class);
     Route::get('me/versus/stats', MeVersusStatsController::class);

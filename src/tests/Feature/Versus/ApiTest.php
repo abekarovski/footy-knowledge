@@ -153,7 +153,9 @@ it('lists the finished battles newest first, ten a page, with both totals and th
     expect($response->json('per_page'))->toBe(10)
         ->and($response->json('total'))->toBe(2)
         ->and(array_column($rows, 'id'))->toBe([$second->id, $first->id])
-        ->and(array_keys($rows[0]))->toBe(['id', 'opponent', 'my_total', 'opponent_total', 'outcome', 'reason', 'finished_at'])
+        ->and(array_keys($rows[0]))->toBe(['id', 'opponent', 'my_total', 'opponent_total', 'outcome', 'reason', 'finished_at', 'rounds', 'rounds_max'])
+        ->and($rows[0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 30, 'steps' => 0, 'associations' => 0])
+        ->and($rows[0]['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 16, 'quickfire' => 100, 'steps' => 20, 'associations' => 30])
         ->and($rows[0]['opponent'])->toBe(['id' => $this->b->id, 'name' => 'Ben Beta'])
         ->and($rows[0]['my_total'])->toBe(30)
         ->and($rows[0]['opponent_total'])->toBe(0)
@@ -165,6 +167,26 @@ it('lists the finished battles newest first, ten a page, with both totals and th
         ->and($rows[0]['finished_at'])->toBeString()
         ->and(array_column($this->actingAs($this->b)->getJson('/api/me/versus')->json('data'), 'outcome'))->toBe(['loss', 'win']);
     expect($third->fresh()->status->value)->toBe('active');
+});
+
+it('gives a history row the scores of the battle page', function () {
+    $duel = startDuel($this->a, $this->b);
+    duelScore($duel, $this->a, 4);
+    duelScore($duel, $this->b, 1);
+    $this->actingAs($this->b);
+    $answer = puzzleOf(duelPlayOf($duel, $this->b)->id, Game::StepByStep)->solution['answer']['text'];
+    play(duelPlayOf($duel, $this->b)->id, 'steps/guess', ['guess' => $answer])->assertOk();
+    duelFinish($duel, $this->a);
+    duelFinish($duel, $this->b);
+
+    foreach ([$this->a, $this->b] as $user) {
+        $page = $this->actingAs($user)->getJson("/api/versus/duels/{$duel->id}")->assertOk()->json('me.rounds');
+        $row = $this->getJson('/api/me/versus')->assertOk()->json('data.0');
+
+        expect($row['rounds'])->toBe(array_map(fn (array $round) => $round['score'], $page))
+            ->and($row['rounds_max'])->toBe(array_map(fn (array $round) => $round['max'], $page));
+    }
+    expect($this->actingAs($this->b)->getJson('/api/me/versus')->json('data.0.rounds.steps'))->toBe(20);
 });
 
 it('answers 409 This battle is over when the battle is declared between the lookup and the forfeit', function () {

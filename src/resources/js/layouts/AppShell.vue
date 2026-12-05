@@ -116,7 +116,7 @@ const links: { to: string; label: string; icon: IconName; section?: boolean }[] 
     { to: '/', label: 'Home', icon: 'Home' },
     { to: '/games', label: 'Games', icon: 'LayoutGrid', section: true },
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
-    { to: '/history', label: 'My games', icon: 'History' },
+    { to: '/stats', label: 'Stats', icon: 'History' },
     { to: '/friends', label: 'Friends', icon: 'Users' },
     { to: '/account', label: 'Account', icon: 'User' },
 ];

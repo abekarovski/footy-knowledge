@@ -204,7 +204,7 @@ onMounted(load);
             <section class="home-card home-recent" data-testid="home-recent" aria-labelledby="home-recent-h">
                 <div class="home-head">
                     <h2 id="home-recent-h" class="t-display">Last results</h2>
-                    <RouterLink v-if="recent.length" to="/history" class="home-more">See all</RouterLink>
+                    <RouterLink v-if="recent.length" to="/stats" class="home-more">See all</RouterLink>
                 </div>
                 <p v-if="!recent.length" class="home-empty">No finished games yet.</p>
                 <ol v-else class="home-list">

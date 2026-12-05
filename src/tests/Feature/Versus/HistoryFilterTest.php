@@ -24,7 +24,7 @@ function pairDuel(User $challenger, User $opponent, string $finishedAt, array $c
     return $duel;
 }
 
-const HISTORY_ROW_KEYS = ['id', 'opponent', 'my_total', 'opponent_total', 'outcome', 'reason', 'finished_at'];
+const HISTORY_ROW_KEYS = ['id', 'opponent', 'my_total', 'opponent_total', 'outcome', 'reason', 'finished_at', 'rounds', 'rounds_max'];
 
 it('lists only the battles between the caller and that opponent, and every battle without the filter', function () {
     $ab1 = pairDuel($this->a, $this->b, '2026-11-01 10:00:00');

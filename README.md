@@ -5,7 +5,7 @@ and leaderboards, plus 1v1 versus battles. Laravel 13 API with a Vue 3 single-pa
 shared Traefik at https://local-footy-knowledge.com.
 
 Status: accounts, the data layer (catalogue, puzzles, lexicon, plays, duels, leaderboards), solo play (all five
-games, leaderboard, my games), friends, realtime and notifications, versus battles (Versus), the content pack with its
+games, leaderboard, Stats), friends, realtime and notifications, versus battles (Versus), the content pack with its
 sync and "Report a problem" work. The daily set and the leaderboard_entries boards are not built yet.
 
 `footy-knowledge.com` is the public domain. Locally the app runs on `local-footy-knowledge.com`, so the public site
@@ -127,7 +127,7 @@ Screens:
   ("Continue" while one is in progress), the game's leaderboard and the newest 20 finished single plays.
 - A game's leaderboard (`/games/:key/leaderboard`): the top 20 single plays of that game, laid out like Leaderboard.
 - A single play (`/games/:key/play`): the match screen with that one round and Full Time (one bar); the side panel
-  shows the game's top five. Single plays never count on Home, Leaderboard or My games.
+  shows the game's top five. Single plays never count on Home or Leaderboard, and on Stats only in a game's accuracy.
 - Versus (`/versus`, from the Versus card on Home): the player's own ID with Copy, the "Email or player ID" form that
   challenges a player, the player's battle stats (played, won, drawn, lost, points) and a link to the history. A
   refusal shows under the field. An open invite shows as a banner at the top of every signed-in screen, also during a
@@ -141,8 +141,13 @@ Screens:
 - Battles (`/versus/history`, 10 a page) lists the finished battles (opponent, both totals, outcome, date; outcomes
   "Win", "Loss", "Draw", "Forfeit", "Abandoned"); a row opens the battle (`/versus/:id`) with both players' score
   per round.
-- Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), My games (`/history`, one card
-  per game, 10 per page), Log in and Register.
+- Leaderboard (`/leaderboard`, podium for the top three, the player's rows marked), Log in and Register.
+- Stats (`/stats`; `/history` redirects there): three sections. Overview: the match figures (played, best, average,
+  points, the percentile and the match score histogram), the battle figures (played, won, drawn, lost, win rate,
+  points), one row per game (matches played, best and average over matches, accuracy over matches and single plays)
+  and the form, the outcomes of the last five battles. Versus: the 10 newest finished battles and "All battles"
+  (`/versus/history`). Solo games: one card per finished match, 10 per page. Every battle row and match card shows
+  the points and the maximum of each game.
 - Account (`/account`): the Profile card with name, email and the Player id (the number a friend sends a request
   to), name, email and password changes, Log out, the Sound switch (off by default), the Live connection row, log
   out other devices, delete the account.
@@ -154,7 +159,7 @@ Screens:
   disappears, an accepted or declined one leaves the sender's Outgoing (an accept adds the new friend to both Friends
   lists) and a removed friend leaves the other player's list, all without a reload; after the websocket reconnects the
   lists are read again.
-- Navigation: Home, Games, Leaderboard, My games, Friends and Account (Versus has no entry of its own: Home's Versus
+- Navigation: Home, Games, Leaderboard, Stats, Friends and Account (Versus has no entry of its own: Home's Versus
   card leads to it); a bottom bar on phones (hidden during the
   match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
   when the app loads or a page is refreshed, again on every `friends.changed` event and after the websocket joins the
@@ -555,7 +560,8 @@ A message to one player, stored in `notifications` and shown in the bell.
 A 1v1 battle over the classic match: both players get the same five games (Longest Word, Connections, Quickfire, Step
 by Step, Associations) with the same puzzles, letters and orders, play at their own pace in any order and see each
 other's total and finished rounds live. The higher total wins. It adds no rule to the games, and a battle never counts
-in Home, My games, the leaderboard or `GET /api/me/stats`; it has its own history and stats.
+in Home, the solo games list, the leaderboard or the match values of `GET /api/me/stats` (its totals and form are under
+`versus` and `form`); it has its own history and stats.
 
 How to challenge (players):
 

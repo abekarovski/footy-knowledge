@@ -391,10 +391,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `refresh()`, `finish()` and `act()` with the `duels` row locked before the `plays` row: a declared duel refuses an
   action and a finish with 409 "This battle is over."; a passed finish deadline is applied on `refresh()`;
   `DuelReferee::afterPlay()` runs after every change of the play's progress.
-  `PlayerStats` (reads only, answers only counts and bucket bounds; `MeStatsController` uses it): `perGame(User)` (per
-  API round key, in play order: `played`, the player's finished matches and single plays that include the game's round,
-  rounds with no guess too; `guesses`, every `guesses` row of those rounds; `accepted`; `accuracy`, accepted over
-  guesses in percent to one decimal, null without a guess), `histogram(User)` (the finished match totals counted into
+  `PlayerStats` (reads only, answers only counts, scores and bucket bounds; `MeStatsController` uses it): `perGame(User)`
+  (per API round key, in play order: `played`, the player's finished matches and single plays that include the game's
+  round, rounds with no guess too; `guesses`, every `guesses` row of those rounds; `accepted`; `accuracy`, accepted over
+  guesses in percent to one decimal, null without a guess), `games(User)` (per API round key, in play order, over the
+  player's finished matches only: `plays`, the matches that include the game's round; `best` and `average` (one decimal)
+  of that round's score, 0 without a play round, both null without a play; `max`, the handler's `max()`),
+  `histogram(User)` (the finished match totals counted into
   `buckets(minTotal(), Rounds::maxTotal())`), `percentile(?int $best)`, and the statics `minTotal()` (-50, every
   Quickfire question wrong), `buckets($min, $max)` (tens from 0, the last cut at `$max`, and one bucket from `$min`
   to -1 before them when `$min` is negative) and `bucketOf($total, $buckets)` (a total above 190 goes in the last
@@ -533,6 +536,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     HTTP answers add `now` (server epoch ms); events carry none. `Outcome::for(Duel, int $userId)` (`win`, `loss`,
     `draw`, `forfeit`, `abandoned`): abandoned first, then `forfeited_by` is the player (a Forfeit, a reconnect timeout
     and an account deletion all count as `forfeit`), then won, then draw (`winner_id` null), else loss.
+  - `VersusStats` (reads only): `totals(User)` (`played`, `won`, `drawn`, `lost`, `points` over the player's finished,
+    non-abandoned battles; `MeVersusStatsController` and `MeStatsController` use it) and `form(User, int $limit = 5)`
+    (the `Outcome` values of the newest of those battles, newest finished first).
   - `Presence` (`isOnline(int $userId): ?bool`: true some socket is subscribed to `private-users.{id}`, false none, null
     unknown) with `ReverbPresence` (pulls the Reverb server's channel API, `GET /channels/private-users.{id}`,
     `occupied`; an unreadable answer or an unreachable server is null, never false), bound in `AppServiceProvider`.
@@ -642,10 +648,15 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   accepted, accuracy}` over the caller's finished matches and finished single plays; every `guesses` row counts, a
   Quickfire skip is a wrong answer; `accuracy` null without a guess), `histogram` (the caller's finished match totals,
   always 21 buckets `{from, to, count}`: `{-50,-1}`, `{0,9}` to `{180,189}`, `{190,190}`; a stored total above 190
-  counts in the last) and `percentile` (the share, in whole percent, of the players with a finished match, soft deleted
-  accounts left out, whose best match is below the caller's best; a tie is not below; null without a finished match).
+  counts in the last), `percentile` (the share, in whole percent, of the players with a finished match, soft deleted
+  accounts left out, whose best match is below the caller's best; a tie is not below; null without a finished match),
+  `points` (the sum of the caller's finished match totals, 0 without one), `versus` (`played`, `won`, `drawn`, `lost`,
+  `win_rate`, `points`: `VersusStats::totals()` over finished, non-abandoned battles, with `win_rate`, the battles won
+  in whole percent, null without a battle), `games` (the five round keys, each `{plays, best, average, max}`:
+  `PlayerStats::games()`, finished matches only; `max` is the maximum of a new round) and `form`
+  (`VersusStats::form()`: up to 5 of `win`, `loss`, `draw`, `forfeit`, the newest battle first).
   `/api/leaderboard` and `/api/me/games` count matches only, and so does every value of `/api/me/stats` except
-  `per_game`.
+  `per_game` (matches and single plays), `versus` and `form` (battles).
   The `max` of a row of `/api/leaderboard` and `/api/me/games` is that play's `Rounds::maxOf()`; a `/api/me/games` row
   also carries `rounds_max`: the five round keys, each the `maxFor()` of the play's round, else the game's `max()`.
 - Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
@@ -678,12 +689,15 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   - `GET /api/versus/duels/{duel}` (the caller's own battle, running or finished: `DuelState` and `now` with `result`;
     403 for a third player).
   - `GET /api/me/versus` (the caller's finished battles, abandoned ones too, newest first, 10 a page: `id`,
-    `opponent {id, name}`, `my_total`, `opponent_total`, `outcome`, `reason`, `finished_at`; `?opponent=<id>` (a positive
-    integer, else 422 on `opponent`) lists only the battles between the caller and that player, either one the
+    `opponent {id, name}`, `my_total`, `opponent_total`, `outcome`, `reason`, `finished_at`, `rounds` and `rounds_max`
+    (both keyed by the five round keys: the caller's own score per round, 0 when missing, and the configured
+    `Round::max()`, as `me.rounds.<key>.max` of `DuelState`; nothing per round of the opponent); `?opponent=<id>` (a
+    positive integer, else 422 on `opponent`) lists only the battles between the caller and that player, either one the
     challenger; an unknown id or no battles gives an empty `data`; the page links keep the filter) and
     `GET /api/me/versus/stats` (`played`, `won`, `drawn`, `lost`, `points` over finished, non-abandoned battles; a
-    forfeit and a reconnect timeout are a loss for the player who left). Versus plays never appear in `/api/me/stats`,
-    `/api/me/games` or `/api/leaderboard`.
+    forfeit and a reconnect timeout are a loss for the player who left). Versus plays never appear in `/api/me/games`
+    or `/api/leaderboard`, and never count in the match values, `per_game` or `games` of `/api/me/stats`; its `versus`
+    and `form` are theirs.
   - A play of a duel works through `GET /api/games/{game}`, `POST /api/games/{game}/finish` and the per-game actions
     for its owner only (`PlayPolicy`: the opponent gets 403); on a declared battle an action or a finish answers 409
     "This battle is over.".
@@ -776,11 +790,11 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   five keys, `/privacy`, `/terms`; `games()`, the game titles and descriptions, the exact strings of `GAMES` in
   `stores/game.ts`; `url($path)`, `https://<host of APP_URL><path>`; `notFound()`). Public pages are indexable;
   `/login`, `/register`, `/account`, `/play`, `/games`, `/games/<key>/play`, `/games/<key>/leaderboard`,
-  `/leaderboard`, `/history`, `/friends`, `/versus`, `/versus/play`, `/versus/history`, `/versus/<digits>` (no
-  database lookup) and `/dev/kit` (local only) are known but noindex. `SeoPage` (readonly: `title`, `description`,
-  `url`, `image`, `indexable`, `jsonLd`), built from config and constants only, never a model. A new router path or
-  game needs an entry here: `tests/Feature/Seo/DriftTest.php` reads `router.ts` and `stores/game.ts` and fails
-  otherwise, and when a path of `knownPaths()` is missing from `router.ts`.
+  `/leaderboard`, `/stats`, `/history` (the router redirects it to `/stats`), `/friends`, `/versus`, `/versus/play`,
+  `/versus/history`, `/versus/<digits>` (no database lookup) and `/dev/kit` (local only) are known but noindex.
+  `SeoPage` (readonly: `title`, `description`, `url`, `image`, `indexable`, `jsonLd`), built from config and constants
+  only, never a model. A new router path or game needs an entry here: `tests/Feature/Seo/DriftTest.php` reads
+  `router.ts` and `stores/game.ts` and fails otherwise, and when a path of `knownPaths()` is missing from `router.ts`.
 - `src/routes/web.php`: the Google routes, `/robots.txt` and `/sitemap.xml` (`CrawlerController`), then the SPA
   catch-all (`SpaController`, same `where` as before, name `spa`): a path `SitePages` knows answers 200, any other 404
   with the same shell (the SPA still renders); a page that is not indexable and the 404 add `X-Robots-Tag: noindex`.
@@ -890,9 +904,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   })`, a failure ignored; a lazy chunk, imported dynamically from `app.ts` on `window` `load`, only when
   `import.meta.env.PROD` and `'serviceWorker' in navigator`: the dev server writes no `sw.js`).
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
-  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/history` (My games), `/account`,
-  `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta `match` like `/play`),
-  `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
+  `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/stats` (Stats), `/history`
+  (redirects to `/stats`), `/account`, `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta
+  `match` like `/play`), `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
   Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: guests and players both see them,
   no redirect; outside the shell because it starts realtime and loads the friends count, which a guest cannot);
@@ -904,11 +918,14 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - `pages/`: `Home` (Install app last, outside the loading and error branches, so an API error does not hide it), `Play` (the match on `/play`, the single play on `/games/:key/play`, the battle on `/versus/play`), `Games`, `GameDetail`,
   `Login`, `Register`, `Privacy` and `Terms` (the public legal pages, each a `LegalPage` with sections; "Last updated"
   is set in the page and changes with every change of the text), `Leaderboard` (optional `game` prop: that game's
-  single-play board), `History` (My games; above the list, whatever its state, "Your stats" (`my-stats`) from `/api/me/stats`: the
-  percentile line (`my-percentile`, hidden when null), a row per game (`game-stat-<key>`: glyph, title with "N played"
-  under it, accuracy as "62.5 %" or "No guesses yet", the same at every width) and the match score histogram, an inline
-  SVG (`my-histogram`) with one `hist-bucket` bar per bucket; read once on mount, again by "Try again" when it is
-  missing, never by paging; a failed read shows no section and no error), `Account`
+  single-play board), `Stats` (`/stats`, `data-testid="stats-page"`: three sections, always in the DOM in this order,
+  each with its own loading skeleton and its own "Something went wrong" with "Try again" that reloads only that section.
+  `stats-overview` ("Overview"): `StatsOverview` from `GET /api/me/stats`, read once on mount. `versus-section`
+  ("Versus"): "All battles" (`all-battles`, to `/versus/history`) and the first page of `GET /api/me/versus`, at most 10
+  `versus-row`s as on `VersusHistory`, each with `RoundPoints`; "No battles yet."; no pager. `solo-section` ("Solo
+  games"): the finished matches of `GET /api/me/games`, one `game-card` each with `game-score` and `RoundPoints`, "No
+  finished games yet.", Newer and Older when there is more than one page; a page change keeps the cards until the
+  answer), `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`; Install app, full width, right above Log out), `Friends` (sub tabs Friends and Requests;
   each friend row has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
   id, so the refusals are those of `/versus`, shown under that row as `data-testid="battle-error"`; the player stays on
@@ -929,11 +946,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `data-testid="challenge-error"`; the battle stats from `GET /api/me/versus/stats`; a link to History; an active
   battle sends the player on to `/versus/play`), `VersusHistory` (10 a page, "No battles yet."; the `opponent` query lists only the battles against that player, and
   a change of it reloads from page 1; rows
-  `versus-row` with `versus-score` and `versus-outcome`: "Win", "Loss", "Draw", "Forfeit", "Abandoned"; a reconnect
-  timeout reads "Forfeit"), `VersusBattle` (`GET /api/versus/duels/{id}` in `VersusResult`, no Rematch),
+  `versus-row` with `versus-score` and `versus-outcome`: "Win", "Loss", "Draw", "Forfeit", "Abandoned"
+  (`OUTCOME_LABELS` of `components/stats/outcome.ts`); a reconnect timeout reads "Forfeit"), `VersusBattle`
+  (`GET /api/versus/duels/{id}` in `VersusResult`, no Rematch),
   `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
 - `layouts/`: `AppShell` (a top bar with the notifications bell (not on the match); one `<nav aria-label="Main">`
-  with Home, Games, Leaderboard, My games, Friends and Account: bottom bar below 1024 px, hidden on `/play` and
+  with Home, Games, Leaderboard, Stats, Friends and Account: bottom bar below 1024 px, hidden on `/play` and
   `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
   Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
   requests", read by `friends.loadCount()` when AppShell mounts, read again by `friends.refreshCount()` on each
@@ -1007,13 +1025,23 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `pages/devkit/KitVersusDemos.vue` (`data-testid="devkit-kit-versus"`, every state as `kit-<part>-<state>`);
   `report.ts` (`useReportSubject()`: the
   board on screen sets what "Report a problem" files: round, target, the form's wording, choices).
+- `components/stats/` (the Stats page, no store access): `StatsOverview` (prop `stats: MeStats`; four blocks.
+  `stats-matches` "Matches": `stat-played`, `stat-best`, `stat-average`, `stat-points`, the percentile line
+  (`my-percentile`, hidden when null) and the match score histogram, an inline SVG (`my-histogram`) with one
+  `hist-bucket` bar per bucket. `stats-versus` "Versus": Played, Won, Drawn, Lost, Win rate (`stat-win-rate`, "-"
+  without a battle), Points. `stats-per-game` "Per game": a row per game (`game-stat-<key>`: `game-stat-played` and
+  `game-stat-best`, `game-stat-average` from `games`, `game-stat-accuracy` from `per_game`, as "62.5 %" or "No guesses
+  yet"). `stats-form` "Form": a `form-item` per outcome of `form`, newest first, or "No battles yet."), `RoundPoints`
+  (props `rounds`, `max`: five `round-bar`s in play order, each with the game's glyph, a bar and `game-points`
+  "<points> / <max>"; used by the battle rows and the match cards), `gameKit.ts` (`ORDER`, `KIT`: each game's colour
+  and glyph, `title()`) and `outcome.ts` (`OUTCOME_LABELS`).
 - `components/games/registry.ts`: keyed by the API's round key (`title`, `description` from `GAMES` in
   `stores/game.ts`, `kit` token, `glyph`, `load()` of the board); `roundOrder`, `nextRound`, `nextLabel` ("Next: …",
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
   (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
   is its own async chunk; Play prefetches the next round's board when idle. The Connections board has two columns of
-  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. `pages/History` takes
-  each bar's maximum from the row's `rounds_max`. `full-time/FullTime.vue` is the Full Time
+  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. `pages/Stats` takes
+  each round's maximum from the row's `rounds_max`. `full-time/FullTime.vue` is the Full Time
   tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`. `versus-result/VersusResult.vue`: the headline
   ("<name> wins.", "Draw." or "Abandoned"), the reason ("<name> forfeited.", "<name> disconnected." or "Both players
   disconnected."), both totals, the score of each round for both players, and Rematch
@@ -1159,7 +1187,7 @@ are not part of it and are run by hand. The smoke set and the budget checks toge
 the developer machine.
 
 - `smoke.spec.ts`, on the real stack: "a new player registers, logs out and logs in again"; "a full match: every round
-  scored, Full Time, the leaderboard and My games"; "a versus battle between two players: challenge, accept, both
+  scored, Full Time, the leaderboard and Stats"; "a versus battle between two players: challenge, accept, both
   finish, the result on both pages" (real API, Reverb and queue, two players in browser contexts).
 - `budget.spec.ts`: the bundle budget checks ("Budgets" under Frontend).
 - `support.ts`, what those two use: accounts on `@e2e.test` (`register`, `login`, `logout`, `kickOff`; `login` keeps
@@ -1233,15 +1261,22 @@ the developer machine.
   The board shows right and wrong (tile colours, dots, lines, tried guesses). A refusal no board element shows is a
   toast: "Pick an item on the left first.", "That word uses letters that aren’t on the board." and the server's message
   for a refused move. The end-of-round result plate is unchanged. Rules and scoring are unchanged.
-- `/api/me/stats`: `played`, `best`, `average`, `histogram` and `percentile` count every finished match and nothing
-  else; `per_game` also counts finished single plays (owner decision 2026-12-01, #52).
-- "Your stats" on My games (new, #52) adds no rule: accuracy is accepted guesses over all guesses, a Quickfire skip
-  counts as a wrong guess.
+- `/api/me/stats`: `played`, `best`, `average`, `histogram`, `percentile`, `points` and `games` count every finished
+  match and nothing else; `per_game` also counts finished single plays (owner decision 2026-12-01, #52); `versus` and
+  `form` count battles (#74).
+- Accuracy per game, the match score histogram and the percentile (new, #52; on `/stats` since #74) add no rule:
+  accuracy is accepted guesses over all guesses, a Quickfire skip counts as a wrong guess.
+- Stats page (new, #74): the solo games page is now "Stats" at `/stats`, and `/history` redirects there. It adds no rule.
+  The Matches block counts finished matches. In the per-game rows "N played", best and average count matches only (owner
+  decision 2026-12-02), accuracy also single plays. The Versus block and the form count finished, non-abandoned battles;
+  a forfeit reads "Forfeit" in the form and counts as lost. The maximum of a round on a battle row is the configured one,
+  as on `/versus/:id`, and so is a per-game row's, so a best from a round stored with ten Connections pairs can read
+  "20 / 16". Points per game show on `/stats` only.
 - Single plays (new): a play of one game alone from the Games tab, with the same board, rules, texts and scoring as
   that round in a match. It keeps the Full Time tab with one bar. It counts only in that game's best, history,
-  leaderboard and `per_game` entry of `/api/me/stats` (that game's row of "Your stats" on `/history`), never in the
-  match leaderboard, the list of My games, `played`, `best`, `average`, `histogram` or `percentile` of
-  `/api/me/stats`, or Home.
+  leaderboard and `per_game` entry of `/api/me/stats` (the accuracy of that game's row on `/stats`), never in the
+  match leaderboard, the solo games list of `/stats`, `played`, `best`, `average`, `histogram`, `percentile`, `points`
+  or `games` of `/api/me/stats`, or Home.
 - Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
   then finishes when Full Time opens.
 - Friends (new): players send friend requests by email or player id and accept, decline, cancel and remove; the
@@ -1298,8 +1333,10 @@ the developer machine.
   (all five games, Longest Word, Connections, Quickfire, Step by Step, Associations). It adds no rule, text or score to
   the five games: both players get the same puzzles, letters and orders and play at their own pace in any order. The
   original has no versus mode, so every versus text comes from the issue.
-  - A battle never counts in `/api/me/stats`, `/api/me/games`, the match leaderboard, Home or a game's single board; it
-    has its own history (`GET /api/me/versus`) and stats (`/api/me/versus/stats`: played, won, drawn, lost, points).
+  - A battle never counts in the match values, `per_game` or `games` of `/api/me/stats`, in `/api/me/games`, the match
+    leaderboard, Home or a game's single board; it has its own history (`GET /api/me/versus`) and stats
+    (`/api/me/versus/stats`: played, won, drawn, lost, points), and `/api/me/stats` carries its totals and form under
+    `versus` and `form` (#74).
     Abandoned battles count in none of the stats and are listed in the history as "Abandoned".
   - Invites: 15 s, 5 a minute per player (Rematches share the counter), no email, one open invite per player (sent or
     received), a refusal creates no invite and no bell entry. The invited player must have a socket open ("<B> is
