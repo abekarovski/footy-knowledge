@@ -14,7 +14,7 @@ final class QuickfireDifficulty
     /** The year ages are counted from. Fixed, so a rerun gives the same levels; raising it is a deliberate regeneration. */
     public const int REFERENCE_YEAR = 2026;
 
-    private const array FAMILIES = ['winner' => 0, 'participant' => 1, 'shootout' => 1, 'result' => 2, 'scorer' => 2];
+    private const array FAMILIES = ['winner' => 0, 'shootout' => 1];
 
     /** World Cup, Premier League and Champions League; any other competition scores 1. */
     private const array WELL_KNOWN = ['Q19317', 'Q9448', 'Q18756'];

@@ -41,6 +41,10 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   rules, for those generated puzzles only: a clue needs one source, built from the catalogue's source references (no
   second source, no tier 1 or 2), and an answer or tag may name any entity of `entities.json` or of the catalogue
   snapshot.
+  Exception for hand-written Quickfire items (owner decision 2026-12-06): an item whose `sources` are all English
+  Wikipedia revision permalinks (`https://en.wikipedia.org/w/index.php?title=…&oldid=<digits>`) is valid with 1 or 2
+  of them, with no tier 1 or 2 source and none outside the derived group (`ContentPack::isWikipediaOnly()`); a plain
+  page or any other host keeps the full rule, and the PR lists such items for a later primary source.
   `quickfire-generated.json` is written only by `content:generate-quickfire` from the committed catalogue snapshot,
   never by hand, and is reviewed as a git diff. Its items come from `confirmed` facts only, take their `sources` from
   the catalogue refs of those facts and are exempt from the pack README's tier 1 or 2 and independence rules: an
@@ -267,7 +271,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   new), per difficulty and the total) in `src/app/Console/Commands/`; `content:sync` syncs the pack, then the generated
   Associations file. A Connections item of the pack has exactly 8 `pairs` and a `category`, which `ContentSync` stores.
   - `Generation/` (Quickfire, #87): `QuickfireGenerator`: the generated questions from
-    confirmed catalogue facts, families result, winner, shootout, scorer and participant, keys `gen-<family>-…`, the
+    confirmed catalogue facts, families winner and shootout, keys `gen-<family>-…`, the
     same snapshot and pack give a byte-identical file; `QuickfireDifficulty`: the pure formula with
     `REFERENCE_YEAR` 2026, documented in the pack README; `SourceRefs`: catalogue ref to source URL.
   - `Generation/` (Connections, #86): `ConnectionsGenerator::run(bool $dryRun = false): SyncReport` (one report line per

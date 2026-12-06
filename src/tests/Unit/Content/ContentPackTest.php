@@ -209,6 +209,62 @@ it('loads a pack without a generated file, and the items of one that is there', 
         ->and($with->associations())->toHaveCount(1);
 });
 
+/**
+ * @param  list<string>  $urls
+ * @return Closure(array<int, array<string, mixed>>): array<int, array<string, mixed>>
+ */
+function quickfireSources(array $urls): Closure
+{
+    return function (array $items) use ($urls) {
+        $items[0]['sources'] = array_map(fn (string $url) => ['url' => $url], $urls);
+
+        return $items;
+    };
+}
+
+it('accepts a hand-written Quickfire item whose sources are all English Wikipedia revision permalinks, 1 or 2', function (array $urls) {
+    // No second source and no primary domain needed.
+    config(['content.primary_domains' => ['example.net']]);
+
+    $errors = array_values(array_filter(
+        packErrors(['quickfire' => quickfireSources($urls)]),
+        fn (string $error) => str_starts_with($error, 'quickfire.json: "fixture-question-one"'),
+    ));
+
+    expect($errors)->toBe([]);
+})->with([
+    'one' => [['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890']],
+    'two' => [['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890', 'https://en.wikipedia.org/w/index.php?title=Jamie_Vardy&oldid=987']],
+]);
+
+it('holds a Quickfire item that is not Wikipedia-only to two sources and the primary domain', function (string $error, array $urls) {
+    config(['content.primary_domains' => ['example.net']]);
+
+    expect(packErrors(['quickfire' => quickfireSources($urls)]))->toContain($error);
+})->with([
+    'a plain Wikipedia page' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/wiki/Leicester_City_F.C.']],
+    'a permalink of another language' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://de.wikipedia.org/w/index.php?title=Leicester_City&oldid=123']],
+    'an oldid that is not digits' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=abc']],
+    'a permalink without a title' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/w/index.php?oldid=123']],
+    'a banned host' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://fbref.com/en/squads/a2d435b3/Leicester-City-Stats']],
+    'a permalink and a plain page' => ['quickfire.json: "fixture-question-one" has no source on a primary domain (example.net)', ['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1', 'https://en.wikipedia.org/wiki/Jamie_Vardy']],
+    'three permalinks' => ['quickfire.json: "fixture-question-one" has no source on a primary domain (example.net)', ['https://en.wikipedia.org/w/index.php?title=A&oldid=1', 'https://en.wikipedia.org/w/index.php?title=B&oldid=2', 'https://en.wikipedia.org/w/index.php?title=C&oldid=3']],
+]);
+
+it('fails on a Quickfire item with no source, also when Wikipedia-only items need one', function () {
+    expect(packErrors(['quickfire' => quickfireSources([])]))->toBe(['quickfire.json: "fixture-question-one" needs at least 2 sources, has 0']);
+});
+
+it('keeps the 2 sources rule for Connections, Step by Step and Associations: a Wikipedia permalink alone does not pass', function () {
+    $errors = packErrors(['connections' => function (array $sets) {
+        $sets[0]['pairs'][4]['sources'] = [['url' => 'https://en.wikipedia.org/w/index.php?title=A&oldid=1']];
+
+        return $sets;
+    }]);
+
+    expect($errors)->toBe(['connections.json: "fixture-player-nation" pair 5 needs at least 2 sources, has 1']);
+});
+
 it('checks the primary domains of the hand-written items only: a generated item cites the catalogue sources', function () {
     // The generated columns cite Wikidata and GitHub, neither a primary domain here.
     config(['content.primary_domains' => ['example.org']]);
@@ -368,6 +424,12 @@ it('checks the items of quickfire-generated.json like hand-written ones and name
     'one source' => [['sources' => [['url' => 'https://example.org/gen/first']]], 'needs at least 2 sources, has 1'],
     'answer not an option' => [['answer' => 'Gen E'], 'answer "Gen E" matches no option'],
 ]);
+
+it('does not let a generated Quickfire item rest on one Wikipedia permalink: the exception is for hand-written items', function () {
+    $item = generatedItem('gen-one', ['sources' => [['url' => 'https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890']]]);
+
+    expect(packWithGenerated([$item])->errors())->toBe(['quickfire-generated.json: "gen-one" needs at least 2 sources, has 1']);
+});
 
 it('fails on a generated question that a hand-written or an earlier generated item asks', function () {
     $errors = packWithGenerated([

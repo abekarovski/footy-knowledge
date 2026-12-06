@@ -19,20 +19,19 @@ use RuntimeException;
 
 /**
  * Quickfire questions generated from the catalogue snapshot and the content pack, from `confirmed` facts only
- * (App\Catalogue\Reconciler): results, penalty shootouts and scorers of the World Cup and the Euro, edition winners,
- * and a team that played in an edition whose team list both sources give the same. Every option is of the answer's
- * kind and is wrong by the snapshot.
+ * (App\Catalogue\Reconciler): penalty shootouts of the World Cup and the Euro and edition winners, and nothing else:
+ * Quickfire is trivia, so no match score, scorer or team list is asked. Every option is of the answer's kind and is
+ * wrong by the snapshot.
  *
- * Nothing is random and nothing reads the clock: the choice among wrong options, the order of the options and the
- * answer of a participant question follow sha1 of the item's key, and keys are built from QIDs and dates, so the same
- * snapshot and pack give the same items and a changed fact changes only its own item. No network request is made and
- * no database is read.
+ * Nothing is random and nothing reads the clock: the choice among wrong options and the order of the options follow
+ * sha1 of the item's key, and keys are built from QIDs and dates, so the same snapshot and pack give the same items
+ * and a changed fact changes only its own item. No network request is made and no database is read.
  *
  * A candidate is skipped, and counted, when its round has no wording (`round`), a name it needs is missing
  * (`no_name`), fewer than three wrong options exist (`distractors`), the question is longer than 255 characters
  * (`too_long`) or the question is asked already, by a hand-written one or a lower key (`duplicate`). A winner question
- * is also skipped when a hand-written question tagged with the same edition has the same answer (`hand_written`); in
- * the other families the same answer is another question.
+ * is also skipped when a hand-written question tagged with the same edition has the same answer (`hand_written`); a
+ * shootout question with the same answer is another question.
  *
  * @phpstan-import-type Fact from Reconciler
  * @phpstan-import-type LeagueTable from OpenfootballFacts
@@ -41,7 +40,7 @@ use RuntimeException;
  */
 final class QuickfireGenerator
 {
-    public const array FAMILIES = ['result', 'winner', 'shootout', 'scorer', 'participant'];
+    public const array FAMILIES = ['winner', 'shootout'];
 
     public const array SKIPS = ['distractors', 'no_name', 'round', 'too_long', 'hand_written', 'duplicate'];
 
@@ -82,29 +81,17 @@ final class QuickfireGenerator
     /** @var array<string, list<array<string, mixed>>> martj42 team names by team QID */
     private array $teamNames = [];
 
-    /** @var array<string, string> names of the people a question may name, by QID */
-    private array $people = [];
-
     /** @var array<string, int> Wikidata sitelinks by QID */
     private array $sitelinks = [];
 
     /** @var array<string, array<string, array{string, string}>> OpenfootballFacts::editionTeams() */
     private array $openfootballTeams = [];
 
-    /** @var array<string, list<string>> "competition QID|season|team" => the squad's people */
-    private array $squads = [];
-
     /** @var array<string, array<string, mixed>> the international openfootball match rows by ref */
     private array $matches = [];
 
     /** @var list<Fact> */
-    private array $confirmedMatches = [];
-
-    /** @var list<Fact> */
     private array $confirmedShootouts = [];
-
-    /** @var array<string, list<Fact>> openfootball match ref => the goal facts of that confirmed match */
-    private array $goals = [];
 
     /** @var list<Item> */
     private array $items = [];
@@ -165,14 +152,10 @@ final class QuickfireGenerator
         $index = FactIndex::build($snapshot);
         $tables = OpenfootballFacts::leagueTables($index);
         $this->openfootballTeams = OpenfootballFacts::editionTeams($index, $snapshot);
-        $this->readSquadsAndPeople($snapshot);
         $this->readInternationals($index);
 
-        $this->results();
         $this->shootouts();
-        $this->scorers();
         $this->winners($tables, $index);
-        $this->participants($tables);
 
         $items = $this->distinctQuestions();
 
@@ -190,8 +173,8 @@ final class QuickfireGenerator
         }
 
         // Nothing of a run stays in memory.
-        $this->items = $this->editions = $this->editionOf = $this->matches = $this->confirmedMatches = $this->confirmedShootouts = [];
-        $this->goals = $this->squads = $this->people = $this->openfootballTeams = [];
+        $this->items = $this->editions = $this->editionOf = $this->matches = $this->confirmedShootouts = [];
+        $this->openfootballTeams = [];
 
         return ['items' => $items, 'counts' => $counts];
     }
@@ -267,33 +250,10 @@ final class QuickfireGenerator
         }
     }
 
-    /** The squads of the international editions, and the names of their people and of every openfootball scorer. */
-    private function readSquadsAndPeople(CatalogueSnapshot $snapshot): void
-    {
-        $this->squads = $this->people = [];
-        $wanted = [];
-        foreach ($snapshot->stream('openfootball/squads') as $line) {
-            if ($line['person'] !== null && in_array($line['competition'], Reconciler::INTERNATIONAL_COMPETITIONS, true)) {
-                $this->squads[Competitions::qidOf($line['competition'])."|{$line['season']}|{$line['team']}"][] = $line['person'];
-                $wanted[$line['person']] = true;
-            }
-        }
-        foreach ($snapshot->stream('openfootball/goals') as $line) {
-            if ($line['scorer'] !== null) {
-                $wanted[$line['scorer']] = true;
-            }
-        }
-        foreach ($snapshot->stream('people') as $line) {
-            if (isset($wanted[$line['qid']])) {
-                $this->people[$line['qid']] = $line['name'];
-            }
-        }
-    }
-
-    /** Reconciles the internationals year by year and keeps the confirmed matches and shootouts, and their goals. */
+    /** Reconciles the internationals year by year and keeps their openfootball matches and the confirmed shootouts. */
     private function readInternationals(FactIndex $index): void
     {
-        $this->matches = $this->confirmedMatches = $this->confirmedShootouts = $this->goals = [];
+        $this->matches = $this->confirmedShootouts = [];
         foreach ($index->years() as $year) {
             $facts = $this->reconciler->internationals(
                 $index->rows('openfootball/matches', $year),
@@ -303,24 +263,9 @@ final class QuickfireGenerator
                 $index->shootouts($year),
             );
 
-            /** @var array<string, string> $openfootballOf martj42 match ref => openfootball match ref, of the confirmed matches */
-            $openfootballOf = [];
             foreach ($facts['matches'] as $fact) {
-                if ($fact['source'] !== Reconciler::OPENFOOTBALL) {
-                    continue;
-                }
-                $this->matches[$fact['refs'][0]] = $fact['row'];
-                if ($fact['confirmation'] === Reconciler::CONFIRMED) {
-                    $this->confirmedMatches[] = $fact;
-                    $this->goals[$fact['refs'][0]] = [];
-                    $openfootballOf[$fact['refs'][1]] = $fact['refs'][0];
-                }
-            }
-            foreach ($facts['goals'] as $fact) {
-                $match = (string) $fact['row']['match'];
-                $match = $openfootballOf[$match] ?? $match;
-                if (isset($this->goals[$match])) {
-                    $this->goals[$match][] = $fact;
+                if ($fact['source'] === Reconciler::OPENFOOTBALL) {
+                    $this->matches[$fact['refs'][0]] = $fact['row'];
                 }
             }
             foreach ($facts['shootouts'] as $fact) {
@@ -328,56 +273,6 @@ final class QuickfireGenerator
                     $this->confirmedShootouts[] = $fact;
                 }
             }
-        }
-    }
-
-    private function results(): void
-    {
-        foreach ($this->confirmedMatches as $fact) {
-            $match = $fact['row'];
-            $key = 'gen-result-'.$match['date'].'-'.mb_strtolower($match['home'].'-'.$match['away']);
-            $phrase = self::roundPhrase($match['round']);
-            if ($phrase === null) {
-                $this->skip('round');
-
-                continue;
-            }
-            $competition = Competitions::qidOf($match['competition']);
-            $home = $this->teamName($match['home'], $match['date']);
-            $away = $this->teamName($match['away'], $match['date']);
-            $competitionName = $this->competitionName($competition);
-            if ($home === null || $away === null || $competitionName === null) {
-                $this->skip('no_name');
-
-                continue;
-            }
-
-            [$h, $a] = $match['et'] ?? $match['score'];
-            $answer = $this->score($h, $a);
-            // The score after 90 minutes of a match with extra time is no wrong option: a player may well mean it.
-            $ninety = $match['et'] !== null && $match['score'] !== null ? $this->score(...$match['score']) : null;
-            $near = [[$h + 1, $a], [$h, $a + 1], [$h - 1, $a], [$h, $a - 1], [$a, $h], [$h + 1, $a + 1], [$h + 2, $a], [$h, $a + 2], [$h - 1, $a - 1]];
-            $wrong = [];
-            foreach ($near as [$x, $y]) {
-                $score = $this->score($x, $y);
-                if ($x >= 0 && $y >= 0 && $score !== $answer && $score !== $ninety) {
-                    $wrong[$score] = $score;
-                }
-            }
-            $wrong = array_slice($this->byHash($key, array_values($wrong)), 0, self::WRONG_OPTIONS);
-            if (count($wrong) < self::WRONG_OPTIONS) {
-                $this->skip('distractors');
-
-                continue;
-            }
-
-            $edition = $this->editionQid($competition, $match['season']);
-            $after = $match['et'] !== null ? ', after extra time' : '';
-            $this->add(
-                'result', $key, $competition, $edition, (int) mb_substr($match['date'], 0, 4),
-                "What was the score of {$home} v {$away} in the {$competitionName} {$phrase} on {$this->day($match['date'])}{$after}?",
-                $answer, $wrong, [$match['home'], $match['away']], [$match['home'], $match['away']], $fact['refs'],
-            );
         }
     }
 
@@ -430,91 +325,9 @@ final class QuickfireGenerator
             $this->add(
                 'shootout', $key, $competition, $this->editionQid($competition, $match['season']), (int) mb_substr($match['date'], 0, 4),
                 "Who beat {$loserName} on penalties in the {$competitionName} {$phrase} on {$this->day($match['date'])}?",
-                $winnerName, $wrong, [$winner, $loser], [$winner, $loser], $fact['refs'],
+                $winnerName, $wrong, [$winner, $loser], $fact['refs'],
             );
         }
-    }
-
-    /**
-     * One question per team and confirmed match whose goals are all confirmed: as many confirmed goals as the team
-     * scored and no unconfirmed one. The answer is the team's first scorer, the wrong options are players of its squad
-     * who scored for neither team in either source.
-     */
-    private function scorers(): void
-    {
-        foreach ($this->confirmedMatches as $matchFact) {
-            $match = $matchFact['row'];
-            $goals = $this->goals[$matchFact['refs'][0]];
-            $score = $match['et'] ?? $match['score'];
-
-            foreach ([[$match['home'], $match['away'], $score[0]], [$match['away'], $match['home'], $score[1]]] as [$team, $opponent, $scored]) {
-                $own = array_values(array_filter($goals, fn (array $goal) => $goal['row']['team'] === $team));
-                $confirmed = array_filter($own, fn (array $goal) => $goal['confirmation'] === Reconciler::CONFIRMED);
-                if ($scored === 0 || count($own) !== $scored || count($confirmed) !== $scored) {
-                    continue;
-                }
-                $eligible = array_values(array_filter($own, fn (array $goal) => $goal['row']['scorer'] !== null && ! $goal['row']['own_goal']));
-                if ($eligible === []) {
-                    continue;
-                }
-                usort($eligible, fn (array $a, array $b) => [$a['row']['minute'], (int) $a['row']['stoppage'], $a['refs'][0]]
-                    <=> [$b['row']['minute'], (int) $b['row']['stoppage'], $b['refs'][0]]);
-                $this->scorer($match, $goals, $eligible[0], $team, $opponent);
-            }
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $match
-     * @param  list<Fact>  $goals  every goal of the match
-     * @param  Fact  $goal  the goal the question is about
-     */
-    private function scorer(array $match, array $goals, array $goal, string $team, string $opponent): void
-    {
-        $key = 'gen-scorer-'.$match['date'].'-'.mb_strtolower("{$team}-{$opponent}");
-        $phrase = self::roundPhrase($match['round']);
-        if ($phrase === null) {
-            $this->skip('round');
-
-            return;
-        }
-        $competition = Competitions::qidOf($match['competition']);
-        $scorer = (string) $goal['row']['scorer'];
-        $name = $this->personName($scorer);
-        $teamName = $this->teamName($team, $match['date']);
-        $opponentName = $this->teamName($opponent, $match['date']);
-        $competitionName = $this->competitionName($competition);
-        if ($name === null || $teamName === null || $opponentName === null || $competitionName === null) {
-            $this->skip('no_name');
-
-            return;
-        }
-
-        // Everyone either source has a goal of in this match, by QID and by name.
-        $scorers = [];
-        $names = [$name];
-        foreach ($goals as $fact) {
-            foreach (array_filter([$fact['row'], $fact['other']]) as $row) {
-                $names[] = (string) $row['scorer_name'];
-                if ($row['scorer'] !== null) {
-                    $scorers[] = (string) $row['scorer'];
-                    $names[] = $this->personName($row['scorer']) ?? (string) $row['scorer_name'];
-                }
-            }
-        }
-        $squad = array_values(array_diff(array_unique($this->squads["{$competition}|{$match['season']}|{$team}"] ?? []), $scorers));
-        $wrong = $this->wrongNames($this->byHash($key, $squad), $this->personName(...), $names);
-        if ($wrong === null) {
-            $this->skip('distractors');
-
-            return;
-        }
-
-        $this->add(
-            'scorer', $key, $competition, $this->editionQid($competition, $match['season']), (int) mb_substr($match['date'], 0, 4),
-            "Which of these players scored for {$teamName} against {$opponentName} in the {$competitionName} {$phrase} on {$this->day($match['date'])}?",
-            $name, $wrong, [$scorer], [$team, $opponent, $scorer], $goal['refs'],
-        );
     }
 
     /**
@@ -570,90 +383,7 @@ final class QuickfireGenerator
                 $type === CompetitionType::International
                     ? "Who won the {$competitionName} held in {$year}?"
                     : "Who won the {$this->seasonText($season)} {$competitionName}?",
-                $name, $wrong, [$winner], [$winner], $fact['refs'],
-            );
-        }
-    }
-
-    /**
-     * One team of every league season and tournament whose team list is complete (Wikidata and openfootball name the
-     * same teams, and a league's table is complete); the wrong options are teams of the nearest other editions of the
-     * competition. Not the Champions League: the snapshot has no qualifying rounds.
-     *
-     * @param  array<string, LeagueTable>  $tables
-     */
-    private function participants(array $tables): void
-    {
-        /** @var array<string, array<string, array<string, true>>> $seasons competition QID => season => the teams either source names */
-        $seasons = [];
-        foreach ($this->editions as $edition) {
-            foreach ($edition['teams'] as $team) {
-                $seasons[$edition['competition']][$edition['season']][$team['team']] = true;
-            }
-        }
-        foreach ($this->openfootballTeams as $editionKey => $teams) {
-            [$competition, $season] = explode('|', $editionKey, 2);
-            foreach (array_keys($teams) as $team) {
-                $seasons[$competition][$season][$team] = true;
-            }
-        }
-
-        foreach ($this->editions as $edition) {
-            ['competition' => $competition, 'season' => $season] = $edition;
-            $type = $this->competitions[$competition]['type'] ?? null;
-            if ($type !== CompetitionType::League && $type !== CompetitionType::International) {
-                continue;
-            }
-            $editionKey = "{$competition}|{$season}";
-            $listed = array_column($edition['teams'], 'ref', 'team');
-            $played = $this->openfootballTeams[$editionKey] ?? [];
-            if ($listed === [] || array_diff_key($listed, $played) !== [] || array_diff_key($played, $listed) !== []) {
-                continue;
-            }
-            if ($type === CompetitionType::League && ! isset($tables[$editionKey])) {
-                continue;
-            }
-
-            $key = 'gen-participant-'.mb_strtolower($edition['qid']);
-            $answer = $this->byHash($key, array_keys($listed))[0];
-            $year = Season::years($season)[0];
-            $date = $edition['start'] ?? (string) $year;
-            $name = $this->teamName($answer, $date);
-            $competitionName = $this->competitionName($competition);
-            if ($name === null || $competitionName === null) {
-                $this->skip('no_name');
-
-                continue;
-            }
-
-            /** @var array<string, int> $distance the years to the nearest other edition each team was in */
-            $distance = [];
-            foreach ($seasons[$competition] as $other => $teams) {
-                $years = abs(Season::years((string) $other)[0] - $year);
-                foreach (array_keys(array_diff_key($teams, $listed)) as $team) {
-                    $sameKind = $type === CompetitionType::League ? isset($this->clubs[$team]) : array_key_exists($team, $this->nationalTeams);
-                    if ($sameKind) {
-                        $distance[$team] = min($distance[$team] ?? $years, $years);
-                    }
-                }
-            }
-            $others = array_keys($distance);
-            usort($others, fn (string $a, string $b) => [$distance[$a], sha1("{$key}|{$a}")] <=> [$distance[$b], sha1("{$key}|{$b}")]);
-            // A team of the edition under another QID's name is no wrong option either.
-            $inEdition = array_values(array_filter(array_map(fn (string $team) => $this->teamName($team, $date), array_keys($listed))));
-            $wrong = $this->wrongNames($others, fn (string $team) => $this->teamName($team, $date), $inEdition);
-            if ($wrong === null) {
-                $this->skip('distractors');
-
-                continue;
-            }
-
-            $this->add(
-                'participant', $key, $competition, $edition['qid'], $year,
-                $type === CompetitionType::International
-                    ? "Which of these teams played at the {$competitionName} held in {$year}?"
-                    : "Which of these teams played in the {$this->seasonText($season)} {$competitionName}?",
-                $name, $wrong, [$answer], [$answer], [$listed[$answer], $played[$answer][0]],
+                $name, $wrong, [$winner], $fact['refs'],
             );
         }
     }
@@ -689,15 +419,15 @@ final class QuickfireGenerator
     /**
      * Adds an item unless its question is too long or it is a winner question and a hand-written question of the
      * edition has the same answer.
-     * The tags are the competition, the edition, the teams and people in $subjects and the nation of every national
-     * team among them.
+     * The tags are the competition, the edition, the teams in $subjects and the nation of every national team among
+     * them.
      *
      * @param  list<string>  $wrong  the three wrong options
-     * @param  list<string>  $popularity  QIDs; the least known of them rates the question
-     * @param  list<string>  $subjects  the teams and people the question names or is answered by
+     * @param  list<string>  $subjects  QIDs of the teams the question names or is answered by; the least known of them
+     *                                  rates the question
      * @param  list<string>  $refs  of the facts behind the answer
      */
-    private function add(string $family, string $key, string $competition, ?string $edition, int $year, string $question, string $answer, array $wrong, array $popularity, array $subjects, array $refs): void
+    private function add(string $family, string $key, string $competition, ?string $edition, int $year, string $question, string $answer, array $wrong, array $subjects, array $refs): void
     {
         if (mb_strlen($question) > self::QUESTION_MAX) {
             $this->skip('too_long');
@@ -721,7 +451,7 @@ final class QuickfireGenerator
         $tags = array_values(array_unique($tags));
         usort($tags, fn (string $a, string $b) => (int) mb_substr($a, 1) <=> (int) mb_substr($b, 1));
 
-        $known = array_values(array_intersect_key($this->sitelinks, array_flip($popularity)));
+        $known = array_values(array_intersect_key($this->sitelinks, array_flip($subjects)));
 
         $this->items[] = [
             'key' => $key,
@@ -810,11 +540,6 @@ final class QuickfireGenerator
         return strcmp(mb_substr($date, 0, $length), mb_substr($other, 0, $length));
     }
 
-    private function personName(string $qid): ?string
-    {
-        return $this->packNames[$qid] ?? $this->people[$qid] ?? null;
-    }
-
     private function competitionName(string $qid): ?string
     {
         return $this->packNames[$qid] ?? $this->competitions[$qid]['name'] ?? null;
@@ -823,11 +548,6 @@ final class QuickfireGenerator
     private function editionQid(string $competition, string $season): ?string
     {
         return $this->editionOf["{$competition}|{$season}"]['qid'] ?? null;
-    }
-
-    private function score(int $home, int $away): string
-    {
-        return "{$home}–{$away}";
     }
 
     /** "30 July 1930". */
