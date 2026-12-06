@@ -165,8 +165,8 @@ Screens:
   disappears, an accepted or declined one leaves the sender's Outgoing (an accept adds the new friend to both Friends
   lists) and a removed friend leaves the other player's list, all without a reload; after the websocket reconnects the
   lists are read again.
-- Navigation: Home, Games, Leaderboard, Stats, Friends and Account (Versus has no entry of its own: Home's Versus
-  card leads to it); a bottom bar on phones (hidden during the
+- Navigation: Home, Games, Leaderboard, Stats and Friends (Versus has no entry of its own: Home's Versus
+  card leads to it; Account is the round button right of the notifications bell in the top bar); a bottom bar on phones (hidden during the
   match and a single play), a left rail from 1024 px. The Friends link shows the number of incoming requests, read
   when the app loads or a page is refreshed, again on every `friends.changed` event and after the websocket joins the
   player's channel, set from the Incoming list when the Friends page loads it, and lowered by the player's own accept,
