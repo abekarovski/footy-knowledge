@@ -993,7 +993,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/stats` (Stats), `/history`
   (redirects to `/stats`), `/account`, `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta
   `match` like `/play`), `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
-  Home's Versus card, `data-testid="home-versus"`, leads to `/versus`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
+  Home's Versus card, `data-testid="home-versus"`, leads to `/versus`; Account has none either: the top bar's account
+  button, `data-testid="nav-account"`, leads to `/account`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
   `/register`, `/privacy` and `/terms` outside it (the last two with meta `open`: everyone sees them, no redirect;
   none of the four creates a guest);
   `/dev/kit` only where the `dev-kit` meta exists (local), elsewhere the catch-all goes to `/`. The server answers
@@ -1053,9 +1054,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (`OUTCOME_LABELS` of `components/stats/outcome.ts`); a reconnect timeout reads "Forfeit"), `VersusBattle`
   (`GET /api/versus/duels/{id}` in `VersusResult`, no Rematch),
   `DevKit` (every `ui/` and `kit/` part in every state, sections in `pages/devkit/`).
-- `layouts/`: `AppShell` (a top bar with the notifications bell (not on the match); one `<nav aria-label="Main">`
-  with Home, Games, Leaderboard, Stats, Friends and Account: bottom bar below 1024 px, hidden on `/play` and
-  `/games/:key/play`; left rail from 1024 px, also there; Account is a nav link to `/account`, not a sheet; the
+- `layouts/`: `AppShell` (a top bar (not on the match) with, for an account, the notifications bell and directly right of
+  it the account button (an `<a>` to `/account`, `data-testid="nav-account"`, accessible name "Account", the `User` icon
+  in a round 48 px button, `aria-current="page"` on `/account`); one `<nav aria-label="Main">`
+  with Home, Games, Leaderboard, Stats and Friends: bottom bar below 1024 px, hidden on `/play` and
+  `/games/:key/play`; left rail from 1024 px, also there; Account is not in the nav and not a sheet: the account button
+  leads to the page `/account`, and the match screens have none; the
   Friends link carries the incoming request badge, `friends-badge`, with the accessible name "Friends, N pending
   requests", read by `friends.loadCount()` when AppShell mounts, read again by `friends.refreshCount()` on each
   `friends.changed` event and on every join of the player's channel, the first
@@ -1064,13 +1068,15 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   Incoming list it loads; one watch on the account's id (none for a guest) starts and stops realtime, the
   notifications store and versus, so it also stops them on unmount. A guest (#51) gets a nav of Home, Games,
   Leaderboard and Stats, the link "Sign up to save your score" (`data-testid="nav-signup"`, to `/register`) in the
-  top bar where an account has the bell, and no friends count read, realtime, notifications store or versus. Versus
+  top bar where an account has the bell and the account button, and no account button, friends count read, realtime,
+  notifications store or versus. Versus
   there: `versus.listen()` first, then `versus.load()`; an active
   battle on any other screen of the shell is a `router.replace('/versus/play')` (a reload or a reopened tab lands in
   the battle, a redirect, not a banner); `kit/InviteBanner` (an async chunk) hosts the open invite between the top
   bar and the page on every route, the match included, but is not rendered while the bell's list is open (the banner
-  would cover the list's first rows, and the invite row carries Accept and Decline itself): `incoming` for the invited
-  player, `outgoing` (waiting state
+  would cover the list's first rows, and the invite row carries Accept and Decline itself; the shell places it with
+  `--invite-top` and `--invite-right`: left of the bell and the account button from 480 px, under the top bar across the
+  width below 480 px, unchanged on the match): `incoming` for the invited player, `outgoing` (waiting state
   with Cancel) for the challenger),
   `MatchShell` (HUD: ScoreBug, RoundRail (the rounds the play has and Full
   Time), Home, Rules below 1024 px, New game, Report (`ReportProblem` in a Sheet, not on Full Time), Notifications
@@ -1129,8 +1135,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   an id in `gone`, no action buttons and "No longer pending." (`notification-gone`); dev kit demo
   `kit-notifications-actions`), `OpponentBug` (name, total, one pip per round filled when the opponent finished it;
   `compact`, `away`), `InviteBanner` (`variant` `incoming` or `outgoing`, `name`, `expiresAtMs`, `offset`, `busy`; a
-  countdown in whole seconds, rounded up, from the server clock; emits `accept`, `decline`, `cancel`; fixed at the top
-  left of the bell), `VersusIntro` (names slide in and "VS" pops in, about 1.8 s, a tap or key skips it; under reduced
+  countdown in whole seconds, rounded up, from the server clock; emits `accept`, `decline`, `cancel`; fixed at the top,
+  placed by the shell's `--invite-top` and `--invite-right`, without them 56 px free at the right), `VersusIntro` (names slide in and "VS" pops in, about 1.8 s, a tap or key skips it; under reduced
   motion one 120 ms fade; emits `done`), `VersusNotice` (the three countdown lines, `m:ss`); their dev kit section is
   `pages/devkit/KitVersusDemos.vue` (`data-testid="devkit-kit-versus"`, every state as `kit-<part>-<state>`);
   `report.ts` (`useReportSubject()`: the
