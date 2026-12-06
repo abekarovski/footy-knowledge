@@ -43,7 +43,7 @@ async function playLongestWord(page: Page): Promise<number> {
     const word = bestWord(letters);
     expect(word.length).toBeGreaterThanOrEqual(7);
     await page.getByLabel('Your word').fill(word);
-    await page.getByRole('button', { name: 'Lock in' }).click();
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
 
     await expect(status(page)).toHaveText(`+${word.length * 2} points`);
     await expect(page.getByTestId('your-word')).toHaveText(word);
