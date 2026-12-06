@@ -15,20 +15,7 @@
       "Q19317"
     ],
     "facts_as_of": "2026-12-01",
-    "entities": [
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
-      {
-        "qid": "Q16844931",
-        "kind": "club",
-        "name": "Inter Miami CF",
-        "aliases": []
-      }
-    ],
+    "entities": [],
     "steps": [
       {
         "text": "Scored a hat-trick against Panama in a Copa América match played in Chicago in 2016",
@@ -131,12 +118,6 @@
     "facts_as_of": "2026-12-01",
     "entities": [
       {
-        "qid": "Q11571",
-        "kind": "person",
-        "name": "Cristiano Ronaldo",
-        "aliases": []
-      },
-      {
         "qid": "Q45",
         "kind": "nation",
         "name": "Portugal",
@@ -146,18 +127,6 @@
         "qid": "Q3434146",
         "kind": "club",
         "name": "CF Andorinha",
-        "aliases": []
-      },
-      {
-        "qid": "Q75729",
-        "kind": "club",
-        "name": "Sporting CP",
-        "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
         "aliases": []
       }
     ],
@@ -259,12 +228,6 @@
         "qid": "Q12897",
         "kind": "person",
         "name": "Pelé",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
         "aliases": []
       },
       {
@@ -421,18 +384,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q17515",
-        "kind": "person",
-        "name": "Diego Maradona",
-        "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
-      {
         "qid": "Q221882",
         "kind": "club",
         "name": "Newell's Old Boys",
@@ -566,12 +517,6 @@
     "facts_as_of": "2026-12-01",
     "entities": [
       {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
-      },
-      {
         "qid": "Q2584065",
         "kind": "club",
         "name": "Associação Atlética Portuguesa",
@@ -702,21 +647,9 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q10520",
-        "kind": "person",
-        "name": "David Beckham",
-        "aliases": []
-      },
-      {
         "qid": "Q19612",
         "kind": "club",
         "name": "Preston North End F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       },
       {
@@ -834,12 +767,6 @@
     ],
     "facts_as_of": "2026-12-01",
     "entities": [
-      {
-        "qid": "Q21621995",
-        "kind": "person",
-        "name": "Kylian Mbappé",
-        "aliases": []
-      },
       {
         "qid": "Q180305",
         "kind": "club",
@@ -962,12 +889,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q17163",
-        "kind": "person",
-        "name": "Johan Cruyff",
-        "aliases": []
-      },
-      {
         "qid": "Q8823",
         "kind": "club",
         "name": "Levante UD",
@@ -977,12 +898,6 @@
         "qid": "Q1156317",
         "kind": "club",
         "name": "Los Angeles Aztecs",
-        "aliases": []
-      },
-      {
-        "qid": "Q134241",
-        "kind": "club",
-        "name": "Feyenoord Rotterdam",
         "aliases": []
       }
     ],
@@ -1201,45 +1116,9 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q529207",
-        "kind": "person",
-        "name": "Ronaldo",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
-      },
-      {
         "qid": "Q188277",
         "kind": "club",
         "name": "Cruzeiro E.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q35933",
-        "kind": "club",
-        "name": "S.C. Corinthians Paulista",
-        "aliases": []
-      },
-      {
-        "qid": "Q11938",
-        "kind": "club",
-        "name": "PSV Eindhoven",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       }
     ],
@@ -1369,24 +1248,6 @@
         "kind": "club",
         "name": "LA Galaxy",
         "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
       }
     ],
     "steps": [
@@ -1501,12 +1362,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q4457",
-        "kind": "person",
-        "name": "Franz Beckenbauer",
-        "aliases": []
-      },
       {
         "qid": "Q183",
         "kind": "nation",
@@ -1634,18 +1489,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q39444",
-        "kind": "person",
-        "name": "Ronaldinho",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
-      },
-      {
         "qid": "Q606210",
         "kind": "club",
         "name": "Querétaro F.C.",
@@ -1764,18 +1607,6 @@
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
-        "aliases": []
-      },
-      {
-        "qid": "Q2693",
-        "kind": "club",
-        "name": "Parma Calcio 1913",
-        "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
         "aliases": []
       }
     ],
@@ -1906,18 +1737,6 @@
         "qid": "Q172803",
         "kind": "club",
         "name": "GNK Dinamo Zagreb",
-        "aliases": []
-      },
-      {
-        "qid": "Q18741",
-        "kind": "club",
-        "name": "Tottenham Hotspur F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       }
     ],
@@ -2157,12 +1976,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q1912",
-        "kind": "person",
-        "name": "Karim Benzema",
-        "aliases": []
-      },
-      {
         "qid": "Q309480",
         "kind": "club",
         "name": "Al Ittihad FC",
@@ -2274,12 +2087,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q83488",
-        "kind": "person",
-        "name": "Mesut Özil",
-        "aliases": []
-      },
       {
         "qid": "Q183",
         "kind": "nation",
@@ -2654,12 +2461,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q43729",
-        "kind": "person",
-        "name": "Andrés Iniesta",
-        "aliases": []
-      },
-      {
         "qid": "Q1191998",
         "kind": "club",
         "name": "Emirates Club",
@@ -2794,12 +2595,6 @@
         "kind": "club",
         "name": "AS Saint-Étienne",
         "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
       }
     ],
     "steps": [
@@ -2917,12 +2712,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q41533",
-        "kind": "person",
-        "name": "Frank Lampard",
-        "aliases": []
-      },
-      {
         "qid": "Q18659",
         "kind": "club",
         "name": "Swansea City A.F.C.",
@@ -2932,12 +2721,6 @@
         "qid": "Q13361030",
         "kind": "club",
         "name": "New York City FC",
-        "aliases": []
-      },
-      {
-        "qid": "Q18747",
-        "kind": "club",
-        "name": "West Ham United F.C.",
         "aliases": []
       }
     ],
@@ -3047,18 +2830,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q45901",
-        "kind": "person",
-        "name": "Thierry Henry",
-        "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
-      },
       {
         "qid": "Q204220",
         "kind": "club",
@@ -3179,12 +2950,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q11584",
-        "kind": "person",
-        "name": "Iker Casillas",
-        "aliases": []
-      },
       {
         "qid": "Q128446",
         "kind": "club",
@@ -3465,27 +3230,9 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q266613",
-        "kind": "person",
-        "name": "Wayne Rooney",
-        "aliases": []
-      },
-      {
-        "qid": "Q19470",
-        "kind": "club",
-        "name": "Derby County F.C.",
-        "aliases": []
-      },
-      {
         "qid": "Q238593",
         "kind": "club",
         "name": "D.C. United",
-        "aliases": []
-      },
-      {
-        "qid": "Q5794",
-        "kind": "club",
-        "name": "Everton F.C.",
         "aliases": []
       }
     ],
@@ -3597,12 +3344,6 @@
         "qid": "Q15214308",
         "kind": "club",
         "name": "Orlando City SC",
-        "aliases": []
-      },
-      {
-        "qid": "Q10315",
-        "kind": "club",
-        "name": "Real Sociedad",
         "aliases": []
       },
       {
@@ -3724,18 +3465,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q531814",
-        "kind": "person",
-        "name": "Kaká",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
-      },
-      {
         "qid": "Q38568",
         "kind": "club",
         "name": "São Paulo FC",
@@ -3745,12 +3474,6 @@
         "qid": "Q15214308",
         "kind": "club",
         "name": "Orlando City SC",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       }
     ],
@@ -3883,12 +3606,6 @@
         "qid": "Q994811",
         "kind": "club",
         "name": "FC Red Bull Salzburg",
-        "aliases": []
-      },
-      {
-        "qid": "Q50602",
-        "kind": "club",
-        "name": "Manchester City F.C.",
         "aliases": []
       }
     ],
@@ -4135,18 +3852,6 @@
         "kind": "club",
         "name": "Norwich City F.C.",
         "aliases": []
-      },
-      {
-        "qid": "Q19481",
-        "kind": "club",
-        "name": "Leicester City F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q18741",
-        "kind": "club",
-        "name": "Tottenham Hotspur F.C.",
-        "aliases": []
       }
     ],
     "steps": [
@@ -4265,12 +3970,6 @@
         "kind": "club",
         "name": "Fenerbahçe Istanbul",
         "aliases": []
-      },
-      {
-        "qid": "Q134241",
-        "kind": "club",
-        "name": "Feyenoord Rotterdam",
-        "aliases": []
       }
     ],
     "steps": [
@@ -4377,12 +4076,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q459830",
-        "kind": "person",
-        "name": "Steven Gerrard",
-        "aliases": []
-      },
       {
         "qid": "Q204357",
         "kind": "club",
@@ -4501,12 +4194,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q17500",
-        "kind": "person",
-        "name": "Xavi Hernández",
-        "aliases": []
-      },
-      {
         "qid": "Q5705",
         "kind": "nation",
         "name": "Catalonia",
@@ -4623,12 +4310,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q162043",
-        "kind": "person",
-        "name": "Eusébio",
-        "aliases": []
-      },
       {
         "qid": "Q45",
         "kind": "nation",
@@ -4928,12 +4609,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q67964",
-        "kind": "person",
-        "name": "Roberto Baggio",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
@@ -4961,24 +4636,6 @@
         "qid": "Q2052",
         "kind": "club",
         "name": "ACF Fiorentina",
-        "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
         "aliases": []
       }
     ],
@@ -5101,12 +4758,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q43926",
-        "kind": "person",
-        "name": "Andrea Pirlo",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
@@ -5128,18 +4779,6 @@
         "qid": "Q6651",
         "kind": "club",
         "name": "Brescia Calcio",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
         "aliases": []
       }
     ],
@@ -5250,21 +4889,9 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q483027",
-        "kind": "person",
-        "name": "Paolo Maldini",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       }
     ],
@@ -5362,18 +4989,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q167828",
-        "kind": "person",
-        "name": "Lev Yashin",
-        "aliases": []
-      },
-      {
-        "qid": "Q15180",
-        "kind": "nation",
-        "name": "Soviet Union",
-        "aliases": []
-      },
       {
         "qid": "Q17497",
         "kind": "club",
@@ -5484,12 +5099,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q164521",
-        "kind": "person",
-        "name": "George Best",
-        "aliases": []
-      },
       {
         "qid": "Q26",
         "kind": "nation",
@@ -5638,12 +5247,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q171583",
-        "kind": "person",
-        "name": "Bobby Charlton",
-        "aliases": []
-      },
-      {
         "qid": "Q394466",
         "kind": "club",
         "name": "Waterford United F.C.",
@@ -5767,12 +5370,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q48892",
-        "kind": "person",
-        "name": "Didier Drogba",
-        "aliases": []
-      },
       {
         "qid": "Q1008",
         "kind": "nation",
@@ -5920,12 +5517,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q1255625",
-        "kind": "person",
-        "name": "Samuel Eto'o",
-        "aliases": []
-      },
-      {
         "qid": "Q1009",
         "kind": "nation",
         "name": "Cameroon",
@@ -5947,12 +5538,6 @@
         "qid": "Q8835",
         "kind": "club",
         "name": "RCD Mallorca",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
         "aliases": []
       }
     ],
@@ -6055,20 +5640,7 @@
       "Q260858"
     ],
     "facts_as_of": null,
-    "entities": [
-      {
-        "qid": "Q483629",
-        "kind": "person",
-        "name": "Marco van Basten",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
-      }
-    ],
+    "entities": [],
     "steps": [
       {
         "text": "Scored five goals in a Euro qualifier away to Malta in 1990",
@@ -6171,12 +5743,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q42731",
-        "kind": "person",
-        "name": "Fernando Torres",
-        "aliases": []
-      },
       {
         "qid": "Q1051238",
         "kind": "club",
@@ -6336,12 +5902,6 @@
         "kind": "club",
         "name": "Sydney FC",
         "aliases": []
-      },
-      {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
       }
     ],
     "steps": [
@@ -6461,21 +6021,9 @@
         "aliases": []
       },
       {
-        "qid": "Q101859",
-        "kind": "club",
-        "name": "VfL Wolfsburg",
-        "aliases": []
-      },
-      {
         "qid": "Q2641",
         "kind": "club",
         "name": "SSC Napoli",
-        "aliases": []
-      },
-      {
-        "qid": "Q50602",
-        "kind": "club",
-        "name": "Manchester City F.C.",
         "aliases": []
       }
     ],
@@ -6592,12 +6140,6 @@
         "qid": "Q179075",
         "kind": "club",
         "name": "FC Dynamo Kyiv",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
         "aliases": []
       }
     ],

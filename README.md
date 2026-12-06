@@ -760,8 +760,8 @@ the player sent or received close.
 The live quiz content (catalogue entities, Quickfire questions, Connections sets, Step by Step and Associations
 puzzles, Longest Word words, scope definitions) is the content pack in `src/database/content/`: `entities.json`,
 `quickfire.json`, `quickfire-generated.json` (written only by `content:generate-quickfire`), `connections.json`,
-`step_by_step.json`, `associations.json`, `associations-generated.json` (written only by
-`content:generate-associations`, from the catalogue; pack `README.md`, "Generated items"), `words.json`, `scopes.json`.
+`step_by_step.json`, `associations.json` (hand-written off-pitch trivia only; pack `README.md`, "Associations: batch
+2"), `words.json`, `scopes.json`.
 A puzzle may name a `context` (the QID of the competition or club it is about). Its `README.md` has the file format,
 the source rules and the reviewer checklist. Content changes go only through the pack and a reviewed pull request;
 never edit puzzles or words in the database by hand.
@@ -808,10 +808,9 @@ Wikidata with the User-Agent `FootyKnowledge/1.0 (<contact>)` Wikimedia asks for
 it empty.
 
 Deploy: `artisan migrate --force` followed by `artisan db:seed --force`. `db:seed` runs `ContentPackSeeder` (the
-same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `GeneratedContentSeeder` (the generated
-Associations puzzles), then `ConnectionsGeneratorSeeder` (the generated Connections puzzles), then `LexiconSeeder` (the
-entity words of Longest Word), then `StepByStepGeneratedSeeder` (the generated Step by Step file, printed as
-`step_by_step_generated`), then `ScopeSeeder` (the scope resolution, below); a pack, snapshot or generated file with
+same sync), then `CatalogueSeeder` (`catalogue:sync`, below), then `ConnectionsGeneratorSeeder` (the generated Connections
+puzzles), then `LexiconSeeder` (the entity words of Longest Word), then `StepByStepGeneratedSeeder` (the generated
+Step by Step file, printed as `step_by_step_generated`), then `ScopeSeeder` (the scope resolution, below); a pack, snapshot or generated file with
 errors stops the seed, and a pack error stops it before the catalogue writes anything. A catalogue snapshot that is the
 one the last real sync recorded (a fingerprint of its files, the pack's `entities.json` and the sync code:
 `src/app/Catalogue/` recursively, `config/catalogue.php`, the classes under `app/` it uses and the migrations, table
@@ -907,7 +906,7 @@ docker compose run --rm artisan catalogue:sync --dry-run    # validate, print wh
 docker compose run --rm artisan catalogue:sync              # write the changes (db:seed runs this too); skipped when unchanged since the last sync
 docker compose run --rm artisan catalogue:sync --force      # sync although the snapshot is the one the last sync recorded
 docker compose run --rm artisan catalogue:fetch             # local only: rewrite the snapshot from Wikidata
-docker compose run --rm artisan catalogue:fetch --sitelinks-only   # local only: rewrite only sitelinks.jsonl (the popularity signal of the Quickfire and Associations generators)
+docker compose run --rm artisan catalogue:fetch --sitelinks-only   # local only: rewrite only sitelinks.jsonl (the popularity signal of the Quickfire generator)
 ```
 
 - `catalogue:sync` validates the whole snapshot and the pack first (every error listed, nothing written), then

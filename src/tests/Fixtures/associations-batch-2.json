@@ -1,0 +1,1102 @@
+[
+  {
+    "key": "clubs-that-began-as-works-teams",
+    "final": "Clubs that began as works teams",
+    "difficulty": 2,
+    "answers": [
+      "Arsenal",
+      "West Ham United",
+      "PSV Eindhoven",
+      "Bayer Leverkusen"
+    ]
+  },
+  {
+    "key": "clubs-that-began-as-church-teams",
+    "final": "Clubs that began as church teams",
+    "difficulty": 2,
+    "answers": [
+      "Everton",
+      "Aston Villa",
+      "Southampton",
+      "Manchester City"
+    ]
+  },
+  {
+    "key": "clubs-whose-fans-sing-you-ll-never-walk-alone",
+    "final": "Clubs whose fans sing \"You'll Never Walk Alone\"",
+    "difficulty": 1,
+    "answers": [
+      "Liverpool",
+      "Celtic",
+      "Borussia Dortmund",
+      "Feyenoord"
+    ]
+  },
+  {
+    "key": "players-who-wore-both-barcelona-and-real-madrid-shirts",
+    "final": "Players who wore both Barcelona and Real Madrid shirts",
+    "difficulty": 2,
+    "answers": [
+      "Luís Figo",
+      "Michael Laudrup",
+      "Bernd Schuster",
+      "Ronaldo (R9)"
+    ]
+  },
+  {
+    "key": "players-who-played-for-both-arsenal-and-tottenham",
+    "final": "Players who played for both Arsenal and Tottenham",
+    "difficulty": 2,
+    "answers": [
+      "Sol Campbell",
+      "Pat Jennings",
+      "William Gallas",
+      "Emmanuel Adebayor"
+    ]
+  },
+  {
+    "key": "players-nicknamed-after-an-animal",
+    "final": "Players nicknamed after an animal",
+    "difficulty": 1,
+    "answers": [
+      "Garrincha",
+      "Eusébio",
+      "Lev Yashin",
+      "Kevin Keegan"
+    ]
+  },
+  {
+    "key": "players-who-followed-their-father-into-professional-football",
+    "final": "Players who followed their father into professional football",
+    "difficulty": 2,
+    "answers": [
+      "Paolo Maldini",
+      "Frank Lampard",
+      "Federico Chiesa",
+      "Marcus Thuram"
+    ]
+  },
+  {
+    "key": "greats-who-never-played-at-a-world-cup-finals",
+    "final": "Greats who never played at a World Cup finals",
+    "difficulty": 3,
+    "answers": [
+      "Alfredo Di Stéfano",
+      "George Best",
+      "Ian Rush",
+      "Ryan Giggs"
+    ]
+  },
+  {
+    "key": "skills-or-moves-named-after-a-player",
+    "final": "Skills or moves named after a player",
+    "difficulty": 1,
+    "answers": [
+      "Johan Cruyff",
+      "Antonín Panenka",
+      "Rivellino",
+      "Zinedine Zidane"
+    ]
+  },
+  {
+    "key": "players-who-missed-a-decisive-penalty-in-a-major-tournament",
+    "final": "Players who missed a decisive penalty in a major tournament",
+    "difficulty": 2,
+    "answers": [
+      "Roberto Baggio",
+      "Gareth Southgate",
+      "John Terry",
+      "Uli Hoeneß"
+    ]
+  },
+  {
+    "key": "players-sent-off-at-a-world-cup-in-a-famous-incident",
+    "final": "Players sent off at a World Cup in a famous incident",
+    "difficulty": 1,
+    "answers": [
+      "Zinedine Zidane",
+      "David Beckham",
+      "Wayne Rooney",
+      "Frank Rijkaard"
+    ]
+  },
+  {
+    "key": "players-who-scored-in-a-world-cup-final",
+    "final": "Players who scored in a World Cup final",
+    "difficulty": 2,
+    "answers": [
+      "Geoff Hurst",
+      "Mario Götze",
+      "Marco Tardelli",
+      "Kylian Mbappé"
+    ]
+  },
+  {
+    "key": "match-of-the-day-pundits",
+    "final": "Match of the Day pundits",
+    "difficulty": 1,
+    "answers": [
+      "Gary Lineker",
+      "Alan Shearer",
+      "Alan Hansen",
+      "Mark Lawrenson"
+    ]
+  },
+  {
+    "key": "celebrity-owned-clubs",
+    "final": "Celebrity-owned clubs",
+    "difficulty": 1,
+    "answers": [
+      "Wrexham",
+      "Salford City",
+      "Inter Miami",
+      "Birmingham City"
+    ]
+  },
+  {
+    "key": "denmark-s-euro-1992-winners",
+    "final": "Denmark's Euro 1992 winners",
+    "difficulty": 3,
+    "answers": [
+      "Kim Vilfort",
+      "John \"Faxe\" Jensen",
+      "Henrik Larsen",
+      "Richard Møller Nielsen"
+    ]
+  },
+  {
+    "key": "greece-s-euro-2004-winners",
+    "final": "Greece's Euro 2004 winners",
+    "difficulty": 2,
+    "answers": [
+      "Otto Rehhagel",
+      "Angelos Charisteas",
+      "Traianos Dellas",
+      "Theodoros Zagorakis"
+    ]
+  },
+  {
+    "key": "leicester-city-s-2015-16-premier-league-champions",
+    "final": "Leicester City's 2015-16 Premier League champions",
+    "difficulty": 1,
+    "answers": [
+      "Claudio Ranieri",
+      "N'Golo Kanté",
+      "Riyad Mahrez",
+      "Wes Morgan"
+    ]
+  },
+  {
+    "key": "iceland-s-euro-2016-cult-heroes",
+    "final": "Iceland's Euro 2016 cult heroes",
+    "difficulty": 2,
+    "answers": [
+      "Heimir Hallgrímsson",
+      "Hannes Þór Halldórsson",
+      "Gylfi Sigurðsson",
+      "Aron Gunnarsson"
+    ]
+  },
+  {
+    "key": "wimbledon-s-crazy-gang-fa-cup-winners-of-1988",
+    "final": "Wimbledon's Crazy Gang FA Cup winners of 1988",
+    "difficulty": 3,
+    "answers": [
+      "Dave Beasant",
+      "Lawrie Sanchez",
+      "Vinnie Jones",
+      "Dennis Wise"
+    ]
+  },
+  {
+    "key": "nottingham-forest-s-european-cup-winners",
+    "final": "Nottingham Forest's European Cup winners",
+    "difficulty": 2,
+    "answers": [
+      "Brian Clough",
+      "Trevor Francis",
+      "John Robertson",
+      "Peter Shilton"
+    ]
+  },
+  {
+    "key": "celtic-s-lisbon-lions-of-1967",
+    "final": "Celtic's Lisbon Lions of 1967",
+    "difficulty": 2,
+    "answers": [
+      "Jock Stein",
+      "Jimmy Johnstone",
+      "Billy McNeill",
+      "Tommy Gemmell"
+    ]
+  },
+  {
+    "key": "aston-villa-s-1982-european-cup-winners",
+    "final": "Aston Villa's 1982 European Cup winners",
+    "difficulty": 3,
+    "answers": [
+      "Nigel Spink",
+      "Peter Withe",
+      "Tony Barton",
+      "Tony Morley"
+    ]
+  },
+  {
+    "key": "manchester-united-s-1999-champions-league-final-comeback",
+    "final": "Manchester United's 1999 Champions League final comeback",
+    "difficulty": 1,
+    "answers": [
+      "Ole Gunnar Solskjær",
+      "Teddy Sheringham",
+      "Roy Keane",
+      "David Beckham"
+    ]
+  },
+  {
+    "key": "liverpool-s-2005-champions-league-winners",
+    "final": "Liverpool's 2005 Champions League winners",
+    "difficulty": 1,
+    "answers": [
+      "Jerzy Dudek",
+      "Dietmar Hamann",
+      "Rafa Benítez",
+      "Steven Gerrard"
+    ]
+  },
+  {
+    "key": "manchester-united-players-who-wore-number-7",
+    "final": "Manchester United players who wore number 7",
+    "difficulty": 1,
+    "answers": [
+      "George Best",
+      "Bryan Robson",
+      "David Beckham",
+      "Cristiano Ronaldo"
+    ]
+  },
+  {
+    "key": "players-who-broke-the-world-transfer-record",
+    "final": "Players who broke the world transfer record",
+    "difficulty": 2,
+    "answers": [
+      "Gianluigi Lentini",
+      "Denílson",
+      "Zinedine Zidane",
+      "Neymar"
+    ]
+  },
+  {
+    "key": "players-nicknamed-after-royalty",
+    "final": "Players nicknamed after royalty",
+    "difficulty": 2,
+    "answers": [
+      "Franz Beckenbauer",
+      "Kenny Dalglish",
+      "Thierry Henry",
+      "Adriano"
+    ]
+  },
+  {
+    "key": "grounds-shared-by-two-clubs",
+    "final": "Grounds shared by two clubs",
+    "difficulty": 2,
+    "answers": [
+      "Stadio Olimpico",
+      "Stadio Luigi Ferraris",
+      "San Siro",
+      "Allianz Arena"
+    ]
+  },
+  {
+    "key": "clubs-that-went-bust",
+    "final": "Clubs that went bust",
+    "difficulty": 2,
+    "answers": [
+      "Leeds United",
+      "Portsmouth",
+      "Parma",
+      "Rangers"
+    ]
+  },
+  {
+    "key": "goalkeepers-remembered-for-one-famous-match",
+    "final": "Goalkeepers remembered for one famous match",
+    "difficulty": 3,
+    "answers": [
+      "Gordon Banks",
+      "Jan Tomaszewski",
+      "Dino Zoff",
+      "Peter Bonetti"
+    ]
+  },
+  {
+    "key": "nations-that-stunned-a-giant-at-a-world-cup",
+    "final": "Nations that stunned a giant at a World Cup",
+    "difficulty": 2,
+    "answers": [
+      "North Korea",
+      "Algeria",
+      "United States",
+      "Senegal"
+    ]
+  },
+  {
+    "key": "nations-that-have-hosted-the-world-cup-twice",
+    "final": "Nations that have hosted the World Cup twice",
+    "difficulty": 1,
+    "answers": [
+      "Mexico",
+      "Brazil",
+      "Italy",
+      "Germany"
+    ]
+  },
+  {
+    "key": "players-who-played-for-two-different-nations",
+    "final": "Players who played for two different nations",
+    "difficulty": 2,
+    "answers": [
+      "Ladislao Kubala",
+      "José Altafini",
+      "Luis Monti",
+      "Diego Costa"
+    ]
+  },
+  {
+    "key": "footballers-who-served-time-in-prison",
+    "final": "Footballers who served time in prison",
+    "difficulty": 2,
+    "answers": [
+      "Tony Adams",
+      "Duncan Ferguson",
+      "Joey Barton",
+      "René Higuita"
+    ]
+  },
+  {
+    "key": "clubs-famous-for-their-youth-academies",
+    "final": "Clubs famous for their youth academies",
+    "difficulty": 1,
+    "answers": [
+      "Ajax",
+      "Barcelona",
+      "Sporting CP",
+      "Manchester United"
+    ]
+  },
+  {
+    "key": "one-club-men",
+    "final": "One-club men",
+    "difficulty": 2,
+    "answers": [
+      "Francesco Totti",
+      "Carles Puyol",
+      "Matt Le Tissier",
+      "Jamie Carragher"
+    ]
+  },
+  {
+    "key": "african-stars-who-lifted-the-champions-league",
+    "final": "African stars who lifted the Champions League",
+    "difficulty": 2,
+    "answers": [
+      "Didier Drogba",
+      "Samuel Eto'o",
+      "Abedi Pelé",
+      "Mohamed Salah"
+    ]
+  },
+  {
+    "key": "brazilians-known-by-a-nickname",
+    "final": "Brazilians known by a nickname",
+    "difficulty": 1,
+    "answers": [
+      "Kaká",
+      "Hulk",
+      "Sócrates",
+      "Ronaldinho"
+    ]
+  },
+  {
+    "key": "famous-referees",
+    "final": "Famous referees",
+    "difficulty": 3,
+    "answers": [
+      "Pierluigi Collina",
+      "Howard Webb",
+      "Graham Poll",
+      "Ken Aston"
+    ]
+  },
+  {
+    "key": "shortest-managerial-reigns",
+    "final": "Shortest managerial reigns",
+    "difficulty": 2,
+    "answers": [
+      "Brian Clough",
+      "Leroy Rosenior",
+      "Les Reed",
+      "Frank de Boer"
+    ]
+  },
+  {
+    "key": "world-cup-golden-ball-winners",
+    "final": "World Cup Golden Ball winners",
+    "difficulty": 2,
+    "answers": [
+      "Oliver Kahn",
+      "Luka Modrić",
+      "Mario Kempes",
+      "Diego Forlán"
+    ]
+  },
+  {
+    "key": "ballon-d-or-winners-who-were-not-forwards",
+    "final": "Ballon d'Or winners who were not forwards",
+    "difficulty": 2,
+    "answers": [
+      "Lev Yashin",
+      "Franz Beckenbauer",
+      "Matthias Sammer",
+      "Fabio Cannavaro"
+    ]
+  },
+  {
+    "key": "footballers-who-bought-clubs",
+    "final": "Footballers who bought clubs",
+    "difficulty": 2,
+    "answers": [
+      "Ronaldo (R9)",
+      "David Beckham",
+      "Gary Neville",
+      "Zlatan Ibrahimović"
+    ]
+  },
+  {
+    "key": "famous-hairstyles",
+    "final": "Famous hairstyles",
+    "difficulty": 1,
+    "answers": [
+      "Carlos Valderrama",
+      "Taribo West",
+      "Marouane Fellaini",
+      "David Luiz"
+    ]
+  },
+  {
+    "key": "clubs-with-a-famous-musician-as-a-supporter-or-owner",
+    "final": "Clubs with a famous musician as a supporter or owner",
+    "difficulty": 2,
+    "answers": [
+      "Watford",
+      "Manchester City",
+      "Celtic",
+      "Ipswich Town"
+    ]
+  },
+  {
+    "key": "clubs-with-a-surprising-english-link",
+    "final": "Clubs with a surprising English link",
+    "difficulty": 3,
+    "answers": [
+      "Juventus",
+      "Corinthians",
+      "Athletic Bilbao",
+      "AC Milan"
+    ]
+  },
+  {
+    "key": "tiny-nations-at-a-world-cup",
+    "final": "Tiny nations at a World Cup",
+    "difficulty": 2,
+    "answers": [
+      "Iceland",
+      "Trinidad and Tobago",
+      "Jamaica",
+      "Haiti"
+    ]
+  },
+  {
+    "key": "national-teams-that-no-longer-exist",
+    "final": "National teams that no longer exist",
+    "difficulty": 3,
+    "answers": [
+      "East Germany",
+      "Soviet Union",
+      "Zaire",
+      "Czechoslovakia"
+    ]
+  },
+  {
+    "key": "small-town-clubs-that-reached-the-top-flight",
+    "final": "Small-town clubs that reached the top flight",
+    "difficulty": 2,
+    "answers": [
+      "SD Eibar",
+      "TSG Hoffenheim",
+      "Wigan Athletic",
+      "Burnley"
+    ]
+  },
+  {
+    "key": "clubs-transformed-by-a-rich-owner",
+    "final": "Clubs transformed by a rich owner",
+    "difficulty": 1,
+    "answers": [
+      "Blackburn Rovers",
+      "Chelsea",
+      "Paris Saint-Germain",
+      "Manchester City"
+    ]
+  },
+  {
+    "key": "managers-behind-a-famous-quote",
+    "final": "Managers behind a famous quote",
+    "difficulty": 2,
+    "answers": [
+      "Bill Shankly",
+      "Brian Clough",
+      "Alex Ferguson",
+      "Ron Atkinson"
+    ]
+  },
+  {
+    "key": "half-of-a-famous-strike-partnership",
+    "final": "Half of a famous strike partnership",
+    "difficulty": 2,
+    "answers": [
+      "Chris Sutton",
+      "Dwight Yorke",
+      "John Toshack",
+      "Andy Cole"
+    ]
+  },
+  {
+    "key": "goalkeepers-remembered-for-a-blunder-on-a-big-stage",
+    "final": "Goalkeepers remembered for a blunder on a big stage",
+    "difficulty": 2,
+    "answers": [
+      "Loris Karius",
+      "Robert Green",
+      "Scott Carson",
+      "David Seaman"
+    ]
+  },
+  {
+    "key": "stadiums-that-hosted-a-world-cup-final",
+    "final": "Stadiums that hosted a World Cup final",
+    "difficulty": 2,
+    "answers": [
+      "Estadio Azteca",
+      "Wembley (old)",
+      "Rose Bowl",
+      "Lusail Stadium"
+    ]
+  },
+  {
+    "key": "the-netherlands-euro-1988-winners",
+    "final": "The Netherlands' Euro 1988 winners",
+    "difficulty": 2,
+    "answers": [
+      "Marco van Basten",
+      "Ruud Gullit",
+      "Ronald Koeman",
+      "Rinus Michels"
+    ]
+  },
+  {
+    "key": "stars-of-italia-90",
+    "final": "Stars of Italia 90",
+    "difficulty": 2,
+    "answers": [
+      "Salvatore Schillaci",
+      "Packie Bonner",
+      "Sergio Goycochea",
+      "Lothar Matthäus"
+    ]
+  },
+  {
+    "key": "stars-of-usa-94",
+    "final": "Stars of USA 94",
+    "difficulty": 2,
+    "answers": [
+      "Hristo Stoichkov",
+      "Gheorghe Hagi",
+      "Saeed Al-Owairan",
+      "Bebeto"
+    ]
+  },
+  {
+    "key": "talking-points-of-france-98",
+    "final": "Talking points of France 98",
+    "difficulty": 2,
+    "answers": [
+      "Dennis Bergkamp",
+      "Michael Owen",
+      "Davor Šuker",
+      "Laurent Blanc"
+    ]
+  },
+  {
+    "key": "stars-of-the-2002-world-cup",
+    "final": "Stars of the 2002 World Cup",
+    "difficulty": 3,
+    "answers": [
+      "Ahn Jung-hwan",
+      "Michael Ballack",
+      "Rivaldo",
+      "İlhan Mansız"
+    ]
+  },
+  {
+    "key": "spain-s-2010-world-cup-winners",
+    "final": "Spain's 2010 World Cup winners",
+    "difficulty": 2,
+    "answers": [
+      "Andrés Iniesta",
+      "Iker Casillas",
+      "Xavi",
+      "David Villa"
+    ]
+  },
+  {
+    "key": "arsenal-s-2003-04-invincibles",
+    "final": "Arsenal's 2003-04 Invincibles",
+    "difficulty": 2,
+    "answers": [
+      "Patrick Vieira",
+      "Jens Lehmann",
+      "Freddie Ljungberg",
+      "Lauren"
+    ]
+  },
+  {
+    "key": "clubs-that-won-the-european-treble",
+    "final": "Clubs that won the European treble",
+    "difficulty": 3,
+    "answers": [
+      "Ajax",
+      "PSV Eindhoven",
+      "Inter Milan",
+      "Bayern Munich"
+    ]
+  },
+  {
+    "key": "munich-1958-survivors",
+    "final": "Munich 1958 survivors",
+    "difficulty": 2,
+    "answers": [
+      "Bobby Charlton",
+      "Harry Gregg",
+      "Bill Foulkes",
+      "Matt Busby"
+    ]
+  },
+  {
+    "key": "free-kick-specialists",
+    "final": "Free-kick specialists",
+    "difficulty": 2,
+    "answers": [
+      "Roberto Carlos",
+      "Juninho Pernambucano",
+      "Siniša Mihajlović",
+      "Andrea Pirlo"
+    ]
+  },
+  {
+    "key": "footballers-who-played-on-after-40",
+    "final": "Footballers who played on after 40",
+    "difficulty": 2,
+    "answers": [
+      "Stanley Matthews",
+      "Kazuyoshi Miura",
+      "Peter Shilton",
+      "Dino Zoff"
+    ]
+  },
+  {
+    "key": "managers-who-won-the-european-cup-with-two-clubs",
+    "final": "Managers who won the European Cup with two clubs",
+    "difficulty": 3,
+    "answers": [
+      "Ernst Happel",
+      "Ottmar Hitzfeld",
+      "Jupp Heynckes",
+      "José Mourinho"
+    ]
+  },
+  {
+    "key": "england-managers-who-left-under-a-cloud",
+    "final": "England managers who left under a cloud",
+    "difficulty": 2,
+    "answers": [
+      "Graham Taylor",
+      "Steve McClaren",
+      "Sam Allardyce",
+      "Fabio Capello"
+    ]
+  },
+  {
+    "key": "clubs-with-a-royal-title",
+    "final": "Clubs with a royal title",
+    "difficulty": 2,
+    "answers": [
+      "Real Madrid",
+      "Real Betis",
+      "Real Sociedad",
+      "Espanyol"
+    ]
+  },
+  {
+    "key": "clubs-that-grew-out-of-a-cricket-club",
+    "final": "Clubs that grew out of a cricket club",
+    "difficulty": 3,
+    "answers": [
+      "Tottenham Hotspur",
+      "Sheffield United",
+      "Sheffield Wednesday",
+      "Derby County"
+    ]
+  },
+  {
+    "key": "players-known-for-charity-campaigns",
+    "final": "Players known for charity campaigns",
+    "difficulty": 2,
+    "answers": [
+      "Marcus Rashford",
+      "Sadio Mané",
+      "Didier Drogba",
+      "Jordan Henderson"
+    ]
+  },
+  {
+    "key": "injury-time-heroes",
+    "final": "Injury-time heroes",
+    "difficulty": 2,
+    "answers": [
+      "Sergio Agüero",
+      "Michael Thomas",
+      "Sergio Ramos",
+      "Andrés Iniesta"
+    ]
+  },
+  {
+    "key": "involved-in-a-famous-ghost-goal",
+    "final": "Involved in a famous \"ghost goal\"",
+    "difficulty": 2,
+    "answers": [
+      "Frank Lampard",
+      "Pedro Mendes",
+      "Luis García",
+      "Roy Carroll"
+    ]
+  },
+  {
+    "key": "banned-then-came-back-to-shine",
+    "final": "Banned, then came back to shine",
+    "difficulty": 2,
+    "answers": [
+      "Paolo Rossi",
+      "Eric Cantona",
+      "Rio Ferdinand",
+      "Diego Maradona"
+    ]
+  },
+  {
+    "key": "brazil-s-1970-world-cup-winners",
+    "final": "Brazil's 1970 World Cup winners",
+    "difficulty": 2,
+    "answers": [
+      "Jairzinho",
+      "Carlos Alberto",
+      "Tostão",
+      "Gérson"
+    ]
+  },
+  {
+    "key": "england-s-1966-world-cup-winners",
+    "final": "England's 1966 World Cup winners",
+    "difficulty": 2,
+    "answers": [
+      "Nobby Stiles",
+      "Jack Charlton",
+      "Alf Ramsey",
+      "Martin Peters"
+    ]
+  },
+  {
+    "key": "the-netherlands-total-football-side-of-1974",
+    "final": "The Netherlands' Total Football side of 1974",
+    "difficulty": 2,
+    "answers": [
+      "Johan Neeskens",
+      "Ruud Krol",
+      "Johnny Rep",
+      "Arie Haan"
+    ]
+  },
+  {
+    "key": "surprise-league-champions",
+    "final": "Surprise league champions",
+    "difficulty": 3,
+    "answers": [
+      "Hellas Verona",
+      "Montpellier",
+      "VfL Wolfsburg",
+      "AZ Alkmaar"
+    ]
+  },
+  {
+    "key": "clubs-with-a-documentary-series",
+    "final": "Clubs with a documentary series",
+    "difficulty": 1,
+    "answers": [
+      "Sunderland",
+      "Leeds United",
+      "Tottenham Hotspur",
+      "Manchester City"
+    ]
+  },
+  {
+    "key": "former-olympic-venues-now-home-to-a-club",
+    "final": "Former Olympic venues now home to a club",
+    "difficulty": 2,
+    "answers": [
+      "Etihad Stadium",
+      "London Stadium",
+      "Estadi Olímpic Lluís Companys",
+      "Olympiastadion Berlin"
+    ]
+  },
+  {
+    "key": "big-name-signings-who-came-to-mls",
+    "final": "Big-name signings who came to MLS",
+    "difficulty": 1,
+    "answers": [
+      "Zlatan Ibrahimović",
+      "Wayne Rooney",
+      "Thierry Henry",
+      "Kaká"
+    ]
+  },
+  {
+    "key": "clubs-nicknamed-after-a-local-trade",
+    "final": "Clubs nicknamed after a local trade",
+    "difficulty": 2,
+    "answers": [
+      "Stoke City",
+      "Luton Town",
+      "Northampton Town",
+      "Crewe Alexandra"
+    ]
+  },
+  {
+    "key": "england-s-lionesses-of-euro-2022",
+    "final": "England's Lionesses of Euro 2022",
+    "difficulty": 2,
+    "answers": [
+      "Sarina Wiegman",
+      "Chloe Kelly",
+      "Mary Earps",
+      "Beth Mead"
+    ]
+  },
+  {
+    "key": "wales-euro-2016-semi-finalists",
+    "final": "Wales' Euro 2016 semi-finalists",
+    "difficulty": 2,
+    "answers": [
+      "Hal Robson-Kanu",
+      "Chris Coleman",
+      "Gareth Bale",
+      "Ashley Williams"
+    ]
+  },
+  {
+    "key": "morocco-s-2022-world-cup-semi-finalists",
+    "final": "Morocco's 2022 World Cup semi-finalists",
+    "difficulty": 2,
+    "answers": [
+      "Achraf Hakimi",
+      "Yassine Bounou",
+      "Walid Regragui",
+      "Sofyan Amrabat"
+    ]
+  },
+  {
+    "key": "argentina-s-2022-world-cup-winners",
+    "final": "Argentina's 2022 World Cup winners",
+    "difficulty": 2,
+    "answers": [
+      "Emiliano Martínez",
+      "Lionel Scaloni",
+      "Ángel Di María",
+      "Enzo Fernández"
+    ]
+  },
+  {
+    "key": "olympic-football-gold-medallists",
+    "final": "Olympic football gold medallists",
+    "difficulty": 2,
+    "answers": [
+      "Lionel Messi",
+      "Neymar",
+      "Samuel Eto'o",
+      "Nwankwo Kanu"
+    ]
+  },
+  {
+    "key": "tottenham-s-1961-double-winners",
+    "final": "Tottenham's 1961 Double winners",
+    "difficulty": 3,
+    "answers": [
+      "Danny Blanchflower",
+      "Bill Nicholson",
+      "Dave Mackay",
+      "Cliff Jones"
+    ]
+  },
+  {
+    "key": "asian-stars-who-made-it-in-europe",
+    "final": "Asian stars who made it in Europe",
+    "difficulty": 2,
+    "answers": [
+      "Park Ji-sung",
+      "Hidetoshi Nakata",
+      "Son Heung-min",
+      "Shunsuke Nakamura"
+    ]
+  },
+  {
+    "key": "south-american-legends-who-weren-t-brazilian-or-argentine",
+    "final": "South American legends who weren't Brazilian or Argentine",
+    "difficulty": 3,
+    "answers": [
+      "Enzo Francescoli",
+      "Hugo Sánchez",
+      "Iván Zamorano",
+      "Obdulio Varela"
+    ]
+  },
+  {
+    "key": "fa-cup-final-heroes-of-the-1950s",
+    "final": "FA Cup final heroes of the 1950s",
+    "difficulty": 3,
+    "answers": [
+      "Stanley Matthews",
+      "Stan Mortensen",
+      "Nat Lofthouse",
+      "Jackie Milburn"
+    ]
+  },
+  {
+    "key": "footballers-who-served-in-the-military",
+    "final": "Footballers who served in the military",
+    "difficulty": 3,
+    "answers": [
+      "Bert Trautmann",
+      "Bruce Grobbelaar",
+      "Bob Paisley",
+      "Fritz Walter"
+    ]
+  },
+  {
+    "key": "the-1954-world-cup-final",
+    "final": "The 1954 World Cup final",
+    "difficulty": 3,
+    "answers": [
+      "Sepp Herberger",
+      "Helmut Rahn",
+      "Ferenc Puskás",
+      "Sándor Kocsis"
+    ]
+  },
+  {
+    "key": "aberdeen-s-1983-cup-winners-cup-heroes",
+    "final": "Aberdeen's 1983 Cup Winners' Cup heroes",
+    "difficulty": 3,
+    "answers": [
+      "Gordon Strachan",
+      "Willie Miller",
+      "Eric Black",
+      "John Hewitt"
+    ]
+  },
+  {
+    "key": "players-with-a-statue-outside-a-stadium",
+    "final": "Players with a statue outside a stadium",
+    "difficulty": 2,
+    "answers": [
+      "Eusébio",
+      "Johan Cruyff",
+      "Alan Shearer",
+      "Zlatan Ibrahimović"
+    ]
+  },
+  {
+    "key": "big-names-who-signed-for-saudi-clubs",
+    "final": "Big names who signed for Saudi clubs",
+    "difficulty": 1,
+    "answers": [
+      "Cristiano Ronaldo",
+      "Karim Benzema",
+      "Neymar",
+      "Roberto Firmino"
+    ]
+  },
+  {
+    "key": "deadline-day-blockbusters",
+    "final": "Deadline-day blockbusters",
+    "difficulty": 2,
+    "answers": [
+      "Fernando Torres",
+      "Robinho",
+      "Mesut Özil",
+      "Dimitar Berbatov"
+    ]
+  },
+  {
+    "key": "grounds-with-a-famous-stand-or-end",
+    "final": "Grounds with a famous stand or end",
+    "difficulty": 2,
+    "answers": [
+      "Anfield",
+      "Old Trafford",
+      "Goodison Park",
+      "Villa Park"
+    ]
+  },
+  {
+    "key": "grounds-with-a-quirk",
+    "final": "Grounds with a quirk",
+    "difficulty": 3,
+    "answers": [
+      "Kenilworth Road",
+      "Craven Cottage",
+      "Fratton Park",
+      "Griffin Park"
+    ]
+  },
+  {
+    "key": "member-owned-clubs-in-la-liga",
+    "final": "Member-owned clubs in La Liga",
+    "difficulty": 2,
+    "answers": [
+      "FC Barcelona",
+      "Real Madrid",
+      "Athletic Bilbao",
+      "Osasuna"
+    ]
+  },
+  {
+    "key": "pioneering-black-players-in-england",
+    "final": "Pioneering black players in England",
+    "difficulty": 3,
+    "answers": [
+      "Viv Anderson",
+      "Laurie Cunningham",
+      "Cyrille Regis",
+      "Paul Ince"
+    ]
+  }
+]

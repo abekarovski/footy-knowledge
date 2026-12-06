@@ -49,10 +49,10 @@ final class ContentPackFixture
     }
 
     /**
-     * A copy of the files of the live pack (database/content), no drafts/. Left out are only the generated files
-     * ContentPack reads from content.path (ContentPack::GENERATED, ContentPack::GENERATED_FILES); the generated Step by
-     * Step file, which is read from content.generated_path, is copied like any other file. For a test that needs the
-     * live pack without those generated items: syncing thousands of them costs seconds per sync.
+     * A copy of the files of the live pack (database/content), no drafts/. Left out is only the generated file
+     * ContentPack reads from content.path (ContentPack::GENERATED); the generated Step by Step file, which is read from
+     * content.generated_path, is copied like any other file. For a test that needs the live pack without those
+     * generated items: syncing thousands of them costs seconds per sync.
      */
     public static function liveWithoutGenerated(): string
     {
@@ -60,7 +60,7 @@ final class ContentPackFixture
         File::ensureDirectoryExists($dir);
         self::$made[] = $dir;
 
-        $generated = array_map(fn (string $name) => "$name.json", [ContentPack::GENERATED, ...array_keys(ContentPack::GENERATED_FILES)]);
+        $generated = [ContentPack::GENERATED.'.json'];
         foreach (File::files(database_path('content')) as $file) {
             if (! in_array($file->getFilename(), $generated, true)) {
                 File::copy($file->getPathname(), "$dir/".$file->getFilename());

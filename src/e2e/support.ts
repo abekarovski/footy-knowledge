@@ -36,13 +36,7 @@ interface GeneratedSteps extends PackSteps {
 }
 interface PackAssociations {
     key: string;
-    columns: { clues: string[]; answer: string }[];
-    final: { text: string };
-}
-/** An item of associations-generated.json: its answers may be outside entities.json, so a column carries its name. */
-interface PackGeneratedAssociations {
-    key: string;
-    columns: { clues: string[]; name: string; extra_aliases: string[] }[];
+    columns: { clues: string[]; answer: string; extra_aliases: string[] }[];
     final: { text: string };
 }
 
@@ -66,23 +60,16 @@ export interface StepPuzzle {
     kind: StepKind | null;
 }
 
-/**
- * A column of an Associations puzzle: `answer` is the text the board shows once it is solved, `typed` what a test
- * types to solve it, and `family` the family name of a player answer of a generated puzzle (an accepted short form).
- */
+/** A column of an Associations puzzle: `answer` is the text the board shows once it is solved, `typed` what a test types to solve it. */
 export interface AssociationsColumn {
     clues: string[];
     answer: string;
     typed: string;
-    family?: string;
 }
 
-/** The generated link kinds (key prefixes) whose column answers are people. */
-const PEOPLE_KINDS = ['club-', 'nation-players-', 'born-', 'two-clubs-', 'squad-', 'shirt-'];
-
 /**
- * The content db:seed syncs (the pack in database/content, the generated Quickfire questions, Associations puzzles
- * and Step by Step puzzles included), with QIDs resolved to names.
+ * The content db:seed syncs (the pack in database/content, the generated Quickfire questions and Step by Step
+ * puzzles included), with QIDs resolved to names.
  */
 export interface Content {
     words: string[];
@@ -136,25 +123,6 @@ function typedForm(name: string, extras: string[]): string {
     return extras.filter(fits).sort((a, b) => b.length - a.length)[0] ?? name;
 }
 
-/** The generated Associations items when the pack has that file. */
-function generatedAssociations(): Content['associations'] {
-    const file = 'associations-generated';
-    if (!existsSync(fileURLToPath(new URL(`../database/content/${file}.json`, import.meta.url)))) return [];
-    return readPack<PackGeneratedAssociations>(file).map((a) => {
-        const people = PEOPLE_KINDS.some((kind) => a.key.startsWith(kind));
-        return {
-            key: a.key,
-            columns: a.columns.map((c) => ({
-                clues: c.clues,
-                answer: c.name,
-                typed: typedForm(c.name, c.extra_aliases),
-                family: people ? c.extra_aliases.find((alias) => c.name.endsWith(` ${alias}`)) : undefined,
-            })),
-            final: a.final.text,
-        };
-    });
-}
-
 function loadContent(): Content {
     const names = new Map(readPack<PackEntity>('entities').map((e) => [e.qid, e.name]));
     const name = (qid: string): string => {
@@ -178,14 +146,11 @@ function loadContent(): Content {
             ...readPack<PackSteps>('step_by_step').map((s) => stepItem(s, name(s.answer), null)),
             ...readPack<GeneratedSteps>('step-by-step-generated').map((s) => stepItem(s, s.name, s.kind)),
         ],
-        associations: [
-            ...readPack<PackAssociations>('associations').map((a) => ({
-                key: a.key,
-                columns: a.columns.map((c) => ({ clues: c.clues, answer: name(c.answer), typed: name(c.answer) })),
-                final: a.final.text,
-            })),
-            ...generatedAssociations(),
-        ],
+        associations: readPack<PackAssociations>('associations').map((a) => ({
+            key: a.key,
+            columns: a.columns.map((c) => ({ clues: c.clues, answer: name(c.answer), typed: typedForm(name(c.answer), c.extra_aliases) })),
+            final: a.final.text,
+        })),
     };
 }
 

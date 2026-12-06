@@ -6,7 +6,6 @@ use App\Catalogue\CatalogueSnapshot;
 use App\Content\Wikidata\WikidataClient;
 use App\Enums\CompetitionType;
 use App\Enums\EntityKind;
-use App\Enums\Game;
 use App\Enums\PuzzleCategory;
 use App\Enums\ScopeKind;
 use App\Models\Entity;
@@ -18,16 +17,11 @@ use Carbon\CarbonImmutable;
 use JsonException;
 
 /**
- * The content pack (database/content, format in its README.md): seven JSON files (FILES), the optional generated
- * Quickfire file (GENERATED) and the optional generated Associations file (GENERATED_FILES), each one top-level array.
+ * The content pack (database/content, format in its README.md): seven JSON files (FILES) and the optional generated
+ * Quickfire file (GENERATED), each one top-level array.
  * load() reads them and checks everything in one pass, so errors() lists every problem of the pack at once;
  * warnings() are reported but don't stop a sync. drafts/ is never read. checkDatabase() adds the errors that depend on
- * what is stored; content:sync, ContentPackSeeder, GeneratedContentSeeder (through ContentSync) and ContentSync::run()
- * call it before a sync.
- *
- * A generated Associations item differs from a hand-written one: a column needs 1 source (a catalogue ref, not held to
- * content.primary_domains) and carries the name of its answer, and its answers and tags are QIDs of the catalogue, not
- * necessarily of entities.json. It has no context.
+ * what is stored; content:sync, ContentPackSeeder (through ContentSync) and ContentSync::run() call it before a sync.
  */
 final class ContentPack
 {
@@ -35,12 +29,6 @@ final class ContentPack
 
     /** The Quickfire file content:generate-quickfire writes; a pack directory without it is valid. */
     public const string GENERATED = 'quickfire-generated';
-
-    /**
-     * The generated Associations files a command writes and their game; a pack may lack them. Unlike GENERATED they are
-     * synced after the catalogue (ContentSync::runGenerated()), because their answers and tags are catalogue entities.
-     */
-    public const array GENERATED_FILES = ['associations-generated' => Game::Associations];
 
     /** Alias types a pack may give; the name alias comes from the entity's name. */
     public const array ALIAS_TYPES = ['nickname', 'short', 'spelling', 'former'];
@@ -119,23 +107,12 @@ final class ContentPack
         }
         $generated = "$dir/".self::GENERATED.'.json';
         $pack->files[self::GENERATED] = is_file($generated) ? $pack->read($generated, self::GENERATED) : [];
-        foreach (array_keys(self::GENERATED_FILES) as $name) {
-            $path = "$dir/$name.json";
-            if (is_file($path)) {
-                $pack->files[$name] = $pack->read($path, $name);
-            }
-        }
 
         $pack->checkEntities();
         $pack->checkQuickfire();
         $pack->checkConnections();
         $pack->checkStepByStep();
-        $pack->checkAssociationItems('associations', false);
-        foreach (array_keys(self::GENERATED_FILES) as $name) {
-            if ($pack->hasGenerated($name)) {
-                $pack->checkAssociationItems($name, true);
-            }
-        }
+        $pack->checkAssociationItems();
         $pack->checkWords();
         $pack->checkScopes();
         $pack->checkMinimums();
@@ -199,22 +176,6 @@ final class ContentPack
     public function associations(): array
     {
         return $this->items('associations');
-    }
-
-    /** Whether the pack has the generated file $file (a key of GENERATED_FILES). */
-    public function hasGenerated(string $file): bool
-    {
-        return isset(self::GENERATED_FILES[$file], $this->files[$file]);
-    }
-
-    /**
-     * The items of a generated file, none when the pack lacks it.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function generated(string $file): array
-    {
-        return $this->hasGenerated($file) ? $this->items($file) : [];
     }
 
     /**
@@ -641,30 +602,19 @@ final class ContentPack
     }
 
     /**
-     * The items of an Associations file, hand-written or generated: the class comment says how they differ. Clue A1
-     * (the first clue of column A) is unique across the files.
+     * The items of associations.json. Clue A1 (the first clue of column A) is unique across the file.
      */
-    private function checkAssociationItems(string $file, bool $generated): void
+    private function checkAssociationItems(): void
     {
+        $file = 'associations';
         $keys = AssociationsSchema::KEYS;
-        $handWritten = $generated ? array_flip(array_filter(array_column($this->items('associations'), 'key'), is_string(...))) : [];
-        // The generated facts_as_of is the catalogue's: its age is no reviewer's task.
         $taken = [];
-        foreach ($this->puzzles($file, $taken, ! $generated) as [$label, $item]) {
-            if (! $generated) {
-                $this->checkContext($file, $label, $item);
-            } else {
-                if (array_key_exists('context', $item)) {
-                    $this->error($file, "$label: a generated item has no context");
-                }
-                if (is_string($item['key'] ?? null) && isset($handWritten[$item['key']])) {
-                    $this->error($file, "$label is also a key in associations.json");
-                }
-            }
+        foreach ($this->puzzles($file, $taken) as [$label, $item]) {
+            $this->checkContext($file, $label, $item);
             $this->checkDifficulty($file, $label, $item['difficulty'] ?? null);
             $this->checkTags($file, $label, $item['tags'] ?? null);
-            if (! $generated && is_array($item['tags'] ?? null)) {
-                // A hand-written item names pack entities only; a generated one names any entity of the catalogue.
+            if (is_array($item['tags'] ?? null)) {
+                // An item names pack entities only.
                 foreach (array_values($item['tags']) as $i => $tag) {
                     if (is_string($tag) && preg_match(self::QID, $tag) === 1) {
                         $this->checkQidRef($file, $label, $tag, "$label tag ".($i + 1));
@@ -689,19 +639,9 @@ final class ContentPack
                 if ($i === 0) {
                     $this->checkFirstClue($file, $label, $column['clues'][0] ?? null);
                 }
-                $answer = $column['answer'] ?? null;
-                if (! $generated) {
-                    $this->checkQidRef($file, $label, $answer, "$where answer");
-                } else {
-                    if (! $this->isQid($answer)) {
-                        $this->error($file, "$where answer ".$this->show($answer).' is not a QID');
-                    }
-                    if (! $this->isText($column['name'] ?? null, 150)) {
-                        $this->error($file, "$where needs a name of at most 150 characters");
-                    }
-                }
+                $this->checkQidRef($file, $label, $column['answer'] ?? null, "$where answer");
                 $this->checkTextList($file, "$where extra_aliases", $column['extra_aliases'] ?? []);
-                $this->checkSources($file, $where, $column['sources'] ?? null, $generated ? 1 : 2, ! $generated);
+                $this->checkSources($file, $where, $column['sources'] ?? null);
             }
 
             $final = $item['final'] ?? null;
@@ -943,14 +883,6 @@ final class ContentPack
     }
 
     /**
-     * @phpstan-assert-if-true string $value
-     */
-    private function isQid(mixed $value): bool
-    {
-        return is_string($value) && preg_match(self::QID, $value) === 1;
-    }
-
-    /**
      * @phpstan-assert-if-true int $value
      */
     private function isYear(mixed $value): bool
@@ -959,14 +891,14 @@ final class ContentPack
     }
 
     /**
-     * At least $min sources, each with an https url; with $primary, one of them on a domain of content.primary_domains
-     * when that list is not empty (a generated item cites the catalogue's sources, which are not held to it).
+     * At least 2 sources, each with an https url, one of them on a domain of content.primary_domains when that list is
+     * not empty.
      */
-    private function checkSources(string $file, string $where, mixed $sources, int $min = 2, bool $primary = true): void
+    private function checkSources(string $file, string $where, mixed $sources): void
     {
         $sources = is_array($sources) && array_is_list($sources) ? $sources : [];
-        if (count($sources) < $min) {
-            $this->error($file, "$where needs at least $min ".($min === 1 ? 'source' : 'sources').', has '.count($sources));
+        if (count($sources) < 2) {
+            $this->error($file, "$where needs at least 2 sources, has ".count($sources));
         }
 
         $hosts = [];
@@ -986,7 +918,7 @@ final class ContentPack
             $hosts[] = mb_strtolower($host);
         }
 
-        $domains = $primary ? array_map(mb_strtolower(...), (array) config('content.primary_domains')) : [];
+        $domains = array_map(mb_strtolower(...), (array) config('content.primary_domains'));
         if ($domains === [] || $hosts === []) {
             return;
         }

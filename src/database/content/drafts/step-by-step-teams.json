@@ -592,12 +592,6 @@
     ],
     "entities": [
       {
-        "qid": "Q1422",
-        "kind": "club",
-        "name": "Juventus FC",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
@@ -715,27 +709,9 @@
     ],
     "entities": [
       {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
-        "aliases": []
-      },
-      {
-        "qid": "Q133566",
-        "kind": "stadium",
-        "name": "Giuseppe Meazza Stadium",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
         "aliases": []
       }
     ]
@@ -1157,21 +1133,9 @@
     ],
     "entities": [
       {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
-        "aliases": []
-      },
-      {
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
-        "aliases": []
-      },
-      {
-        "qid": "Q133566",
-        "kind": "stadium",
-        "name": "Giuseppe Meazza Stadium",
         "aliases": []
       },
       {
@@ -1305,12 +1269,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q50602",
-        "kind": "club",
-        "name": "Manchester City F.C.",
-        "aliases": []
-      },
       {
         "qid": "Q48159",
         "kind": "stadium",
@@ -1682,12 +1640,6 @@
         "aliases": []
       },
       {
-        "qid": "Q159884",
-        "kind": "stadium",
-        "name": "Stadio Olimpico",
-        "aliases": []
-      },
-      {
         "qid": "Q2609",
         "kind": "club",
         "name": "SS Lazio",
@@ -1895,12 +1847,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q18741",
-        "kind": "club",
-        "name": "Tottenham Hotspur F.C.",
-        "aliases": []
-      },
       {
         "qid": "Q186425",
         "kind": "stadium",
@@ -2129,20 +2075,7 @@
         "check": "Club page: home stadium, its city and opening year"
       }
     ],
-    "entities": [
-      {
-        "qid": "Q18711",
-        "kind": "club",
-        "name": "Aston Villa F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q175339",
-        "kind": "stadium",
-        "name": "Villa Park",
-        "aliases": []
-      }
-    ]
+    "entities": []
   },
   {
     "key": "everton",
@@ -2236,12 +2169,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q5794",
-        "kind": "club",
-        "name": "Everton F.C.",
-        "aliases": []
-      },
       {
         "qid": "Q29347805",
         "kind": "stadium",
@@ -2745,12 +2672,6 @@
         "kind": "nation",
         "name": "Russia",
         "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
       }
     ]
   },
@@ -2861,12 +2782,6 @@
         "qid": "Q38",
         "kind": "nation",
         "name": "Italy",
-        "aliases": []
-      },
-      {
-        "qid": "Q30",
-        "kind": "nation",
-        "name": "United States",
         "aliases": []
       }
     ]
@@ -3082,18 +2997,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
       {
         "qid": "Q750",
         "kind": "nation",
@@ -3341,21 +3244,9 @@
     ],
     "entities": [
       {
-        "qid": "Q35",
-        "kind": "nation",
-        "name": "Denmark",
-        "aliases": []
-      },
-      {
         "qid": "Q219",
         "kind": "nation",
         "name": "Bulgaria",
-        "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
         "aliases": []
       }
     ]
@@ -3457,12 +3348,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
       {
         "qid": "Q77",
         "kind": "nation",
@@ -3711,12 +3596,6 @@
         "kind": "nation",
         "name": "Germany",
         "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
       }
     ]
   },
@@ -3827,21 +3706,9 @@
         "aliases": []
       },
       {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
-      {
         "qid": "Q750",
         "kind": "nation",
         "name": "Bolivia",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
         "aliases": []
       }
     ]
@@ -4170,12 +4037,6 @@
         "kind": "nation",
         "name": "Latvia",
         "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
       }
     ]
   },
@@ -4383,12 +4244,6 @@
     ],
     "entities": [
       {
-        "qid": "Q35",
-        "kind": "nation",
-        "name": "Denmark",
-        "aliases": []
-      },
-      {
         "qid": "Q183",
         "kind": "nation",
         "name": "Germany",
@@ -4505,12 +4360,6 @@
         "qid": "Q155174",
         "kind": "stadium",
         "name": "Maracanã Stadium",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
         "aliases": []
       },
       {
@@ -4962,24 +4811,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q133566",
-        "kind": "stadium",
-        "name": "Giuseppe Meazza Stadium",
-        "aliases": []
-      },
-      {
-        "qid": "Q1543",
-        "kind": "club",
-        "name": "AC Milan",
-        "aliases": []
-      },
-      {
-        "qid": "Q631",
-        "kind": "club",
-        "name": "Inter Milan",
-        "aliases": []
-      },
       {
         "qid": "Q38",
         "kind": "nation",
@@ -5692,18 +5523,6 @@
         "kind": "nation",
         "name": "Italy",
         "aliases": []
-      },
-      {
-        "qid": "Q414",
-        "kind": "nation",
-        "name": "Argentina",
-        "aliases": []
-      },
-      {
-        "qid": "Q155",
-        "kind": "nation",
-        "name": "Brazil",
-        "aliases": []
       }
     ]
   },
@@ -5887,12 +5706,6 @@
     ],
     "entities": [
       {
-        "qid": "Q19593",
-        "kind": "club",
-        "name": "Celtic F.C.",
-        "aliases": []
-      },
-      {
         "qid": "Q179658",
         "kind": "club",
         "name": "FCSB",
@@ -5902,18 +5715,6 @@
         "qid": "Q218",
         "kind": "nation",
         "name": "Romania",
-        "aliases": []
-      },
-      {
-        "qid": "Q19490",
-        "kind": "club",
-        "name": "Nottingham Forest F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q18711",
-        "kind": "club",
-        "name": "Aston Villa F.C.",
         "aliases": []
       }
     ]
@@ -6040,24 +5841,6 @@
         "qid": "Q19601",
         "kind": "club",
         "name": "Oldham Athletic A.F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q19446",
-        "kind": "club",
-        "name": "Blackburn Rovers F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q19481",
-        "kind": "club",
-        "name": "Leicester City F.C.",
-        "aliases": []
-      },
-      {
-        "qid": "Q50602",
-        "kind": "club",
-        "name": "Manchester City F.C.",
         "aliases": []
       }
     ]
