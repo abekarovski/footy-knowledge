@@ -58,6 +58,9 @@ final class ContentPack
     /** The difficulty of a Quickfire, Step by Step or Associations item: easy, medium, hard. */
     private const array DIFFICULTIES = [1, 2, 3];
 
+    /** Most sources of a hand-written Quickfire item that cites only English Wikipedia revision permalinks. */
+    private const int WIKIPEDIA_ONLY_MAX = 2;
+
     /** Longest scope slug (scopes.slug). */
     private const int SLUG_MAX = 60;
 
@@ -118,6 +121,34 @@ final class ContentPack
         $pack->checkMinimums();
 
         return $pack;
+    }
+
+    /**
+     * True for 1 or 2 sources that are all English Wikipedia revision permalinks
+     * (https://en.wikipedia.org/w/index.php?title=<Article>&oldid=<digits>); a plain page does not qualify.
+     */
+    public static function isWikipediaOnly(mixed $sources): bool
+    {
+        if (! is_array($sources) || ! array_is_list($sources) || $sources === [] || count($sources) > self::WIKIPEDIA_ONLY_MAX) {
+            return false;
+        }
+
+        foreach ($sources as $source) {
+            $url = is_array($source) ? ($source['url'] ?? null) : null;
+            $parts = is_string($url) ? parse_url($url) : false;
+            if ($parts === false || ($parts['scheme'] ?? null) !== 'https' || ($parts['host'] ?? null) !== 'en.wikipedia.org'
+                || ($parts['path'] ?? null) !== '/w/index.php' || isset($parts['fragment']) || ! isset($parts['query'])) {
+                return false;
+            }
+            parse_str($parts['query'], $query);
+            $title = $query['title'] ?? null;
+            $oldid = $query['oldid'] ?? null;
+            if (! is_string($title) || mb_trim($title) === '' || ! is_string($oldid) || preg_match('/^[1-9][0-9]*$/', $oldid) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -448,7 +479,9 @@ final class ContentPack
 
                 $this->checkDifficulty($file, $label, $item['difficulty'] ?? null);
                 $this->checkTags($file, $label, $item['tags'] ?? null);
-                $this->checkSources($file, $label, $item['sources'] ?? null);
+                // Owner decision 2026-12-06: Wikipedia-only items need 1 or 2 revision permalinks, no primary source.
+                $wikipediaOnly = $file === 'quickfire' && self::isWikipediaOnly($item['sources'] ?? null);
+                $this->checkSources($file, $label, $item['sources'] ?? null, $wikipediaOnly ? 1 : 2, ! $wikipediaOnly);
                 $this->checkContext($file, $label, $item);
             }
         }
@@ -891,14 +924,14 @@ final class ContentPack
     }
 
     /**
-     * At least 2 sources, each with an https url, one of them on a domain of content.primary_domains when that list is
-     * not empty.
+     * At least $min sources, each with an https url; with $primary, one of them on a domain of content.primary_domains
+     * when that list is not empty (a Wikipedia-only Quickfire item is held to neither).
      */
-    private function checkSources(string $file, string $where, mixed $sources): void
+    private function checkSources(string $file, string $where, mixed $sources, int $min = 2, bool $primary = true): void
     {
         $sources = is_array($sources) && array_is_list($sources) ? $sources : [];
-        if (count($sources) < 2) {
-            $this->error($file, "$where needs at least 2 sources, has ".count($sources));
+        if (count($sources) < $min) {
+            $this->error($file, "$where needs at least $min ".($min === 1 ? 'source' : 'sources').', has '.count($sources));
         }
 
         $hosts = [];
@@ -918,7 +951,7 @@ final class ContentPack
             $hosts[] = mb_strtolower($host);
         }
 
-        $domains = array_map(mb_strtolower(...), (array) config('content.primary_domains'));
+        $domains = $primary ? array_map(mb_strtolower(...), (array) config('content.primary_domains')) : [];
         if ($domains === [] || $hosts === []) {
             return;
         }

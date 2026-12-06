@@ -321,6 +321,12 @@ it('checks the items of quickfire-generated.json like hand-written ones and name
     'answer not an option' => [['answer' => 'Gen E'], 'answer "Gen E" matches no option'],
 ]);
 
+it('does not let a generated Quickfire item rest on one Wikipedia permalink: the exception is for hand-written items', function () {
+    $item = generatedItem('gen-one', ['sources' => [['url' => 'https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890']]]);
+
+    expect(packWithGenerated([$item])->errors())->toBe(['quickfire-generated.json: "gen-one" needs at least 2 sources, has 1']);
+});
+
 it('fails on a generated question that a hand-written or an earlier generated item asks', function () {
     $errors = packWithGenerated([
         generatedItem('gen-one', ['question' => 'Which fixture option is right ?!']),

@@ -29,6 +29,9 @@ without it is valid); it never reads `drafts/`.
 The rules for a Quickfire item hold in both Quickfire files unless one is named. A pack directory without
 `quickfire-generated.json` is valid.
 
+Quickfire is trivia only: no match scores, no scorers, no squad or participant lists. A question asks for a nickname,
+an origin, a story, a trophy, a stadium, a manager, a transfer or football culture.
+
 ### Rules the sync enforces
 
 - `entities.json`: `qid` matches `Q[1-9][0-9]*` and is unique in the file. `kind` is one of `person`, `club`,
@@ -190,25 +193,21 @@ docker compose run --rm artisan content:generate-quickfire
 - The same snapshot and pack give a byte-identical file: items are sorted by key, options are in a fixed order, and
   there are no timestamps and no randomness. A key is built from the family, QIDs in lowercase and, for a match, its
   date, so a corrected fact changes the item and never its key.
-- Only facts with `confirmation` `confirmed` make a question: World Cup and Euro matches with their goals and
-  shootouts, edition winners and edition teams. Player careers, clubs and stadiums are not generated: the snapshot has
-  no confirmed facts for them.
+- Only facts with `confirmation` `confirmed` make a question: edition winners and World Cup and Euro shootouts.
+  Match results, scorers and team lists are not generated (Quickfire is trivia only), and neither are player careers,
+  clubs and stadiums: the snapshot has no confirmed facts for them.
 
 ### Families
 
 | Family | Key | Asks for | Wrong options |
 |---|---|---|---|
-| result (World Cup and Euro matches) | `gen-result-<date>-<home>-<away>` | the score, after extra time when there was any | nearby scores, never the answer or the 90-minute score |
 | winner (an edition) | `gen-winner-<edition>` | who won it | league: the teams placed 2nd to 4th (down to 6th when a position is empty); cup: the losing finalist, then other teams of the edition |
 | shootout (World Cup and Euro) | `gen-shootout-<date>-<home>-<away>` | who beat a team on penalties | other teams of the edition, none with a confirmed shootout win over the loser in it |
-| scorer (World Cup and Euro) | `gen-scorer-<date>-<team>-<opponent>` | which player scored for a team in a match | players of that team's squad with no goal in the match in either source |
-| participant (an edition with a complete team list; not the Champions League) | `gen-participant-<edition>` | which team played in it | teams of the nearest editions of the same competition that neither source lists in this one |
 
-A scorer question is made only when the match's confirmed goals of the team number its score and the match has no
-unconfirmed goal of that team. An item is skipped when fewer than 3 wrong options exist, a name is missing, the round
-has no phrase, the question is longer than 255 characters or the same question is already asked (a hand-written one
-wins, else the lower key). A winner item is also skipped when a hand-written item already covers it: it tags the
-edition and has the same answer. In the other families the same answer is another question.
+`winner` and `shootout` are the only families. An item is skipped when fewer than 3 wrong options exist, a name is
+missing, the round has no phrase, the question is longer than 255 characters or the same question is already asked (a
+hand-written one wins, else the lower key). A winner item is also skipped when a hand-written item already covers it:
+it tags the edition and has the same answer. In a shootout item the same answer is another question.
 
 ### Fields
 
@@ -216,7 +215,7 @@ edition and has the same answer. In the other families the same answer is anothe
 - A club, competition or person has the pack's name, else the snapshot's (a club without a trailing `F.C.` or `FC`).
   A national team is named as `martj42` named it on the date of the match or the edition's start, else after its nation
   in the snapshot.
-- `tags`: the competition, the edition, every team and person the question or its answer names, and the nation of each
+- `tags`: the competition, the edition, every team the question or its answer names, and the nation of each
   national team. Never a wrong option, never a stadium.
 - `sources`: one `{url, note}` per catalogue ref of the facts behind the answer, `note` being the ref:
 
@@ -238,9 +237,9 @@ The score is the sum of four terms (`App\Content\Generation\QuickfireDifficulty`
 
 | Term | Value |
 |---|---|
-| Family | winner 0, participant 1, shootout 1, result 2, scorer 2 |
+| Family | winner 0, shootout 1 |
 | Competition | World Cup (`Q19317`), Premier League (`Q9448`), Champions League (`Q18756`) 0; any other +1 |
-| Age, 2026 minus the year (of the match; for winner and participant the edition's first year) | 0 to 8: 0; 9 to 30: +1; over 30: +2 |
+| Age, 2026 minus the year (of the match; for a winner the edition's first year) | 0 to 8: 0; 9 to 30: +1; over 30: +2 |
 | Wikidata sitelinks of the popularity entity | 100 or more: -1; 40 to 99: 0; under 40: +1; no count: 0 |
 
 | Score | `difficulty` |
@@ -249,8 +248,8 @@ The score is the sum of four terms (`App\Content\Generation\QuickfireDifficulty`
 | 2 or 3 | 2 (medium) |
 | 4 or more | 3 (hard) |
 
-The popularity entity is the less linked of the two teams (result, shootout; a team without a count is left aside),
-the answer (winner, participant) or the scorer (scorer). The counts come from `src/database/catalogue/sitelinks.jsonl`. The year 2026 is fixed in the code
+The popularity entity is the less linked of the two teams (shootout; a team without a count is left aside) or the
+answer (winner). The counts come from `src/database/catalogue/sitelinks.jsonl`. The year 2026 is fixed in the code
 (`REFERENCE_YEAR`), so a rerun gives the same file; raising it is a deliberate regeneration.
 
 ### Longest Word: words that are not in `words.json`
@@ -313,9 +312,10 @@ sync checks (4 columns of 4 clues, `difficulty`, `tags`, 2 `sources` per column,
 ## Sources
 
 Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2). The only
-exceptions are generated items: `quickfire-generated.json` ([Generated Quickfire items](#generated-quickfire-items)):
-1 catalogue source per item is enough; and the [generated Step by Step puzzles](#generated-step-by-step-puzzles):
-1 per clue. Associations has no exception ([Associations: batch 2](#associations-batch-2-122)).
+exceptions are hand-written Quickfire items that cite only English Wikipedia revision permalinks (below) and generated
+items: `quickfire-generated.json` ([Generated Quickfire items](#generated-quickfire-items)): 1 catalogue source per
+item is enough; and the [generated Step by Step puzzles](#generated-step-by-step-puzzles): 1 per clue. Associations has
+no exception ([Associations: batch 2](#associations-batch-2-122)).
 
 - Tier 1, the organiser: FIFA, UEFA, the league bodies, France Football (Ballon d'Or).
 - Tier 2: the club or the national federation.
@@ -336,7 +336,16 @@ How a source may be used:
   the reviewer opens it before approving. A tool checks the fact on a Wikidata or Wikipedia revision instead.
 - Never used: Transfermarkt, StatsBomb, Sportmonks, football-data.org, football-data.co.uk, engsoccerdata.
 - Hand-written Quickfire items cite no FBref, RSSSF or worldfootball.net page, and no source that is never used.
-  Each also has at least one source outside Wikidata, Wikipedia and GitHub (`LivePackTest` checks the hosts).
+  Each also has at least one source outside Wikidata, Wikipedia and GitHub (`LivePackTest` checks the hosts), except
+  the Wikipedia-only items below.
+- **Exception to the two sources and tier rule, hand-written Quickfire items only (owner decision 2026-12-06):** an
+  item whose `sources` are all English Wikipedia revision permalinks
+  (`https://en.wikipedia.org/w/index.php?title=<Article>&oldid=<digits>`) is valid with 1 or 2 such sources. It needs
+  no source outside the derived group and no tier 1 or tier 2 source. Only the permalink with `oldid` qualifies: a
+  plain `wikipedia.org` page, another language edition, Wikidata or a mix with another host is held to the full rule
+  (at least 2 sources, one outside the derived group; `ContentPack::isWikipediaOnly()`). The answer and the three
+  wrong options must be confirmed on that revision. Every pull request that adds such items lists them, so a
+  primary source can be added in a follow-up issue.
 
 ## Reviewer checklist
 
@@ -344,7 +353,8 @@ Every content pull request is approved by a second person, who checks each chang
 
 - [ ] Two independent sources, one of them tier 1 or tier 2. Open the tier 1 or 2 page yourself and confirm it says
       what the item claims; Wikidata and Wikipedia together are one source. (Not for generated Quickfire items or
-      generated Step by Step puzzles.)
+      generated Step by Step puzzles, nor for a Quickfire item with only English Wikipedia revision permalinks: open
+      the revision and confirm the answer and the wrong options.)
 - [ ] Quickfire: the answer is right and the other three options are wrong.
 - [ ] Quickfire: `difficulty` fits the [guidance](#difficulty).
 - [ ] Quickfire: `tags` name every entity of the question and the answer, each with the right QID, and no wrong option.

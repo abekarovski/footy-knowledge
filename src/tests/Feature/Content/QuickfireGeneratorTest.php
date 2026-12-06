@@ -14,11 +14,11 @@ use Tests\Fixtures\CatalogueFixture;
 /*
  * content:generate-quickfire on the fixture snapshot tests/Fixtures/catalogue/snapshot/quickfire, a copy of `valid`
  * plus: the 2022 World Cup with Wikidata and openfootball naming the same six teams, a confirmed group match with
- * complete goals and squads (Argentina v England; England's goals include an own goal only openfootball gives and one
- * only martj42 gives), a confirmed quarter-final shootout (Croatia beat France), a match only openfootball has
- * (Germany v Brazil), one whose score differs (England v Brazil), two Euro 2016 group matches, the Wikidata teams of
- * Euro 2012 and World Cup 2018, a complete 4-team La Liga 2016-17 and a 2017-18 whose Wikidata winner differs, and
- * sitelinks.jsonl. The final of 2022 (3-3 after extra time, 2-2 after 90 minutes, penalties) is from `valid`.
+ * complete goals and squads (Argentina v England), a confirmed quarter-final shootout (Croatia beat France), a match
+ * only openfootball has (Germany v Brazil), one whose score differs (England v Brazil), two Euro 2016 group matches,
+ * the Wikidata teams of Euro 2012 and World Cup 2018, a complete 4-team La Liga 2016-17 and a 2017-18 whose Wikidata
+ * winner differs, and sitelinks.jsonl. The final of 2022 (penalties) is from `valid`. The generator writes only
+ * winner and shootout questions.
  */
 
 const QG_WCJ = 'openfootball/worldcup.json@516d3825c3bd23fdc298c4014e84bde78f2d4965:2022/worldcup-full.json';
@@ -108,6 +108,23 @@ it('uses a fixture snapshot without errors', function () {
     expect(CatalogueSnapshot::load(CatalogueFixture::make(from: 'quickfire'))->errors())->toBe([]);
 });
 
+it('writes only winner and shootout items', function () {
+    $snapshot = CatalogueFixture::make(from: 'quickfire');
+
+    $this->artisan('content:generate-quickfire', ['--catalogue' => $snapshot, '--out' => qgOutput()])->assertSuccessful();
+
+    $json = File::get(qgOutput());
+    $keys = array_column(json_decode($json, true, flags: JSON_THROW_ON_ERROR), 'key');
+    expect(QuickfireGenerator::FAMILIES)->toBe(['winner', 'shootout'])
+        ->and($keys)->not->toBeEmpty()
+        ->and($json)->not->toContain('gen-result-')
+        ->and($json)->not->toContain('gen-scorer-')
+        ->and($json)->not->toContain('gen-participant-');
+    foreach ($keys as $key) {
+        expect($key)->toMatch('/^gen-(winner|shootout)-/');
+    }
+});
+
 it('writes the same bytes on every run', function () {
     $snapshot = CatalogueFixture::make(from: 'quickfire');
     $second = test()->qgPack.'/second.json';
@@ -122,71 +139,27 @@ it('writes the same bytes on every run', function () {
     $keys = array_column(json_decode($json, true, flags: JSON_THROW_ON_ERROR), 'key');
     $sorted = $keys;
     sort($sorted, SORT_STRING);
-    expect($keys)->toBe($sorted)->and($keys)->toHaveCount(16);
+    expect($keys)->toBe($sorted)->and($keys)->toHaveCount(4);
 });
 
 it('makes one question per confirmed fact of each family', function () {
     ['items' => $items, 'counts' => $counts] = qgGenerate();
 
     expect(array_keys($items))->toBe([
-        'gen-participant-q189571', 'gen-participant-q284163', 'gen-participant-q990503', 'gen-participant-q990504',
-        'gen-result-2016-06-11-q47762-q134479', 'gen-result-2016-06-12-q47774-q43310',
-        'gen-result-2022-11-25-q79800-q47762', 'gen-result-2022-12-10-q134479-q47774',
-        'gen-result-2022-12-13-q79800-q134479', 'gen-result-2022-12-18-q79800-q47774',
-        'gen-scorer-2022-11-25-q79800-q47762', 'gen-scorer-2022-12-18-q79800-q47774',
         'gen-shootout-2022-12-10-q134479-q47774', 'gen-shootout-2022-12-18-q79800-q47774',
         'gen-winner-q284163', 'gen-winner-q990503',
     ])->and($counts)->toBe([
-        'family:result' => 6, 'family:winner' => 2, 'family:shootout' => 2, 'family:scorer' => 2, 'family:participant' => 4,
-        'level:1' => 9, 'level:2' => 5, 'level:3' => 2,
-        // The winners of the 3-club league and of the 2008 Champions League, the 3-club league's participants and
-        // France's scorers in the final (a squad of one) have no three wrong options.
-        'skipped:distractors' => 4, 'skipped:no_name' => 0, 'skipped:round' => 0, 'skipped:too_long' => 0,
+        'family:winner' => 2, 'family:shootout' => 2,
+        'level:1' => 4, 'level:2' => 0, 'level:3' => 0,
+        // The winners of the 3-club league and of the 2008 Champions League have no three wrong options.
+        'skipped:distractors' => 2, 'skipped:no_name' => 0, 'skipped:round' => 0, 'skipped:too_long' => 0,
         'skipped:hand_written' => 0, 'skipped:duplicate' => 0,
     ]);
 });
 
 it('makes no question from a single or a conflicting fact', function () {
-    $items = qgGenerate()['items'];
-
-    expect($items)->not->toHaveKeys([
-        // only openfootball
-        'gen-result-2022-11-23-q43310-q83459',
-        // the sources give another score
-        'gen-result-2022-11-27-q47762-q83459',
-        // only martj42
-        'gen-result-1986-06-29-q79800-q43310',
-        // Wikidata names another winner than the table
-        'gen-winner-q990504',
-    ]);
-});
-
-it('makes the result question of the 2022 final', function () {
-    expect(qgGenerate()['items']['gen-result-2022-12-18-q79800-q47774'])->toBe(qgItem(
-        'gen-result-2022-12-18-q79800-q47774',
-        'What was the score of Argentina v France in the FIFA World Cup final on 18 December 2022, after extra time?',
-        ['3–2', '2–3', '4–4', '3–3'], '3–3', 1,
-        ['Q142', 'Q414', 'Q19317', 'Q47774', 'Q79800', 'Q284163'],
-        [QG_WCJ.'#/matches/63', QG_MJ.':results.csv#L44001'],
-    ));
-});
-
-it('never offers the answer twice or the 90-minute score as a wrong result', function () {
-    // 3-2 after 90 minutes would be one of the three wrong options of this key.
-    $items = qgGenerate(['openfootball/matches' => qgWhere(
-        fn (array $m) => $m['ref'] === QG_WCJ.'#/matches/63',
-        fn (array $m) => [...$m, 'score' => [3, 2]],
-    )])['items'];
-
-    expect($items['gen-result-2022-12-18-q79800-q47774']['options'])->toHaveCount(4)->toContain('3–3')->not->toContain('3–2');
-    foreach (qgGenerate()['items'] as $key => $item) {
-        if (str_starts_with($key, 'gen-result-')) {
-            expect(array_count_values($item['options'])[$item['answer']])->toBe(1);
-            foreach ($item['options'] as $option) {
-                expect($option)->toMatch('/^\d+–\d+$/u');
-            }
-        }
-    }
+    // Wikidata names another winner than the table.
+    expect(qgGenerate()['items'])->not->toHaveKey('gen-winner-q990504');
 });
 
 it('makes the winner question of a league season from the clubs behind in the table', function () {
@@ -222,91 +195,16 @@ it('makes the shootout question and never offers a team that also beat the loser
     ))->and($items['gen-shootout-2022-12-10-q134479-q47774']['options'])->toBe(['England', 'Brazil', 'Germany', 'Croatia']);
 });
 
-it('makes the scorer question from the squad players who did not score', function () {
-    expect(qgGenerate()['items']['gen-scorer-2022-11-25-q79800-q47762'])->toBe(qgItem(
-        'gen-scorer-2022-11-25-q79800-q47762',
-        'Which of these players scored for Argentina against England in the FIFA World Cup group stage on 25 November 2022?',
-        ['Fixture Winger', 'Ángel Di María', 'Fixture Defender', 'Lionel Messi'], 'Lionel Messi', 1,
-        ['Q21', 'Q414', 'Q615', 'Q19317', 'Q47762', 'Q79800', 'Q284163'],
-        [QG_WCJ.'#/matches/10/goals1/0', QG_MJ.':goalscorers.csv#L9100'],
-    ));
-});
-
-it('never offers a player who scored in either source', function () {
-    // Without the winger two squad players are left who did not score: the own goal scorers, one given by openfootball
-    // only and one by martj42 only, and the second scorer are never offered.
-    ['items' => $items, 'counts' => $counts] = qgGenerate(['openfootball/squads' => fn (array $lines) => array_values(
-        array_filter($lines, fn (array $line) => $line['person'] !== 'Q990314'),
-    )]);
-
-    expect($items)->not->toHaveKey('gen-scorer-2022-11-25-q79800-q47762')
-        ->and($counts['skipped:distractors'])->toBe(5);
-});
-
-it('makes no scorer question for a team with an unconfirmed or missing goal', function () {
-    $items = qgGenerate()['items'];
-
-    // England's own goals are single facts; Argentina's goals against Croatia differ between the sources.
-    expect($items)->not->toHaveKeys(['gen-scorer-2022-11-25-q47762-q79800', 'gen-scorer-2022-12-13-q79800-q134479']);
-
-    $without = qgGenerate(['openfootball/goals' => fn (array $lines) => array_values(
-        array_filter($lines, fn (array $line) => $line['ref'] !== QG_WCJ.'#/matches/10/goals1/1'),
-    ), 'martj42/goals' => fn (array $lines) => array_values(
-        array_filter($lines, fn (array $line) => $line['ref'] !== QG_MJ.':goalscorers.csv#L9101'),
-    )])['items'];
-
-    expect($without)->not->toHaveKey('gen-scorer-2022-11-25-q79800-q47762');
-});
-
-it('makes the participant question of a league season from clubs of the nearest seasons', function () {
-    expect(qgGenerate()['items']['gen-participant-q990503'])->toBe(qgItem(
-        'gen-participant-q990503',
-        'Which of these teams played in the 2016–17 La Liga?',
-        ['Fixture Dinamo', 'Borussia Dortmund', 'AFC Ajax', 'FC Bayern Munich'], 'Fixture Dinamo', 3,
-        ['Q324867', 'Q990203', 'Q990503'],
-        ['Q990503$fixture-team-3', QG_LL.':2016-17/es.1.json#/matches/1'],
-    ));
-});
-
-it('never offers a team that played in the edition and needs a complete team list', function () {
-    $items = qgGenerate()['items'];
-
-    expect($items['gen-participant-q284163']['question'])->toBe('Which of these teams played at the FIFA World Cup held in 2022?')
-        ->and($items['gen-participant-q284163']['options'])->toBe(['Belgium', 'England', 'Poland', 'Spain'])
-        ->and($items['gen-participant-q284163']['answer'])->toBe('England')
-        ->and($items['gen-participant-q189571']['options'])->toBe(['Germany', 'Sweden', 'Poland', 'Spain'])
-        ->and($items['gen-participant-q189571']['answer'])->toBe('Germany')
-        // Neither the 3-club league (no other season) nor the Champions League.
-        ->and($items)->not->toHaveKeys(['gen-participant-q990501', 'gen-participant-q990502', 'gen-participant-q170645']);
-
-    // Belgium listed by Wikidata only: the list of 2022 is not complete any more.
-    $changed = qgGenerate(['editions' => qgWhere(
-        fn (array $e) => $e['qid'] === 'Q284163',
-        fn (array $e) => [...$e, 'teams' => [...$e['teams'], ['team' => 'Q166776', 'ref' => 'Q284163$fixture-team-belgium']]],
-    )])['items'];
-
-    expect($changed)->not->toHaveKey('gen-participant-q284163')->toHaveKey('gen-participant-q189571');
-});
-
 it('offers only wrong options of the answer\'s kind', function () {
     $items = qgGenerate()['items'];
     $names = fn (string $file) => array_column(CatalogueFixture::lines($file, 'quickfire'), 'name', 'qid');
     $nations = $names('nations');
     $teams = array_map(fn (array $t) => $nations[$t['nation']], array_column(CatalogueFixture::lines('national_teams', 'quickfire'), null, 'qid'));
     $clubs = array_values($names('clubs'));
-    $people = array_values($names('people'));
 
     foreach ($items as $key => $item) {
-        $family = explode('-', $key)[1];
-        $kind = match (true) {
-            $family === 'result' => null,
-            $family === 'scorer' => $people,
-            in_array($key, ['gen-winner-q990503', 'gen-participant-q990503', 'gen-participant-q990504'], true) => $clubs,
-            default => array_values($teams),
-        };
-        if ($kind !== null) {
-            expect(array_diff($item['options'], $kind))->toBe([], $key);
-        }
+        $kind = $key === 'gen-winner-q990503' ? $clubs : array_values($teams);
+        expect(array_diff($item['options'], $kind))->toBe([], $key);
     }
 });
 
@@ -371,35 +269,45 @@ it('refuses a ref it does not know', function (string $ref) {
     SourceRefs::url($ref);
 })->with(['openfootball/euro@abc:x.txt#L1', 'https://example.org', 'Q1'])->throws(InvalidArgumentException::class);
 
-it('changes only the item of a changed fact, never a key', function () {
+it('changes only the items of a changed fact, never a key', function () {
     $before = qgGenerate()['items'];
-    $score = fn (array $m) => [...$m, 'score' => [2, 0]];
-    $match = fn (array $m) => $m['date'] === '2016-06-11';
-    $after = qgGenerate(['openfootball/matches' => qgWhere($match, $score), 'martj42/matches' => qgWhere($match, $score)])['items'];
+    // France beat Croatia on penalties on 2022-12-10 in both sources, not the other way round.
+    $after = qgGenerate([
+        'openfootball/matches' => qgWhere(
+            fn (array $m) => $m['date'] === '2022-12-10',
+            fn (array $m) => [...$m, 'pens' => [3, 4]],
+        ),
+        'martj42/shootouts' => qgWhere(
+            fn (array $s) => $s['winner'] === 'Q134479',
+            fn (array $s) => [...$s, 'winner' => 'Q47774'],
+        ),
+    ])['items'];
 
     expect(array_keys($after))->toBe(array_keys($before));
     $changed = array_keys(array_filter($after, fn (array $item, string $key) => $item !== $before[$key], ARRAY_FILTER_USE_BOTH));
-    expect($changed)->toBe(['gen-result-2016-06-11-q47762-q134479']);
+    // The final's question is unchanged; its options change: Croatia no longer beat France on penalties, so it may be
+    // offered there. The winners do not.
+    expect($changed)->toBe(['gen-shootout-2022-12-10-q134479-q47774', 'gen-shootout-2022-12-18-q79800-q47774']);
 
-    $key = $changed[0];
-    expect($before[$key]['answer'])->toBe('3–0')
-        ->and($before[$key]['options'])->toBe(['3–1', '3–2', '4–0', '3–0'])
-        ->and($after[$key]['answer'])->toBe('2–0')
-        ->and($after[$key]['options'])->toBe(['1–0', '2–1', '3–1', '2–0']);
-    foreach (['key', 'context', 'question', 'facts_as_of', 'difficulty', 'tags', 'sources'] as $field) {
-        expect($after[$key][$field])->toBe($before[$key][$field]);
+    $key = 'gen-shootout-2022-12-10-q134479-q47774';
+    expect($before[$key]['answer'])->toBe('Croatia')
+        ->and($after[$key]['answer'])->toBe('France')
+        ->and($after[$key]['question'])->not->toBe($before[$key]['question'])
+        ->and($after[$key]['options'])->not->toBe($before[$key]['options']);
+    foreach ($changed as $changedKey) {
+        foreach (['key', 'context', 'question', 'answer', 'facts_as_of', 'difficulty', 'tags', 'sources'] as $field) {
+            if ($changedKey !== $key) {
+                expect($after[$changedKey][$field])->toBe($before[$changedKey][$field]);
+            }
+        }
+        expect($after[$changedKey]['key'])->toBe($changedKey);
     }
 });
 
-it('computes the difficulty from the less known team, the answer or the scorer', function () {
+it('computes the difficulty from the less known team or the answer', function () {
     $levels = array_map(fn (array $item) => $item['difficulty'], qgGenerate()['items']);
 
     expect($levels)->toBe([
-        'gen-participant-q189571' => 2, 'gen-participant-q284163' => 1, 'gen-participant-q990503' => 3, 'gen-participant-q990504' => 2,
-        'gen-result-2016-06-11-q47762-q134479' => 3, 'gen-result-2016-06-12-q47774-q43310' => 2,
-        'gen-result-2022-11-25-q79800-q47762' => 1, 'gen-result-2022-12-10-q134479-q47774' => 2,
-        'gen-result-2022-12-13-q79800-q134479' => 2, 'gen-result-2022-12-18-q79800-q47774' => 1,
-        'gen-scorer-2022-11-25-q79800-q47762' => 1, 'gen-scorer-2022-12-18-q79800-q47774' => 1,
         'gen-shootout-2022-12-10-q134479-q47774' => 1, 'gen-shootout-2022-12-18-q79800-q47774' => 1,
         'gen-winner-q284163' => 1, 'gen-winner-q990503' => 1,
     ]);
@@ -408,12 +316,12 @@ it('computes the difficulty from the less known team, the answer or the scorer',
 it('counts no popularity without sitelinks.jsonl', function () {
     $items = qgGenerate(['sitelinks' => null])['items'];
 
-    // Argentina v France of the final: both teams were over 100 sitelinks.
-    expect($items['gen-result-2022-12-18-q79800-q47774']['difficulty'])->toBe(2);
+    // The La Liga winner: family 0, La Liga 1, age 10 years 1, no sitelinks 0.
+    expect($items['gen-winner-q990503']['difficulty'])->toBe(2);
 });
 
 it('prefers pack names, cuts a club\'s F.C. and uses the martj42 name of a team on the date', function () {
-    qgPack(entities: [['qid' => 'Q615', 'kind' => 'person', 'name' => 'Leo Messi'], ['qid' => 'Q7156', 'kind' => 'club', 'name' => 'Barça']]);
+    qgPack(entities: [['qid' => 'Q7156', 'kind' => 'club', 'name' => 'Barça']]);
     $items = qgGenerate([
         'clubs' => qgWhere(
             fn (array $c) => in_array($c['qid'], ['Q990203', 'Q990204'], true),
@@ -425,12 +333,9 @@ it('prefers pack names, cuts a club\'s F.C. and uses the martj42 name of a team 
         ]],
     ])['items'];
 
-    expect($items['gen-scorer-2022-12-18-q79800-q47774']['answer'])->toBe('Leo Messi')
-        ->and($items['gen-winner-q990503']['answer'])->toBe('Barça')
+    expect($items['gen-winner-q990503']['answer'])->toBe('Barça')
         ->and($items['gen-winner-q990503']['options'])->toContain('Fixture Dinamo', 'Fixture Wanderers')
-        ->and($items['gen-shootout-2022-12-10-q134479-q47774']['answer'])->toBe('Fixture Croatia')
-        ->and($items['gen-result-2016-06-11-q47762-q134479']['question'])
-        ->toBe('What was the score of England v Croatia in the UEFA European Championship group stage on 11 June 2016?');
+        ->and($items['gen-shootout-2022-12-10-q134479-q47774']['answer'])->toBe('Fixture Croatia');
 });
 
 it('skips only the winner question that a hand-written question of the same edition already answers', function () {
@@ -444,57 +349,49 @@ it('skips only the winner question that a hand-written question of the same edit
         ->and($counts['skipped:hand_written'])->toBe(1);
 });
 
-it('skips a question asked already, the hand-written one or the lower key first', function () {
+it('skips a question a hand-written question asks already', function () {
     qgPack([['key' => 'liga-2017', 'question' => 'Who won the 2016-17 La Liga?', 'answer' => 'Real Madrid']]);
-    $names = fn (string $team, string $name) => [
-        'team' => $team, 'name' => $name, 'from' => '2016-06-01', 'to' => '2016-06-30',
-        'ref' => QG_MJ.':former_names.csv#L7'.mb_substr($team, 1, 3), 'retrieved' => '2026-12-02',
-    ];
-    $moved = fn (array $m) => $m['date'] === '2016-06-12';
-    $day = fn (array $m) => [...$m, 'date' => '2016-06-11'];
-    ['items' => $items, 'counts' => $counts] = qgGenerate([
-        'martj42/team_names' => fn (array $lines) => [...$lines, $names('Q47774', 'England'), $names('Q43310', 'Croatia')],
-        'openfootball/matches' => qgWhere($moved, $day),
-        'martj42/matches' => qgWhere($moved, $day),
-    ]);
+    ['items' => $items, 'counts' => $counts] = qgGenerate();
 
-    expect($items)->not->toHaveKeys(['gen-winner-q990503', 'gen-result-2016-06-11-q47774-q43310'])
-        ->toHaveKey('gen-result-2016-06-11-q47762-q134479')
-        ->and($counts['skipped:duplicate'])->toBe(2);
+    expect($items)->not->toHaveKey('gen-winner-q990503')
+        ->toHaveKeys(['gen-winner-q284163', 'gen-shootout-2022-12-10-q134479-q47774', 'gen-shootout-2022-12-18-q79800-q47774'])
+        ->and($counts['skipped:duplicate'])->toBe(1);
 });
 
 it('skips a question that is too long', function () {
-    $long = fn (string $team, string $letter) => [
-        'team' => $team, 'name' => str_repeat($letter, 150), 'from' => '2016-01-01', 'to' => '2016-12-31',
-        'ref' => QG_MJ.':former_names.csv#L8'.mb_substr($team, 1, 3), 'retrieved' => '2026-12-02',
-    ];
-    ['items' => $items, 'counts' => $counts] = qgGenerate([
-        'martj42/team_names' => fn (array $lines) => [...$lines, $long('Q47762', 'a'), $long('Q134479', 'b')],
-    ]);
+    // A 200 letter competition name makes every World Cup question longer than 255 characters.
+    File::put(test()->qgPack.'/entities.json', json_encode([
+        ['qid' => 'Q19317', 'kind' => 'competition', 'name' => str_repeat('W', 200), 'type' => 'international'],
+        ['qid' => 'Q260858', 'kind' => 'competition', 'name' => 'UEFA European Championship', 'type' => 'international'],
+    ], JSON_THROW_ON_ERROR));
+    ['items' => $items, 'counts' => $counts] = qgGenerate();
 
-    expect($items)->not->toHaveKey('gen-result-2016-06-11-q47762-q134479')
-        ->and($counts['skipped:too_long'])->toBe(1);
+    // The two shootout questions name the competition and the play-off phrase; the winner questions are shorter.
+    expect(array_keys($items))->toBe(['gen-winner-q284163', 'gen-winner-q990503'])
+        ->and($counts['skipped:too_long'])->toBe(2);
 });
 
 it('skips a match of an unknown round', function () {
     ['items' => $items, 'counts' => $counts] = qgGenerate(['openfootball/matches' => qgWhere(
-        fn (array $m) => $m['date'] === '2016-06-11',
+        fn (array $m) => $m['date'] === '2022-12-10',
         fn (array $m) => [...$m, 'round' => 'Matchday 1'],
     )]);
 
-    expect($items)->not->toHaveKey('gen-result-2016-06-11-q47762-q134479')
+    expect($items)->not->toHaveKey('gen-shootout-2022-12-10-q134479-q47774')
+        ->toHaveKey('gen-shootout-2022-12-18-q79800-q47774')
         ->and($counts['skipped:round'])->toBe(1);
 });
 
 it('skips what has a team without a name', function () {
     ['items' => $items, 'counts' => $counts] = qgGenerate(['national_teams' => qgWhere(
-        fn (array $t) => $t['qid'] === 'Q43310',
+        fn (array $t) => $t['qid'] === 'Q134479',
         fn (array $t) => [...$t, 'nation' => null],
     )]);
 
-    // France v Germany and the Euro 2016 participant question (its answer is Germany).
-    expect($items)->not->toHaveKeys(['gen-result-2016-06-12-q47774-q43310', 'gen-participant-q189571'])
-        ->and($counts['skipped:no_name'])->toBe(2);
+    // Croatia won the 2022-12-10 shootout.
+    expect($items)->not->toHaveKey('gen-shootout-2022-12-10-q134479-q47774')
+        ->toHaveKey('gen-shootout-2022-12-18-q79800-q47774')
+        ->and($counts['skipped:no_name'])->toBe(1);
 });
 
 it('words every round', function (string $round, ?string $phrase) {
@@ -529,8 +426,7 @@ it('prints the counts and writes into the content pack by default', function () 
 
     expect($exit)->toBe(0)
         ->and(Artisan::output())->toContain(
-            'result: 6', 'winner: 2', 'shootout: 2', 'scorer: 2', 'participant: 4',
-            '1: 9', '2: 5', '3: 2', 'distractors: 4', 'duplicate: 0', "Wrote {$path} (16 items)",
+            'winner: 2', 'shootout: 2', '1: 4', 'distractors: 2', 'duplicate: 0', "Wrote {$path} (4 items)",
         )
         ->and(File::exists($path))->toBeTrue()
         ->and(ini_get('memory_limit'))->toBe(CatalogueFetch::MEMORY_LIMIT);

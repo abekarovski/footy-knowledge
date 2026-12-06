@@ -115,17 +115,31 @@ it('reports everything unchanged on a second sync', function () {
     expect($report->changed())->toBeFalse();
 });
 
-it('syncs the five competitions with their types', function () {
+it('syncs every pack competition with its type', function () {
     app(ContentSync::class)->run(ContentPack::load(config('content.path')));
 
     $competitions = Entity::query()->where('kind', EntityKind::Competition)->with('competition')->get()
         ->mapWithKeys(fn (Entity $e) => [(string) $e->wikidata_qid => [$e->name, $e->competition?->type]])->sortKeys()->all();
 
     expect($competitions)->toBe([
+        'Q11151' => ['FA Cup', CompetitionType::Cup],
         'Q166177' => ["Ballon d'Or", CompetitionType::Award],
+        'Q178750' => ['Copa América', CompetitionType::International],
+        'Q184795' => ['Copa Libertadores', CompetitionType::Continental],
         'Q18756' => ['UEFA Champions League', CompetitionType::Continental],
+        'Q18760' => ['UEFA Europa League', CompetitionType::Continental],
         'Q19317' => ['FIFA World Cup', CompetitionType::International],
+        'Q19323' => ["FIFA Women's World Cup", CompetitionType::International],
+        'Q202243' => ['Allsvenskan', CompetitionType::League],
+        'Q212412' => ['Coupe de France', CompetitionType::Cup],
+        'Q213347' => ['English Football League', CompetitionType::League],
         'Q260858' => ['UEFA European Championship', CompetitionType::International],
+        'Q40241' => ["UEFA Cup Winners' Cup", CompetitionType::Continental],
+        'Q483794' => ['Copa del Rey', CompetitionType::Cup],
+        'Q485568' => ['Süper Lig', CompetitionType::League],
+        'Q59365764' => ['UEFA Conference League', CompetitionType::Continental],
+        'Q59411480' => ["Ballon d'Or Féminin", CompetitionType::Award],
+        'Q83145' => ['Africa Cup of Nations', CompetitionType::International],
         'Q9448' => ['Premier League', CompetitionType::League],
     ])->and(Entity::query()->count())->toBe(count(livePackFile('entities')));
 });
@@ -182,18 +196,29 @@ it('puts premier-league, world-cup, spain-nt and pl-since-1992 into scopes', fun
     ]);
 });
 
-it('holds at least 100 hand-written Quickfire items, each with a difficulty, tags and two sources', function () {
+/**
+ * Owner decision 2026-12-06: an item whose sources are all English Wikipedia revision permalinks (1 or 2) needs no
+ * second source; the rule is the pack's own.
+ *
+ * @param  array<string, mixed>  $item
+ */
+function livePackIsWikipediaOnly(array $item): bool
+{
+    return ContentPack::isWikipediaOnly($item['sources']);
+}
+
+it('holds at least 100 hand-written Quickfire items, each with a difficulty, tags and two sources (a Wikipedia revision alone is enough)', function () {
     $items = livePackFile('quickfire');
 
     expect(count($items))->toBeGreaterThanOrEqual(100);
     foreach ($items as $item) {
         expect($item['difficulty'] ?? null)->toBeIn([1, 2, 3], "{$item['key']} difficulty")
             ->and($item['tags'] ?? [])->not->toBeEmpty("{$item['key']} tags")
-            ->and(count($item['sources']))->toBeGreaterThanOrEqual(2, "{$item['key']} sources");
+            ->and(count($item['sources']))->toBeGreaterThanOrEqual(livePackIsWikipediaOnly($item) ? 1 : 2, "{$item['key']} sources");
     }
 });
 
-it('gives every hand-written Quickfire item a source outside the derived group and none from a banned host', function () {
+it('gives every hand-written Quickfire item that is not Wikipedia-only a source outside the derived group, and none a banned host', function () {
     foreach (livePackFile('quickfire') as $item) {
         $hosts = array_map(fn (array $source) => mb_strtolower((string) parse_url($source['url'], PHP_URL_HOST)), $item['sources']);
         $outside = array_filter($hosts, fn (string $host) => ! collect(LIVE_DERIVED_HOSTS)->contains(
@@ -201,7 +226,7 @@ it('gives every hand-written Quickfire item a source outside the derived group a
         ));
         $banned = array_filter($hosts, fn (string $host) => str($host)->contains(LIVE_BANNED_HOSTS));
 
-        expect($outside)->not->toBeEmpty("{$item['key']} cites only the derived group")
+        expect(livePackIsWikipediaOnly($item) || $outside !== [])->toBeTrue("{$item['key']} cites only the derived group")
             ->and(array_values($banned))->toBe([], "{$item['key']} cites a banned host");
     }
 });
@@ -212,6 +237,14 @@ it('keeps the generated key prefix out of the hand-written Quickfire items and a
 
     expect(array_values(preg_grep('/^gen-/', array_column($items, 'key'))))->toBe([])
         ->and(array_keys(array_filter($questions, fn (int $times) => $times > 1)))->toBe([]);
+});
+
+it('holds no match result, scorer or participant Quickfire item', function () {
+    $keys = array_column(livePackItems('quickfire'), 'key');
+    $generated = array_column(livePackFile('quickfire-generated'), 'key');
+
+    expect(array_values(preg_grep('/^gen-(result|scorer|participant)-/', $keys)))->toBe([])
+        ->and(array_values(preg_grep('/^gen-(winner|shootout)-/', $generated, PREG_GREP_INVERT)))->toBe([]);
 });
 
 it('tags the Quickfire items, hand-written and generated, and the hand-written Step by Step items only with entities of the pack or the catalogue snapshot', function (string $section) {
@@ -237,12 +270,12 @@ it('passes content:sync --dry-run with both Quickfire files and writes nothing',
     expect(Puzzle::query()->count())->toBe(0);
 });
 
-it('db:seed publishes at least 1000 generated Quickfire questions and enough of each difficulty for a round', function () {
+it('db:seed publishes every generated Quickfire question and enough of each difficulty for a round', function () {
     $this->seed();
 
     $published = fn () => Puzzle::query()->where('game', Game::Quickfire)->where('status', PuzzleStatus::Published);
 
-    expect($published()->where('label', 'like', 'gen-%')->count())->toBeGreaterThanOrEqual(1000);
+    expect($published()->where('label', 'like', 'gen-%')->count())->toBe(count(livePackFile('quickfire-generated')));
     // A round asks 4 easy, 4 medium and 2 hard questions.
     foreach ([1 => 4, 2 => 4, 3 => 2] as $difficulty => $asked) {
         expect($published()->where('difficulty', $difficulty)->count())->toBeGreaterThanOrEqual($asked, "difficulty $difficulty");

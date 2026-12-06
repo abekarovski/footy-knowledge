@@ -2311,5 +2311,103 @@
     "kind": "person",
     "name": "Paul Ince",
     "aliases": []
+  },
+  {
+    "qid": "Q11151",
+    "kind": "competition",
+    "type": "cup",
+    "name": "FA Cup",
+    "aliases": []
+  },
+  {
+    "qid": "Q18760",
+    "kind": "competition",
+    "type": "continental",
+    "name": "UEFA Europa League",
+    "aliases": []
+  },
+  {
+    "qid": "Q40241",
+    "kind": "competition",
+    "type": "continental",
+    "name": "UEFA Cup Winners' Cup",
+    "aliases": []
+  },
+  {
+    "qid": "Q59365764",
+    "kind": "competition",
+    "type": "continental",
+    "name": "UEFA Conference League",
+    "aliases": []
+  },
+  {
+    "qid": "Q178750",
+    "kind": "competition",
+    "type": "international",
+    "name": "Copa América",
+    "aliases": []
+  },
+  {
+    "qid": "Q184795",
+    "kind": "competition",
+    "type": "continental",
+    "name": "Copa Libertadores",
+    "aliases": []
+  },
+  {
+    "qid": "Q19323",
+    "kind": "competition",
+    "type": "international",
+    "name": "FIFA Women's World Cup",
+    "aliases": []
+  },
+  {
+    "qid": "Q202243",
+    "kind": "competition",
+    "type": "league",
+    "name": "Allsvenskan",
+    "aliases": []
+  },
+  {
+    "qid": "Q212412",
+    "kind": "competition",
+    "type": "cup",
+    "name": "Coupe de France",
+    "aliases": []
+  },
+  {
+    "qid": "Q213347",
+    "kind": "competition",
+    "type": "league",
+    "name": "English Football League",
+    "aliases": []
+  },
+  {
+    "qid": "Q483794",
+    "kind": "competition",
+    "type": "cup",
+    "name": "Copa del Rey",
+    "aliases": []
+  },
+  {
+    "qid": "Q485568",
+    "kind": "competition",
+    "type": "league",
+    "name": "Süper Lig",
+    "aliases": []
+  },
+  {
+    "qid": "Q83145",
+    "kind": "competition",
+    "type": "international",
+    "name": "Africa Cup of Nations",
+    "aliases": []
+  },
+  {
+    "qid": "Q59411480",
+    "kind": "competition",
+    "type": "award",
+    "name": "Ballon d'Or Féminin",
+    "aliases": []
   }
 ]
