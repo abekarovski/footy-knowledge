@@ -1,5 +1,8 @@
 <?php
 
+use App\Game\GameTexts;
+use App\Seo\SeoPage;
+
 // Search engines and link previews read the raw HTML head and run no JavaScript: the public pages carry their title,
 // description, canonical, Open Graph and Twitter card tags in the response (issue #65).
 
@@ -148,8 +151,22 @@ it('gives the private pages and the 404 the site title and the home description,
         ->and($head)->not->toContain('twitter:');
 })->with(['/login', '/account', '/games/quickfire/play', '/versus/123', '/no-such-page']);
 
-it('passes the shell nothing but the SEO page', function (string $path) {
-    $response = $this->get($path);
+// A visitor's public page also gets its view name and the static game texts (#64, SpaController::publicView());
+// nothing in the view data comes from a model.
+it('passes the shell nothing but the SEO page and, on a public page, the static game texts', function (string $path, ?string $view, ?string $key) {
+    $data = $this->get($path)->original->getData();
 
-    expect(array_keys($response->original->getData()))->toBe(['seo']);
-})->with(['/', '/games/connections', '/play', '/no-such-page']);
+    $public = $view === null ? [] : ['public' => $view, 'games' => GameTexts::all()];
+    if ($key !== null) {
+        $public += ['key' => $key, 'game' => GameTexts::all()[$key]];
+    }
+
+    expect(array_keys($data))->toBe(['seo', ...array_keys($public)])
+        ->and($data['seo'])->toBeInstanceOf(SeoPage::class)
+        ->and(array_diff_key($data, ['seo' => true]))->toBe($public);
+})->with([
+    '/' => ['/', 'public.home', null],
+    '/games/connections' => ['/games/connections', 'public.game', 'connections'],
+    '/play' => ['/play', null, null],
+    '/no-such-page' => ['/no-such-page', null, null],
+]);
