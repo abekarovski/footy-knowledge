@@ -15,8 +15,8 @@ const router = createRouter({
         // (/play), a single game's play (/games/:key/play) and a battle (/versus/play) with the rail only (meta.match: no
         // bottom bar, the match page brings its own <main>). Log in, Register, /privacy, /terms and /dev/kit stay outside
         // it: they have no nav, and opening them makes no guest player. Neither does reading / or a game's page as a
-        // visitor: the server renders those and the app is not mounted on them (app.ts). meta.account: Friends, Account
-        // and Versus, which a guest does not get.
+        // visitor: the server renders those and the app is not mounted on them (app.ts). meta.account: Friends, a friend's profile,
+        // Account and Versus, which a guest does not get.
         {
             path: '/',
             name: 'shell',
@@ -65,6 +65,13 @@ const router = createRouter({
                 },
                 { path: 'account', name: 'account', component: () => import('./pages/Account.vue'), meta: { account: true } },
                 { path: 'friends', name: 'friends', component: () => import('./pages/Friends.vue'), meta: { account: true } },
+                {
+                    path: 'friends/:id(\\d+)',
+                    name: 'friend',
+                    component: () => import('./pages/FriendProfile.vue'),
+                    props: (r) => ({ id: Number(r.params.id) }),
+                    meta: { account: true },
+                },
             ],
         },
         { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guest: true } },

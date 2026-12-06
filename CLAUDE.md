@@ -401,7 +401,12 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `refresh()`, `finish()` and `act()` with the `duels` row locked before the `plays` row: a declared duel refuses an
   action and a finish with 409 "This battle is over."; a passed finish deadline is applied on `refresh()`;
   `DuelReferee::afterPlay()` runs after every change of the play's progress.
-  `PlayerStats` (reads only, answers only counts, scores and bucket bounds; `MeStatsController` uses it): `perGame(User)`
+  `PlayerStats` (reads only, answers only counts, scores and bucket bounds; `MeStatsController` and
+  `FriendController::stats()` use it): `matches(User, bool $rankedOnly = false)` (`played`, `best`, `average` (one
+  decimal) of the player's finished matches, the last two null without one; `$rankedOnly` leaves out plays with
+  `ranked` false; `MeStatsController` reads its `played`, `best` and `average` from it), `singles(User, bool $rankedOnly =
+  false)` (per API round key, in play order: `max`, the handler's `max()`, and `best`, the best total of the player's
+  finished single plays of that game, null without one; the rule of `GET /api/single-games/{key}`), `perGame(User)`
   (per API round key, in play order: `played`, the player's finished matches and single plays that include the game's
   round, rounds with no guess too; `guesses`, every `guesses` row of those rounds; `accepted`; `accuracy`, accepted over
   guesses in percent to one decimal, null without a guess), `games(User)` (per API round key, in play order, over the
@@ -596,8 +601,10 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     `draw`, `forfeit`, `abandoned`): abandoned first, then `forfeited_by` is the player (a Forfeit, a reconnect timeout
     and an account deletion all count as `forfeit`), then won, then draw (`winner_id` null), else loss.
   - `VersusStats` (reads only): `totals(User)` (`played`, `won`, `drawn`, `lost`, `points` over the player's finished,
-    non-abandoned battles; `MeVersusStatsController` and `MeStatsController` use it) and `form(User, int $limit = 5)`
-    (the `Outcome` values of the newest of those battles, newest finished first).
+    non-abandoned battles; `MeVersusStatsController` and `MeStatsController` use it), `headToHead(User, int $opponentId)`
+    (`played`, `won`, `drawn`, `lost`, no `points`: the same tally over the battles between the two players, either one
+    the challenger; `FriendController::stats()` uses it) and `form(User, int $limit = 5)` (the `Outcome` values of the
+    newest of those battles, newest finished first).
   - `Presence` (`isOnline(int $userId): ?bool`: true some socket is subscribed to `private-users.{id}`, false none, null
     unknown) with `ReverbPresence` (pulls the Reverb server's channel API, `GET /channels/private-users.{id}`,
     `occupied`; an unreadable answer or an unreachable server is null, never false), bound in `AppServiceProvider`.
@@ -776,8 +783,18 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   play's
   `Rounds::maxOf()`; the top-level `max` is the game's configured maximum. Playing, finishing and reporting go through
   `/api/games/{game}` as in a match.
-- Friends (auth, accounts only; other players only as `{id, name}`): `GET /api/friends` (`{friends}`, by name),
+- Friends (auth, accounts only; other players only as `{id, name}`, except the numbers of `GET /api/friends/{user}/stats`):
+  `GET /api/friends` (`{friends}`, by name),
   `DELETE /api/friends/{user}` (204; 404 `{"message":"Not a friend."}` for a non-friend or an unknown id),
+  `GET /api/friends/{user}/stats` (#53; digits only; 200 `{friend, you, versus}`: `friend` is `{id, name, matches,
+  singles}`, `you` is `{matches, singles}` for the caller, `matches` is `{played, best, average}` (`best` and
+  `average` null without a finished match, `average` a float) and `singles` is the five round keys in play order, each
+  `{max, best}` (`best` null without a finished single play of that game), both from `PlayerStats::matches()` and
+  `singles()`; `versus` is `{played, won, drawn, lost}` from `VersusStats::headToHead()`, the caller's side. `friend`
+  counts ranked plays only (a play made as a guest is shown to no other player), `you` counts every own play, as
+  `/api/me/stats` does. 404 `{"message":"Not a friend."}`, the same body each time, for a player without a friendship
+  row with the caller, an unknown id, the caller's own id and a soft deleted account; the body holds ids, names and
+  numbers only, never an email, a round, a puzzle or a play),
   `GET /api/friends/requests` (`{incoming, outgoing}`, newest first), `GET /api/friends/requests/count`
   (`{incoming: n}`), `POST /api/friends/requests` (exactly one of `email` (trimmed, case-insensitive) or `user_id`;
   10 a minute per player; 201 `{request}` pending outgoing, or 200 `{request}` with status `accepted` and direction
@@ -851,13 +868,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - `src/app/Seo/`: `SitePages` (the paths of the Vue router the server knows and the head of each: `find($path)`
   returns a `SeoPage` or null for an unknown path, in any letter case like the router but a game key only as
   written (`/PLAY` 200, `/games/Quickfire` 404), with the lowercase path as canonical; `knownPaths()`, every path
-  `find()` knows, concrete (`/versus/123`, `/dev/kit` local only); `indexable()`, the sitemap's paths: `/`, `/games/<key>` for the
+  `find()` knows, concrete (`/versus/123`, `/friends/123`, `/dev/kit` local only); `indexable()`, the sitemap's paths: `/`, `/games/<key>` for the
   five keys, `/privacy`, `/terms`; `games()`, `GameTexts::all()`; `gameKey($path)`, the key when the path is a game's
   own page (`/games/<key>`, matched as `find()` does, slashes at either end ignored), else null (its play and
   leaderboard pages too); `url($path)`, `https://<host of APP_URL><path>`; `notFound()`). Public pages are indexable;
   `/login`, `/register`, `/account`, `/play`, `/games`, `/games/<key>/play`, `/games/<key>/leaderboard`,
   `/leaderboard`, `/stats`, `/history` (the router redirects it to `/stats`), `/friends`, `/versus`, `/versus/play`,
-  `/versus/history`, `/versus/<digits>` (no database lookup) and `/dev/kit` (local only) are known but noindex.
+  `/versus/history`, `/versus/<digits>` and `/friends/<digits>` (no database lookup) and `/dev/kit` (local only) are known but noindex.
   `SeoPage` (readonly: `title`, `description`, `url`, `image`, `indexable`, `jsonLd`), built from config, constants
   and `games.json` only, never a model. A new router path needs an entry here and a new game one in `games.json`:
   `tests/Feature/Seo/DriftTest.php` reads `router.ts` and fails when one of its paths is unknown here or a path of
@@ -991,7 +1008,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `import.meta.env.PROD` and `'serviceWorker' in navigator`: the dev server writes no `sw.js`).
 - Routes: `/` Home, `/play` the match, `/games` (Games), `/games/:key` (a game's page), `/games/:key/leaderboard`,
   `/games/:key/play` (the single play; meta `match` like `/play`), `/leaderboard`, `/stats` (Stats), `/history`
-  (redirects to `/stats`), `/account`, `/friends`, `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta
+  (redirects to `/stats`), `/account`, `/friends`, `/friends/:id(\d+)` (a friend's profile), `/versus` (challenge page), `/versus/play` (the battle: `Play`, meta
   `match` like `/play`), `/versus/history`, `/versus/:id(\d+)` (one finished battle) inside `layouts/AppShell.vue` (Versus has no nav entry:
   Home's Versus card, `data-testid="home-versus"`, leads to `/versus`; Account has none either: the top bar's account
   button, `data-testid="nav-account"`, leads to `/account`); a `:key` without a board goes to `/games` (a global `beforeEach`); `/login`,
@@ -1008,7 +1025,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   Register) passes, route `home` or `game` with a path other than `window.location.pathname` is loaded from the server
   (`window.location.assign`, #64: the visitor's public page, no guest; the catch-all's redirect to `/` too; with equal
   paths, as on a shell the server answered at `/games/<unknown>`, the guard goes on, so no reload loop), meta `account`
-  (`account`, `friends`, `versus`, `versus-play`, `versus-history`, `versus-battle`) goes to `/login?next=…` and
+  (`account`, `friends`, `friend`, `versus`, `versus-play`, `versus-history`, `versus-battle`) goes to `/login?next=…` and
   creates no guest, and any other navigation calls `startGuest()` (false, e.g. a 429: to Log in); a guest on meta
   `account` goes to `/register` and passes everywhere else, Log in and Register included; an account on meta `guest`
   goes to `/`. The 401 interceptor of `app.ts` reloads the page for a guest (its row is gone;
@@ -1031,7 +1048,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   finished games yet.", Newer and Older when there is more than one page; a page change keeps the cards until the
   answer), `Account`
   (the Profile card shows the Player id, `data-testid="account-id"`; Install app, full width, right above Log out), `Friends` (sub tabs Friends and Requests;
-  each friend row has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
+  each friend row's name block (name and "Player id N") is the link `friend-link` to `/friends/<id>`, at least 48 px
+  high, and it has three icon buttons, labelled "Battle <name>" (`Swords`: `versus.challenge()` with the friend's
   id, so the refusals are those of `/versus`, shown under that row as `data-testid="battle-error"`; the player stays on
   `/friends` and the shell's invite banner shows the outgoing invite), "Battle history with <name>" (goes to
   `/versus/history?opponent=<id>`) and "Remove <name>" (`Trash2`, red; the same confirm as before);
@@ -1045,6 +1063,14 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   own accept, decline, cancel, send or remove is dropped and read again; a failed read keeps the lists, and after a
   failed first read a later one that succeeds replaces "Something went wrong" with them; an Accept or Decline whose
   row a live read already took away still toasts (an Accept adds the friend) and lowers the badge no second time),
+  `FriendProfile` (#53, `/friends/:id(\d+)`, prop `id`, `data-testid="friend-profile"`: `GET /api/friends/{id}/stats`
+  once and again on a change of the id, the newest answer wins; always first `back-to-friends` ("Back to Friends", to
+  `/friends`); loading `loading`; a 404 shows `friend-missing` "This player is not in your friends." and nothing else
+  but the back link; any other error shows "Something went wrong" with "Try again"; loaded: the friend's name as the
+  heading and one table `friend-stats` with the columns "You" and the friend's name and three groups, each row a
+  `row-<id>` with `cell-you` and `cell-friend`: "Versus" (`battles`, `won`, `drawn`, `lost`; the friend's Won and Lost
+  are the caller's Lost and Won), "Matches" (`matches-played`, `best-match`, `average-match`) and "Single games" (one
+  row per round key, `best / max`); a value without a play reads "No play yet"),
   `Versus` (the player's own ID with Copy, `data-testid="player-id"`;
   the "Email or player ID" challenge form, the server's refusal text under the field,
   `data-testid="challenge-error"`; the battle stats from `GET /api/me/versus/stats`; a link to History; an active
@@ -1111,7 +1137,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   how each app file was delivered (cache status, age, request id, size, a short hash fingerprint), the addresses of the offline copies' files, the service worker's state, the stylesheets' addresses and rule counts, error messages, the user
   agent, installed or not, online and visible, a random id per load, and the names of cookies, stored settings and offline copies), what stays on the device: the paragraph before it says the stored settings' contents never leave the device); a change to `PRECACHE` changes that text. "Last updated 5 December 2026" since #51, whose entry "Playing without an
   account." in "What we store" says what a guest stores, that guest scores are never shown to other players, the 30 day
-  deletion and the move to the account on sign-up. `InstallApp` (#63, on Home and Account; prop `block`): a
+  deletion and the move to the account on sign-up. "Last updated 6 December 2026" since #53, whose "Who sees what"
+  says what a friend sees: name, player id, matches played, best and average match score, best score in each game played
+  on its own and the result of the battles between the two, guest plays left out. `InstallApp` (#63, on Home and Account; prop `block`): a
   `ui/BaseButton` "Install app" (`data-testid="install-app"`), hidden when the app runs standalone
   (`matchMedia('(display-mode: standalone)')` or `navigator.standalone === true`) or was installed from this page,
   shown with a captured `beforeinstallprompt` (a click calls its `prompt()` once; the event is spent, so the button
@@ -1432,6 +1460,9 @@ the developer machine.
   one and can't push other entries (an open Invite) out of the newest 50. Known limitation: entries of requests
   answered before #72 have no outcome and keep their buttons until the first click, which answers 404 and closes them
   as "No longer pending." (no backfill).
+- Friend profile (new, #53): `/friends/<id>` shows an accepted friend's matches played, best and average match, best
+  single play per game and the battle record of the pair next to the player's own. It adds no rule. The friend's figures
+  count ranked plays only (a play made as a guest is shown to no other player); the player's own count every play.
 - The notifications bell, the Live connection row on Account and the realtime connection are new and add no rule.
   Every live `notification.created` rings the bell: the icon shakes (not under reduced motion) and a chime plays only
   with Sound on and only once the player has acted on the page (a running audio context; before that it is skipped,

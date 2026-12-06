@@ -13,7 +13,8 @@ import BaseButton from '../ui/BaseButton.vue';
 import Skeleton from '../ui/Skeleton.vue';
 import AccountField from './account/AccountField.vue';
 
-// The Friends page (/friends, inside the app shell): two tabs. Friends lists the player's friends (name and player id),
+// The Friends page (/friends, inside the app shell): two tabs. Friends lists the player's friends (name and player id;
+// the name block is the link `friend-link` to the friend's profile, /friends/<id>),
 // each with three icon buttons: Battle sends the versus challenge of /versus (stores/versus.ts, the friend's id) and
 // keeps the player here, where the shell's invite banner shows the outgoing invite and a refusal shows under that
 // friend's row; Battle history opens /versus/history filtered to the friend (`?opponent=<id>`); Remove drops the friend
@@ -325,10 +326,10 @@ async function remove(player: Player): Promise<void> {
             >
                 <ul v-if="list?.length" class="fr-list">
                     <li v-for="p in list" :key="p.id" class="fr-row">
-                        <span class="fr-who">
+                        <RouterLink :to="`/friends/${p.id}`" class="fr-who fr-link" data-testid="friend-link">
                             <span class="fr-name">{{ p.name }}</span>
                             <span class="fr-text">Player id {{ p.id }}</span>
-                        </span>
+                        </RouterLink>
                         <span class="fr-actions">
                             <BaseButton
                                 size="sm"
@@ -507,6 +508,17 @@ async function remove(player: Player): Promise<void> {
     .fr-name {
         font-weight: 600;
         overflow-wrap: anywhere;
+    }
+
+    .fr-link {
+        min-height: 48px;
+        align-content: center;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .fr-link .fr-name {
+        color: var(--c-you);
     }
 
     .fr-actions {

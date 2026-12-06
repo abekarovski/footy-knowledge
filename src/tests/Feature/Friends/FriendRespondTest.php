@@ -182,6 +182,7 @@ it('answers 401 to guests on every friends endpoint', function (string $method, 
 })->with([
     ['GET', '/api/friends'],
     ['DELETE', '/api/friends/{user}'],
+    ['GET', '/api/friends/{user}/stats'],
     ['GET', '/api/friends/requests'],
     ['GET', '/api/friends/requests/count'],
     ['POST', '/api/friends/requests'],

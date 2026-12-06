@@ -25,6 +25,7 @@ it('refuses a guest on every account-only route', function (string $method, stri
     ['DELETE', '/api/account'],
     ['GET', '/api/friends'],
     ['DELETE', '/api/friends/1'],
+    ['GET', '/api/friends/1/stats'],
     ['GET', '/api/friends/requests'],
     ['GET', '/api/friends/requests/count'],
     ['POST', '/api/friends/requests', ['email' => 'ana@example.com']],

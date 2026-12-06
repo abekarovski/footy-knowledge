@@ -71,7 +71,7 @@ final class SitePages
             return $sub ? $this->privatePage($path) : $this->page($path, $game['title'].' – '.self::SITE_NAME, $game['description']);
         }
 
-        if (in_array($path, self::PRIVATE, true) || preg_match('#^/versus/[0-9]+$#', $path) === 1) {
+        if (in_array($path, self::PRIVATE, true) || preg_match('#^/(versus|friends)/[0-9]+$#', $path) === 1) {
             return $this->privatePage($path);
         }
 
@@ -95,14 +95,15 @@ final class SitePages
     }
 
     /**
-     * Every path find() knows, concrete: /versus/123 stands for /versus/<digits>, /dev/kit only in the local
-     * environment. tests/Feature/Seo/DriftTest.php checks each is a path of the Vue router.
+     * Every path find() knows, concrete: /versus/123 and /friends/123 stand for /versus/<digits> and
+     * /friends/<digits>, /dev/kit only in the local environment. tests/Feature/Seo/DriftTest.php checks each is a path
+     * of the Vue router.
      *
      * @return list<string>
      */
     public function knownPaths(): array
     {
-        $paths = ['/', ...array_keys(self::LEGAL), ...self::PRIVATE, '/versus/123'];
+        $paths = ['/', ...array_keys(self::LEGAL), ...self::PRIVATE, '/versus/123', '/friends/123'];
         foreach (array_keys($this->games()) as $key) {
             array_push($paths, "/games/{$key}", "/games/{$key}/play", "/games/{$key}/leaderboard");
         }

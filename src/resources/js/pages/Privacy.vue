@@ -4,11 +4,12 @@ import LegalPage from '../components/LegalPage.vue';
 // The privacy policy (/privacy, open to guests: Google's OAuth review reads it). Every statement matches the code:
 // the tables and fields in the list, the scopes Socialite's Google provider asks for (no override in app/), and what
 // App\Accounts\AccountDeleter::delete() removes. "Playing without an account" is the guest player: POST /api/guest and
-// the 30 days of App\Console\Commands\GuestsPrune. A change to any of them changes this text and its date.
+// the 30 days of App\Console\Commands\GuestsPrune. "Who sees what" names what GET /api/friends/{user}/stats shows a
+// friend (ranked plays only). A change to any of them changes this text and its date.
 </script>
 
 <template>
-    <LegalPage title="Privacy policy" updated="5 December 2026">
+    <LegalPage title="Privacy policy" updated="6 December 2026">
         <section aria-labelledby="privacy-stored">
             <h2 id="privacy-stored">What we store</h2>
             <ul>
@@ -75,8 +76,11 @@ import LegalPage from '../components/LegalPage.vue';
             <h2 id="privacy-seen">Who sees what</h2>
             <p>
                 Your name and your scores show on the leaderboards. A player you duel sees the duel and both scores.
-                Your friends see your name and player id. A friend request can be sent to your email address or your
-                player id; the player who sends it sees your name, never your email address.
+                Your friends see your name, your player id, how many matches you have played, your best and average
+                match score, your best score in each game played on its own and the result of the battles between the
+                two of you; games you played as a guest before signing up are left out. A friend request can be sent
+                to your email address or your player id; the player who sends it sees your name, never your email
+                address.
             </p>
         </section>
 

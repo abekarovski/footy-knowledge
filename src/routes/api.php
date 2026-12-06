@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'account'])->group(function () {
     Route::prefix('friends')->group(function () {
         Route::get('/', [FriendController::class, 'index']);
         Route::delete('{user}', [FriendController::class, 'destroy'])->whereNumber('user');
+        Route::get('{user}/stats', [FriendController::class, 'stats'])->whereNumber('user');
         Route::get('requests', [FriendRequestController::class, 'index']);
         Route::get('requests/count', [FriendRequestController::class, 'count']);
         // Per player (the throttle signs with the user id when signed in); every answer counts, 422 included.
