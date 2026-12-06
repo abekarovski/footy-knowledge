@@ -43,6 +43,9 @@ function sbsFileItem(string $kind = 'player', string $qid = 'Q900001', string $n
         'difficulty' => 2,
         'tags' => [$qid],
         'steps' => array_map(fn (int $i) => [
+            'type' => 'type'.intdiv($i + 1, 2),
+            'rank' => $i,
+            'fact' => "fact:$i",
             'text' => "Clue $i about $qid",
             'sources' => [['url' => "https://www.wikidata.org/wiki/$qid", 'note' => "Wikidata P569: $qid"]],
         ], range(1, 7)),
@@ -151,25 +154,51 @@ it('reports a broken item field', function (Closure $change, string $error) {
     'a tag twice' => [fn (array $i) => [...$i, 'tags' => ['Q900001', 'Q5', 'Q5']], 'lists tag "Q5" twice'],
     'no steps' => [fn (array $i) => array_diff_key($i, ['steps' => 0]), 'needs exactly 7 steps'],
     'six steps' => [fn (array $i) => [...$i, 'steps' => array_slice($i['steps'], 0, 6)], 'needs exactly 7 steps'],
-    'eight steps' => [fn (array $i) => [...$i, 'steps' => [...$i['steps'], [...$i['steps'][0], 'text' => 'Clue 8']]], 'needs exactly 7 steps'],
+    'eight steps' => [fn (array $i) => [...$i, 'steps' => [...$i['steps'], [...$i['steps'][6], 'type' => 'type5', 'rank' => 8, 'fact' => 'fact:8', 'text' => 'Clue 8']]], 'needs exactly 7 steps'],
     'a step without a text' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['text' => ' ']]]), 'step 3 needs a text'],
-    'a step that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => ['text' => 'Clue 3', 'sources' => 'x']])], 'step 3 needs a source'],
-    'a step without sources' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2']])], 'step 2 needs a source'],
-    'a step with an empty source list' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2', 'sources' => []]])], 'step 2 needs a source'],
+    'a step that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => [...$i['steps'][2], 'sources' => 'x']])], 'step 3 needs a source'],
+    'a step without sources' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => array_diff_key($i['steps'][1], ['sources' => 0])])], 'step 2 needs a source'],
+    'a step with an empty source list' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => []]])], 'step 2 needs a source'],
     'an http source' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['sources' => [['url' => 'http://example.org/a']]]]]), 'step 2 source 1 needs an https url and a note'],
-    'a source without a url' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2', 'sources' => [['note' => 'x']]]])], 'step 2 source 1 needs an https url and a note'],
-    'a source without a note' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2', 'sources' => [['url' => 'https://example.org/a']]]])], 'step 2 source 1 needs an https url and a note'],
-    'a blank note on the second source' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2', 'sources' => [...$i['steps'][1]['sources'], ['url' => 'https://example.org/a', 'note' => '']]]])], 'step 2 source 2 needs an https url and a note'],
-    'a source that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => ['text' => 'Clue 2', 'sources' => ['https://example.org/a']]])], 'step 2 source 1 needs an https url and a note'],
+    'a source without a url' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [['note' => 'x']]]])], 'step 2 source 1 needs an https url and a note'],
+    'a source without a note' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [['url' => 'https://example.org/a']]]])], 'step 2 source 1 needs an https url and a note'],
+    'a blank note on the second source' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [...$i['steps'][1]['sources'], ['url' => 'https://example.org/a', 'note' => '']]]])], 'step 2 source 2 needs an https url and a note'],
+    'a source that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => ['https://example.org/a']]])], 'step 2 source 1 needs an https url and a note'],
+    'a step without a type' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => array_diff_key($i['steps'][2], ['type' => 0])])], 'step 3 needs a type'],
+    'a blank type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['type' => ' ']]]), 'step 3 needs a type'],
+    'a number as type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['type' => 4]]]), 'step 3 needs a type'],
+    'a step without a fact' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => array_diff_key($i['steps'][2], ['fact' => 0])])], 'step 3 needs a fact'],
+    'an empty fact' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['fact' => '']]]), 'step 3 needs a fact'],
+    'a step without a rank' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => array_diff_key($i['steps'][2], ['rank' => 0])])], 'step 3 needs a rank of 1 or more'],
+    'rank 0' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['rank' => 0]]]), 'step 1 needs a rank of 1 or more'],
+    'a text as rank' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['rank' => '3']]]), 'step 3 needs a rank of 1 or more'],
+    'a rank that descends' => [fn (array $i) => array_replace_recursive($i, ['steps' => [3 => ['rank' => 2]]]), 'step 4 has rank 2 after rank 3'],
+    'three steps of one type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['type' => 'x'], 2 => ['type' => 'x'], 6 => ['type' => 'x']]]), 'has 3 steps of type "x", at most 2'],
+    'one fact twice' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['fact' => 'club:Q5'], 5 => ['fact' => 'club:Q5']]]), 'steps 2 and 6 state the same fact "club:Q5"'],
     'two steps alike after normalising' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['text' => 'Born in 1980'], 4 => ['text' => 'born in 1980!'], 5 => ['text' => 'Born, in 1980']]]), 'steps 2 and 5 are the same after normalising'],
 ]);
 
-it('reports a first step that is also the first step of another puzzle', function () {
-    $first = array_replace_recursive(sbsFileItem(), ['steps' => [0 => ['text' => 'Played for Ajax from 1990 to 1992']]]);
-    $second = array_replace_recursive(sbsFileItem('player', 'Q900002', 'Fixture Player 2'), ['steps' => [0 => ['text' => 'played for AJAX, from 1990 to 1992']]]);
+it('allows equal ranks and as many steps of a type as the limit says', function () {
+    $item = sbsFileItem();
+    $item['steps'][1]['rank'] = 1;
+    $item['steps'][1]['type'] = $item['steps'][0]['type'];
 
-    expect(sbsFileOf([$first, $second])->errors())
-        ->toBe(['step-by-step-generated.json: "player-q900002" first step is also the first step of "player-q900001"']);
+    expect(sbsFileOf([$item])->errors())->toBe([]);
+
+    config(['content.step_by_step.max_per_type' => 1]);
+
+    expect(sbsFileOf([$item])->errors())->toBe([
+        'step-by-step-generated.json: "player-q900001" has 2 steps of type "type1", at most 1',
+        'step-by-step-generated.json: "player-q900001" has 2 steps of type "type2", at most 1',
+        'step-by-step-generated.json: "player-q900001" has 2 steps of type "type3", at most 1',
+    ]);
+});
+
+it('accepts two puzzles with the same first step', function () {
+    $first = array_replace_recursive(sbsFileItem(), ['steps' => [0 => ['text' => 'Born in 1987']]]);
+    $second = array_replace_recursive(sbsFileItem('player', 'Q900002', 'Fixture Player 2'), ['steps' => [0 => ['text' => 'born in 1987.']]]);
+
+    expect(sbsFileOf([$first, $second])->errors())->toBe([]);
 });
 
 it('lists every error of the file at once', function () {
@@ -238,7 +267,7 @@ it('names the expected kind of every answer kind', function (string $kind, strin
 })->with([['player', 'person'], ['club', 'club'], ['nation', 'nation'], ['stadium', 'stadium'], ['competition', 'competition']]);
 
 it('encodes items as one JSON list, indented by one space per level, with a trailing newline', function () {
-    $items = [['key' => 'player-q1', 'name' => 'Pelé "O Rei"', 'extra_aliases' => [], 'tags' => ['Q1'], 'steps' => [['text' => 'AC/DC']]]];
+    $items = [['key' => 'player-q1', 'name' => 'Pelé "O Rei"', 'extra_aliases' => [], 'tags' => ['Q1'], 'steps' => [['type' => 'born', 'rank' => 1, 'fact' => 'born', 'text' => 'AC/DC']]]];
 
     expect(StepByStepFile::encode($items))->toBe(<<<'JSON'
         [
@@ -251,6 +280,9 @@ it('encodes items as one JSON list, indented by one space per level, with a trai
           ],
           "steps": [
            {
+            "type": "born",
+            "rank": 1,
+            "fact": "born",
             "text": "AC/DC"
            }
           ]

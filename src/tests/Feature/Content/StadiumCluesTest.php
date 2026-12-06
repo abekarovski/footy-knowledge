@@ -225,3 +225,73 @@ it('cites both sources of a home stadium row that has them', function () {
         ['url' => "https://github.com/openfootball/clubs/blob/$sha/grounds.txt#L4", 'note' => "openfootball home stadium: openfootball/clubs@$sha:grounds.txt#L4, retrieved 2026-12-02"],
     ]);
 });
+
+// The fact is what a clue states about the catalogue: Step by Step never holds the same fact twice.
+it('names the catalogue fact of every clue', function () {
+    stcSync();
+
+    expect(array_map(fn (Clue $clue) => [$clue->type, $clue->fact], stcCandidate()->clues))->toBe([
+        ['capacity', 'capacity'],
+        ['opened', 'opened'],
+        ['club_founded', 'club_founded:Q990402'],
+        ['club_founded', 'club_founded:Q990401'],
+        ['confederation', 'confederation'],
+        ['nation', 'nation:Q990100'],
+        ['city', 'city'],
+        ['club', 'club:Q990403'],
+        ['club', 'club:Q990404'],
+    ])
+        // The nation of a stadium without a country is the one its clubs share.
+        ->and(array_column(array_map(fn (Clue $clue) => ['fact' => $clue->fact], stcCandidate('Q990601')->clues), 'fact'))
+        ->toBe(['opened', 'confederation', 'nation:Q990120', 'club:Q990411', 'club:Q990410']);
+});
+
+it('gives each clue a fact no other clue of the stadium has', function () {
+    stcSync();
+
+    foreach (['Q990600', 'Q990601', 'Q990602', 'Q990604'] as $qid) {
+        $facts = array_map(fn (Clue $clue) => $clue->fact, stcCandidate($qid)->clues);
+        expect($facts)->each->not->toBe('')->and($facts)->toBe(array_values(array_unique($facts)));
+    }
+});
+
+it('rates a stadium by the lower of its own sitelinks and its best known home club', function () {
+    stcSync();
+    config(['content.step_by_step.stadium.rate_by_home_club' => true]);
+
+    expect(stcCandidate('Q990600')->sitelinks)->toBe(60)
+        // Own 60, best home club 90: the own count.
+        ->and(stcCandidate('Q990600')->rating)->toBe(60)
+        // Own 30, best home club Spartak 80: the own count.
+        ->and(stcCandidate('Q990601')->rating)->toBe(30)
+        // Own 45, best home club Casuals 4: the club's count.
+        ->and(stcCandidate('Q990602')->sitelinks)->toBe(45)
+        ->and(stcCandidate('Q990602')->rating)->toBe(4);
+});
+
+it('rates a stadium without a home club by its own sitelinks', function () {
+    stcSync();
+    config(['content.step_by_step.stadium.rate_by_home_club' => true]);
+
+    expect(stcCandidate('Q990604')->rating)->toBe(40);
+});
+
+it('leaves a conflicting home stadium row out of the rating', function () {
+    stcSync();
+    config(['content.step_by_step.stadium.rate_by_home_club' => true]);
+
+    // Casuals (4) is the best of Split Park's two clubs once Corinthians (3) is disputed.
+    stcClubRows('Q990412', ['confirmation' => Confirmation::Conflicting]);
+    expect(stcCandidate('Q990602')->rating)->toBe(4);
+
+    stcClubRows('Q990413', ['confirmation' => Confirmation::Conflicting]);
+    expect(stcCandidate('Q990602')->rating)->toBe(45);
+});
+
+it('rates a stadium by its own sitelinks when rate_by_home_club is off', function () {
+    stcSync();
+    config(['content.step_by_step.stadium.rate_by_home_club' => false]);
+
+    expect(stcCandidate('Q990602')->rating)->toBe(45)
+        ->and(stcCandidate('Q990600')->rating)->toBe(60);
+});

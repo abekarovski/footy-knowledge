@@ -17,9 +17,11 @@ use Illuminate\Database\Eloquent\Collection;
  * The clues of the clubs: every club at or above the club threshold, read from the synced catalogue tables. The
  * ladder, hardest first: a little known player, the founding year, up to two finals or semi-finals it did not win,
  * up to two titles, the city, the nation, the home stadium, the best known player. Only players at or above the player
- * threshold are named.
+ * threshold are named. The two player clues are of type `player` (ranks 1 and 8, two different people), the stage and
+ * honour clues name different editions (a club never reaches the final of an edition it won).
  *
- * Facts, sources and picks follow the rules PersonClues holds.
+ * A clue's fact: `player:<person QID>`, `founded`, `edition:<edition QID>` (stage and honour), `city`,
+ * `nation:<QID>`, `stadium:<stadium QID>`. Sources and picks follow the rules PersonClues holds.
  */
 final class ClubClues
 {
@@ -108,15 +110,15 @@ final class ClubClues
 
         $clues = [
             $players['first_player'],
-            $founded === null ? null : new Clue('founded', 2, "Founded in $founded", 0, [$this->sources::forColumn($qid, 'P571')], []),
+            $founded === null ? null : new Clue('founded', 2, "Founded in $founded", 0, [$this->sources::forColumn($qid, 'P571')], [], 'founded'),
             ...$this->stageClues($stages, $asOfYear),
             ...$this->honourClues($honours, $asOfYear),
-            $city === '' ? null : new Clue('city', 5, "Based in $city", 0, [$this->sources::forColumn($qid, 'P159')], []),
+            $city === '' ? null : new Clue('city', 5, "Based in $city", 0, [$this->sources::forColumn($qid, 'P159')], [], 'city'),
             // The fetch takes a club's nation from its headquarters (P159) up the places they are located in (P131),
             // else from its country (P17).
             $nation?->wikidata_qid === null ? null : new Clue(
                 'nation', 6, "A club from {$nation->name}", $nation->sitelinks ?? 0,
-                [$this->sources::forColumn($qid, 'P159/P131/P17')], [$nation->wikidata_qid],
+                [$this->sources::forColumn($qid, 'P159/P131/P17')], [$nation->wikidata_qid], "nation:{$nation->wikidata_qid}",
             ),
             $this->stadiumClue($qid, $homes),
             $players['top_player'],
@@ -142,20 +144,21 @@ final class ClubClues
         $top = PersonClues::ordered($others, $named, most: true)[0] ?? null;
 
         return [
-            'first_player' => $first === null ? null : $this->playerClue('first_player', 1, $first),
-            'top_player' => $top === null ? null : $this->playerClue('top_player', 8, $top),
+            'first_player' => $first === null ? null : $this->playerClue(1, $first),
+            'top_player' => $top === null ? null : $this->playerClue(8, $top),
         ];
     }
 
-    private function playerClue(string $type, int $rank, Spell $spell): Clue
+    private function playerClue(int $rank, Spell $spell): Clue
     {
         return new Clue(
-            $type,
+            'player',
             $rank,
             "{$spell->person?->entity?->name} played for them ".PersonClues::years($spell),
             $spell->person?->entity->sitelinks ?? 0,
             PersonClues::rowSources($this->sources, $spell, 'P54', 'spell'),
             [],
+            "player:{$spell->person?->entity?->wikidata_qid}",
         );
     }
 
@@ -167,7 +170,7 @@ final class ClubClues
      */
     private function stageClues(array $stages, ?int $asOfYear): array
     {
-        $reached = array_values(array_filter($stages, fn (EditionTeam $row): bool => $row->edition !== null
+        $reached = array_values(array_filter($stages, fn (EditionTeam $row): bool => $row->edition?->entity?->wikidata_qid !== null
             && $row->edition->competition?->entity?->wikidata_qid !== null
             && PersonClues::ended($row->edition, $asOfYear)
             && PersonClues::rowSources($this->sources, $row, 'P1923', 'team') !== []));
@@ -184,6 +187,7 @@ final class ClubClues
                     $row->edition->entity->sitelinks ?? 0,
                     PersonClues::rowSources($this->sources, $row, 'P1923', 'team'),
                     [(string) $row->edition->competition?->entity?->wikidata_qid],
+                    "edition:{$row->edition->entity->wikidata_qid}",
                 );
             }
         }
@@ -199,7 +203,7 @@ final class ClubClues
      */
     private function honourClues(array $honours, ?int $asOfYear): array
     {
-        $titles = array_values(array_filter($honours, fn (Honour $honour): bool => $honour->edition !== null
+        $titles = array_values(array_filter($honours, fn (Honour $honour): bool => $honour->edition?->entity?->wikidata_qid !== null
             && $honour->edition->competition?->entity?->wikidata_qid !== null
             && PersonClues::ended($honour->edition, $asOfYear)
             && PersonClues::rowSources($this->sources, $honour, 'P1346', 'winner') !== []));
@@ -215,6 +219,7 @@ final class ClubClues
                     $honour->edition->entity->sitelinks ?? 0,
                     PersonClues::rowSources($this->sources, $honour, 'P1346', 'winner'),
                     [(string) $honour->edition->competition?->entity?->wikidata_qid],
+                    "edition:{$honour->edition->entity->wikidata_qid}",
                 );
             }
         }
@@ -253,6 +258,7 @@ final class ClubClues
 
         return new Clue(
             'stadium', 7, "Plays its home games at {$stadium->name}", $stadium->sitelinks ?? 0, $sources($home), [(string) $stadium->wikidata_qid],
+            "stadium:{$stadium->wikidata_qid}",
         );
     }
 }

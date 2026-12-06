@@ -24,9 +24,11 @@ use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
-// The pack (config content.path) is a copy of the live one's hand-written files: of the 54 entities of
-// database/content, the 49 that are not competitions are all in the fixture snapshot, and three of its five
-// competitions (Q9448, Q18756, Q19317). The other files of the fixture snapshot are tested in CatalogueSyncFactsTest.
+// The pack (config content.path) is a copy of the live one's hand-written files: of the 54 entities the pack held before
+// #122, the 49 that are not competitions are all in the fixture snapshot, and three of its five competitions (Q9448,
+// Q18756, Q19317). Of the 317 entities #122 added, four are in the fixture snapshot too: the nations Brazil (Q155) and
+// Argentina (Q414) and the people Ángel Di María (Q251683) and Kylian Mbappé (Q21621995); the catalogue sync updates
+// those four instead of creating them. The other files of the fixture snapshot are tested in CatalogueSyncFactsTest.
 
 // The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
 beforeEach(function () {
@@ -132,8 +134,8 @@ it('creates the catalogue on the first run and fills the child columns of the pa
     syncLivePack();
     $report = runCatalogueSync();
 
-    expect($report->count('nations', SyncReport::CREATED))->toBe(7)
-        ->and($report->count('nations', SyncReport::UPDATED))->toBe(10)
+    expect($report->count('nations', SyncReport::CREATED))->toBe(5)
+        ->and($report->count('nations', SyncReport::UPDATED))->toBe(12)
         ->and($report->count('stadiums', SyncReport::CREATED))->toBe(2)
         ->and($report->count('stadiums', SyncReport::UPDATED))->toBe(10)
         ->and($report->count('clubs', SyncReport::CREATED))->toBe(4)
@@ -144,23 +146,23 @@ it('creates the catalogue on the first run and fills the child columns of the pa
         ->and($report->count('competitions', SyncReport::CREATED))->toBe(1)
         ->and($report->count('competitions', SyncReport::UPDATED))->toBe(3)
         ->and($report->count('competitions', SyncReport::UNCHANGED))->toBe(0)
-        ->and($report->count('people', SyncReport::CREATED))->toBe(4)
-        ->and($report->count('people', SyncReport::UPDATED))->toBe(18)
+        ->and($report->count('people', SyncReport::CREATED))->toBe(2)
+        ->and($report->count('people', SyncReport::UPDATED))->toBe(20)
         ->and($report->count('spells', SyncReport::CREATED))->toBe(45)
         ->and($report->count('club_stadiums', SyncReport::CREATED))->toBe(12)
         ->and(array_slice($report->lines(), 0, 9))->toBe([
-            'nations: 7 created, 10 updated',
+            'nations: 5 created, 12 updated',
             'stadiums: 2 created, 10 updated',
             'clubs: 4 created, 11 updated',
             'national_teams: 7 created',
             'competitions: 1 created, 3 updated',
             'editions: 3 created',
-            'people: 4 created, 18 updated',
+            'people: 2 created, 20 updated',
             'spells: 45 created',
             'club_stadiums: 12 created',
         ])
         ->and(catalogueTableCounts())->toBe([
-            'entities' => 82, 'entity_aliases' => 82 + 18, 'people' => 22, 'clubs' => 15, 'nations' => 17, 'stadiums' => 12,
+            'entities' => 395, 'entity_aliases' => 395 + 18, 'people' => 258, 'clubs' => 66, 'nations' => 34, 'stadiums' => 21,
             'spells' => 45, 'club_stadiums' => 12,
         ])
         ->and(DB::table('spells')->distinct()->orderBy('team_kind')->pluck('team_kind')->all())->toBe(['club', 'national_team']);
@@ -220,14 +222,14 @@ it('reports nothing created, updated or deleted on a second run and sends no INS
         ->and(catalogueTableCounts())->toBe($before);
 });
 
-it('keeps the name and aliases of all 54 pack entities when the snapshot labels them differently', function () {
+it('keeps the name and aliases of all pack entities when the snapshot labels them differently', function () {
     syncLivePack();
     $before = packNamesAndAliases();
     $relabel = fn (array $lines) => array_map(fn (array $line) => [...$line, 'name' => 'Wikidata '.$line['name']], $lines);
 
     runCatalogueSync(['nations' => $relabel, 'stadiums' => $relabel, 'clubs' => $relabel, 'people' => $relabel, 'competitions' => $relabel]);
 
-    expect($before)->toHaveCount(54)
+    expect($before)->toHaveCount(count(ContentPack::load(config('content.path'))->entities()))
         ->and(packNamesAndAliases())->toBe($before)
         ->and(entityByQid('Q8682')->name)->toBe('Real Madrid')
         ->and(Club::query()->findOrFail(entityByQid('Q8682')->id)->founded_year)->toBe(1902)
@@ -673,7 +675,7 @@ it('catalogue:sync --dry-run reports what it would do and writes nothing', funct
 
     $this->artisan('catalogue:sync', ['--dry-run' => true, '--path' => CatalogueFixture::make()])
         ->expectsOutputToContain('Dry run: nothing was written. The sync would do:')
-        ->expectsOutputToContain('people: 4 created, 18 updated')
+        ->expectsOutputToContain('people: 2 created, 20 updated')
         ->expectsOutputToContain('spells: 45 created')
         ->assertSuccessful();
 

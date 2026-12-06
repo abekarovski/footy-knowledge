@@ -6,10 +6,10 @@ use App\Content\Generation\StepPuzzles;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
 
-/** One clue of a hand-made candidate. */
-function spClue(int $rank, string $text, int $sitelinks = 0, array $tags = []): Clue
+/** One clue of a hand-made candidate: its own type, and a fact of its own unless $fact says one. */
+function spClue(int $rank, string $text, int $sitelinks = 0, array $tags = [], ?string $type = null, ?string $fact = null): Clue
 {
-    return new Clue('type'.$rank, $rank, $text, $sitelinks, [['url' => 'https://www.wikidata.org/wiki/Q1', 'note' => $text]], $tags);
+    return new Clue($type ?? 'type'.$rank, $rank, $text, $sitelinks, [['url' => 'https://www.wikidata.org/wiki/Q1', 'note' => $text]], $tags, fact: $fact ?? 'fact:'.$text);
 }
 
 /**
@@ -27,9 +27,9 @@ function spClues(string $qid, int $count = 7): array
  * @param  list<Clue>|null  $clues
  * @param  list<string>  $tags
  */
-function spCandidate(string $kind, string $qid, string $name, ?int $sitelinks = 100, array $aliases = [], ?string $nation = null, ?array $clues = null, array $tags = []): StepCandidate
+function spCandidate(string $kind, string $qid, string $name, ?int $sitelinks = 100, array $aliases = [], ?string $nation = null, ?array $clues = null, array $tags = [], ?int $rating = null): StepCandidate
 {
-    return new StepCandidate($kind, $qid, $name, $sitelinks, $aliases, $nation, $tags, $clues ?? spClues($qid));
+    return new StepCandidate($kind, $qid, $name, $sitelinks, $aliases, $nation, $tags, $clues ?? spClues($qid), rating: $rating);
 }
 
 /**
@@ -38,9 +38,10 @@ function spCandidate(string $kind, string $qid, string $name, ?int $sitelinks = 
  * @param  list<string>  $nations
  * @return array{items: list<array<string, mixed>>, skipped: array<string, int>}
  */
-function spBuild(array $candidates, array $hand = [], array $nations = []): array
+function spBuild(array $candidates, array $hand = [], array $nations = [], int $maxPerType = 2): array
 {
     $config = [
+        'max_per_type' => $maxPerType,
         'min_sitelinks' => ['player' => 50, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80],
         'tiers' => ['player' => [100, 70], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [60, 45], 'competition' => [100, 80]],
     ];
@@ -92,6 +93,9 @@ it('emits an item with its keys in order', function () {
             'difficulty' => 1,
             'tags' => ['Q615'],
             'steps' => array_map(fn (int $rank): array => [
+                'type' => "type$rank",
+                'rank' => $rank,
+                'fact' => "fact:Hint $rank for Q615",
                 'text' => "Hint $rank for Q615",
                 'sources' => [['url' => 'https://www.wikidata.org/wiki/Q1', 'note' => "Hint $rank for Q615"]],
             ], range(1, 7)),
@@ -350,13 +354,13 @@ it('keeps one of two clues with the same words, the harder one', function () {
 
 it('orders clues by rank, then sitelinks, then text', function () {
     $club = spCandidate('club', 'Q1', 'Torvik Falcons', clues: [
-        spClue(4, 'Zeta', 5),
-        spClue(2, 'Gamma', 80),
-        spClue(4, 'Alpha', 9),
-        spClue(1, 'Beta', 200),
-        spClue(2, 'Delta', 10),
-        spClue(4, 'Eta', 5),
-        spClue(3, 'Theta'),
+        spClue(4, 'Zeta', 5, type: 'a'),
+        spClue(2, 'Gamma', 80, type: 'b'),
+        spClue(4, 'Alpha', 9, type: 'c'),
+        spClue(1, 'Beta', 200, type: 'd'),
+        spClue(2, 'Delta', 10, type: 'e'),
+        spClue(4, 'Eta', 5, type: 'f'),
+        spClue(3, 'Theta', type: 'g'),
     ]);
 
     expect(spTexts(spItem($club)))->toBe(['Beta', 'Delta', 'Gamma', 'Theta', 'Eta', 'Zeta', 'Alpha']);
@@ -403,7 +407,7 @@ it('tags the answer, its own tags and what the kept clues name, in QID order', f
         ->toBe(['Q3', 'Q5', 'Q20', 'Q100', 'Q1000']);
 });
 
-it('skips a candidate whose first step another puzzle already has', function () {
+it('skips a candidate whose first step a hand-written puzzle has, and keeps equal first steps of generated puzzles', function () {
     $first = fn (string $qid, string $text): array => [spClue(1, $text), ...array_slice(spClues($qid), 1)];
 
     $result = spBuild(
@@ -415,8 +419,9 @@ it('skips a candidate whose first step another puzzle already has', function () 
         [['answer' => 'Q99', 'first' => 'won the 1900 cup']],
     );
 
-    expect(array_column($result['items'], 'answer'))->toBe(['Q2'])
-        ->and($result['skipped'])->toBe(spSkipped(['same_first_step' => 2]));
+    // Q1 opens like the hand-written puzzle; Q2 and Q3 open alike and both stay.
+    expect(array_column($result['items'], 'answer'))->toBe(['Q2', 'Q3'])
+        ->and($result['skipped'])->toBe(spSkipped(['same_first_step' => 1]));
 });
 
 it('gives the same result for the same input', function () {
@@ -429,4 +434,109 @@ it('adds no short form that names a nation', function () {
     $items = spBuild([spCandidate('club', 'Q1', 'FC Andorra'), spCandidate('stadium', 'Q2', 'Stade de France')], nations: ['Andorra', 'France'])['items'];
 
     expect(array_column($items, 'extra_aliases'))->toBe([[], []]);
+});
+
+it('writes each step as type, rank, fact, text and sources', function () {
+    $club = spCandidate('club', 'Q1', 'Torvik Falcons', clues: [
+        spClue(1, 'Founded in 1900', 5, type: 'founded', fact: 'founded'),
+        ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank"), range(2, 7)),
+    ]);
+
+    $step = spItem($club)['steps'][0];
+
+    expect(array_keys($step))->toBe(['type', 'rank', 'fact', 'text', 'sources'])
+        ->and($step['type'])->toBe('founded')
+        ->and($step['rank'])->toBe(1)
+        ->and($step['fact'])->toBe('founded')
+        ->and($step['text'])->toBe('Founded in 1900');
+});
+
+it('keeps the first of two clues that state the same fact', function () {
+    $club = spCandidate('club', 'Q1', 'Torvik Falcons', clues: [
+        spClue(1, 'Hint 1'),
+        spClue(2, 'Hint 2', fact: 'club:Q5'),
+        spClue(3, 'Hint 3'),
+        spClue(4, 'Hint 4', fact: 'club:Q5'),
+        spClue(5, 'Hint 5'),
+        spClue(6, 'Hint 6'),
+        spClue(7, 'Hint 7'),
+        spClue(8, 'Hint 8'),
+    ]);
+
+    $item = spItem($club);
+
+    expect(spTexts($item))->toBe(['Hint 1', 'Hint 2', 'Hint 3', 'Hint 5', 'Hint 6', 'Hint 7', 'Hint 8'])
+        ->and(array_column($item['steps'], 'fact'))->toBe(['fact:Hint 1', 'club:Q5', 'fact:Hint 3', 'fact:Hint 5', 'fact:Hint 6', 'fact:Hint 7', 'fact:Hint 8']);
+});
+
+it('keeps the first and the last of three clues of one type', function () {
+    $club = spCandidate('club', 'Q1', 'Torvik Falcons', clues: [
+        spClue(1, 'Hint 1', type: 'club'),
+        spClue(2, 'Hint 2', type: 'club'),
+        spClue(3, 'Hint 3', type: 'club'),
+        spClue(4, 'Hint 4'),
+        spClue(5, 'Hint 5'),
+        spClue(6, 'Hint 6'),
+        spClue(7, 'Hint 7'),
+        spClue(8, 'Hint 8'),
+    ]);
+
+    expect(spTexts(spItem($club)))->toBe(['Hint 1', 'Hint 3', 'Hint 4', 'Hint 5', 'Hint 6', 'Hint 7', 'Hint 8']);
+});
+
+it('keeps the first and the last of five clues of one type', function () {
+    $clues = [...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank", type: 'club'), range(1, 5)), ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank"), range(6, 10))];
+
+    expect(spTexts(spItem(spCandidate('club', 'Q1', 'Torvik Falcons', clues: $clues))))->toBe(['Hint 1', 'Hint 5', 'Hint 6', 'Hint 7', 'Hint 8', 'Hint 9', 'Hint 10']);
+});
+
+it('keeps all the clues of a type within the limit', function () {
+    $club = spCandidate('club', 'Q1', 'Torvik Falcons', clues: [
+        spClue(1, 'Hint 1', type: 'club'),
+        spClue(2, 'Hint 2', type: 'club'),
+        ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank"), range(3, 7)),
+    ]);
+
+    expect(spTexts(spItem($club)))->toBe(array_map(fn (int $rank): string => "Hint $rank", range(1, 7)));
+});
+
+it('keeps the first clue of a type when the limit is one', function () {
+    $clues = [
+        spClue(1, 'Hint 1', type: 'club'),
+        spClue(2, 'Hint 2', type: 'club'),
+        spClue(3, 'Hint 3', type: 'club'),
+        ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank"), range(4, 10)),
+    ];
+
+    $items = spBuild([spCandidate('club', 'Q1', 'Torvik Falcons', clues: $clues)], maxPerType: 1)['items'];
+
+    expect(spTexts($items[0]))->toBe(array_map(fn (int $rank): string => "Hint $rank", [1, 4, 5, 6, 8, 9, 10]));
+});
+
+it('skips a candidate that has fewer than seven clues after the limit per type', function () {
+    $clues = array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank", type: 'club'), range(1, 7));
+
+    $result = spBuild([spCandidate('club', 'Q1', 'Torvik Falcons', clues: $clues)]);
+
+    expect($result['items'])->toBe([])
+        ->and($result['skipped'])->toBe(spSkipped(['too_few_clues' => 1]));
+});
+
+it('applies the fact rule and the limit before it cuts to seven', function () {
+    // 11 clues: a fact twice (-1), five of one type (-3) leave 7.
+    $clues = [
+        spClue(1, 'Hint 1', fact: 'x'),
+        spClue(2, 'Hint 2', fact: 'x'),
+        ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank", type: 'club'), range(3, 7)),
+        ...array_map(fn (int $rank): Clue => spClue($rank, "Hint $rank"), range(8, 11)),
+    ];
+
+    expect(spTexts(spItem(spCandidate('club', 'Q1', 'Torvik Falcons', clues: $clues))))->toBe(['Hint 1', 'Hint 3', 'Hint 7', 'Hint 8', 'Hint 9', 'Hint 10', 'Hint 11']);
+});
+
+it('reads the difficulty from the rating when there is one, else from the sitelinks', function () {
+    expect(spItem(spCandidate('stadium', 'Q1', 'Torvik Falcons', 100, rating: 40))['difficulty'])->toBe(3)
+        ->and(spItem(spCandidate('stadium', 'Q2', 'Elbon Hawks', 40, rating: 100))['difficulty'])->toBe(1)
+        ->and(spItem(spCandidate('stadium', 'Q3', 'Marden Rooks', 100))['difficulty'])->toBe(1)
+        ->and(spItem(spCandidate('stadium', 'Q4', 'Orsk Kites', null, rating: 55))['difficulty'])->toBe(2);
 });

@@ -29,16 +29,17 @@ use LogicException;
 /**
  * Brings the database in line with a valid content pack, idempotently, in one transaction (a dry run rolls it
  * back), run again from the start after a deadlock (ATTEMPTS). run() syncs the hand-written files and the generated
- * Quickfire file, runGenerated() the generated Associations files (ContentPack::GENERATED_FILES), after the catalogue
- * because their items name its entities. Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game,
- * source (seed or generated), label = key, compared case-sensitively), the current one being the newest row. A puzzle a
+ * Quickfire file. Entities are matched by QID (EntityWriter::syncByQid), puzzles by (game, source (seed or
+ * generated), label = key, compared case-sensitively), the current one being the newest row. A puzzle a
  * round used keeps its content and solution: a change to them is a new row that supersedes it, and it is retired. Its
  * context (puzzles.context_id), difficulty, tags, facts_as_of and, on a Connections puzzle, its category are metadata
  * and change in place.
  * Puzzles and words that left the pack are retired or disabled, never deleted, each sync only those of its own game and
  * source (the generated Connections puzzles are App\Content\Generation\ConnectionsGenerator's, the generated Step by
  * Step ones App\Content\Generation\StepByStepSync's, which writes them through puzzleByKey()); other sources are never
- * touched, except a disabled word the pack lists: the pack enables it as a seed word, so it can disable it again.
+ * touched, except the generated Associations puzzles: Associations has hand-written puzzles only (#122), so run()
+ * retires every one that is not retired yet, whatever file they came from. A disabled word the pack lists is enabled
+ * as a seed word, so the pack can disable it again.
  * An entity word (App\Lexicon\EntityLexicon), enabled or not, becomes a seed word too when the pack lists it, with the
  * pack's form: only seed and term words can seed a Longest Word board.
  * Scopes are matched by slug, created or updated, and never deleted (round_sets.scope_id may reference one).
@@ -61,17 +62,14 @@ class ContentSync
      */
     private const int ATTEMPTS = 3;
 
-    /** QIDs per entity lookup of runGenerated(). */
-    private const int QID_CHUNK = 1000;
-
     /** @var array<string, array{text: string, entity_id: int}> answer objects by QID */
     private array $answers = [];
 
     public function __construct(private readonly EntityWriter $writer) {}
 
     /**
-     * Syncs the files of the pack that need no catalogue entity beyond the pack's own: the hand-written ones and the
-     * generated Quickfire file. Runs ContentPack::checkDatabase() on the pack first.
+     * Syncs the files of the pack: the hand-written ones and the generated Quickfire file. Retires the generated
+     * Associations puzzles still published. Runs ContentPack::checkDatabase() on the pack first.
      *
      * @throws InvalidArgumentException when the pack has errors
      */
@@ -86,29 +84,9 @@ class ContentSync
             $this->puzzles('connections', array_map($this->connections(...), $pack->connections()), $report);
             $this->puzzles('step_by_step', array_map($this->stepByStep(...), $pack->stepByStep()), $report);
             $this->puzzles('associations', array_map($this->associations(...), $pack->associations()), $report);
+            $this->retire('associations', Puzzle::query()->where('game', Game::Associations)->where('source', PuzzleSource::Generated)->where('status', '!=', PuzzleStatus::Retired), [], $report);
             $this->words($pack->words(), $report);
             $this->scopes($pack->scopes(), $report);
-        });
-    }
-
-    /**
-     * Syncs the generated Associations files the pack has, as puzzles of source generated, one report section per
-     * file. Their items name entities by QID that must be stored already (the catalogue's): an item with another is
-     * skipped and its puzzle, if any, stays as it is. A published generated puzzle whose key left its file is retired;
-     * a file the pack lacks retires nothing. Runs ContentPack::checkDatabase() on the pack first.
-     *
-     * @throws InvalidArgumentException when the pack has errors
-     */
-    public function runGenerated(ContentPack $pack, bool $dryRun = false): SyncReport
-    {
-        $this->refuseErrors($pack);
-
-        return $this->transaction(array_keys(ContentPack::GENERATED_FILES), $dryRun, function (SyncReport $report) use ($pack): void {
-            foreach (ContentPack::GENERATED_FILES as $file => $game) {
-                if ($pack->hasGenerated($file)) {
-                    $this->generatedAssociations($file, $game, $pack->generated($file), $report);
-                }
-            }
         });
     }
 
@@ -274,7 +252,7 @@ class ContentSync
     }
 
     /**
-     * The puzzle of an Associations item, hand-written or generated; difficulty and tags (QIDs) are the item's.
+     * The puzzle of an Associations item; difficulty and tags (QIDs) are the item's.
      *
      * @param  array<string, mixed>  $item
      * @param  Closure(array<string, mixed>): array{text: string, entity_id: int}  $answer  the answer object of a column
@@ -296,52 +274,6 @@ class ContentSync
         ];
 
         return [$item['key'], ['columns' => $content], ['columns' => $solution, 'final' => $final], $factsAsOf, $contextId, $item['difficulty'], $item['tags'], null];
-    }
-
-    /**
-     * The generated Associations puzzles of one file. The text of a column's answer is the column's name, the final and
-     * the aliases are the item's; a generated item has no context.
-     *
-     * @param  list<array<string, mixed>>  $items
-     */
-    private function generatedAssociations(string $file, Game $game, array $items, SyncReport $report): void
-    {
-        $qids = fn (array $item): array => [...array_column($item['columns'], 'answer'), ...$item['tags']];
-        $ids = $this->entityIds(array_merge([], ...array_map($qids, $items)));
-        // All of them in one locking read, not one per item of a file that holds hundreds.
-        $stored = $this->stored(Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Generated));
-
-        foreach ($items as $item) {
-            if (array_any($qids($item), fn (string $qid) => ! isset($ids[$qid]))) {
-                $report->add($file, SyncReport::SKIPPED);
-
-                continue;
-            }
-            [$key, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags] = $this->associationsPuzzle(
-                $item, fn (array $column) => ['text' => $column['name'], 'entity_id' => $ids[$column['answer']]], $item['facts_as_of'] ?? null, null,
-            );
-            $report->add($file, $this->puzzle($game, PuzzleSource::Generated, $key, $stored[$key] ?? null, $content, $solution, $factsAsOf, $contextId, $difficulty, $tags));
-        }
-
-        // A skipped item's key is in the file: its puzzle stays.
-        $published = Puzzle::query()->where('game', $game)->where('source', PuzzleSource::Generated)->where('status', PuzzleStatus::Published);
-        $this->retire($file, $published, array_column($items, 'key'), $report);
-    }
-
-    /**
-     * @param  list<string>  $qids
-     * @return array<string, int> the entity id of every QID of $qids that is stored
-     */
-    private function entityIds(array $qids): array
-    {
-        $ids = [];
-        foreach (array_chunk(array_values(array_unique($qids)), self::QID_CHUNK) as $chunk) {
-            foreach (Entity::query()->whereIn('wikidata_qid', $chunk)->get(['id', 'wikidata_qid']) as $entity) {
-                $ids[(string) $entity->wikidata_qid] = $entity->id;
-            }
-        }
-
-        return $ids;
     }
 
     /**

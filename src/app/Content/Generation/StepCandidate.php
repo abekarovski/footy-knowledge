@@ -12,6 +12,7 @@ final readonly class StepCandidate
      * @param  string|null  $nation  a person's nation QID, else null
      * @param  list<string>  $tags  extra tags of the answer (a nation: its men's national team), QIDs
      * @param  list<Clue>  $clues
+     * @param  int|null  $rating  the count the difficulty is read from; null means $sitelinks
      */
     public function __construct(
         public string $kind,
@@ -22,5 +23,6 @@ final readonly class StepCandidate
         public ?string $nation,
         public array $tags,
         public array $clues,
+        public ?int $rating = null,
     ) {}
 }

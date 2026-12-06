@@ -187,6 +187,15 @@ function kclTexts(StepCandidate $candidate, string $type): array
     ));
 }
 
+/** @return list<string> the texts of the clues of one rank */
+function kclRankTexts(StepCandidate $candidate, int $rank): array
+{
+    return array_values(array_map(
+        fn (Clue $clue): string => $clue->text,
+        array_filter($candidate->clues, fn (Clue $clue): bool => $clue->rank === $rank),
+    ));
+}
+
 it('makes every row of the club ladder with its exact text', function () {
     kclSync();
     kclStages();
@@ -196,7 +205,7 @@ it('makes every row of the club ladder with its exact text', function () {
     expect([$candidate->kind, $candidate->qid, $candidate->name, $candidate->sitelinks, $candidate->aliases, $candidate->nation, $candidate->tags])
         ->toBe(['club', KCL_CLUB, 'Testville Athletic', 55, ['Testville Athletic'], null, []])
         ->and(array_map(fn (Clue $clue): array => [$clue->type, $clue->rank, $clue->text, $clue->sitelinks, $clue->tags], $candidate->clues))->toBe([
-            ['first_player', 1, 'Ann One played for them from 2001 to 2003', 60, []],
+            ['player', 1, 'Ann One played for them from 2001 to 2003', 60, []],
             ['founded', 2, 'Founded in 1902', 0, []],
             ['stage', 3, 'Reached the semi-finals of the 2012-13 UEFA Champions League', 15, ['Q18756']],
             ['stage', 3, 'Reached the final of the 2015-16 UEFA Champions League', 20, ['Q18756']],
@@ -205,8 +214,28 @@ it('makes every row of the club ladder with its exact text', function () {
             ['city', 5, 'Based in Testville', 0, []],
             ['nation', 6, 'A club from Testland', 150, ['Q770000001']],
             ['stadium', 7, 'Plays its home games at New Ground', 45, ['Q770000503']],
-            ['top_player', 8, 'Cat Three played for them in 2005', 120, []],
+            ['player', 8, 'Cat Three played for them in 2005', 120, []],
         ]);
+});
+
+it('gives every clue the catalogue fact it states', function () {
+    kclSync();
+    kclStages();
+
+    $facts = array_map(fn (Clue $clue): array => [$clue->type, $clue->rank, $clue->fact], kclCandidate()->clues);
+
+    expect($facts)->toBe([
+        ['player', 1, 'player:Q770000101'],
+        ['founded', 2, 'founded'],
+        ['stage', 3, 'edition:Q770000412'],
+        ['stage', 3, 'edition:Q770000415'],
+        ['honour', 4, 'edition:Q770000417'],
+        ['honour', 4, 'edition:Q770000416'],
+        ['city', 5, 'city'],
+        ['nation', 6, 'nation:Q770000001'],
+        ['stadium', 7, 'stadium:Q770000503'],
+        ['player', 8, 'player:Q770000103'],
+    ])->and(array_unique(array_map(fn (array $row): string => $row[2], $facts)))->toHaveCount(count($facts));
 });
 
 it('cites the rows and columns each clue stands on', function () {
@@ -279,8 +308,8 @@ it('uses single, confirmed and unclassified facts and none a conflicting row con
     $candidate = kclCandidate();
 
     expect(Honour::query()->where('edition_id', kclId('Q770000410'))->value('confirmation'))->toBe(Confirmation::Conflicting)
-        ->and(kclTexts($candidate, 'first_player'))->toBe(['Bea Two played for them from 1999 to 2000'])
-        ->and(kclTexts($candidate, 'top_player'))->toBe(['Cat Three played for them in 2005'])
+        ->and(kclRankTexts($candidate, 1))->toBe(['Bea Two played for them from 1999 to 2000'])
+        ->and(kclRankTexts($candidate, 8))->toBe(['Cat Three played for them in 2005'])
         // The disputed 2010-11 title would be the least sitelinked one.
         ->and(kclTexts($candidate, 'honour'))->toBe(['Won the 2017-18 UEFA Champions League', 'Won the 2016-17 UEFA Champions League'])
         ->and(kclTexts($candidate, 'stage'))->toBe(['Reached the final of the 2015-16 UEFA Champions League', 'Reached the final of the 2011-12 UEFA Champions League']);
@@ -308,14 +337,14 @@ it('names only players at or above the player threshold, once their spell ended'
     $candidate = kclCandidate();
 
     // One player gives one clue: the top player is another person.
-    expect(kclTexts($candidate, 'first_player'))->toBe(['Gia Seven played for them from 1980 to 1981'])
-        ->and(kclTexts($candidate, 'top_player'))->toBe([]);
+    expect(kclRankTexts($candidate, 1))->toBe(['Gia Seven played for them from 1980 to 1981'])
+        ->and(kclRankTexts($candidate, 8))->toBe([]);
 });
 
 it('names no player by a spell longer than 30 years', function (string $end, array $texts) {
     kclSync(['people' => [kclPerson('Q770000107', 'Gia Seven', 50, '1970', $end)]]);
 
-    expect(kclTexts(kclCandidate(), 'first_player'))->toBe($texts);
+    expect(kclRankTexts(kclCandidate(), 1))->toBe($texts);
 })->with([
     '30 years' => ['2000', ['Gia Seven played for them from 1970 to 2000']],
     '31 years' => ['2001', []],
@@ -330,8 +359,8 @@ it('names no player by a spell that started before they were born', function () 
 
     $candidate = kclCandidate();
 
-    expect(kclTexts($candidate, 'first_player'))->toBe(['Ann One played for them from 2001 to 2003'])
-        ->and(kclTexts($candidate, 'top_player'))->toBe(['Bea Two played for them from 1999 to 2000']);
+    expect(kclRankTexts($candidate, 1))->toBe(['Ann One played for them from 2001 to 2003'])
+        ->and(kclRankTexts($candidate, 8))->toBe(['Bea Two played for them from 1999 to 2000']);
 });
 
 it('gives no founding year later than a season the club won or reached a final in', function (int $founded, array $texts) {
@@ -365,8 +394,8 @@ it('picks among equally sitelinked editions and players the lower QID number, th
 
     $candidate = kclCandidate();
 
-    expect(kclTexts($candidate, 'first_player'))->toBe(['Ann One played for them from 2002 to 2003'])
-        ->and(kclTexts($candidate, 'top_player'))->toBe(['Bea Two played for them from 1999 to 2000'])
+    expect(kclRankTexts($candidate, 1))->toBe(['Ann One played for them from 2002 to 2003'])
+        ->and(kclRankTexts($candidate, 8))->toBe(['Bea Two played for them from 1999 to 2000'])
         ->and(kclTexts($candidate, 'honour'))->toBe(['Won the 2014-15 UEFA Champions League', 'Won the 2015-16 UEFA Champions League']);
 });
 

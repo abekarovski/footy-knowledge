@@ -50,6 +50,9 @@ function sbsSyncItem(string $kind = 'player', string $qid = 'Q900001', string $n
         'difficulty' => 2,
         'tags' => [$qid],
         'steps' => array_map(fn (int $i) => [
+            'type' => "type$i",
+            'rank' => $i,
+            'fact' => "fact:$i",
             'text' => "Generated clue $i about $qid",
             'sources' => [['url' => "https://www.wikidata.org/wiki/$qid", 'note' => "Wikidata P569: $qid"]],
         ], range(1, 7)),
@@ -393,7 +396,7 @@ it('db:seed syncs the generated puzzles after the pack and the catalogue, before
     preg_match_all('/Database\\\\Seeders\\\\(\w+) \.+ RUNNING/', $output, $seeders);
 
     expect($exit)->toBe(0)
-        ->and($seeders[1])->toBe(['ContentPackSeeder', 'CatalogueSeeder', 'GeneratedContentSeeder', 'ConnectionsGeneratorSeeder', 'LexiconSeeder', 'StepByStepGeneratedSeeder', 'ScopeSeeder'])
+        ->and($seeders[1])->toBe(['ContentPackSeeder', 'CatalogueSeeder', 'ConnectionsGeneratorSeeder', 'LexiconSeeder', 'StepByStepGeneratedSeeder', 'ScopeSeeder'])
         ->and($output)->toContain('step_by_step_generated: 1 created')
         ->and(sbsSyncPuzzle('player-q990302')->status)->toBe(PuzzleStatus::Published);
 });

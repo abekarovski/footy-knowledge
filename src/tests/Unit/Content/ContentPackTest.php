@@ -34,30 +34,6 @@ function withOneSource(array $item): array
     return $item;
 }
 
-/**
- * A generated Associations item: one Wikidata or GitHub source per column, QIDs outside entities.json.
- *
- * @return array<string, mixed>
- */
-function unitGeneratedItem(): array
-{
-    $columns = [];
-    foreach (['Q615', 'Q1835', 'Q17499', 'Q20110'] as $i => $qid) {
-        $columns[] = [
-            'answer' => $qid,
-            'name' => "Generated Player $i",
-            'clues' => ["Generated $i one", "Generated $i two", "Generated $i three", "Generated $i four"],
-            'extra_aliases' => [],
-            'sources' => [['url' => $i === 0 ? 'https://github.com/openfootball/euro/blob/0000000000000000000000000000000000000000/euro.txt#L1' : "https://www.wikidata.org/wiki/$qid"]],
-        ];
-    }
-
-    return [
-        'key' => 'club-q7156-q615-q1835-q17499-q20110', 'difficulty' => 1, 'tags' => ['Q615', 'Q7156'], 'columns' => $columns,
-        'final' => ['text' => 'Generated Club', 'accept' => [], 'keyword_groups' => [[' generated club ']]], 'facts_as_of' => '2020-01-01',
-    ];
-}
-
 it('loads the valid fixture pack without errors or warnings', function () {
     $pack = ContentPack::load(ContentPackFixture::DIR.'/valid');
 
@@ -192,86 +168,6 @@ it('fails on a Connections set of ten pairs', function () {
     }]);
 
     expect($errors)->toBe(['connections.json: "fixture-player-nation" needs exactly 8 pairs']);
-});
-
-it('loads a pack without a generated file, and the items of one that is there', function () {
-    $without = ContentPack::load(ContentPackFixture::DIR.'/valid');
-    $with = ContentPack::load(ContentPackFixture::make([], ['associations-generated.json' => json_encode([unitGeneratedItem()], JSON_THROW_ON_ERROR)]));
-
-    expect($without->errors())->toBe([])
-        ->and($without->hasGenerated('associations-generated'))->toBeFalse()
-        ->and($without->generated('associations-generated'))->toBe([])
-        ->and($with->errors())->toBe([])
-        // The generated file's facts_as_of is the catalogue's, so an old one is no warning.
-        ->and($with->warnings())->toBe([])
-        ->and($with->hasGenerated('associations-generated'))->toBeTrue()
-        ->and($with->generated('associations-generated'))->toBe([unitGeneratedItem()])
-        ->and($with->associations())->toHaveCount(1);
-});
-
-/**
- * @param  list<string>  $urls
- * @return Closure(array<int, array<string, mixed>>): array<int, array<string, mixed>>
- */
-function quickfireSources(array $urls): Closure
-{
-    return function (array $items) use ($urls) {
-        $items[0]['sources'] = array_map(fn (string $url) => ['url' => $url], $urls);
-
-        return $items;
-    };
-}
-
-it('accepts a hand-written Quickfire item whose sources are all English Wikipedia revision permalinks, 1 or 2', function (array $urls) {
-    // No second source and no primary domain needed.
-    config(['content.primary_domains' => ['example.net']]);
-
-    $errors = array_values(array_filter(
-        packErrors(['quickfire' => quickfireSources($urls)]),
-        fn (string $error) => str_starts_with($error, 'quickfire.json: "fixture-question-one"'),
-    ));
-
-    expect($errors)->toBe([]);
-})->with([
-    'one' => [['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890']],
-    'two' => [['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1234567890', 'https://en.wikipedia.org/w/index.php?title=Jamie_Vardy&oldid=987']],
-]);
-
-it('holds a Quickfire item that is not Wikipedia-only to two sources and the primary domain', function (string $error, array $urls) {
-    config(['content.primary_domains' => ['example.net']]);
-
-    expect(packErrors(['quickfire' => quickfireSources($urls)]))->toContain($error);
-})->with([
-    'a plain Wikipedia page' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/wiki/Leicester_City_F.C.']],
-    'a permalink of another language' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://de.wikipedia.org/w/index.php?title=Leicester_City&oldid=123']],
-    'an oldid that is not digits' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=abc']],
-    'a permalink without a title' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://en.wikipedia.org/w/index.php?oldid=123']],
-    'a banned host' => ['quickfire.json: "fixture-question-one" needs at least 2 sources, has 1', ['https://fbref.com/en/squads/a2d435b3/Leicester-City-Stats']],
-    'a permalink and a plain page' => ['quickfire.json: "fixture-question-one" has no source on a primary domain (example.net)', ['https://en.wikipedia.org/w/index.php?title=Leicester_City_F.C.&oldid=1', 'https://en.wikipedia.org/wiki/Jamie_Vardy']],
-    'three permalinks' => ['quickfire.json: "fixture-question-one" has no source on a primary domain (example.net)', ['https://en.wikipedia.org/w/index.php?title=A&oldid=1', 'https://en.wikipedia.org/w/index.php?title=B&oldid=2', 'https://en.wikipedia.org/w/index.php?title=C&oldid=3']],
-]);
-
-it('fails on a Quickfire item with no source, also when Wikipedia-only items need one', function () {
-    expect(packErrors(['quickfire' => quickfireSources([])]))->toBe(['quickfire.json: "fixture-question-one" needs at least 2 sources, has 0']);
-});
-
-it('keeps the 2 sources rule for Connections, Step by Step and Associations: a Wikipedia permalink alone does not pass', function () {
-    $errors = packErrors(['connections' => function (array $sets) {
-        $sets[0]['pairs'][4]['sources'] = [['url' => 'https://en.wikipedia.org/w/index.php?title=A&oldid=1']];
-
-        return $sets;
-    }]);
-
-    expect($errors)->toBe(['connections.json: "fixture-player-nation" pair 5 needs at least 2 sources, has 1']);
-});
-
-it('checks the primary domains of the hand-written items only: a generated item cites the catalogue sources', function () {
-    // The generated columns cite Wikidata and GitHub, neither a primary domain here.
-    config(['content.primary_domains' => ['example.org']]);
-
-    $pack = ContentPack::load(ContentPackFixture::make([], ['associations-generated.json' => json_encode([unitGeneratedItem()], JSON_THROW_ON_ERROR)]));
-
-    expect($pack->errors())->toBe([]);
 });
 
 it('fails on a Quickfire answer that matches no option', function () {
