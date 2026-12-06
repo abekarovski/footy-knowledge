@@ -14,7 +14,9 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * The Step by Step candidates of the stadiums that reach the popularity threshold, with every clue the synced
  * catalogue gives: the stadium's own columns, its nation and the clubs that have it as a home stadium. No clue comes
- * from a conflicting home stadium row.
+ * from a conflicting home stadium row. With `content.step_by_step.stadium.rate_by_home_club` a stadium is rated by the
+ * lower of its own sitelink count and the count of its best known home club, so a ground that is known only through
+ * a small club is not easy.
  */
 final class StadiumClues
 {
@@ -47,9 +49,10 @@ final class StadiumClues
                     // is an answer.
                     if ($stadium !== null && ($stadium->capacity > 0 || $stadium->opened_year !== null)) {
                         $qid = (string) $entity->wikidata_qid;
+                        $homes = $this->homes($rows->get($entity->id, new Collection));
                         $candidates[] = new StepCandidate(
                             'stadium', $qid, $entity->name, $entity->sitelinks, NationClues::aliases($entity), null, [],
-                            $this->clues($qid, $stadium, $this->homes($rows->get($entity->id, new Collection))),
+                            $this->clues($qid, $stadium, $homes), $this->rating($entity->sitelinks, $homes),
                         );
                     }
                 }
@@ -95,6 +98,26 @@ final class StadiumClues
     }
 
     /**
+     * The count the stadium's difficulty is read from: its own, or, with `rate_by_home_club`, the lower of its own and
+     * the highest of the clubs that call it home (a club without a count is not counted).
+     *
+     * @param  list<array{club: Club, qid: string, sources: list<array{url: string, note: string}>}>  $homes
+     */
+    private function rating(?int $sitelinks, array $homes): ?int
+    {
+        if ($sitelinks === null || ! config('content.step_by_step.stadium.rate_by_home_club')) {
+            return $sitelinks;
+        }
+
+        $clubs = array_values(array_filter(
+            array_map(fn (array $home): ?int => $home['club']->entity->sitelinks, $homes),
+            fn (?int $count): bool => $count !== null,
+        ));
+
+        return $clubs === [] ? $sitelinks : min($sitelinks, max($clubs));
+    }
+
+    /**
      * @param  list<array{club: Club, qid: string, sources: list<array{url: string, note: string}>}>  $homes
      * @return list<Clue> in ladder order
      */
@@ -104,11 +127,11 @@ final class StadiumClues
 
         if ($stadium->capacity !== null && $stadium->capacity > 0) {
             $text = 'Holds '.number_format($stadium->capacity).' spectators';
-            $clues[] = new Clue('capacity', 1, $text, 0, [$this->sources->forColumn($qid, 'P1083')], []);
+            $clues[] = new Clue('capacity', 1, $text, 0, [$this->sources->forColumn($qid, 'P1083')], [], 'capacity');
         }
 
         if ($stadium->opened_year !== null) {
-            $clues[] = new Clue('opened', 2, "Opened in {$stadium->opened_year}", 0, [$this->sources->forColumn($qid, 'P1619')], []);
+            $clues[] = new Clue('opened', 2, "Opened in {$stadium->opened_year}", 0, [$this->sources->forColumn($qid, 'P1619')], [], 'opened');
         }
 
         $founded = [];
@@ -121,11 +144,11 @@ final class StadiumClues
 
             if ($year !== null) {
                 $sources = [...$home['sources'], $this->sources->forColumn($home['qid'], 'P571')];
-                $clue = new Clue('club_founded', 3, "Home of a club founded in $year", $sitelinks, $sources, [$home['qid']]);
+                $clue = new Clue('club_founded', 3, "Home of a club founded in $year", $sitelinks, $sources, [$home['qid']], "club_founded:{$home['qid']}");
                 $founded[] = ['clue' => $clue, 'qid' => $home['qid'], 'year' => $year];
             }
 
-            $clue = new Clue('club', 7, "Home of {$club->name}", $sitelinks, $home['sources'], [$home['qid']]);
+            $clue = new Clue('club', 7, "Home of {$club->name}", $sitelinks, $home['sources'], [$home['qid']], "club:{$home['qid']}");
             $clubs[] = ['clue' => $clue, 'qid' => $home['qid'], 'year' => $year ?? 0];
         }
 
@@ -164,14 +187,14 @@ final class StadiumClues
                 // AFC and OFC are said with a vowel first.
                 $article = in_array($nation->confederation, [Confederation::Afc, Confederation::Ofc], true) ? 'an' : 'a';
                 $text = "Located in $article {$nation->confederation->value} country";
-                $clues[] = new Clue('confederation', 4, $text, 0, [...$sources, $this->sources->forColumn($nationQid, 'P463')], []);
+                $clues[] = new Clue('confederation', 4, $text, 0, [...$sources, $this->sources->forColumn($nationQid, 'P463')], [], 'confederation');
             }
 
-            $clues[] = new Clue('nation', 5, "Located in {$nation->entity->name}", $nation->entity->sitelinks ?? 0, $sources, [$nationQid]);
+            $clues[] = new Clue('nation', 5, "Located in {$nation->entity->name}", $nation->entity->sitelinks ?? 0, $sources, [$nationQid], "nation:$nationQid");
         }
 
         if (mb_trim((string) $stadium->city) !== '') {
-            $clues[] = new Clue('city', 6, "Located in {$stadium->city}", 0, [$this->sources->forColumn($qid, 'P131')], []);
+            $clues[] = new Clue('city', 6, "Located in {$stadium->city}", 0, [$this->sources->forColumn($qid, 'P131')], [], 'city');
         }
 
         return $clues;

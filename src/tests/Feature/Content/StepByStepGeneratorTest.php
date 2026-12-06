@@ -6,6 +6,8 @@ use App\Content\Generation\StepByStepFile;
 use App\Enums\Confirmation;
 use App\Enums\Game;
 use App\Enums\PuzzleSource;
+use App\Enums\Stage;
+use App\Models\EditionTeam;
 use App\Models\Entity;
 use App\Models\Goal;
 use App\Models\Puzzle;
@@ -29,6 +31,9 @@ beforeEach(function () {
         'content.step_by_step' => [
             'min_sitelinks' => ['player' => 50, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80],
             'tiers' => ['player' => [100, 70], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [60, 45], 'competition' => [100, 80]],
+            'max_per_type' => 2,
+            'stadium' => ['rate_by_home_club' => true],
+            'player' => ['career_from' => 2000, 'min_caps' => 30, 'club_competition_types' => ['league', 'continental'], 'any_era_sitelinks' => 90],
         ],
     ]);
 });
@@ -51,6 +56,8 @@ const SBG_GAMMA = 'Q770000203';
 const SBG_DELTA = 'Q770000204';
 const SBG_ECHO = 'Q770000205';
 const SBG_FOXTROT = 'Q770000206';
+const SBG_GOLF = 'Q770000207';
+const SBG_HOTEL = 'Q770000208';
 const SBG_TESTLAND = 'Q770000001';
 const SBG_TESTLAND_TEAM = 'Q770000301';
 const SBG_OTHERLAND_TEAM = 'Q770000302';
@@ -61,12 +68,14 @@ const SBG_KEYS = ['player-q770000100', 'club-q770000202', 'nation-q770000001', '
 /** The seven steps of every puzzle of the fixture, hardest first. */
 const SBG_STEPS = [
     'player-q770000100' => [
-        'Played for Alpha Town from 2004 to 2006',
         'Born in 1987',
-        'Played for Gamma City in 2012',
+        'Played as a forward',
         'Scored 1 goal at the 2016-17 UEFA Champions League',
         'Scored 1 goal at the 2018 FIFA World Cup',
-        'Played as a forward',
+        // The league goals state league_goals:Alpha, a fact of their own, so "Played for Alpha Town" (club:Alpha) stays.
+        // Three clues are of type club (Alpha, Gamma, Beta), more than the cap of 2: the first and the last stay.
+        'Scored 8 league goals for Alpha Town',
+        'Played for Alpha Town from 2004 to 2006',
         'Played for Beta United FC from 2006 to 2012',
     ],
     // Of eight clues: the city is cut.
@@ -79,12 +88,12 @@ const SBG_STEPS = [
         'Plays its home games at Harbour Stadium',
         'Bo Keeper played for them from 2001 to 2003',
     ],
-    // Of eight clues: the confederation is cut.
+    // Of eight clues: the honour is cut. The 2014 World Cup is the semi-final step, so the appearance names 2018.
     'nation-q770000001' => [
-        'Cy Winger won 12 caps for them',
-        'Played at the 2014 FIFA World Cup',
+        'Cy Winger scored 3 goals for them',
         'Played at the 2018 FIFA World Cup',
-        'Won the 2010 FIFA World Cup',
+        'Reached the semi-finals of the 2014 FIFA World Cup',
+        'A member of UEFA',
         'Home of Beta United FC',
         'Bo Keeper won 80 caps for them',
         'Its FIFA code is TST',
@@ -99,14 +108,15 @@ const SBG_STEPS = [
         'Home of Alpha Town',
         'Home of Beta United FC',
     ],
+    // Two entrants, two results, the type and the least and best known winner.
     'competition-q18756' => [
-        'Won by Alpha Town in 2012-13',
-        'Won by Gamma City in 2013-14',
-        'Won by Echo Wanderers in 2016-17',
-        'Won by Foxtrot Athletic in 2018-19',
-        'Won by Delta Rovers in 2014-15',
-        'Won by Beta United FC in 2015-16',
+        'Golf Rangers played in it in 2012-13',
+        'Hotel Albion played in it in 2012-13',
+        'Beta United FC beat Alpha Town 2-1 in it in 2016-17',
+        'Gamma City beat Alpha Town 2-1 in it in 2013-14',
         'Contested by clubs from across a continent',
+        'Won by Alpha Town in 2012-13',
+        'Won by Beta United FC in 2015-16',
     ],
 ];
 
@@ -124,9 +134,9 @@ function sbgClub(string $qid, string $name, int $sitelinks, ?string $nation = nu
 }
 
 /** @return array<string, mixed> */
-function sbgSpell(string $team, string $start, string $end, ?int $apps = null): array
+function sbgSpell(string $team, string $start, string $end, ?int $apps = null, ?int $goals = null): array
 {
-    return ['team' => $team, 'start' => $start, 'end' => $end, 'loan' => false, 'league_apps' => $apps, 'league_goals' => null, 'ref' => '', 'retrieved' => '2026-12-01'];
+    return ['team' => $team, 'start' => $start, 'end' => $end, 'loan' => false, 'league_apps' => $apps, 'league_goals' => $goals, 'ref' => '', 'retrieved' => '2026-12-01'];
 }
 
 /**
@@ -211,6 +221,7 @@ function sbgMartjGoal(array $match, string $team, int $minute, int $line): array
 function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '2026-12-01'): string
 {
     $league = sbgMatch('champions_league', '2016-17', '2016-09-14', SBG_BETA, SBG_ALPHA, 100);
+    $league2013 = sbgMatch('champions_league', '2013-14', '2013-09-18', SBG_GAMMA, SBG_ALPHA, 110);
     $cup2014 = sbgMatch('world_cup', '2014', '2014-06-15', SBG_TESTLAND_TEAM, SBG_OTHERLAND_TEAM, 200);
     $cup2018 = sbgMatch('world_cup', '2018', '2018-06-15', SBG_TESTLAND_TEAM, SBG_OTHERLAND_TEAM, 300);
     $martj2014 = sbgMartjMatch($cup2014, 9000);
@@ -231,6 +242,9 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
             sbgClub(SBG_DELTA, 'Delta Rovers', 40),
             sbgClub(SBG_ECHO, 'Echo Wanderers', 31),
             sbgClub(SBG_FOXTROT, 'Foxtrot Athletic', 35),
+            // Two clubs that only entered the Champions League: its entrant clues. Too little known for a puzzle.
+            sbgClub(SBG_GOLF, 'Golf Rangers', 25),
+            sbgClub(SBG_HOTEL, 'Hotel Albion', 26),
         ],
         'national_teams' => [
             ['qid' => SBG_TESTLAND_TEAM, 'name' => "Testland men's national football team", 'nation' => SBG_TESTLAND, 'gender' => 'men', 'sitelinks' => 70],
@@ -241,7 +255,7 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
             ['qid' => 'Q19317', 'name' => 'FIFA World Cup', 'type' => 'international', 'nation' => null, 'sitelinks' => 200],
         ],
         'editions' => [
-            sbgEdition('Q770000401', 'Q18756', '2012-13', 11, SBG_ALPHA),
+            sbgEdition('Q770000401', 'Q18756', '2012-13', 11, SBG_ALPHA, [SBG_GOLF, SBG_HOTEL]),
             sbgEdition('Q770000402', 'Q18756', '2013-14', 12, SBG_GAMMA),
             sbgEdition('Q770000403', 'Q18756', '2014-15', 13, SBG_DELTA),
             sbgEdition('Q770000404', 'Q18756', '2015-16', 15, SBG_BETA),
@@ -255,7 +269,7 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
         ],
         'people' => [
             sbgPerson(SBG_PLAYER, 'Ada Striker', 60, $born, 'forward', [
-                sbgSpell(SBG_ALPHA, '2004', '2006'),
+                sbgSpell(SBG_ALPHA, '2004', '2006', 30, 8),
                 sbgSpell(SBG_BETA, '2006', '2012'),
                 sbgSpell(SBG_GAMMA, '2012', '2012'),
             ]),
@@ -264,10 +278,10 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
                 sbgSpell(SBG_TESTLAND_TEAM, '2000', '2010', 80),
             ]),
             sbgPerson('Q770000102', 'Cy Winger', 55, '1985-03-04', 'midfielder', [
-                sbgSpell(SBG_TESTLAND_TEAM, '2008', '2011', 12),
+                sbgSpell(SBG_TESTLAND_TEAM, '2008', '2011', 12, 3),
             ]),
         ],
-        'openfootball/matches' => [$league, $cup2014, $cup2018],
+        'openfootball/matches' => [$league2013, $league, $cup2014, $cup2018],
         'openfootball/goals' => [
             sbgGoal($league, SBG_BETA, 10, 101, $leagueRetrieved),
             sbgGoal($cup2014, SBG_TESTLAND_TEAM, 12, 201),
@@ -290,6 +304,10 @@ function sbgSync(string $born = '1987-06-24', string $leagueRetrieved = '2026-12
     config(['content.catalogue_path' => $dir]);
     $code = Artisan::call('catalogue:sync');
     expect($code)->toBe(0, Artisan::output());
+
+    // The sync never writes a stage: Testland reached the semi-finals of the 2014 World Cup.
+    $teams = Entity::query()->whereIn('wikidata_qid', [SBG_TESTLAND_TEAM, 'Q770000409'])->pluck('id', 'wikidata_qid');
+    EditionTeam::query()->where('team_id', $teams[SBG_TESTLAND_TEAM])->where('edition_id', $teams['Q770000409'])->update(['stage' => Stage::SemiFinal]);
 
     return $dir;
 }
@@ -357,8 +375,9 @@ it('writes one puzzle of every kind and says what it wrote and skipped', functio
     expect($code)->toBe(0, $output)
         ->and(explode("\n", mb_rtrim($output)))->toBe([
             "Wrote 5 puzzles to $out/step-by-step-generated.json: player 1, club 1, nation 1, stadium 1, competition 1.",
-            // Bo Keeper, Cy Winger and the World Cup have under seven clues.
-            'Skipped: generic_word 0, given_name 0, hand_written 0, long_name 0, same_first_step 0, too_few_clues 3',
+            // Bo Keeper (4 clues) and the World Cup (5) have under seven clues. Cy Winger (12 caps, no club of a big
+            // competition) is no answer at all, so he is not counted.
+            'Skipped: generic_word 0, given_name 0, hand_written 0, long_name 0, same_first_step 0, too_few_clues 2',
         ]);
 
     $file = StepByStepFile::load($out);
@@ -413,8 +432,31 @@ it('gives the seven steps of every kind in ladder order', function () {
         'name' => 'Ada Striker',
         'extra_aliases' => ['Striker'],
         'difficulty' => 3,
-        'tags' => ['Q18756', 'Q19317', SBG_PLAYER, SBG_ALPHA, SBG_BETA, SBG_GAMMA],
+        'tags' => ['Q18756', 'Q19317', SBG_PLAYER, SBG_ALPHA, SBG_BETA],
     ]);
+});
+
+it('gives every step its type, rank and fact, in rank order, within the limit per type', function () {
+    sbgSync();
+
+    foreach (sbgGenerate() as $item) {
+        $steps = $item['steps'];
+        $facts = array_column($steps, 'fact');
+        $ranks = array_column($steps, 'rank');
+        $sorted = $ranks;
+        sort($sorted);
+
+        foreach ($steps as $step) {
+            expect(array_keys($step))->toBe(['type', 'rank', 'fact', 'text', 'sources'])
+                ->and($step['type'])->toBeString()->not->toBe('')
+                ->and($step['fact'])->toBeString()->not->toBe('')
+                ->and($step['rank'])->toBeInt()->toBeGreaterThanOrEqual(1);
+        }
+
+        expect($facts)->toBe(array_values(array_unique($facts)), $item['key'])
+            ->and($ranks)->toBe($sorted, $item['key'])
+            ->and(max(array_count_values(array_column($steps, 'type'))))->toBeLessThanOrEqual(2, $item['key']);
+    }
 });
 
 it('uses single and confirmed facts and no conflicting one', function () {
@@ -456,10 +498,10 @@ it('changes only the puzzles built on a changed fact, and no key', function () {
     $changed = array_values(array_filter(array_keys($before), fn (string $key): bool => $after[$key] !== $before[$key]));
 
     expect($changed)->toBe(['player-q770000100'])
-        ->and(sbgTexts($after)['player-q770000100'][1])->toBe('Born in 1986');
+        ->and(sbgTexts($after)['player-q770000100'][0])->toBe('Born in 1986');
 
     $expected = $before['player-q770000100'];
-    $expected['steps'][1]['text'] = 'Born in 1986';
+    $expected['steps'][0]['text'] = 'Born in 1986';
 
     expect($after['player-q770000100'])->toBe($expected);
 });
@@ -523,7 +565,7 @@ it('skips the answer of a hand-written puzzle and a puzzle that opens with its f
     expect($code)->toBe(0, $output)
         ->and(explode("\n", mb_rtrim($output)))->toBe([
             "Wrote 3 puzzles to $out/step-by-step-generated.json: player 1, club 0, nation 1, stadium 0, competition 1.",
-            'Skipped: generic_word 0, given_name 0, hand_written 1, long_name 0, same_first_step 1, too_few_clues 3',
+            'Skipped: generic_word 0, given_name 0, hand_written 1, long_name 0, same_first_step 1, too_few_clues 2',
         ]);
 });
 

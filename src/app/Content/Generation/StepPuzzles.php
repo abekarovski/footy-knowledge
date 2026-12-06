@@ -9,6 +9,11 @@ use App\Support\TextNormalizer;
 /**
  * Turns the candidates of the five builders into the items of the generated Step by Step file: the accepted short
  * forms of each answer, its 7 clues hardest first, its difficulty and tags. Pure: the same input gives the same items.
+ *
+ * The clues of a candidate are ordered by ladder rank (1 hardest), equal ranks by the sitelinks of the entity the clue
+ * names (fewest first), then by text. A clue that states a fact an earlier one states is dropped; of a type with more
+ * than max_per_type clues the first ceil(max / 2) and the last floor(max / 2) stay; of more than 7 clues the first
+ * four and the last three stay. The difficulty is read from the candidate's rating, else its sitelinks.
  */
 final class StepPuzzles
 {
@@ -48,7 +53,7 @@ final class StepPuzzles
     ];
 
     /**
-     * @param  array{min_sitelinks: array<string, int>, tiers: array<string, list<int>>}  $config  content.step_by_step
+     * @param  array{min_sitelinks: array<string, int>, tiers: array<string, list<int>>, max_per_type: int}  $config  content.step_by_step (the other keys are the builders')
      */
     public function __construct(private readonly array $config, private readonly AnswerMatcher $matcher) {}
 
@@ -74,12 +79,10 @@ final class StepPuzzles
                 : $this->item($candidate, $shortForms[$candidate->qid] ?? null);
 
             if (is_array($item)) {
-                $first = TextNormalizer::norm($item['steps'][0]['text']);
-
-                if (in_array($first, $firstSteps, true)) {
+                // Generated puzzles may open alike ("Born in 1987"); only a hand-written puzzle's first step is taken.
+                if (in_array(TextNormalizer::norm($item['steps'][0]['text']), $firstSteps, true)) {
                     $item = 'same_first_step';
                 } else {
-                    $firstSteps[] = $first;
                     $items[] = $item;
                 }
             }
@@ -100,7 +103,7 @@ final class StepPuzzles
     /**
      * The item of one candidate, or why it gives none.
      *
-     * @return array{key: string, kind: string, answer: string, name: string, extra_aliases: list<string>, difficulty: int, tags: list<string>, steps: list<array{text: string, sources: list<array{url: string, note: string}>}>}|string
+     * @return array{key: string, kind: string, answer: string, name: string, extra_aliases: list<string>, difficulty: int, tags: list<string>, steps: list<array{type: string, rank: int, fact: string, text: string, sources: list<array{url: string, note: string}>}>}|string
      */
     private function item(StepCandidate $candidate, ?string $shortForm): array|string
     {
@@ -143,9 +146,15 @@ final class StepPuzzles
             'answer' => $candidate->qid,
             'name' => $candidate->name,
             'extra_aliases' => $extra,
-            'difficulty' => StepDifficulty::level($candidate->sitelinks, $this->config['tiers'][$candidate->kind]),
+            'difficulty' => StepDifficulty::level($candidate->rating ?? $candidate->sitelinks, $this->config['tiers'][$candidate->kind]),
             'tags' => $this->tags($candidate, $clues),
-            'steps' => array_map(fn (Clue $clue): array => ['text' => $clue->text, 'sources' => $clue->sources], $clues),
+            'steps' => array_map(fn (Clue $clue): array => [
+                'type' => $clue->type,
+                'rank' => $clue->rank,
+                'fact' => $clue->fact,
+                'text' => $clue->text,
+                'sources' => $clue->sources,
+            ], $clues),
         ];
     }
 
@@ -248,7 +257,8 @@ final class StepPuzzles
     /**
      * The clues that give the answer away neither by a word of its names nor by words the round would take as a guess
      * ("Seville" for Sevilla), hardest first: by rank, then the sitelinks of the entity the clue names, then the
-     * text. Of clues with the same words only the first stays.
+     * text. Of clues with the same words only the first stays, then of clues that state one fact, then the limit per
+     * type applies.
      *
      * @param  list<string>  $extra
      * @param  list<string>  $accepted  the spellings a round of the item accepts, as norm() gives them
@@ -269,7 +279,57 @@ final class StepPuzzles
             }
         }
 
-        return array_values($clues);
+        return $this->limitPerType($this->uniqueFacts(array_values($clues)));
+    }
+
+    /**
+     * Of clues that state the same fact only the first stays. A clue without a fact is never dropped.
+     *
+     * @param  list<Clue>  $clues
+     * @return list<Clue>
+     */
+    private function uniqueFacts(array $clues): array
+    {
+        $seen = [];
+        $kept = [];
+
+        foreach ($clues as $clue) {
+            if ($clue->fact === '' || ! isset($seen[$clue->fact])) {
+                $kept[] = $clue;
+            }
+            $seen[$clue->fact] = true;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Of a type with more than max_per_type clues the first ceil(max / 2) and the last floor(max / 2) stay.
+     *
+     * @param  list<Clue>  $clues
+     * @return list<Clue>
+     */
+    private function limitPerType(array $clues): array
+    {
+        $max = $this->config['max_per_type'];
+        $first = intdiv($max + 1, 2);
+        $byType = [];
+
+        foreach ($clues as $i => $clue) {
+            $byType[$clue->type][] = $i;
+        }
+
+        $dropped = [];
+
+        foreach ($byType as $positions) {
+            if (count($positions) > $max) {
+                foreach (array_slice($positions, $first, count($positions) - $max) as $position) {
+                    $dropped[$position] = true;
+                }
+            }
+        }
+
+        return array_values(array_filter($clues, fn (int $i): bool => ! isset($dropped[$i]), ARRAY_FILTER_USE_KEY));
     }
 
     /**

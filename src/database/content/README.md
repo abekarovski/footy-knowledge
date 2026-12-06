@@ -614,8 +614,11 @@ content pack, committed, and never edited by hand. Nothing is generated at runti
 the same database and pack give a byte-identical file. It is a JSON list sorted by kind (player, club, nation,
 stadium, competition), then QID number. An item has `key` (`<kind>-q<QID number>`, so a regeneration keeps the key of
 every puzzle that stays), `kind`, `answer` (QID), `name` (the stored entity name, the round's answer),
-`extra_aliases`, `difficulty`, `tags` and 7 `steps` (`text`, `sources` of `url` and `note`); no `context` and no
-`facts_as_of`.
+`extra_aliases`, `difficulty`, `tags` and 7 `steps` (`type`, `rank`, `fact`, `text`, `sources` of `url` and `note`, in
+that key order); no `context` and no `facts_as_of`. A step's `type` is the kind of information it gives, its `rank` its
+place in the kind's ladder (1 hardest) and its `fact` the catalogue fact it states (`<name>:<QID or ref>`, lower case
+name). All three only drive the generator and the checks of the file: `StepByStepSync` stores `text` only (the
+puzzle's `content` is the list of texts), so none of them, nor `difficulty` or `tags`, ever reaches the browser.
 
 Regenerate in the same pull request after a change to the catalogue snapshot, `entities.json`, `step_by_step.json`,
 the generator (`src/app/Content/Generation/`) or `content.step_by_step`:
@@ -669,47 +672,137 @@ are not touched, and `content:sync` never touches the generated Step by Step one
 Popularity is the Wikidata sitelink count in `entities.sitelinks`, which `catalogue:sync` loads from the `sitelinks`
 key of the snapshot's entity lines (not from `sitelinks.jsonl`, the signal of the Quickfire difficulty); a nation uses
 the count of its men's national team. An answer below its kind's threshold, or without a count, gets no puzzle. The
-difficulty of the others is 1 plus the number of its kind's tiers the count is below. Both are `content.step_by_step`
-(`src/config/content.php`, `min_sitelinks` and `tiers`). The player threshold also decides which people a club or
-nation clue may name.
+difficulty of the others is 1 plus the number of its kind's tiers its rating is below. The rating is the answer's
+count, except for a stadium (below). Both are `content.step_by_step` (`src/config/content.php`, `min_sitelinks` and
+`tiers`). The player threshold also decides which people a club or nation clue may name.
 
 | Kind | Threshold | 1 (easy) | 2 (medium) | 3 (hard) |
 |------|-----------|----------|------------|----------|
-| player | 50 | 100 or more | 70 to 99 | 50 to 69 |
+| player | 60 | 80 or more | 65 to 79 | 60 to 64 |
 | club | 50 | 100 or more | 70 to 99 | 50 to 69 |
 | nation | 60 | 90 or more | 75 to 89 | 60 to 74 |
-| stadium | 30 | 60 or more | 45 to 59 | 30 to 44 |
+| stadium | 45 | 70 or more | 50 to 69 | below 50 |
 | competition | 80 | 100 or more | 80 to 99 | none |
+
+A stadium's rating is the lower of its own count and the highest count among the clubs that call it home
+(`content.step_by_step.stadium.rate_by_home_club`; a club without a count is not counted; a stadium without a home
+club is rated by its own count; set the key to false to rate by the own count alone). A ground known only through a
+small club is not easy. The threshold above is the stadium's own count (45), so a hard stadium can be rated below 45.
+
+A person is a player answer only when they pass `content.step_by_step.player` (`PersonClues::passes()`): their career
+reaches `career_from` (2000: the latest end year of a usable spell, the start year of one that has not ended) and they
+have a usable club spell at a club that played a match of a competition of one of `club_competition_types` (the
+competition types `league` and `continental` of the catalogue, so the five leagues and the Champions League) or
+`min_caps` (30) caps in one national team spell; a person with `any_era_sitelinks` (90) sitelinks or more is one in any
+era. A spell is usable as for every clue (not longer than 30 years, not conflicting, not before the birth year).
+
+At most `content.step_by_step.max_per_type` (2) steps of one type stand in a puzzle, and no fact twice.
+
+The round picks the difficulty first, by the weights of `config('game.steps.mix')` (`game.php`: easy 50, medium 35, hard
+15; a level without a published puzzle in the scope is left out of the draw), then one puzzle of that level at random.
+A puzzle without a difficulty counts as medium; when none of the levels left carries a weight, one of them is drawn at random. Neither the difficulty nor the weights reach the browser.
 
 ### Clues, hardest first
 
-Every kind has a ladder; rank 1 is the hardest. "Least known" and "best known" mean the fewest or most sitelinks of
-the entity the clue names (ties: lower QID number, then earlier year); where several facts fit a rank, the least known
-one is taken unless the table says best known. A national team is named by its nation, a spell of one year reads
-`in <year>`.
+Every kind has a ladder: each row is a clue `type` at a `rank`; rank 1 is the hardest. "Least known" and "best known"
+mean the fewest or most sitelinks of the entity the clue names (ties: lower QID number, then earlier year); where
+several facts fit a row, the least known one is taken unless the row says best known. A national team is named by its
+nation, a spell of one year reads `in <year>`. The facts a row states are in brackets.
 
-| Rank | Player | Club | Nation (its men's national team) | Stadium | Competition |
-|------|--------|------|----------------------------------|---------|-------------|
-| 1 | `Played for <club> from <a> to <b>`: least known club, never the best known one | `<person> played for them from <a> to <b>`: least known person | `<person> won <n> caps for them`: least known person with one spell at the team | `Holds <n> spectators` | `<team> were runners-up in <season>`: up to 2 |
-| 2 | `Born in <year>` | `Founded in <year>` | `Played at the <season> <competition>`: up to 2 it did not win | `Opened in <year>` | `Won by <team> in <season>`: each team's first win, up to 6 together with rank 1 |
-| 3 | as rank 1: another club | `Reached the final of the <season> <competition>` (or `semi-finals`): up to 2 it did not win | `Won the <season> <competition>`: up to 2 | `Home of a club founded in <year>`: up to 2 | by type: `Contested by national teams`, `Contested by clubs from across a continent`, `Contested by clubs from <nation>` (league), `A knockout competition for clubs from <nation>` (cup) |
-| 4 | `Wore number <n> at the <season> <competition>` | `Won the <season> <competition>`: up to 2 | `A member of <confederation>` | `Located in a <confederation> country` (`an AFC`, `an OFC`) | |
-| 5 | `Scored <n> goals at the <season> <competition>`: up to 2, own goals aside | `Based in <city>` | `Home of <club>`: best known | `Located in <nation>`: the stored one, else the one all its clubs share | |
-| 6 | `Scored <n> league goals for <club>`: a club with one spell only | `A club from <nation>` | as rank 1: best known, another person | `Located in <city>` | |
-| 7 | `Played as a <position>` | `Plays its home games at <stadium>`: current, best known | `Its FIFA code is <code>` | `Home of <club>`: up to 2, best known | |
-| 8 | `Scored <n> goals for <nation>` | as rank 1: best known, another person | | | |
-| 9 | `Won <n> caps for <nation>` | | | | |
-| 10 | as rank 1: best known club | | | | |
+Player (`PersonClues`):
+
+| Rank | Type | Text (fact) |
+|------|------|-------------|
+| 1 | `born` | `Born in <year>` (`born`) |
+| 2 | `position` | `Played as a <position>` (`position`) |
+| 3 | `shirt` | `Wore number <n> at the <season> <competition>`: up to 2, the least known editions (`edition:<edition QID>`) |
+| 4 | `tournament_goals` | `Scored <n> goals at the <season> <competition>`: up to 2, the least known editions, own goals aside (`edition:<edition QID>`) |
+| 5 | `league_goals` | `Scored <n> league goals for <club>`: a club with one spell only (`league_goals:<club QID>`: the best known club clue at rank 11 stays when it is the same club) |
+| 6 | `club` | `Played for <club> from <a> to <b>`: the 3 least known clubs, never the best known one (`club:<club QID>`) |
+| 8 | `nt_goals` | `Scored <n> goals for <nation>` (`nt_goals:<team QID>`) |
+| 9 | `caps` | `Won <n> caps for <nation>` (`caps:<team QID>`) |
+| 10 | `title` | `Won the <season> <competition> with <nation>`: the best known edition the national team won with the player in its squad, the winner undisputed and the squad row not conflicting (`title:<edition QID>`) |
+| 11 | `club` | `Played for <club> from <a> to <b>`: the best known club (`club:<club QID>`) |
 
 A player's goals and caps for a nation (ranks 8 and 9) come from the national team with the most caps, only when the
-player has one spell there. The competition type clue's nation is the competition's nation (`competitions.nation_id`;
-a league or cup without one has no such clue, an award none at all). The catalogue stores no stage of an edition
-(`edition_teams.stage` is null), so the final, semi-final and runners-up clues stay empty; nothing is derived in their
-place.
+player has one spell there.
 
-Clues are ordered by rank, then the sitelinks of the entity they name (fewest first), then text; of clues with the
-same words after `TextNormalizer::norm()` one stays. Of more than 7 the first four and the last three are kept; a
-candidate with fewer than 7 gets no puzzle.
+Club (`ClubClues`):
+
+| Rank | Type | Text (fact) |
+|------|------|-------------|
+| 1 | `player` | `<person> played for them from <a> to <b>`: least known person (`player:<person QID>`) |
+| 2 | `founded` | `Founded in <year>` (`founded`) |
+| 3 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): up to 2 it did not win (`edition:<edition QID>`) |
+| 4 | `honour` | `Won the <season> <competition>`: up to 2 (`edition:<edition QID>`) |
+| 5 | `city` | `Based in <city>` (`city`) |
+| 6 | `nation` | `A club from <nation>` (`nation:<QID>`) |
+| 7 | `stadium` | `Plays its home games at <stadium>`: current, best known (`stadium:<stadium QID>`) |
+| 8 | `player` | `<person> played for them from <a> to <b>`: best known, another person (`player:<person QID>`) |
+
+Nation (`NationClues`; its men's national team), one clue per type but `honour`:
+
+| Rank | Type | Text (fact) |
+|------|------|-------------|
+| 1 | `scorer` | `<person> scored <n> goals for them`: the least known person with at least one goal in their one spell at the team, never the `caps` person (`scorer:<person QID>`) |
+| 2 | `appearance` | `Played at the <season> <competition>`: an edition it did not win (`edition:<edition QID>`) |
+| 3 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): an edition it did not win (`edition:<edition QID>`) |
+| 4 | `confederation` | `A member of <confederation>` (`confederation`) |
+| 5 | `result` | `Beat <opponent> <w>-<l> at the <season> <competition>`: the nation's widest win in a closed, undisputed edition (largest margin, then more goals, then the earlier day, then the source reference); a draw, a defeat, a conflicting match, a match outside an edition and one without a citable source give none (`match:<source reference>`) |
+| 6 | `honour` | `Won the <season> <competition>`: up to 2 (`edition:<edition QID>`) |
+| 7 | `club` | `Home of <club>`: best known (`club:<club QID>`) |
+| 8 | `caps` | `<person> won <n> caps for them`: best known person with one spell at the team (`caps:<person QID>`) |
+| 9 | `fifa_code` | `Its FIFA code is <code>` (`fifa_code`) |
+
+When `appearance` would name the edition of the `stage` clue or of the `result` clue, `appearance` takes another
+edition: a stage or a win at an edition implies that the nation played at it. A UEFA nation gets no
+appearance at the UEFA European Championship (the one competition confined to a confederation) when another edition
+exists, since the confederation clue says the same; when the Euro is its only appearance, the appearance stays and the
+`confederation` clue is dropped. The `scorer` clue states a goal count only
+when `PersonClues::plausibleGoals()` accepts it for the person's position (as the player ladder does); a doubtful count
+gives no scorer.
+
+Stadium (`StadiumClues`):
+
+| Rank | Type | Text (fact) |
+|------|------|-------------|
+| 1 | `capacity` | `Holds <n> spectators` (`capacity`) |
+| 2 | `opened` | `Opened in <year>` (`opened`) |
+| 3 | `club_founded` | `Home of a club founded in <year>`: up to 2 (`club_founded:<club QID>`) |
+| 4 | `confederation` | `Located in a <confederation> country` (`an AFC`, `an OFC`) (`confederation`) |
+| 5 | `nation` | `Located in <nation>`: the stored one, else the one all its clubs share (`nation:<QID>`) |
+| 6 | `city` | `Located in <city>` (`city`) |
+| 7 | `club` | `Home of <club>`: up to 2, best known (`club:<club QID>`) |
+
+Competition (`CompetitionClues`), at most 2 of each of the types:
+
+| Rank | Type | Text (fact) |
+|------|------|-------------|
+| 1 | `entrant` | `<team> played in it in <season>`: a team that played in an edition of the competition and never won or lost a final of it, in its first such season that no kept `result` clue names it in (a season a result implies is skipped), the 2 least known (`entrant:<team QID>`) |
+| 2 | `result` | `<winner> beat <loser> <h>-<a> in it in <season>`: the widest win of an edition (largest margin, then more goals, then the earlier day, then the source reference; a draw and a conflicting match are none), offered by its less known team, the 2 least known (`match:<source reference>`) |
+| 3 | `runners_up` | `<team> were runners-up in <season>`: up to 2 (`runners_up:<edition QID>`) |
+| 4 | `type` | by type: `Contested by national teams`, `Contested by clubs from across a continent`, `Contested by clubs from <nation>` (league), `A knockout competition for clubs from <nation>` (cup) (`type`); the competition's nation is `competitions.nation_id`, a league or cup without one has no such clue, an award none at all |
+| 5 | `winners` | `Won by <team> in <season>`: each team's first win, the 2 least known winners and the best known one (`winner:<team QID>`) |
+
+A team is named by its name when a club or nation and by its nation when a national team. The catalogue stores no stage
+of an edition (`edition_teams.stage` is null in every row), so the club and nation `stage` clues and the competition
+`runners_up` clue stay empty; nothing is derived in their place.
+
+Assembly (`StepPuzzles`), in this order:
+
+1. The clues of a candidate are ordered by `rank`, equal ranks by the sitelinks of the entity the clue names (fewest
+   first), then by text. This is the ordering rule: steps ascend by rank, and the file's check refuses a step whose
+   rank is below the one before it.
+2. A clue that gives the answer away (a word of its names, or words the round takes as a guess) is dropped; of clues
+   with the same words after `TextNormalizer::norm()` one stays.
+3. A clue whose `fact` an earlier kept clue states is dropped (a clue without a fact is never dropped).
+4. Of a type with more than `max_per_type` clues the first `ceil(max / 2)` and the last `floor(max / 2)` stay (max 2:
+   the first, the hardest to name, and the last).
+5. Of more than 7 clues the first four and the last three are kept; a candidate with fewer than 7 gets no puzzle
+   (`too_few_clues`).
+
+Generated puzzles may open with the same first step (`Born in 1987`); a candidate whose first step is the first step of a
+hand-written puzzle is skipped (`same_first_step`).
 
 ### Accepted answers
 
@@ -745,7 +838,7 @@ from the shared word rule:
   olimpico olympique municipal`.
 
 A candidate is skipped when the answer is already in `step_by_step.json` (`hand_written`), its first clue is the first
-clue of another puzzle (`same_first_step`), it has too few clues (`too_few_clues`), a player's given name alone would
+clue of a hand-written puzzle (`same_first_step`), it has too few clues (`too_few_clues`), a player's given name alone would
 be accepted (`given_name`), a club's or stadium's stored spellings would accept `FC` or `Stadium` (`generic_word`), or
 every accepted spelling has more than 4 words, so no guess could be taken (`long_name`).
 

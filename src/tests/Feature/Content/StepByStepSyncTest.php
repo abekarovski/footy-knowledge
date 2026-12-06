@@ -50,6 +50,9 @@ function sbsSyncItem(string $kind = 'player', string $qid = 'Q900001', string $n
         'difficulty' => 2,
         'tags' => [$qid],
         'steps' => array_map(fn (int $i) => [
+            'type' => "type$i",
+            'rank' => $i,
+            'fact' => "fact:$i",
             'text' => "Generated clue $i about $qid",
             'sources' => [['url' => "https://www.wikidata.org/wiki/$qid", 'note' => "Wikidata P569: $qid"]],
         ], range(1, 7)),

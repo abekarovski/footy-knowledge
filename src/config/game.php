@@ -39,6 +39,12 @@ return [
         'questions' => 10,
     ],
 
+    // Step by Step draws a difficulty by these weights (1 easy, 2 medium, 3 hard), then a puzzle of it at random; a
+    // level without a puzzle is left out of the draw.
+    'steps' => [
+        'mix' => [1 => 50, 2 => 35, 3 => 15],
+    ],
+
     'associations' => [
         'tried_shown' => 12,
     ],
