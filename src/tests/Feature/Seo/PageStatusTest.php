@@ -25,7 +25,7 @@ function seoPrivatePaths(): array
 {
     $paths = [
         '/login', '/register', '/account', '/play', '/games', '/leaderboard', '/history', '/stats', '/friends',
-        '/versus', '/versus/play', '/versus/history', '/versus/123',
+        '/versus', '/versus/play', '/versus/history', '/versus/123', '/friends/123',
     ];
 
     foreach (seoGameKeys() as $key) {
@@ -50,6 +50,8 @@ it('answers an unknown path with 404, the shell and noindex', function (string $
     '/games/quickfire/nope',
     '/versus/abc',
     '/versus/12a',
+    '/friends/abc',
+    '/friends/12a',
     '/privacy/extra',
     // The router matches paths in any letter case, but a game key only as written: /games/Quickfire goes to Games.
     '/games/Quickfire',

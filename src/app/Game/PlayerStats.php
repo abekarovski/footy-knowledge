@@ -5,6 +5,7 @@ namespace App\Game;
 use App\Enums\Game;
 use App\Enums\RoundSetKind;
 use App\Game\Rounds\Rounds;
+use App\Models\Play;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +55,49 @@ final class PlayerStats
         }
 
         return count($buckets) - 1;
+    }
+
+    /**
+     * Played, best and average total over the player's finished matches (the rule of `GET /api/me/stats`); with
+     * $rankedOnly a guest's unranked plays are left out. Best and average are null without a match.
+     *
+     * @return array{played: int, best: int|null, average: float|null}
+     */
+    public function matches(User $user, bool $rankedOnly = false): array
+    {
+        $finished = $user->plays()->whereNotNull('finished_at')->matches();
+        if ($rankedOnly) {
+            $finished->where('ranked', true);
+        }
+        $played = $finished->count();
+
+        return [
+            'played' => $played,
+            'best' => $played > 0 ? (int) $finished->max('total_score') : null,
+            'average' => $played > 0 ? round((float) $finished->avg('total_score'), 1) : null,
+        ];
+    }
+
+    /**
+     * The best finished single play of each game (the rule of `GET /api/single-games/{key}`) next to the game's
+     * maximum; best is null without one. With $rankedOnly a guest's unranked plays are left out.
+     *
+     * @return array<string, array{max: int, best: int|null}> keyed by API round key, play order
+     */
+    public function singles(User $user, bool $rankedOnly = false): array
+    {
+        $singles = [];
+        foreach (Rounds::all() as $handler) {
+            $finished = Play::query()->where('user_id', $user->id)->singles($handler->game())->whereNotNull('finished_at');
+            if ($rankedOnly) {
+                $finished->where('ranked', true);
+            }
+            $best = $finished->max('total_score');
+
+            $singles[$handler->key()] = ['max' => $handler->max(), 'best' => $best === null ? null : (int) $best];
+        }
+
+        return $singles;
     }
 
     /**

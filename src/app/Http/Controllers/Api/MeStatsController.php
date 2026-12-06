@@ -22,19 +22,17 @@ class MeStatsController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $finished = $user->plays()->whereNotNull('finished_at')->matches();
-        $played = $finished->count();
-        $best = $played > 0 ? (int) $finished->max('total_score') : null;
+        $matches = $stats->matches($user);
         $battles = $versus->totals($user);
 
         return response()->json([
-            'played' => $played,
-            'best' => $best,
-            'average' => $played > 0 ? round((float) $finished->avg('total_score'), 1) : null,
+            'played' => $matches['played'],
+            'best' => $matches['best'],
+            'average' => $matches['average'],
             'per_game' => $stats->perGame($user),
             'histogram' => $stats->histogram($user),
-            'percentile' => $stats->percentile($best),
-            'points' => (int) $finished->sum('total_score'),
+            'percentile' => $stats->percentile($matches['best']),
+            'points' => (int) $user->plays()->whereNotNull('finished_at')->matches()->sum('total_score'),
             'versus' => [
                 'played' => $battles['played'],
                 'won' => $battles['won'],

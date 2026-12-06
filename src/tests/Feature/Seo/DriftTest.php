@@ -48,7 +48,7 @@ it('knows every path of the Vue router', function () {
     $pages = app(SitePages::class);
 
     $paths = seoRouterPaths();
-    expect($paths)->toContain('/', '/play', '/games/quickfire/play', '/versus/123', '/privacy', '/dev/kit');
+    expect($paths)->toContain('/', '/play', '/games/quickfire/play', '/versus/123', '/friends/123', '/privacy', '/dev/kit');
 
     foreach ($paths as $path) {
         expect($pages->find($path))->not->toBeNull("router.ts path {$path} is missing from SitePages");
@@ -60,7 +60,7 @@ it('has every path it knows in the Vue router', function () {
     $pages = app(SitePages::class);
 
     $known = $pages->knownPaths();
-    expect($known)->toContain('/', '/privacy', '/login', '/games/quickfire', '/games/quickfire/play', '/versus/123', '/dev/kit');
+    expect($known)->toContain('/', '/privacy', '/login', '/games/quickfire', '/games/quickfire/play', '/versus/123', '/friends/123', '/dev/kit');
 
     $routerPaths = seoRouterPaths();
     foreach ($known as $path) {

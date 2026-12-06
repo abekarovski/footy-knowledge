@@ -301,6 +301,19 @@ export interface VersusStats {
     points: number;
 }
 
+// `matches` and `singles` of GET /api/friends/{id}/stats, for the caller (`you`) and for the friend.
+export interface PlayerFigures {
+    matches: { played: number; best: number | null; average: number | null };
+    singles: Record<RoundKey, { max: number; best: number | null }>;
+}
+
+// GET /api/friends/{id}/stats: `versus` is the battle record of the pair from the caller's side.
+export interface FriendStats {
+    friend: Player & PlayerFigures;
+    you: PlayerFigures;
+    versus: Omit<VersusStats, 'points'>;
+}
+
 // `versus` of GET /api/me/stats: the same totals and the share of battles won in whole percent, null without a battle.
 export interface VersusTotals extends VersusStats {
     win_rate: number | null;
