@@ -492,7 +492,7 @@ offs.push(
 
     /* Narrow and short: the score bug and the rail share the row, the buttons take a row of their own. The row stays
        while an input has the focus: the dock follows the board under the HUD, so a HUD that changed its height on focus
-       and blur would move Lock in or Guess away under the tap, which blurs the input first. */
+       and blur would move Lock or Guess away under the tap, which blurs the input first. */
     @media (max-height: 639.98px) and (max-width: 639.98px) {
         .hud,
         .hud.is-guest {

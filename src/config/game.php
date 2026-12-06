@@ -16,6 +16,12 @@ return [
         'letters' => 12,
         'seed_min_length' => 7,
         'seed_max_length' => 10,
+        // A board makes at least short_words_min seed or term words of short_min_length to short_max_length letters;
+        // each seed word gets redraws_per_seed filler draws to reach it.
+        'short_min_length' => 4,
+        'short_max_length' => 5,
+        'short_words_min' => 3,
+        'redraws_per_seed' => 50,
         'vowel_chance' => 0.4,
         'vowels' => 'AEIOU',
         'consonants' => 'BCDFGHKLMNPRSTVZ',

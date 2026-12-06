@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMediaQuery, useWindowSize } from '@vueuse/core';
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { api, errorMessage, status } from '../../../api';
 import { useTicker } from '../../../composables/ticker';
 import { push } from '../../../composables/toasts';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
@@ -16,7 +17,7 @@ import WordSlots from './WordSlots.vue';
 
 // The Longest Word board: the ring clock on top, the word slots, and the rack of 12 letters at the bottom of the
 // stage. Everything else sits in the dock (teleported): the round result, Stop / Delete, Clear, No word / Next, and
-// the "Your word" input with Lock in. The clock and the reveal run on server time (the ticker
+// the "Your word" input with Check and Lock. The clock and the reveal run on server time (the ticker
 // plus the game's offset); a reveal step also sets its own timer for the exact 250 ms mark, so a letter lands on
 // the server's rhythm and not on the next 90 ms tick. State first: a tap changes the word at once, the letter's
 // flight (transform only) runs on top and never blocks the next tap.
@@ -36,6 +37,7 @@ const AZ = 'ABCDEFGHIJKLMNOPRSTUVZ';
 
 const input = ref('');
 const stopping = ref(false);
+const checking = ref(false);
 let autoSent = false;
 
 const rackEl = useTemplateRef<InstanceType<typeof Rack>>('rack');
@@ -209,7 +211,38 @@ async function submit(): Promise<void> {
     await finish(w, 'lock');
 }
 
-// Time up locks in what is typed when its letters are on the board, else nothing. The 3 s of grace after the clock
+/** Check: reads only. The server says whether the word is in the list; the board's letters are checked here first. */
+async function check(): Promise<void> {
+    const w = word.value;
+    if (!playing.value || !w || checking.value || store.busy || !store.game) return;
+    if (!canMake(w, bag.value)) {
+        push('Not on the board.', 'error');
+        return;
+    }
+    checking.value = true;
+    try {
+        const { data } = await api.post<{ ok: boolean; reason: 'board' | 'list' | null }>(`/games/${store.game.id}/longest-word/check`, {
+            word: w,
+        });
+        if (data.ok) push('On the board and in the list.', 'success');
+        else if (data.reason === 'board') push('Not on the board.', 'error');
+        else push('Not in the word list.', 'error');
+    } catch (e) {
+        const code = status(e);
+        if (code === 409) {
+            push(errorMessage(e), 'error');
+            await store.reload().catch(() => undefined);
+        } else if (code === 429) {
+            push('Too many checks. Wait a moment.', 'error');
+        } else if (code !== 401) {
+            push(errorMessage(e), 'error');
+        }
+    } finally {
+        checking.value = false;
+    }
+}
+
+// Time up locks what is typed when its letters are on the board, else nothing. The 3 s of grace after the clock
 // belong to the server (config game.longest_word.grace_seconds); the board sends as soon as the clock is out.
 watch(
     () => remaining.value <= 0,
@@ -321,12 +354,16 @@ const ringSize = computed(() => (height.value < 700 ? 68 : 88));
             ref="sheet"
             v-model="input"
             label="Your word"
-            submit-label="Lock in"
+            submit-label="Lock"
+            check-label="Check"
+            :checking="checking"
+            :check-disabled="!word || store.busy"
             :busy="store.pending === 'lock'"
             :maxlength="LETTERS"
             :autofocus="false"
             autocapitalize="characters"
             @submit="submit"
+            @check="check"
         />
     </Teleport>
 </template>

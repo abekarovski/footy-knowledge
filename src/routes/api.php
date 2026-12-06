@@ -133,6 +133,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('longest-word/stop', [LongestWordController::class, 'stop']);
         Route::post('longest-word/submit', [LongestWordController::class, 'submit']);
         Route::post('longest-word/accept', [LongestWordController::class, 'accept']);
+        Route::post('longest-word/check', [LongestWordController::class, 'check'])->middleware('throttle:30,1,longest-word-check');
 
         Route::post('connections/match', [ConnectionsController::class, 'match']);
         Route::post('connections/finish', [ConnectionsController::class, 'finish']);

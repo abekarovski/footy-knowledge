@@ -147,11 +147,13 @@ const tried = ['Pirlo', 'Kroos'];
                     <AnswerSheet
                         v-model="word"
                         label="Your word"
-                        submit-label="Lock in"
+                        submit-label="Lock"
+                        check-label="Check"
                         autocapitalize="characters"
                         :maxlength="12"
                         :autofocus="false"
                         @submit="emitted = `submit: ${$event}`"
+                        @check="emitted = `check: ${$event}`"
                     />
                     <AnswerSheet
                         v-if="columnOpen"

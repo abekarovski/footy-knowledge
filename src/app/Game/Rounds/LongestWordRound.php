@@ -16,8 +16,8 @@ use Random\Randomizer;
 
 /**
  * Longest Word: 12 letters (a seed or term word of the lexicon of 7 to 10 letters padded with random ones; an
- * entity word never seeds a board), revealed one every 250 ms after Stop, then 60 seconds to lock in a word.
- * 2 points a letter.
+ * entity word never seeds a board; the board makes at least 3 seed or term words of 4 or 5 letters), revealed one
+ * every 250 ms after Stop, then 60 seconds to lock a word. 2 points a letter.
  *
  * rounds.payload: letters. rounds.secret: seed_word, best_word.
  * state: phase pick|play|done, stopped_at and play_ends_at (epoch ms), word (null until done, '' for no word),
@@ -58,13 +58,19 @@ class LongestWordRound extends Round
     }
 
     /**
+     * A seed word and 12 letters that make at least `short_words_min` seed or term words of 4 or 5 letters. The seed
+     * words are tried in a random order, each with up to `redraws_per_seed` filler draws; when none reaches the
+     * minimum the board with the most such words is returned (the first one on a tie).
+     *
      * @return array{letters: list<string>, seed_word: string, best_word: string}
      */
-    public function draw(?string $avoid = null): array
+    public function draw(?string $avoid = null, ?Randomizer $random = null): array
     {
         $config = config('game.longest_word');
+        $random ??= new Randomizer;
+        $words = $this->dictionary->seedWords();
         $pool = array_values(array_filter(
-            $this->dictionary->seedWords(),
+            $words,
             fn (string $w) => mb_strlen($w) >= $config['seed_min_length'] && mb_strlen($w) <= $config['seed_max_length'],
         ));
         if ($pool === []) {
@@ -72,17 +78,41 @@ class LongestWordRound extends Round
         }
         $others = $avoid === null ? $pool : array_values(array_filter($pool, fn (string $w) => $w !== $avoid));
         $pool = $others === [] ? $pool : $others;
+        $short = $this->shortWords($words);
 
-        $random = new Randomizer;
-        $seed = $pool[$random->getInt(0, count($pool) - 1)];
-        $letters = mb_str_split($seed);
-        while (count($letters) < $config['letters']) {
-            $set = $random->nextFloat() < $config['vowel_chance'] ? $config['vowels'] : $config['consonants'];
-            $letters[] = $set[$random->getInt(0, mb_strlen($set) - 1)];
+        $best = null;
+        $bestCount = -1;
+        $bestSeed = '';
+        foreach ($random->shuffleArray($pool) as $seed) {
+            for ($attempt = 0; $attempt < $config['redraws_per_seed']; $attempt++) {
+                $letters = mb_str_split($seed);
+                while (count($letters) < $config['letters']) {
+                    $set = $random->nextFloat() < $config['vowel_chance'] ? $config['vowels'] : $config['consonants'];
+                    $letters[] = $set[$random->getInt(0, mb_strlen($set) - 1)];
+                }
+                $count = $this->countMakeable($short, $letters);
+                if ($count > $bestCount) {
+                    [$best, $bestCount, $bestSeed] = [$letters, $count, $seed];
+                }
+                if ($count >= $config['short_words_min']) {
+                    break 2;
+                }
+            }
         }
-        $letters = $random->shuffleArray($letters);
 
-        return ['letters' => $letters, 'seed_word' => $seed, 'best_word' => $this->dictionary->bestWord($letters)];
+        $letters = $random->shuffleArray($best ?? []);
+
+        return ['letters' => $letters, 'seed_word' => $bestSeed, 'best_word' => $this->dictionary->bestWord($letters)];
+    }
+
+    /**
+     * How many enabled seed and term words of `short_min_length` to `short_max_length` letters the board makes.
+     *
+     * @param  list<string>  $letters
+     */
+    public function shortWordCount(array $letters): int
+    {
+        return $this->countMakeable($this->shortWords($this->dictionary->seedWords()), $letters);
     }
 
     public function stop(PlayRound $round): void
@@ -129,7 +159,7 @@ class LongestWordRound extends Round
     {
         $word = $round->state['word'];
         if (! $this->countable($round)) {
-            throw RoundActionException::conflict('Only a locked-in word that is not in the football list can be counted.');
+            throw RoundActionException::conflict('Only a locked word that is not in the football list can be counted.');
         }
         $this->update($round, ['accepted' => $accept]);
 
@@ -216,6 +246,27 @@ class LongestWordRound extends Round
     public function isSettled(PlayRound $round): bool
     {
         return $this->isCompleted($round) && ! $this->countable($round);
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function shortWords(array $words): array
+    {
+        $min = config('game.longest_word.short_min_length');
+        $max = config('game.longest_word.short_max_length');
+
+        return array_values(array_filter($words, fn (string $w) => mb_strlen($w) >= $min && mb_strlen($w) <= $max));
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @param  list<string>  $letters
+     */
+    private function countMakeable(array $words, array $letters): int
+    {
+        return count(array_filter($words, fn (string $w) => $this->dictionary->canMake($w, $letters)));
     }
 
     /** The seed word the Longest Word round of $previous used. */

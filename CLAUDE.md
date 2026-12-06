@@ -394,6 +394,29 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (190) stay the configured maxima of
   new rounds. No player can choose a scope yet. Every answer is written to `guesses`; Longest Word's "count it" writes
   a pending `word_suggestions` row. `writePlay()` stores `ranked` = the player is not a guest.
+  `LongestWordRound::draw(?string $avoid = null, ?Randomizer $random = null)` (#115; the `Randomizer` is for tests,
+  default `new Randomizer`; same return keys as before): the seed word is one enabled `seed` or `term` word of 7 to 10
+  letters (never an `entity` word), padded to 12 letters with fillers by the unchanged rule (40 % vowels, no J Q W X
+  Y), then shuffled. A board must make at least `short_words_min` (3) enabled `seed` or `term` words of
+  `short_min_length` to `short_max_length` (4 to 5) letters (`shortWordCount(array $letters)`, counted with
+  `Dictionary::canMake()`; `entity` words never count). Per seed word, taken in a shuffled order, up to
+  `redraws_per_seed` (50) filler draws are made; the first board that reaches the minimum is used. When no seed word
+  reaches it, the board with the highest count seen (the first on a tie) is used, so a board is always produced, also
+  on a lexicon too small for the minimum. A seed word that cannot reach the minimum within 50 filler draws (e.g. a 10
+  letter word with 2 fillers) seeds fewer boards or none. The draw reads `Dictionary::seedWords()` once and loads no
+  lexicon inside its loops; `Dictionary::bestWord()` runs once, on the chosen letters. The minimum is the same on
+  staging and production: it is counted over the seed and term words, which both have, and entity words change
+  nothing about it. Config: `config('game.longest_word')` keys `short_min_length`, `short_max_length`,
+  `short_words_min`, `redraws_per_seed`. `Rounds/LongestWordCheck::check(Play, string $word):
+  array{ok: bool, reason: 'board'|'list'|null}` (#115): read only: no transaction, no row lock, no
+  `GameService::act()`, no `tick()`, no `DuelReferee` and no write (no `guesses` row, no `word_suggestions` row, no
+  change of `play_rounds.state`). In order: a play of a duel whose `duels` row is not active is refused with 409 "This
+  battle is over."; a finished play with 409 "This game is finished. Start a new one."; a play without a Longest Word
+  round with 404; a round whose phase is not `play`, or whose lock window (`play_ends_at` plus `grace_seconds`) has
+  passed, with 409 "The round is over."; then the word (upper-cased) not makeable from the board's letters is
+  `{ok: false, reason: 'board'}` (decided before the list), a word not in the lexicon (`Dictionary::has()`, one
+  lookup, the list is never loaded) `{ok: false, reason: 'list'}`, else `{ok: true, reason: null}`. The answer never
+  carries the seed word, the best word, another word, a count or a list.
   `createDuel(User, User, ?Duel $after)` (called inside `VersusService::accept()`'s transaction) writes one round set
   of kind duel with one round per game and one play per player: the same puzzles, Longest Word letters, Quickfire order
   and Connections `right_order`, and the same `play_rounds.state` at the start; it starts nothing else, so a solo match
@@ -462,7 +485,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     `friends/*`, `me/versus`, `me/versus/stats`, `notifications` (all four), `realtime/ping`, `versus/*` and
     `dev/versus/duels/{duel}/expire`; `games/{game}/report` has the `account` middleware too. `auth:sanctum` alone, so
     open to guests: `leaderboard`, `me/games`, `me/stats`, `single-games*`, `games`, `games/current`,
-    `dev/connections`, `games/{game}` with `finish` and every per-game action (Longest Word `accept` included), and
+    `dev/connections`, `games/{game}` with `finish` and every per-game action (Longest Word `accept` and `check` included), and
     `auth/logout` and `auth/me`. `account` is `App\Http\Middleware\EnsureAccount` (alias in `src/bootstrap/app.php`):
     a guest gets 403 `{"message":"Sign up to use this."}`. A guest is refused its own `users.{id}` channel
     (`src/routes/channels.php`) and is never found by id: `FriendGraph::send()` ("No player matches that email or id.")
@@ -690,7 +713,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
   `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`,
-  `DevConnectionsController`), `Requests/Game/`,
+  `DevConnectionsController`), `Requests/Game/` (`CheckWordRequest`, #115: `word`, required string, 1 to 12 letters A to
+  Z in either case, else 422 on `word`),
   `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255; `VersusHistoryRequest`: optional
   `opponent`, a positive integer), `Requests/Account/`
   (`AccountRules` holds the name, email and password rules that `RegisterRequest` shares (name at most 30 characters);
@@ -731,6 +755,15 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
   `{data: [{game_id, title, pairs: [[left text, right text], …]}]}` for the caller's 10 newest plays (any mode) that
   have a Connections round, the pairs in solution order, so a browser test can link a generated puzzle.
+- Longest Word check (#115; `auth:sanctum` alone, open to guests): `POST /api/games/{game}/longest-word/check`
+  (`LongestWordController::check()`, `CheckWordRequest`, `Gate::authorize('play', $game)` so owner only, 403 for anyone
+  else; `throttle:30,1,longest-word-check`: 30 a minute per player, the 31st is 429). Answers 200 with exactly the keys
+  `ok` (bool) and `reason` (`board`, `list` or null). It is read only (`Rounds/LongestWordCheck`, above): it locks
+  nothing and writes no `guesses` or `word_suggestions` row. Refusals: 422 on `word` (characters outside A to Z, more
+  than 12 letters, empty), 409 "This battle is over." (declared battle), 409 "This game is finished. Start a new
+  one.", 409 "The round is over." (not in the play phase, or past the lock window), 404 (no Longest Word round).
+  Secrecy: the body never carries `Round::$secret` (`seed_word`, `best_word`), another word, a word count or a list
+  (Pest asserts the body holds none of the play's secret values).
 - Notifications (auth, accounts only): `GET /api/notifications` returns `{data: [the newest 50, newest first], unread}`,
   `POST /api/notifications/read` marks all the caller's read and returns the same shape,
   `DELETE /api/notifications/{id}` deletes one of the caller's rows (204; 404 `{"message":"Notification not found."}`
@@ -768,8 +801,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     or `/api/leaderboard`, and never count in the match values, `per_game` or `games` of `/api/me/stats`; its `versus`
     and `form` are theirs.
   - A play of a duel works through `GET /api/games/{game}`, `POST /api/games/{game}/finish` and the per-game actions
-    for its owner only (`PlayPolicy`: the opponent gets 403); on a declared battle an action or a finish answers 409
-    "This battle is over.".
+    for its owner only (`PlayPolicy`: the opponent gets 403); on a declared battle an action, a finish or a Longest Word
+    check answers 409 "This battle is over.".
   - Local only: `POST /api/dev/versus/duels/{duel}/expire` (`{timer: "finish"|"away", user_id?}`; 404 unless
     `app()->isLocal()`, 403 for a third player, 422 for another timer or a `user_id` outside the battle, 409 "That timer is not set." when the battle has
     no such deadline): sets the stored deadline to now and runs the job's code (`DeclareAtDeadline` or `ForfeitIfAway`;
@@ -1153,7 +1186,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   (renders the `composables/toasts` queue),
   `Skeleton`, `Icon` (wraps `lucide-vue-next`; `LayoutGrid` is Games, `Users` is Friends, `Bell` is Notifications, `Swords` is Battle, `Trash2` is Remove), `NumberRoll`, `ProgressRing`, `Chip`.
 - `kit/` (props in, events out, no store access): `ScoreBug`, `RoundRail`, `RoundResult`, `RoundIntro`,
-  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet`, `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
+  `PointsFly`, `GameStage`, `ActionDock`, `AnswerSheet` (#115: optional props `checkLabel` (no default: no Check button), `checking` and `checkDisabled`, emit `check` with the typed value; with `checkLabel` set it renders a secondary Check button directly before the submit button and both buttons are `size="sm"` (48 px high), so input, Check and submit share one row; without it, as before: Step by Step and Associations), `Tile`, `TimerRing`, `BellButton` (48 px, unread badge, `9+`
   above nine; `ring`: each increment shakes the icon, `.fx-shake` on a span keyed by `ring`,
   `data-testid="bell-ring"`, none at 0 and none under reduced motion; dev kit demo `kit-bell-ring`), `NotificationList`
   (props `items`, `highlight`, `labels`, `busy`, `gone`; emits
@@ -1263,7 +1296,11 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   row); tried guesses go to `#side-tried` (side panel) from 1024 px instead, rendered once. `#dock-status` holds only
   the round result plate (`kit/RoundResult`) and is empty during a round. A board shows no message of its own: a
   refusal no board element shows is a toast (`composables/toasts`), and `act()` in `stores/game.ts` toasts every failed
-  move except a 401. MatchShell starts PointsFly from the last pointerdown in the stage or dock; boards pass a
+  move except a 401. Longest Word's Check (#115) is such a result: a toast, never a panel, sent with `api.post` to
+  `/games/{id}/longest-word/check`, not through `act()` (it replaces no game and changes no input): "On the board and
+  in the list." (success), "Not on the board." (also decided in the browser from the board's letters, no request),
+  "Not in the word list.", "Too many checks. Wait a moment." (429); a 409 reads the game again and toasts the
+  server's message; any other error toasts the server's message. MatchShell starts PointsFly from the last pointerdown in the stage or dock; boards pass a
   `pendingKey` to `act()` so the tapped tile shows `aria-busy` until the response.
 - Stage and dock (#73): GameStage's root (`data-testid="stage-scroll"`) is the one scroller under the HUD and holds the
   board (`stage`) and then the dock (its `dock` slot) in normal flow. It is the `stage` size container, and its bottom
@@ -1392,8 +1429,10 @@ the developer machine.
 - Longest Word (#85): footballer, club and nation words derived from the catalogue (`lexicon_words` source `entity`,
   `App\Lexicon\EntityLexicon`) are accepted as "Football word", score 2 points a letter and can be the computer's
   word; among equally long words the others come first. They never seed a board: the 7 to 10 letter seed word is drawn
-  from `seed` and `term` words only (`Dictionary::seedWords()`). `Dictionary::has()` asks for the one word when the
-  list is not loaded. Rule text, letters, time and scoring are unchanged.
+  from `seed` and `term` words only (`Dictionary::seedWords()`), and since #115 the board is redrawn until it makes at
+  least 3 seed or term words of 4 or 5 letters (the next entries; entity words never count towards it).
+  `Dictionary::has()` asks for the one word when the list is not loaded. Rule text, letters, time and scoring are
+  unchanged.
 - The name in the score bar is the account name, not an input; a guest's reads "Guest".
 - Player names are up to 30 characters (code points, `AccountRules::NAME_MAX`); the original's name input has
   `maxlength` 20. Where a name does not fit it ends in an ellipsis and carries the full name as `title`.
@@ -1412,7 +1451,28 @@ the developer machine.
 - Log out and the Sound switch are on the Account page (`/account`).
 - "Report a problem" is a HUD button on every round (not on Full Time) that opens the form in a Sheet; the thanks
   show as a toast and the button stays (the original replaced the link with the thanks).
-- Longest Word: Lock in is the submit button of the "Your word" AnswerSheet in the dock.
+- Longest Word: Lock is the submit button of the "Your word" AnswerSheet in the dock (#115: the original reads "Lock
+  in"; the button, the dev kit, the smoke spec and every player-facing text say "Lock", among them the refusal "Only a
+  locked word that is not in the football list can be counted." of "count it"). Rules, scoring and timing are
+  unchanged.
+- Longest Word, Check (new, #115): the "Your word" sheet has a Check button directly left of Lock, in the same row,
+  enabled when the input holds a letter. It tells the player before committing whether the typed word is on the board
+  and in the pool, by a toast only (no status panel, #105): "On the board and in the list.", "Not on the board." (a
+  letter that is not on the board, decided before the list) or "Not in the word list.". It is read only: it does not
+  lock the word, end the round, change the input or the score, or write a `guesses` or `word_suggestions` row, and it
+  reveals no seed word, best word or other word. A Check is refused with 409 once the player can no longer lock a word
+  (after the lock window, at Full Time) and on a declared battle; the word must be 1 to 12 letters A to Z (422).
+  Throttle: 30 a minute per player, then "Too many checks. Wait a moment." The original has no check; the rules, texts
+  of the round and scoring are unchanged.
+- Longest Word, boards (new, #115): the original pads the seed word with random letters and checks nothing (a player
+  could find only the seed word and no 4 or 5 letter words). A board is now redrawn until it makes at least 3 enabled
+  `seed` or `term` words of 4 or 5 letters (50 filler draws per seed word, seed words in a shuffled order; when none
+  reaches 3, the best board seen is used, so a round always starts). The words counted are the pack's seed and term
+  words, not entity words: footballer family names nobody finds would pass any minimum, and the count means the same on
+  staging and production. Entity words still never seed a board. A seed word that cannot reach 3 within 50 filler draws
+  (a 10 letter word has 2 fillers) seeds fewer boards or none. Round length, reveal interval, lock window and scoring
+  are unchanged. Production holds only the 101 pack words until entity words are synced there; this change does not
+  sync them.
 - No status panel during a round (#105): the original's status box (heading, instructions, counters, right and wrong
   messages, the Right/Wrong badge) is not shown in any of the five games, in the match, the single play and the battle.
   The board shows right and wrong (tile colours, dots, lines, tried guesses). A refusal no board element shows is a
@@ -1434,7 +1494,7 @@ the developer machine.
   leaderboard and `per_game` entry of `/api/me/stats` (the accuracy of that game's row on `/stats`), never in the
   match leaderboard, the solo games list of `/stats`, `played`, `best`, `average`, `histogram`, `percentile`, `points`
   or `games` of `/api/me/stats`, or Home.
-- Longest Word: a locked-in word outside the list keeps the play (match or single) open so "count it" works; the play
+- Longest Word: a locked word outside the list keeps the play (match or single) open so "count it" works; the play
   then finishes when Full Time opens.
 - Friends (new): players send friend requests by email or player id and accept, decline, cancel and remove; the
   original has no friends. An answered request is deleted, not kept with a status: `friend_requests` holds pending

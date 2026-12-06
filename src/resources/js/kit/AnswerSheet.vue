@@ -4,7 +4,8 @@ import BaseButton from '../ui/BaseButton.vue';
 
 // The answer input of a board, placed in the dock (<Teleport to="#dock-input" defer>): a real <input> with a visible
 // <label>, the submit button and, when `cancellable`, Cancel. Boards pass today's label texts ("Your word", "Your
-// guess", "Column A", "Final answer: what links all four?") and button texts ("Lock in", "Guess").
+// guess", "Column A", "Final answer: what links all four?") and button texts ("Lock", "Guess"). With `checkLabel`
+// (Longest Word) a Check button sits directly before the submit button; it emits `check` and changes nothing else.
 //
 // `row` sits in the dock's flow, for an input that stays during the round (Longest Word, Step by Step). `sheet` is a
 // card in the dock's flow, for an input that opens and closes (Associations): the dock does not reserve room for it
@@ -16,6 +17,11 @@ const props = withDefaults(
         label: string;
         submitLabel?: string;
         cancelLabel?: string;
+        /** The text of the Check button before the submit button; none, no button. */
+        checkLabel?: string;
+        /** The Check button shows a spinner and ignores clicks. */
+        checking?: boolean;
+        checkDisabled?: boolean;
         /** Show the Cancel button. */
         cancellable?: boolean;
         variant?: 'row' | 'sheet';
@@ -31,6 +37,9 @@ const props = withDefaults(
     {
         submitLabel: 'Guess',
         cancelLabel: 'Cancel',
+        checkLabel: undefined,
+        checking: false,
+        checkDisabled: false,
         cancellable: false,
         variant: 'row',
         busy: false,
@@ -41,7 +50,7 @@ const props = withDefaults(
     },
 );
 
-const emit = defineEmits<{ submit: [value: string]; cancel: [] }>();
+const emit = defineEmits<{ submit: [value: string]; check: [value: string]; cancel: [] }>();
 
 const value = defineModel<string>({ default: '' });
 const id = useId();
@@ -89,7 +98,18 @@ defineExpose({ focus });
                 enterkeyhint="go"
                 :maxlength="maxlength"
             />
-            <BaseButton class="kit-answer-button" type="submit" :busy="busy">{{ submitLabel }}</BaseButton>
+            <BaseButton
+                v-if="checkLabel"
+                class="kit-answer-button"
+                variant="secondary"
+                size="sm"
+                :busy="checking"
+                :disabled="checkDisabled"
+                @click="emit('check', value)"
+            >
+                {{ checkLabel }}
+            </BaseButton>
+            <BaseButton class="kit-answer-button" type="submit" :size="checkLabel ? 'sm' : 'md'" :busy="busy">{{ submitLabel }}</BaseButton>
             <BaseButton v-if="cancellable" class="kit-answer-button" variant="ghost" @click="emit('cancel')">{{ cancelLabel }}</BaseButton>
         </div>
     </form>
