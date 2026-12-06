@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AssociationsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConnectionsController;
 use App\Http\Controllers\Api\DevConnectionsController;
+use App\Http\Controllers\Api\DevStepsController;
 use App\Http\Controllers\Api\DevVersusController;
 use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\FriendRequestController;
@@ -123,6 +124,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Local only (404 elsewhere): the Connections pairs of the caller's newest plays, for the browser tests.
     Route::get('dev/connections', DevConnectionsController::class);
+
+    // Local only (404 elsewhere): the pack key and first clue of the caller's newest Step by Step plays, for the browser tests.
+    Route::get('dev/steps', DevStepsController::class);
 
     Route::prefix('games/{game}')->whereNumber('game')->group(function () {
         Route::get('/', [GameController::class, 'show']);

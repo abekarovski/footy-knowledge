@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Runs the tests of deploy/, .github/workflows/, .claude/skills/_shared/issue-stack.sh,
-# .claude/skills/_shared/browser-walk.cjs, .claude/skills/_shared/agent-clock.py and
+# .claude/skills/_shared/browser-walk.cjs, .claude/skills/_shared/agent-clock.py, src/e2e/step-lookup.mjs and
 # .claude/skills/footy-deploy/scripts/{deploy,full-suite,sync-skills}.sh in containers (deploy/tests/compose.yml),
 # from any checkout:
 #
@@ -14,7 +14,8 @@
 #      .claude/skills/_shared/issue-stack.sh and .claude/skills/footy-deploy/scripts/deploy.sh, full-suite.sh and
 #      sync-skills.sh;
 #   2. bats, one check per .bats file;
-#   3. node --test deploy/tests/browser-walk.test.cjs (the walk driver without a browser);
+#   3. node --test deploy/tests/browser-walk.test.cjs (the walk driver without a browser) and
+#      deploy/tests/step-lookup.test.mjs (the smoke helper's Step by Step lookup over the committed content files);
 #   4. actionlint on .github/workflows/*.yml (with .github/actionlint.yaml), skipped when there are no workflows.
 # Prints one line per check (pass or FAIL, with the output of a failing check before it) and exits non-zero when any
 # check fails. Builds the test image the first time (and when the dockerfile changes).
@@ -86,6 +87,9 @@ done
 
 check "node --test deploy/tests/browser-walk.test.cjs" "${compose[@]}" run --rm -T deploy-test \
     node --test deploy/tests/browser-walk.test.cjs
+
+check "node --test deploy/tests/step-lookup.test.mjs" "${compose[@]}" run --rm -T deploy-test \
+    node --test deploy/tests/step-lookup.test.mjs
 
 workflows=()
 for f in "$root"/.github/workflows/*.yml "$root"/.github/workflows/*.yaml; do

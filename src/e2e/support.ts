@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { identifyStep } from './step-lookup.mjs';
 
 /** A pack file item as written in database/content (format in its README.md); sources are not needed here. */
 interface PackEntity {
@@ -698,12 +699,24 @@ export function quickfireOption(page: Page, text: string) {
     return page.getByTestId('options').getByRole('button', { name: text, exact: true });
 }
 
-/** Step by Step: the seeded puzzle on screen, matched by its first clue (no two puzzles share one). */
+/** GET /api/dev/steps (local only): the pack key and the first clue of the Step by Step puzzle of the caller's newest plays, newest first. */
+interface DevSteps {
+    data: { game_id: number; key: string | null; clue: string }[];
+}
+
+/**
+ * Step by Step: the puzzle on screen. Many puzzles share a first clue ("Born in 1987"), so the clue does not name the
+ * puzzle. The local-only dev read gives the pack key of the player's play that starts with the clue on screen, and the
+ * key names one puzzle of the content files (`identifyStep`, `deploy/tests/step-lookup.test.mjs` proves it for every
+ * puzzle).
+ */
 export async function stepPuzzle(page: Page): Promise<StepPuzzle> {
-    const first = (await page.getByTestId('clue').first().textContent())?.trim();
-    const puzzle = DATA.steps.find((p) => p.steps[0] === first);
-    expect(puzzle, `Step by Step puzzle starting "${first}"`).toBeTruthy();
-    return puzzle!;
+    const clue = page.getByTestId('clue').first();
+    await expect(clue).toBeVisible();
+    const first = ((await clue.textContent()) ?? '').trim();
+    const answer = await apiCall<DevSteps>(page, 'GET', '/dev/steps');
+    expect(answer.status, 'GET /api/dev/steps').toBe(200);
+    return identifyStep(DATA.steps, answer.json.data, first);
 }
 
 /**
