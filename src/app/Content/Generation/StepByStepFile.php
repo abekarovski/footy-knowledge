@@ -13,7 +13,9 @@ use JsonException;
  * written by content:generate-step-by-step, synced by StepByStepSync, never read by the content pack. load() reads the
  * file and checks its shape in one pass, so errors() lists every problem at once; checkDatabase() adds what depends on
  * the stored catalogue. Format: one JSON list of items {key, kind, answer, name, extra_aliases, difficulty, tags,
- * steps: [{text, sources: [{url, note}]}]}.
+ * steps: [{type, rank, fact, text, sources: [{url, note}]}]}. A step's type names the kind of information (at most
+ * config content.step_by_step.max_per_type steps of one type per item), its rank the place in the ladder (1 hardest,
+ * never descending along the steps), its fact what it states (no fact twice per item). Neither is stored in a puzzle.
  */
 final class StepByStepFile
 {
@@ -188,7 +190,6 @@ final class StepByStepFile
     private function check(array $list): void
     {
         $keys = [];
-        $firstSteps = [];
         foreach ($list as $i => $item) {
             $item = is_array($item) ? $item : null;
             if ($item !== null) {
@@ -226,13 +227,7 @@ final class StepByStepFile
             $this->checkDifficulty($label, $item['difficulty'] ?? null);
             $this->checkTags($label, $item['tags'] ?? null, $answer);
 
-            $first = $this->checkSteps($label, $item['steps'] ?? null);
-            if ($first !== null) {
-                if (isset($firstSteps[$first])) {
-                    $this->error("$label first step is also the first step of {$firstSteps[$first]}");
-                }
-                $firstSteps[$first] ??= $label;
-            }
+            $this->checkSteps($label, $item['steps'] ?? null);
         }
     }
 
@@ -274,10 +269,12 @@ final class StepByStepFile
     }
 
     /**
-     * Seven steps, each with a text and a source, no two alike after TextNormalizer::norm() (only the first such pair
-     * is named). Returns the first step's text as norm() gives it, null when it has none.
+     * Seven steps, each with a type, a rank, a fact, a text and a source, no two alike after TextNormalizer::norm() (only
+     * the first such pair is named), ranks that never descend, at most max_per_type steps of one type and no fact
+     * twice. Two puzzles may open alike, and the file has no access to the pack's hand-written first steps: the
+     * generator skips an item that opens like one of them.
      */
-    private function checkSteps(string $label, mixed $steps): ?string
+    private function checkSteps(string $label, mixed $steps): void
     {
         $steps = is_array($steps) && array_is_list($steps) ? $steps : [];
         if (count($steps) !== StepByStepSchema::STEPS) {
@@ -285,6 +282,9 @@ final class StepByStepFile
         }
 
         $norms = [];
+        $types = [];
+        $facts = [];
+        $previousRank = null;
         foreach ($steps as $i => $step) {
             $where = "$label step ".($i + 1);
             $text = is_array($step) ? ($step['text'] ?? null) : null;
@@ -293,8 +293,43 @@ final class StepByStepFile
             } else {
                 $this->error("$where needs a text");
             }
-            if (is_array($step)) {
+            $step = is_array($step) ? $step : [];
+
+            $type = $step['type'] ?? null;
+            if ($this->isText($type)) {
+                $types[$type] = ($types[$type] ?? 0) + 1;
+            } else {
+                $this->error("$where needs a type");
+            }
+
+            $fact = $step['fact'] ?? null;
+            if (! $this->isText($fact)) {
+                $this->error("$where needs a fact");
+            } elseif (isset($facts[$fact])) {
+                $this->error("$label steps {$facts[$fact]} and ".($i + 1).' state the same fact '.json_encode($fact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            } else {
+                $facts[$fact] = $i + 1;
+            }
+
+            $rank = $step['rank'] ?? null;
+            if (! is_int($rank) || $rank < 1) {
+                $this->error("$where needs a rank of 1 or more");
+            } else {
+                if ($previousRank !== null && $rank < $previousRank) {
+                    $this->error("$where has rank $rank after rank $previousRank");
+                }
+                $previousRank = $rank;
+            }
+
+            if ($step !== []) {
                 $this->checkSources($where, $step['sources'] ?? null);
+            }
+        }
+
+        $max = (int) config('content.step_by_step.max_per_type');
+        foreach ($types as $type => $count) {
+            if ($count > $max) {
+                $this->error("$label has $count steps of type ".json_encode((string) $type).", at most $max");
             }
         }
 
@@ -307,8 +342,6 @@ final class StepByStepFile
             }
             $seen[$norm] = $i + 1;
         }
-
-        return $norms[0] ?? null;
     }
 
     /** At least one source, each an https url with a note. */

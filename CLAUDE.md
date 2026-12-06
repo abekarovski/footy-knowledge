@@ -305,14 +305,47 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     `catalogue:sync`, not `sitelinks.jsonl`; a nation takes the count of its men's national team; no auto-increment id
     decides a choice or a text, ids differ between databases), `StepSources` (a clue's `{url, note}` sources),
     `StepAliases` (short forms, the words that give an answer away), `StepDifficulty`, `StepPuzzles` (assembly: extra
-    aliases, clue filter and order, 7 clues, difficulty, tags, skip reasons), `StepByStepGenerator` (the builders beside
+    aliases, clue filter, fact dedupe, cap per type, order, 7 clues, difficulty, tags, skip reasons),
+    `StepByStepGenerator` (the builders beside
     the pack's hand-written puzzles; writes nothing, sends no request), `StepByStepFile` (loads and validates
     `step-by-step-generated.json`, `checkDatabase()`, `encode()` with 1-space indent), `StepByStepSync` (one
     transaction; a new or changed item goes through the public `ContentSync::puzzleByKey()` with source `Generated`, an
     unchanged one is not touched; report section `step_by_step_generated`; retires the keys that left the file).
     Command `content:generate-step-by-step {--path=}`; it refuses a database whose last catalogue sync was not of the
     current snapshot (`CatalogueSync::unchanged()`) and a pack with errors. `config/content.php`: `generated_path`,
-    `step_by_step.{min_sitelinks,tiers}`. `ContentPack` holds a hand-written Step by Step item to a `difficulty` of 1 to
+    `step_by_step.{min_sitelinks,tiers,max_per_type,stadium,player}` (#119: `min_sitelinks` player 60, club 50, nation
+    60, stadium 45, competition 80; `tiers` player `[80, 65]`, club `[100, 70]`, nation `[90, 75]`, stadium `[70, 50]`,
+    competition `[100, 80]`; `max_per_type` 2; `stadium.rate_by_home_club` true; `player`: `career_from` 2000,
+    `min_caps` 30, `club_competition_types` `['league', 'continental']`, `any_era_sitelinks` 90). `Clue` has
+    `type` (the kind of information, at most `max_per_type` per puzzle), `rank` (the place in the kind's ladder, 1
+    hardest, the order of the steps) and `fact` (what it states, `<name>:<QID or ref>`, once per puzzle); `StepCandidate`
+    has `rating` (the count the difficulty is read from, null: `sitelinks`). Every step of the file is
+    `{type, rank, fact, text, sources}` in that order; `StepByStepSync` stores `text` only, so `type`, `rank`, `fact`,
+    `difficulty` and `tags` never reach `puzzles.content`. `StepPuzzles` orders a candidate's clues by rank, then the
+    sitelinks of the entity the clue names (fewest first), then text; of clues with the same words one stays, a clue
+    whose fact an earlier one states is dropped, of a type with more than `max_per_type` clues the first
+    `ceil(max / 2)` and the last `floor(max / 2)` stay, of more than 7 the first four and the last three; difficulty is
+    `StepDifficulty::level($candidate->rating ?? $candidate->sitelinks, tiers[kind])`. `StepByStepFile` refuses a step
+    without a `type`, `fact` or integer `rank` of 1 or more, a type above `max_per_type`, a fact twice and a rank
+    below the one before. Generated puzzles may share a first step (the file does not compare first
+    steps); `StepPuzzles::build()` skips a candidate only when its first step is that of a hand-written puzzle
+    (`same_first_step`). Player pool (`PersonClues::passes()`, public static, pure): a person is a player answer when
+    they have `any_era_sitelinks` sitelinks or more, or their career reaches `career_from` (the latest end year of a
+    usable spell, the start year of an open one) and they have a spell at a club that is a side of a match of a
+    competition of one of `club_competition_types` or at least `min_caps` caps in one national team spell. Stadium
+    rating (`StadiumClues`): with `rate_by_home_club` the lower of the stadium's own count and the highest count of
+    the clubs that call it home, else (or without a home club) its own; the floor `min_sitelinks.stadium` stays the
+    own count. Ladders (type, rank): player `born` 1, `position` 2, `shirt` 3, `tournament_goals` 4, `league_goals`
+    5 (fact `league_goals:<club QID>`, so it never hides the best known club clue), `club` 6 (three least known, not the best known), `nt_goals` 8, `caps` 9, `title` 10, `club` 11 (best known);
+    club `player` 1 and 8, `founded` 2, `stage` 3, `honour` 4, `city` 5, `nation` 6, `stadium` 7; nation `scorer` 1,
+    `appearance` 2, `stage` 3, `confederation` 4, `result` 5 (its widest win in a closed, undisputed edition, "Beat
+    <opponent> <w>-<l> at the <edition>", fact `match:<source_ref>`), `honour` 6 (up to 2), `club` 7, `caps` 8,
+    `fifa_code` 9 (`appearance` never names the edition of the `stage` or the `result` clue, nor, for a UEFA nation, the European
+    Championship unless that is its only appearance, when the `confederation` clue goes (`NationClues::confinedTo()`); the `scorer` goal count must
+    pass `PersonClues::plausibleGoals()`); stadium
+    `capacity` 1, `opened` 2, `club_founded` 3, `confederation` 4, `nation` 5, `city` 6, `club` 7; competition
+    `entrant` 1 (never a team and season a kept `result` clue names), `result` 2, `runners_up` 3, `type` 4, `winners` 5 (texts: `src/database/content/README.md`). The
+    catalogue stores no `edition_teams.stage`, so the `stage` and `runners_up` clues stay empty. `ContentPack` holds a hand-written Step by Step item to a `difficulty` of 1 to
     3, `tags` that include the answer (QIDs checked for their format only, as Quickfire's: a tag need not be in
     `entities.json`), distinct steps and a key outside the generated ones; `ContentSync` stores `difficulty` and `tags`
     and updates them in place, also on a played puzzle.
@@ -383,7 +416,13 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   category). `QuickfireRound` asks a mix by difficulty, easy to hard, random within a level: `mix(10)` is 4 easy, 4
   medium, 2 hard; a null difficulty counts as medium; a short easy or hard level fills from medium, then from the other
   outer level, a short medium level from easy, then hard; the Rematch exclusion is dropped only when fewer than 10
-  puzzles are left in total, and with fewer than 10 even then the round fails) and `Rounds` (play order, API keys:
+  puzzles are left in total, and with fewer than 10 even then the round fails), `StepsRound` (#119: `prepare()` draws
+  the difficulty first, by the weights of `config('game.steps.mix')` (`[1 => 50, 2 => 35, 3 => 15]`: easy, medium,
+  hard) through the pure `StepsRound::level(Randomizer $random, array $weights, array $available): ?int` over the
+  levels the eligible puzzles have (a null difficulty counts as medium; a level without a puzzle is left out; the
+  Rematch exclusion is dropped when no level is left), then `pickPuzzles()` narrowed to that level; the constructor
+  takes a `Random\Randomizer`, bound by the container, replaced by a seeded one in tests; when none of the levels the
+  puzzles have carries a weight, one of them is drawn at random) and `Rounds` (play order, API keys:
   `longest_word`, `connections`, `quickfire`, `steps`,
   `associations`; `forKey()`: the handler of a key, null when unknown). `ConnectionsRound::prepare()` picks a puzzle
   category first, uniformly among the categories that have a published puzzle (null is one group of its own), then a
@@ -1420,8 +1459,15 @@ the developer machine.
 - Step by Step (#88): puzzles are also generated from the catalogue (`step-by-step-generated.json`), with templated
   clues. Their accepted short forms are extra aliases, a player's family name first of all, also when another player
   shares it; catalogue aliases that are words many clubs share (`City`, `United`) stay accepted (owner decision).
-  Every Step by Step puzzle has a `difficulty` (1 easy, 2 medium, 3 hard) and `tags`, never sent to the browser; the
-  pick stays random with no difficulty mix. Rules, texts, points and `AnswerMatcher` are unchanged.
+  Every Step by Step puzzle has a `difficulty` (1 easy, 2 medium, 3 hard) and `tags`, never sent to the browser. Rules,
+  texts, points and `AnswerMatcher` are unchanged.
+- Step by Step (#119): the pick is no longer uniform: a round draws a difficulty by `game.steps.mix` (easy 50, medium
+  35, hard 15, a level without a puzzle left out), then a puzzle of it at random. A puzzle holds at most 2 clues of one
+  type (`content.step_by_step.max_per_type`) and no fact twice, its clues run hardest first by the rank of the kind's
+  ladder, a stadium is rated by the lower of its own and its best known home club's sitelinks (floor 45, tiers
+  `[70, 50]`), and a player is an answer only from 60 sitelinks with a career that reaches 2000 and a big-league club
+  or 30 caps, or from 90 sitelinks in any era (tiers `[80, 65]`). The clue texts and the round's rules are unchanged;
+  the difficulty, `type`, `rank` and `fact` never reach the browser.
 - Opening Full Time finishes the game; with rounds still open the player confirms first. A finished game is read only.
 - Full Time's button reads "Play again" (the original: "Play again with new letters"); it starts a new game as before.
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with

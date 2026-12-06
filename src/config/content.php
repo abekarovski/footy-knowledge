@@ -65,9 +65,19 @@ return [
     // writes the file, db:seed syncs it.
     'generated_path' => database_path('content'),
     // The generated Step by Step puzzles, by kind of answer, in Wikidata sitelinks (popularity, entities.sitelinks): an
-    // answer below min_sitelinks gets no puzzle; its difficulty is 1 (easy) plus the number of tiers it is below.
+    // answer below min_sitelinks gets no puzzle; its difficulty is 1 (easy) plus the number of tiers its rating is below
+    // (the rating is its own sitelinks, but see stadium).
     'step_by_step' => [
-        'min_sitelinks' => ['player' => 50, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80],
-        'tiers' => ['player' => [100, 70], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [60, 45], 'competition' => [100, 80]],
+        'min_sitelinks' => ['player' => 60, 'club' => 50, 'nation' => 60, 'stadium' => 45, 'competition' => 80],
+        'tiers' => ['player' => [80, 65], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [70, 50], 'competition' => [100, 80]],
+        // No puzzle holds more clues of one type than this.
+        'max_per_type' => 2,
+        // A stadium is rated by the lower of its own count and the count of its best known home club.
+        'stadium' => ['rate_by_home_club' => true],
+        // A person is an answer when the career reaches career_from (the latest end year of a spell, the start year of
+        // an open one) and the person has a spell at a club that played a match of a competition of
+        // club_competition_types (backed values of CompetitionType) or min_caps caps in one national team spell; a
+        // person with any_era_sitelinks or more is one in any era.
+        'player' => ['career_from' => 2000, 'min_caps' => 30, 'club_competition_types' => ['league', 'continental'], 'any_era_sitelinks' => 90],
     ],
 ];
