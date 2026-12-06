@@ -2074,10 +2074,10 @@
     "context": null,
     "question": "Who won the 2021–22 Serie A?",
     "options": [
+      "Juventus FC",
       "Inter Milan",
       "SSC Napoli",
-      "AC Milan",
-      "Juventus"
+      "AC Milan"
     ],
     "answer": "AC Milan",
     "facts_as_of": null,
@@ -2103,12 +2103,12 @@
     "context": null,
     "question": "Who won the 2021–22 Premier League?",
     "options": [
+      "Tottenham Hotspur F.C.",
       "Chelsea",
       "Liverpool",
-      "Manchester City",
-      "Tottenham Hotspur"
+      "Manchester City F.C."
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -2162,11 +2162,11 @@
     "question": "Who won the 2022–23 UEFA Champions League?",
     "options": [
       "FC Shakhtar Donetsk",
-      "Manchester City",
       "Inter Milan",
-      "Real Madrid"
+      "Real Madrid",
+      "Manchester City F.C."
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -2250,10 +2250,10 @@
     "options": [
       "Arsenal",
       "Manchester United",
-      "Newcastle United",
-      "Manchester City"
+      "Manchester City F.C.",
+      "Newcastle United"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -2309,7 +2309,7 @@
       "SS Lazio",
       "SSC Napoli",
       "Inter Milan",
-      "Juventus"
+      "Juventus FC"
     ],
     "answer": "SSC Napoli",
     "facts_as_of": null,
@@ -2364,10 +2364,10 @@
     "context": null,
     "question": "Who won the 2014–15 UEFA Champions League?",
     "options": [
+      "Juventus FC",
       "Barcelona",
       "FC Shakhtar Donetsk",
-      "Olympiacos",
-      "Juventus"
+      "Olympiacos"
     ],
     "answer": "Barcelona",
     "facts_as_of": null,
@@ -2422,12 +2422,12 @@
     "context": null,
     "question": "Who won the 2013–14 Premier League?",
     "options": [
-      "Manchester City",
+      "Manchester City F.C.",
       "Chelsea",
       "Liverpool",
       "Arsenal"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -2452,11 +2452,11 @@
     "question": "Who won the 2023–24 Premier League?",
     "options": [
       "Arsenal",
-      "Liverpool",
-      "Manchester City",
-      "Aston Villa"
+      "Manchester City F.C.",
+      "Aston Villa F.C.",
+      "Liverpool"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -2480,10 +2480,10 @@
     "context": null,
     "question": "Who won the 2023–24 Serie A?",
     "options": [
-      "Juventus",
       "Inter Milan",
       "AC Milan",
-      "Atalanta BC"
+      "Atalanta BC",
+      "Juventus FC"
     ],
     "answer": "Inter Milan",
     "facts_as_of": null,
@@ -2567,9 +2567,9 @@
     "context": null,
     "question": "Who won the 2024–25 Premier League?",
     "options": [
-      "Manchester City",
       "Chelsea",
       "Liverpool",
+      "Manchester City F.C.",
       "Arsenal"
     ],
     "answer": "Liverpool",
@@ -2776,9 +2776,9 @@
     "context": null,
     "question": "Who won the 2025–26 Premier League?",
     "options": [
-      "Manchester City",
-      "Aston Villa",
       "Manchester United",
+      "Aston Villa F.C.",
+      "Manchester City F.C.",
       "Arsenal"
     ],
     "answer": "Arsenal",
@@ -2982,11 +2982,11 @@
     "question": "Who won the 2011–12 Premier League?",
     "options": [
       "Arsenal",
-      "Tottenham Hotspur",
+      "Tottenham Hotspur F.C.",
       "Manchester United",
-      "Manchester City"
+      "Manchester City F.C."
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -3070,11 +3070,11 @@
     "question": "Who won the 2014–15 Serie A?",
     "options": [
       "AS Roma",
+      "Juventus FC",
       "ACF Fiorentina",
-      "Juventus",
       "SS Lazio"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -3100,7 +3100,7 @@
     "options": [
       "Manchester United",
       "Chelsea",
-      "Manchester City",
+      "Manchester City F.C.",
       "Arsenal"
     ],
     "answer": "Chelsea",
@@ -3545,7 +3545,7 @@
       "Arsenal",
       "Chelsea",
       "Manchester United",
-      "Manchester City"
+      "Manchester City F.C."
     ],
     "answer": "Manchester United",
     "facts_as_of": null,
@@ -3601,7 +3601,7 @@
     "question": "Who won the 2016–17 UEFA Champions League?",
     "options": [
       "Club Brugge K.V.",
-      "Juventus",
+      "Juventus FC",
       "AS Monaco",
       "Real Madrid"
     ],
@@ -3659,7 +3659,7 @@
     "context": null,
     "question": "Who won the 2009–10 Premier League?",
     "options": [
-      "Tottenham Hotspur",
+      "Tottenham Hotspur F.C.",
       "Chelsea",
       "Arsenal",
       "Manchester United"
@@ -3689,9 +3689,9 @@
     "question": "Who won the 1999–00 Premier League?",
     "options": [
       "Arsenal",
-      "Leeds United",
       "Manchester United",
-      "Liverpool"
+      "Liverpool",
+      "Leeds United F.C."
     ],
     "answer": "Manchester United",
     "facts_as_of": null,
@@ -3776,11 +3776,11 @@
     "question": "Who won the 2015–16 Serie A?",
     "options": [
       "SSC Napoli",
+      "Juventus FC",
       "AS Roma",
-      "Juventus",
       "Inter Milan"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -3805,11 +3805,11 @@
     "question": "Who won the 2015–16 Premier League?",
     "options": [
       "Arsenal",
-      "Manchester City",
-      "Tottenham Hotspur",
-      "Leicester City"
+      "Manchester City F.C.",
+      "Tottenham Hotspur F.C.",
+      "Leicester City F.C."
     ],
-    "answer": "Leicester City",
+    "answer": "Leicester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -3892,11 +3892,11 @@
     "question": "Who won the 1994–95 Premier League?",
     "options": [
       "Liverpool",
-      "Blackburn Rovers",
-      "Manchester United",
-      "Nottingham Forest"
+      "Blackburn Rovers F.C.",
+      "Nottingham Forest F.C.",
+      "Manchester United"
     ],
-    "answer": "Blackburn Rovers",
+    "answer": "Blackburn Rovers F.C.",
     "facts_as_of": null,
     "difficulty": 2,
     "tags": [
@@ -3949,10 +3949,10 @@
     "context": null,
     "question": "Who won the 2016–17 Premier League?",
     "options": [
-      "Manchester City",
-      "Tottenham Hotspur",
       "Liverpool",
-      "Chelsea"
+      "Chelsea",
+      "Tottenham Hotspur F.C.",
+      "Manchester City F.C."
     ],
     "answer": "Chelsea",
     "facts_as_of": null,
@@ -4065,12 +4065,12 @@
     "context": null,
     "question": "Who won the 2017–18 Serie A?",
     "options": [
+      "Juventus FC",
       "AS Roma",
       "Inter Milan",
-      "SSC Napoli",
-      "Juventus"
+      "SSC Napoli"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -4094,12 +4094,12 @@
     "context": null,
     "question": "Who won the 2017–18 Premier League?",
     "options": [
-      "Tottenham Hotspur",
-      "Manchester City",
+      "Manchester City F.C.",
       "Liverpool",
+      "Tottenham Hotspur F.C.",
       "Manchester United"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -4182,8 +4182,8 @@
     "question": "Who won the 2018–19 UEFA Champions League?",
     "options": [
       "SSC Napoli",
+      "Tottenham Hotspur F.C.",
       "Atlético Madrid",
-      "Tottenham Hotspur",
       "Liverpool"
     ],
     "answer": "Liverpool",
@@ -4358,7 +4358,7 @@
     "question": "Who won the 2012–13 Premier League?",
     "options": [
       "Manchester United",
-      "Manchester City",
+      "Manchester City F.C.",
       "Arsenal",
       "Chelsea"
     ],
@@ -4386,12 +4386,12 @@
     "context": null,
     "question": "Who won the 2018–19 Premier League?",
     "options": [
+      "Manchester City F.C.",
+      "Tottenham Hotspur F.C.",
       "Liverpool",
-      "Manchester City",
-      "Chelsea",
-      "Tottenham Hotspur"
+      "Chelsea"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -4417,8 +4417,8 @@
     "options": [
       "Arsenal",
       "Chelsea",
-      "Everton",
-      "Manchester United"
+      "Manchester United",
+      "Everton F.C."
     ],
     "answer": "Chelsea",
     "facts_as_of": null,
@@ -4565,7 +4565,7 @@
     "options": [
       "Bayer 04 Leverkusen",
       "Bayern Munich",
-      "Manchester City",
+      "Manchester City F.C.",
       "Chelsea"
     ],
     "answer": "Chelsea",
@@ -4621,12 +4621,12 @@
     "context": null,
     "question": "Who won the 2018–19 Serie A?",
     "options": [
-      "Juventus",
       "Inter Milan",
       "SSC Napoli",
-      "Atalanta BC"
+      "Atalanta BC",
+      "Juventus FC"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -4825,10 +4825,10 @@
     "context": null,
     "question": "Who won the 2019–20 Premier League?",
     "options": [
+      "Manchester City F.C.",
       "Manchester United",
       "Liverpool",
-      "Chelsea",
-      "Manchester City"
+      "Chelsea"
     ],
     "answer": "Liverpool",
     "facts_as_of": null,
@@ -4883,12 +4883,12 @@
     "context": null,
     "question": "Who won the 2019–20 Serie A?",
     "options": [
-      "Juventus",
+      "Juventus FC",
       "SS Lazio",
       "Inter Milan",
       "Atalanta BC"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -4970,10 +4970,10 @@
     "context": null,
     "question": "Who won the 1998–99 Premier League?",
     "options": [
+      "Leeds United F.C.",
       "Arsenal",
       "Chelsea",
-      "Manchester United",
-      "Leeds United"
+      "Manchester United"
     ],
     "answer": "Manchester United",
     "facts_as_of": null,
@@ -4999,7 +4999,7 @@
     "context": null,
     "question": "Who won the 2020–21 UEFA Champions League?",
     "options": [
-      "Manchester City",
+      "Manchester City F.C.",
       "Paris Saint-Germain",
       "Chelsea",
       "FC Porto"
@@ -5058,11 +5058,11 @@
     "question": "Who won the 2020–21 Premier League?",
     "options": [
       "Chelsea",
-      "Manchester City",
+      "Manchester City F.C.",
       "Manchester United",
       "Liverpool"
     ],
-    "answer": "Manchester City",
+    "answer": "Manchester City F.C.",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [
@@ -5231,7 +5231,7 @@
     "context": null,
     "question": "Who won the 2000–01 Premier League?",
     "options": [
-      "Leeds United",
+      "Leeds United F.C.",
       "Manchester United",
       "Arsenal",
       "Liverpool"
@@ -5260,10 +5260,10 @@
     "context": null,
     "question": "Who won the 1992–93 Premier League?",
     "options": [
-      "Blackburn Rovers",
-      "Aston Villa",
+      "Blackburn Rovers F.C.",
       "Norwich City",
-      "Manchester United"
+      "Manchester United",
+      "Aston Villa F.C."
     ],
     "answer": "Manchester United",
     "facts_as_of": null,
@@ -5291,8 +5291,8 @@
     "options": [
       "Manchester United",
       "Liverpool",
-      "Newcastle United",
-      "Aston Villa"
+      "Aston Villa F.C.",
+      "Newcastle United"
     ],
     "answer": "Manchester United",
     "facts_as_of": null,
@@ -5318,9 +5318,9 @@
     "context": null,
     "question": "Who won the 1993–94 Premier League?",
     "options": [
+      "Blackburn Rovers F.C.",
       "Newcastle United",
       "Manchester United",
-      "Blackburn Rovers",
       "Arsenal"
     ],
     "answer": "Manchester United",
@@ -5350,9 +5350,9 @@
       "ACF Fiorentina",
       "AS Roma",
       "SSC Napoli",
-      "Juventus"
+      "Juventus FC"
     ],
-    "answer": "Juventus",
+    "answer": "Juventus FC",
     "facts_as_of": null,
     "difficulty": 1,
     "tags": [

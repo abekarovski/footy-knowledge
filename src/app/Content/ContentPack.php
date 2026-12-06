@@ -924,14 +924,14 @@ final class ContentPack
     }
 
     /**
-     * At least 2 sources, each with an https url, one of them on a domain of content.primary_domains when that list is
-     * not empty.
+     * At least $min sources, each with an https url; with $primary, one of them on a domain of content.primary_domains
+     * when that list is not empty (a Wikipedia-only Quickfire item is held to neither).
      */
-    private function checkSources(string $file, string $where, mixed $sources): void
+    private function checkSources(string $file, string $where, mixed $sources, int $min = 2, bool $primary = true): void
     {
         $sources = is_array($sources) && array_is_list($sources) ? $sources : [];
-        if (count($sources) < 2) {
-            $this->error($file, "$where needs at least 2 sources, has ".count($sources));
+        if (count($sources) < $min) {
+            $this->error($file, "$where needs at least $min ".($min === 1 ? 'source' : 'sources').', has '.count($sources));
         }
 
         $hosts = [];
@@ -951,7 +951,7 @@ final class ContentPack
             $hosts[] = mb_strtolower($host);
         }
 
-        $domains = array_map(mb_strtolower(...), (array) config('content.primary_domains'));
+        $domains = $primary ? array_map(mb_strtolower(...), (array) config('content.primary_domains')) : [];
         if ($domains === [] || $hosts === []) {
             return;
         }
