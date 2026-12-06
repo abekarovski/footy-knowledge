@@ -7,6 +7,7 @@ use App\Enums\DuelStatus;
 use App\Models\Duel;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,17 +26,21 @@ final class VersusStats
         $rows = $this->counted($user)
             ->get([DB::raw('duels.winner_id as winner_id'), DB::raw('plays.total_score as total_score')]);
 
-        $played = $rows->count();
-        $won = $rows->where('winner_id', $user->id)->count();
-        $drawn = $rows->whereNull('winner_id')->count();
+        return [...$this->tally($rows, $user->id), 'points' => (int) $rows->sum('total_score')];
+    }
 
-        return [
-            'played' => $played,
-            'won' => $won,
-            'drawn' => $drawn,
-            'lost' => $played - $won - $drawn,
-            'points' => (int) $rows->sum('total_score'),
-        ];
+    /**
+     * Battles played, won, drawn and lost by the player against one opponent only, counted as `totals()` counts them.
+     *
+     * @return array{played: int, won: int, drawn: int, lost: int}
+     */
+    public function headToHead(User $user, int $opponentId): array
+    {
+        $rows = $this->counted($user)
+            ->betweenPlayers($user->id, $opponentId)
+            ->get([DB::raw('duels.winner_id as winner_id')]);
+
+        return $this->tally($rows, $user->id);
     }
 
     /**
@@ -52,6 +57,19 @@ final class VersusStats
             ->get(['duels.*'])
             ->map(fn (Duel $duel) => Outcome::for($duel, $user->id)->value)
             ->all());
+    }
+
+    /**
+     * @param  Collection<int, Duel>  $rows  counted battles with their `winner_id`
+     * @return array{played: int, won: int, drawn: int, lost: int}
+     */
+    private function tally(Collection $rows, int $userId): array
+    {
+        $played = $rows->count();
+        $won = $rows->where('winner_id', $userId)->count();
+        $drawn = $rows->whereNull('winner_id')->count();
+
+        return ['played' => $played, 'won' => $won, 'drawn' => $drawn, 'lost' => $played - $won - $drawn];
     }
 
     /**

@@ -11,7 +11,8 @@ import BaseButton from '../ui/BaseButton.vue';
 // `offset` is the server clock minus the browser clock in ms. `busy` disables the buttons while an answer is on its
 // way. `frozenAt` (the dev kit only) shows the countdown as if the browser clock stood at that time and stops it.
 //
-// Placement: fixed at the top, left of the notifications bell. `static` drops the fixed position (the dev kit shows
+// Placement: fixed at the top. The shell places it with `--invite-top` and `--invite-right` (left of the bell and the
+// account button from 480 px, under the top bar below 480 px); without them it leaves 56 px at the right. `static` drops the fixed position (the dev kit shows
 // it in the page). The entrance slides in by transform and opacity; under reduced motion it is a --dur-fade fade.
 
 const props = withDefaults(
@@ -81,8 +82,8 @@ const secondsLeft = computed(() => {
 @layer kit {
     .kit-invite {
         position: fixed;
-        top: max(8px, env(safe-area-inset-top));
-        right: calc(max(12px, env(safe-area-inset-right)) + 56px);
+        top: calc(max(8px, env(safe-area-inset-top)) + var(--invite-top, 0px));
+        right: calc(max(12px, env(safe-area-inset-right)) + var(--invite-right, 56px));
         left: max(12px, env(safe-area-inset-left));
         z-index: 55;
         display: grid;
@@ -178,7 +179,7 @@ const secondsLeft = computed(() => {
 
     @media (min-width: 1024px) {
         .kit-invite {
-            right: calc(24px + 56px);
+            right: calc(24px + var(--invite-right, 56px));
             left: calc(var(--rail-w, 112px) + 24px);
         }
     }

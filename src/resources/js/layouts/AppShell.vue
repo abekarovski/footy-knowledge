@@ -16,11 +16,12 @@ import Icon, { type IconName } from '../ui/Icon.vue';
 // the shell mounts (app load, refresh, after login), read again on every `friends.changed` on the player's channel (a
 // request or a friendship changed, whichever player did it) and on every join of that channel, the first included (what
 // changed before a join or while the socket was down sent its event to nobody), and lowered by the player's own answers
-// on the Friends page. Account is the sixth and last: the Account page (/account) has the name, the Sound switch, the
-// Live connection row and "Log out".
+// on the Friends page. The Account page (/account: the name, the Sound switch, the Live connection row and "Log out")
+// is no nav link: it is reached from the account button in the top bar, right of the bell (accounts only, not on the
+// match).
 //
-// A guest gets the first four links (no Friends, no Account) and, in the bell's place in the top bar, the link "Sign up
-// to save your score" to /register. Nothing account-bound runs for a guest: no friends count, no realtime connection, no
+// A guest gets the first four links (no Friends) and, in the bell's place in the top bar, the link "Sign up to save
+// your score" to /register, and no account button. Nothing account-bound runs for a guest: no friends count, no realtime connection, no
 // notifications store and no versus.
 //
 // The shell is also where the realtime connection lives: it opens once the account is known and closes when the
@@ -128,7 +129,6 @@ const allLinks: { to: string; label: string; icon: IconName; section?: boolean; 
     { to: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
     { to: '/stats', label: 'Stats', icon: 'History' },
     { to: '/friends', label: 'Friends', icon: 'Users', account: true },
-    { to: '/account', label: 'Account', icon: 'User', account: true },
 ];
 const links = computed(() => (auth.user?.guest ? allLinks.filter((l) => !l.account) : allLinks));
 
@@ -165,7 +165,12 @@ function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefin
         </nav>
 
         <header v-if="!match" class="shell-top">
-            <NotificationsBell v-if="isAccount" />
+            <template v-if="isAccount">
+                <NotificationsBell />
+                <RouterLink to="/account" class="shell-account" data-testid="nav-account" aria-label="Account">
+                    <Icon name="User" :size="24" />
+                </RouterLink>
+            </template>
             <RouterLink v-else-if="auth.user?.guest" to="/register" class="shell-signup" data-testid="nav-signup">Sign up to save your score</RouterLink>
         </header>
 
@@ -199,7 +204,23 @@ function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefin
     .shell {
         --nav-h: 64px;
         --rail-w: 112px;
+        /* The room the invite banner leaves at the top right: bell 48 + gap 8 + account button 48 + gap 8. */
+        --invite-right: 112px;
         min-height: 100dvh;
+    }
+
+    /* The match has no top bar: the banner stays where it was. */
+    .shell--match {
+        --invite-right: 56px;
+    }
+
+    /* Below 480 px the bell and the account button leave too little room beside them (184 px at 320 px): the banner goes
+       under the top bar (48 px + 8 px) and takes the width. */
+    @media (max-width: 479px) {
+        .shell:not(.shell--match) {
+            --invite-top: 56px;
+            --invite-right: 0px;
+        }
     }
 
     /* Bottom bar below 1024 px: on the bottom edge, above the home indicator. */
@@ -231,7 +252,7 @@ function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefin
         gap: 2px;
         min-height: var(--nav-h);
         margin: 0;
-        /* An account's six items share 360 px: 60 px each, 56 px for a label ("Leaderboard" takes the ellipsis). */
+        /* Five items (a guest: four) share the bar; an item is never narrower than its label. */
         padding: 6px 2px;
         border: 0;
         border-radius: 0;
@@ -247,9 +268,6 @@ function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefin
     }
 
     .shell-label {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
         white-space: nowrap;
     }
 
@@ -267,13 +285,36 @@ function current(l: (typeof allLinks)[number], exact: boolean): 'page' | undefin
         text-align: center;
     }
 
-    /* The top bar: the notifications bell (a guest: the sign-up link) at the right, in the flow above the page. Its own
-       transition group, like the nav: the bar stays put while the page changes. */
+    /* The top bar: the notifications bell and the account button (a guest: the sign-up link) at the right, in the flow
+       above the page. Its own transition group, like the nav: the bar stays put while the page changes. */
     .shell-top {
         display: flex;
+        align-items: center;
         justify-content: flex-end;
+        gap: 8px;
         padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
         view-transition-name: app-top;
+    }
+
+    /* The round account button next to the bell: the bell's look (line border, Night 2, chalk), round. */
+    .shell-account {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border: 1px solid var(--c-line);
+        border-radius: 50%;
+        background: var(--c-night-2);
+        color: var(--c-chalk);
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .shell-account[aria-current='page'] {
+        border-color: var(--c-floodlight);
+        color: var(--c-floodlight);
     }
 
     .shell-signup {
