@@ -10,8 +10,9 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   bug unless written down as a decision here.
 - Answers never reach the browser before they are revealed: `Puzzle::$solution` and `Round::$secret` are hidden from
   serialisation (tested). `Puzzle::$difficulty`, `Puzzle::$tags` (#87) and `Puzzle::$category` are hidden too, and so
-  are a puzzle's context and `entityLinks` (#88). Keep it that way for every new field and endpoint. Exception: the
-  local-only `GET /api/dev/connections` (404 unless `app()->isLocal()`) gives the browser tests the pairs of the
+  are a puzzle's context and `entityLinks` (#88). Keep it that way for every new field and endpoint. Exceptions, both
+  local only (404 unless `app()->isLocal()`): `GET /api/dev/connections` gives the browser tests the pairs of the
+  caller's plays, and `GET /api/dev/steps` (#128) the pack key and the first clue of the Step by Step puzzle of the
   caller's plays.
 - Versus payloads (the `versus.invite` and `versus.duel` events, the `versus` key of `GameResource`, every
   `/api/versus/*` answer) come only from `App\Versus\DuelState` and `App\Versus\InviteState`: hand-built from ids,
@@ -131,7 +132,7 @@ docker compose run --rm artisan guests:prune                                # de
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
 bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # the production gate (Pest, static checks, smoke set)
 bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
-bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts
+bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts and the smoke helper's Step by Step lookup
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
@@ -505,7 +506,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     `friends/*`, `me/versus`, `me/versus/stats`, `notifications` (all four), `realtime/ping`, `versus/*` and
     `dev/versus/duels/{duel}/expire`; `games/{game}/report` has the `account` middleware too. `auth:sanctum` alone, so
     open to guests: `leaderboard`, `me/games`, `me/stats`, `single-games*`, `games`, `games/current`,
-    `dev/connections`, `games/{game}` with `finish` and every per-game action (Longest Word `accept` and `check` included), and
+    `dev/connections`, `dev/steps`, `games/{game}` with `finish` and every per-game action (Longest Word `accept` and `check` included), and
     `auth/logout` and `auth/me`. `account` is `App\Http\Middleware\EnsureAccount` (alias in `src/bootstrap/app.php`):
     a guest gets 403 `{"message":"Sign up to use this."}`. A guest is refused its own `users.{id}` channel
     (`src/routes/channels.php`) and is never found by id: `FriendGraph::send()` ("No player matches that email or id.")
@@ -733,7 +734,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   "Report a problem", leaderboard, my games, my stats, `SingleGameController`, `FriendController`,
   `FriendRequestController`, `NotificationController`, `RealtimePingController`, `VersusController`,
   `VersusInviteController`, `MyVersusController`, `MeVersusStatsController`, `DevVersusController`,
-  `DevConnectionsController`), `Requests/Game/` (`CheckWordRequest`, #115: `word`, required string, 1 to 12 letters A to
+  `DevConnectionsController`, `DevStepsController`), `Requests/Game/` (`CheckWordRequest`, #115: `word`, required string, 1 to 12 letters A to
   Z in either case, else 422 on `word`),
   `Requests/Versus/` (`ChallengeRequest`: `player`, required string, at most 255; `VersusHistoryRequest`: optional
   `opponent`, a positive integer), `Requests/Account/`
@@ -775,6 +776,10 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - Local only: `GET /api/dev/connections` (auth; 404 unless `app()->isLocal()`) answers
   `{data: [{game_id, title, pairs: [[left text, right text], …]}]}` for the caller's 10 newest plays (any mode) that
   have a Connections round, the pairs in solution order, so a browser test can link a generated puzzle.
+- Local only: `GET /api/dev/steps` (auth; 404 unless `app()->isLocal()`) answers `{data: [{game_id, key, clue}]}` for
+  the caller's 10 newest plays (any mode) that have a Step by Step round, newest first: `key` is the puzzle's pack key
+  (`puzzles.label`), `clue` its first clue. No solution, difficulty, tags, context or entity links. The smoke helper
+  needs it because many generated puzzles share a first clue (#128).
 - Longest Word check (#115; `auth:sanctum` alone, open to guests): `POST /api/games/{game}/longest-word/check`
   (`LongestWordController::check()`, `CheckWordRequest`, `Gate::authorize('play', $game)` so owner only, 403 for anyone
   else; `throttle:30,1,longest-word-check`: 30 a minute per player, the 31st is 429). Answers 200 with exactly the keys
@@ -902,7 +907,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
   `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`,
-  `browser-walk.test.cjs`: `node --test` of `.claude/skills/_shared/browser-walk.cjs`), `env-keys.sh` (adds the
+  `browser-walk.test.cjs`: `node --test` of `.claude/skills/_shared/browser-walk.cjs`; `step-lookup.test.mjs`: `node --test` of
+  `src/e2e/step-lookup.mjs` over the committed Step by Step files), `env-keys.sh` (adds the
   missing `BROADCAST_CONNECTION` and `REVERB_*` keys to an env file, generates the Reverb app id, key and secret once,
   rewrites `BROADCAST_CONNECTION=log` to `reverb`, prints no value; `init.sh` runs it on `src/.env`). The deploy
   writes `docker/labels/traefik.reverb.labels` (only `/app/` goes to `reverb`), sets the `REVERB_*` connection keys,
@@ -1403,7 +1409,9 @@ the developer machine.
   "Something went wrong"; the `newPlayerPage()` fixture (another registered player in a browser context of their own, on
   the realtime channel, watched like `page`, closed when the test ends). Answers are read from the pack files in
   `src/database/content/`, the generated Quickfire and Step by Step files included; a Connections round
-  may get a generated puzzle, so its pairs come from `GET /api/dev/connections`. Longest Word also accepts names derived
+  may get a generated puzzle, so its pairs come from `GET /api/dev/connections`. Many generated Step by Step puzzles share a first clue, so the
+  puzzle on screen is named by its pack key from `GET /api/dev/steps` (`src/e2e/step-lookup.mjs`, `identifyStep`;
+  `deploy/tests/step-lookup.test.mjs` proves every puzzle of the two files resolves to itself). Longest Word also accepts names derived
   from the catalogue (#85), which the tests do not read: they lock in the longest pack word and expect the computer's
   word to be that or a longer one the board makes. Then the game and versus helpers of the smoke tests (`startBattle`,
   `finishPlay`, `versusResult`, `duelState`) and, for the budget's browser checks, `stubApi` (stubbed API answers, some
