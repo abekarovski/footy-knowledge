@@ -14,6 +14,7 @@ use App\Enums\PuzzleSource;
 use App\Enums\PuzzleStatus;
 use App\Enums\RoundSetKind;
 use App\Enums\ScopeKind;
+use App\Game\Rounds\AssociationsRound;
 use App\Models\Entity;
 use App\Models\EntityAlias;
 use App\Models\LexiconWord;
@@ -1368,4 +1369,96 @@ it('syncs quickfire-generated.json like the rest of the pack and retires an item
         ->and($report->count('quickfire', SyncReport::RETIRED))->toBe(1)
         ->and($report->count('quickfire', SyncReport::UNCHANGED))->toBe(11)
         ->and(Puzzle::query()->where('game', Game::Quickfire)->where('status', PuzzleStatus::Published)->count())->toBe(11);
+});
+
+/**
+ * A published Associations puzzle of source generated (what content:generate-associations used to write), a copy of the
+ * seed puzzle $seedLabel, labelled $label.
+ */
+function generatedAssociationsPuzzle(string $label, string $seedLabel = 'fixture-association'): Puzzle
+{
+    $puzzle = seededPuzzle(Game::Associations, $seedLabel)->replicate(['id', 'created_at', 'updated_at']);
+    $puzzle->fill(['source' => PuzzleSource::Generated, 'label' => $label, 'status' => PuzzleStatus::Published]);
+    $puzzle->save();
+
+    return $puzzle;
+}
+
+it('retires every generated Associations puzzle', function () {
+    syncFixturePack();
+    $one = generatedAssociationsPuzzle('club-q1-q2-q3-q4-q5');
+    $two = generatedAssociationsPuzzle('club-q6-q7-q8-q9-q10');
+
+    $report = syncFixturePack();
+
+    expect($one->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($two->fresh()?->status)->toBe(PuzzleStatus::Retired)
+        ->and($report->count('associations', SyncReport::RETIRED))->toBe(2)
+        ->and(seededPuzzle(Game::Associations, 'fixture-association')->status)->toBe(PuzzleStatus::Published)
+        ->and(syncFixturePack()->count('associations', SyncReport::RETIRED))->toBe(0);
+});
+
+it('retires a generated Associations puzzle on a dry run in the report only', function () {
+    syncFixturePack();
+    $generated = generatedAssociationsPuzzle('club-q1-q2-q3-q4-q5');
+
+    $report = syncFixturePack(dryRun: true);
+
+    expect($report->count('associations', SyncReport::RETIRED))->toBe(1)
+        ->and($generated->fresh()?->status)->toBe(PuzzleStatus::Published);
+});
+
+it('leaves generated Connections and Step by Step puzzles published', function () {
+    syncFixturePack();
+    $others = [];
+    foreach ([[Game::Connections, 'fixture-player-nation'], [Game::StepByStep, 'fixture-club']] as [$game, $seedLabel]) {
+        $copy = seededPuzzle($game, $seedLabel)->replicate(['id', 'created_at', 'updated_at']);
+        $copy->fill(['source' => PuzzleSource::Generated, 'label' => "generated-$seedLabel", 'status' => PuzzleStatus::Published]);
+        $copy->save();
+        $others[] = $copy;
+    }
+
+    syncFixturePack();
+
+    foreach ($others as $puzzle) {
+        expect($puzzle->fresh()?->status)->toBe(PuzzleStatus::Published);
+    }
+});
+
+it('prints no associations-generated line', function () {
+    $exit = Artisan::call('content:sync', ['--dry-run' => true, '--path' => ContentPackFixture::make()]);
+
+    $output = Artisan::output();
+
+    expect($exit)->toBe(0)
+        ->and($output)->not->toContain('associations-generated')
+        ->and($output)->toContain('associations: 1 created');
+});
+
+it('ignores an associations-generated.json in the pack directory', function () {
+    $dir = ContentPackFixture::make(extra: ['associations-generated.json' => '{"key": "x"}']);
+
+    $exit = Artisan::call('content:sync', ['--path' => $dir]);
+    $output = Artisan::output();
+
+    expect($exit)->toBe(0)
+        ->and($output)->not->toContain('associations-generated')
+        ->and(Puzzle::query()->where('source', PuzzleSource::Generated)->count())->toBe(0);
+});
+
+it('never picks a retired Associations puzzle', function () {
+    syncFixturePack();
+    $generated = generatedAssociationsPuzzle('club-q1-q2-q3-q4-q5');
+    $seed = seededPuzzle(Game::Associations, 'fixture-association');
+
+    syncFixturePack();
+
+    expect($generated->fresh()?->status)->toBe(PuzzleStatus::Retired);
+    foreach (range(1, 20) as $i) {
+        expect(app(AssociationsRound::class)->prepare()['puzzle_ids'])->toBe([$seed->id]);
+    }
+});
+
+it('has no content:generate-associations command', function () {
+    expect(array_keys(Artisan::all()))->not->toContain('content:generate-associations');
 });

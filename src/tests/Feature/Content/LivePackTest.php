@@ -146,8 +146,9 @@ it('gives every pack item with a context exactly one context row pointing at its
         }
     }
 
-    expect($withContext)->toBe(7)
-        ->and(PuzzleEntity::query()->where('role', PuzzleEntityRole::Context)->count())->toBe(7);
+    // The six hand-written Quickfire items with a context; batch 2 Associations items have none (#122).
+    expect($withContext)->toBe(6)
+        ->and(PuzzleEntity::query()->where('role', PuzzleEntityRole::Context)->count())->toBe(6);
 
     // The generated questions have no context: all of them are checked in one query, not one by one.
     $generated = livePackFile('quickfire-generated');
@@ -161,6 +162,10 @@ it('gives every pack item with a context exactly one context row pointing at its
 
     expect(array_filter(array_column($generated, 'context')))->toBe([])
         ->and([(int) $stored->puzzles, (int) $stored->contexts, (int) $stored->links])->toBe([count($generated), 0, 0]);
+});
+
+it('has no associations-generated.json in the pack directory: generated Associations puzzles are gone (#122)', function () {
+    expect(file_exists(config('content.path').'/associations-generated.json'))->toBeFalse();
 });
 
 it('puts premier-league, world-cup, spain-nt and pl-since-1992 into scopes', function () {
