@@ -29,9 +29,11 @@ it('db:seed syncs the content pack, then the catalogue snapshot, and a second se
 
     $this->seed();
 
-    // The 76 entities of the fixture snapshot that are not competitions (people, clubs, national teams, editions, ...) and
-    // the six competitions: the five of the content pack, three of them in the snapshot too, and La Liga.
-    expect(Entity::query()->count())->toBe(82)
+    // One entity per QID of the live pack's entities.json and of the fixture snapshot's seven entity files (the fixture
+    // snapshot alone has 80, see "CatalogueSeeder checks the snapshot against the database once"), counted from the files.
+    $entities = CatalogueFixture::countsWithPack(config('content.path'))['entities'];
+
+    expect(Entity::query()->count())->toBe($entities)
         ->and(Entity::query()->where('wikidata_qid', 'Q8682')->value('name'))->toBe('Real Madrid')
         ->and(Spell::query()->count())->toBe(45)
         ->and(Puzzle::query()->count())->toBeGreaterThan(0);
@@ -39,7 +41,7 @@ it('db:seed syncs the content pack, then the catalogue snapshot, and a second se
     $this->artisan('db:seed', ['--force' => true])
         ->expectsOutputToContain('Catalogue snapshot unchanged since the last sync')
         ->assertSuccessful();
-    expect(Entity::query()->count())->toBe(82);
+    expect(Entity::query()->count())->toBe($entities);
 
     // The same sync, forced, finds everything in line.
     $this->artisan('catalogue:sync', ['--force' => true])
@@ -47,7 +49,7 @@ it('db:seed syncs the content pack, then the catalogue snapshot, and a second se
         ->expectsOutputToContain('spells: 45 unchanged')
         ->expectsOutputToContain('matches: 11 unchanged')
         ->assertSuccessful();
-    expect(Entity::query()->count())->toBe(82);
+    expect(Entity::query()->count())->toBe($entities);
 });
 
 it('db:seed fails on a content pack error before the catalogue writes anything', function () {

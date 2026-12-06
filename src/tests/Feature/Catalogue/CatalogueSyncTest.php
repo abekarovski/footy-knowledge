@@ -28,7 +28,11 @@ use Tests\Fixtures\ContentPackFixture;
 // #122, the 49 that are not competitions are all in the fixture snapshot, and three of its five competitions (Q9448,
 // Q18756, Q19317). Of the 317 entities #122 added, four are in the fixture snapshot too: the nations Brazil (Q155) and
 // Argentina (Q414) and the people Ángel Di María (Q251683) and Kylian Mbappé (Q21621995); the catalogue sync updates
-// those four instead of creating them. The other files of the fixture snapshot are tested in CatalogueSyncFactsTest.
+// those four instead of creating them. The 14 competitions #120 added are not in the fixture snapshot. The table counts
+// of the first test are counted from the pack's entities.json and the fixture snapshot
+// (CatalogueFixture::countsWithPack()), so they follow the pack; the report counts (created, updated) change only when
+// the pack gains an entity of the fixture snapshot. The other files of the fixture snapshot are tested in
+// CatalogueSyncFactsTest.
 
 // The live pack's hand-written files: no test here reads a generated item, and each sync would load them.
 beforeEach(function () {
@@ -162,7 +166,7 @@ it('creates the catalogue on the first run and fills the child columns of the pa
             'club_stadiums: 12 created',
         ])
         ->and(catalogueTableCounts())->toBe([
-            'entities' => 395, 'entity_aliases' => 395 + 18, 'people' => 258, 'clubs' => 66, 'nations' => 34, 'stadiums' => 21,
+            ...CatalogueFixture::countsWithPack(config('content.path')),
             'spells' => 45, 'club_stadiums' => 12,
         ])
         ->and(DB::table('spells')->distinct()->orderBy('team_kind')->pluck('team_kind')->all())->toBe(['club', 'national_team']);

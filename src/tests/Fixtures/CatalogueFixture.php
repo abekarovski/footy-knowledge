@@ -72,6 +72,46 @@ final class CatalogueFixture
     }
 
     /**
+     * The row counts a sync of the pack in $packDir followed by a sync of the fixture snapshot $from leaves, counted from
+     * the two inputs and not from the database: one entity per QID of the pack's entities.json and of the snapshot's seven
+     * entity files, one name alias per entity plus every alias of entities.json, and per child table the pack entities of
+     * its kind together with the lines of its snapshot file.
+     *
+     * @return array{entities: int, entity_aliases: int, people: int, clubs: int, nations: int, stadiums: int}
+     */
+    public static function countsWithPack(string $packDir, string $from = 'valid'): array
+    {
+        /** @var list<array{qid: string, kind: string, aliases?: list<string>}> $pack */
+        $pack = json_decode((string) file_get_contents("$packDir/entities.json"), true, flags: JSON_THROW_ON_ERROR);
+
+        $all = array_column($pack, 'qid');
+        $counts = [];
+        $kinds = [
+            'people' => 'person', 'clubs' => 'club', 'nations' => 'nation', 'stadiums' => 'stadium',
+            'national_teams' => null, 'competitions' => null, 'editions' => null,
+        ];
+        foreach ($kinds as $file => $kind) {
+            $qids = array_column(self::lines($file, $from), 'qid');
+            array_push($all, ...$qids);
+            if ($kind !== null) {
+                $packQids = array_column(array_filter($pack, fn (array $entity) => $entity['kind'] === $kind), 'qid');
+                $counts[$file] = count(array_unique([...$packQids, ...$qids]));
+            }
+        }
+        $entities = count(array_unique($all));
+        $aliases = array_sum(array_map(fn (array $entity) => count($entity['aliases'] ?? []), $pack));
+
+        return [
+            'entities' => $entities,
+            'entity_aliases' => $entities + $aliases,
+            'people' => $counts['people'],
+            'clubs' => $counts['clubs'],
+            'nations' => $counts['nations'],
+            'stadiums' => $counts['stadiums'],
+        ];
+    }
+
+    /**
      * Runs $callback and counts the queries that look up stored entity kinds by QID: the query of
      * CatalogueSnapshot::checkDatabase() (once per non-empty snapshot file) and of ContentPack::checkDatabase()
      * (once), so one CatalogueSnapshot::checkDatabase() sends a fixed number of them.
