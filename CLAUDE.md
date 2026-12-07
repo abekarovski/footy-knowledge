@@ -1511,7 +1511,7 @@ the developer machine.
   it is refused with 409 "The round is over.". When the clock and grace have run out (a read, a refresh or a move) the
   server closes the round as the game's own Finish or Give up does: the points so far stand, nothing
   unanswered scores or costs, the answers Finish or Give up reveal are shown, a Quickfire question that was not reached
-  is never shown, and the result plate starts with "Time is up.". Quickfire's 2.2 s answer pause counts against the
+  is never shown, and the result plate starts with "Time is up.". Quickfire's 1.3 s answer pause (#131) counts against the
   60 s. The countdown of the four games is a ring in the dock's action row. The four rule texts end with "You have 60
   seconds.". Longest Word is unchanged (Stop, reveal, 60 s, 3 s grace). In a battle each player has their own clocks,
   and they run on server time while a player is away.
