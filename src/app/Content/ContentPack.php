@@ -45,6 +45,12 @@ final class ContentPack
         'competition' => ['Q13406554' => 'sports competition', 'Q618779' => 'award'],
     ];
 
+    /** An Associations clue never starts with one of these: it reads alone, whichever clue of its column opens first. */
+    public const array ORDER_STARTS = ['Later', 'Then', 'Afterwards', 'Also', 'Next'];
+
+    /** An Associations clue never holds one of these: each points at the clue before it. */
+    public const array ORDER_WORDS = ['himself', 'herself'];
+
     private const string KEY = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
     private const string QID = '/^Q[1-9][0-9]*$/';
@@ -669,6 +675,11 @@ final class ContentPack
                 if (! $this->isTextList($column['clues'] ?? null, AssociationsSchema::CLUES)) {
                     $this->error($file, "$where needs exactly ".AssociationsSchema::CLUES.' clues');
                 }
+                foreach (is_array($column['clues'] ?? null) ? array_values($column['clues']) : [] as $n => $clue) {
+                    if (is_string($clue)) {
+                        $this->checkClueOrder($file, $where, $n + 1, $clue);
+                    }
+                }
                 if ($i === 0) {
                     $this->checkFirstClue($file, $label, $column['clues'][0] ?? null);
                 }
@@ -689,6 +700,19 @@ final class ContentPack
                 || array_filter($groups, fn (mixed $g) => ! is_array($g) || $g === [] || ! $this->isTextList($g)) !== []) {
                 $this->error($file, "$label final keyword_groups must be a list of non-empty lists of text");
             }
+        }
+    }
+
+    private function checkClueOrder(string $file, string $where, int $n, string $clue): void
+    {
+        $starts = '/^\s*('.implode('|', self::ORDER_STARTS).')\b/iu';
+        if (preg_match($starts, $clue, $found) === 1) {
+            $this->error($file, "$where clue $n \"$clue\" starts with \"{$found[1]}\": a clue must read alone");
+        }
+
+        $words = '/\b('.implode('|', self::ORDER_WORDS).')\b/iu';
+        if (preg_match($words, $clue, $found) === 1) {
+            $this->error($file, "$where clue $n \"$clue\" holds \"{$found[1]}\": a clue must read alone");
         }
     }
 

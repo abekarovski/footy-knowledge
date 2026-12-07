@@ -249,7 +249,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - `src/app/Content/`: `ContentPack` (loads and validates the pack, every error in one run; `quickfire()` is the items
   of `quickfire.json`, then those of `quickfire-generated.json` (`ContentPack::GENERATED`; a missing file is empty);
   every Quickfire item needs `difficulty` 1 to 3 and non-empty `tags`; every Associations item needs `difficulty` 1 to 3
-  and non-empty `tags` QIDs in `entities.json`; no generated Associations file is read), `ContentSync` (one
+  and non-empty `tags` QIDs in `entities.json`; no generated Associations file is read; an Associations clue that starts
+  with "Later", "Then", "Afterwards", "Also" or "Next" or holds "himself" or "herself", in any letter case, is refused
+  (`ORDER_STARTS`, `ORDER_WORDS`, #125): a clue must read alone), `ContentSync` (one
   transaction: create, update, supersede, retire puzzles; enable, disable words; an `entity` word the pack lists
   becomes a `seed` word with `display` = the word and no `entity_id`; a changed difficulty, tags or (Connections)
   category updates the row in place, also on a played puzzle; `run()` also retires, in its `associations` report
@@ -1347,7 +1349,11 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   scroller scrolls: Quickfire's options box has no `min-height: 0`, so the board grows with its four options (none
   spills out under the dock), and Step by Step scrolls the scroller to the current (or solved) card when its board
   mounts and when the step or `done` changes, not for a wrong guess that changes neither (that one scrolls to the new
-  chip).
+  chip). The Associations rows are a minimum (`--assoc-row`, `grid-auto-rows: minmax(var(--assoc-row), auto)` in
+  `AssociationsBoard.vue`): a row grows with its longest clue, so no clue is clipped or overlapped, and a board taller
+  than the stage scrolls in `stage-scroll` and pushes the dock down; after the player's own successful open the board
+  scrolls that clue into view (`scrollIntoView({ block: 'nearest' })`), never on mount, on a solved column's cascade or
+  on Give up (#125).
 - CSS: `src/resources/css/tokens.css` (prefixed tokens `--c-*`, `--kit-*`, `--fs-*`, `--r-*`, `--dur-*`, `--ease-*`,
   `--font-*`; `color-scheme: dark`) and `base.css` (`@layer reset, tokens, base, kit, game`; fonts, reset, ground,
   floodlit background, focus ring, `.fx-*` motion helpers, `.sr-only`, `.t-display`, `.t-number`). Components use
@@ -1357,7 +1363,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   animate `transform` and `opacity` only; no `backdrop-filter`; touch targets at least 48 px (the match's smaller
   targets on narrow phones,
   accepted by the owner for #73: the round rail tabs are 45 px wide at 360 px and 40 px at 320 px, the Associations
-  tiles and buttons 45 px high at 390x844 and 44 px at 360x640 and 320x640, and at 320 px only the Longest Word rack
+  tiles and buttons at least 45 px high at 390x844 and 44 px at 360x640 and 320x640 (a row grows with its longest clue,
+  #125), and at 320 px only the Longest Word rack
   letters are 43 px wide and the Associations column input beside Guess and Cancel 46 px wide); real
   `<button>`/`<input>`; no hover-only control. Under `prefers-reduced-motion: reduce` flips and flights become 120 ms fades (`--dur-fade`),
   shake, confetti and the round intro are off.
@@ -1569,7 +1576,8 @@ the developer machine.
   Associations puzzles any more. Every Associations puzzle has a difficulty (1 easy, 2 medium, 3 hard) and tags that count towards its scopes like its other
   links (nation and stadium tags never do). Neither reaches the browser, and no player sees or chooses them: a round
   still picks one published puzzle at random, with no difficulty mix. Rules, texts of the round, scoring, layout and
-  `AnswerMatcher` are unchanged.
+  `AnswerMatcher` are unchanged. Every clue reads alone (#125): it is true and unambiguous as the first or only open
+  clue of its column and refers to no other clue.
 - The Install app button (Home, Account) and the offline screen of the service worker (#63) are new and add no rule.
   The worker enables no offline play: answers are checked on the server and nothing about a round is stored on the
   device.

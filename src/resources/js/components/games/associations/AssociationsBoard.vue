@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMediaQuery, useWindowSize } from '@vueuse/core';
-import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
 import { useTriedReveal } from '../../../kit/ActionDock.vue';
 import AnswerSheet from '../../../kit/AnswerSheet.vue';
 import { useReportSubject } from '../../../kit/report';
@@ -54,6 +54,7 @@ const done = computed(() => view.value.done);
 const sel = ref<Target | null>(null);
 const guess = ref('');
 const sheet = ref<InstanceType<typeof AnswerSheet> | null>(null);
+const board = ref<HTMLElement | null>(null);
 /** Bumped to shake a column or the final after a wrong guess. */
 const shake = reactive<Record<Target, number>>({ A: 0, B: 0, C: 0, D: 0, F: 0 });
 /** Bumped to turn an already open tile over again when its column is solved. */
@@ -99,7 +100,10 @@ async function run(path: string, data: Record<string, unknown>, pendingKey: stri
 async function open(c: Letter, row: number): Promise<void> {
     const key = `field-${c}${row}`;
     if (done.value || col(c).solved || !isClosed(c, row) || store.pending === key) return;
-    await run('associations/open', { field: c + row }, key);
+    if (!(await run('associations/open', { field: c + row }, key))) return;
+    // The opened tile may have grown below the stage's edge. Query after the tick: the clicked button is replaced by a div.
+    await nextTick();
+    board.value?.querySelector<HTMLElement>(`[data-testid="field-${c}${row}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
 function choose(t: Target): void {
@@ -170,7 +174,7 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
 </script>
 
 <template>
-    <div class="assoc">
+    <div ref="board" class="assoc">
         <template v-for="cell in cells" :key="cell.key">
             <Tile
                 v-if="cell.kind === 'field'"
@@ -276,17 +280,18 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
 
 <style scoped>
 @layer game {
-    /* A and B over C and D. The rows share the stage's height (11 rows: 4, A and B, the final, C and D, 4). Lead
-       decision 23: on a short stage the gaps tighten first (6 down to 3 px, while the rows stay 48 px), then the rows
-       shrink down to 44 px; a stage shorter than that (640 px high screens or less) scrolls inside itself. Nothing here
-       depends on the guess input, which opens in the dock. */
+    /* A and B over C and D. The rows share the stage's height as their minimum (11 rows: 4, A and B, the final, C and D,
+       4). Lead decision 23: on a short stage the gaps tighten first (6 down to 3 px, while the rows stay 48 px), then the
+       rows shrink down to 44 px. A row grows to its tallest tile, so a clue of more lines is never cut off; a board taller
+       than the stage scrolls inside it and pushes the dock down (#73, #125). Nothing here depends on the guess input,
+       which opens in the dock. */
     .assoc {
         --assoc-gap: clamp(3px, calc((100cqh - 11 * 48px) / 10), 6px);
         --assoc-row: clamp(44px, calc((100cqh - 10 * var(--assoc-gap)) / 11), 76px);
 
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-auto-rows: var(--assoc-row);
+        grid-auto-rows: minmax(var(--assoc-row), auto);
         gap: var(--assoc-gap);
         align-content: start;
         width: 100%;
@@ -296,7 +301,6 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
         --tile-fs: var(--fs-14);
 
         width: 100%;
-        height: 100%;
         min-height: 0;
     }
 
