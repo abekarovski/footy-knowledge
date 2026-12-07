@@ -417,6 +417,27 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (190) stay the configured maxima of
   new rounds. No player can choose a scope yet. Every answer is written to `guesses`; Longest Word's "count it" writes
   a pending `word_suggestions` row. `writePlay()` stores `ranked` = the player is not a guest.
+  Round clock (#132): every round has `seconds()` (`config('game.<key>.seconds')`, 60 for each of the five keys;
+  `game.<key>.grace_seconds`, 3 for each of the five keys, read with default 0). The clock lives in the round's
+  `play_rounds.state`: `play_ends_at` (epoch ms, absent or null until started) and `timed_out` (absent or false until
+  the clock closed the round); a round stored before #132 has neither key and starts its clock like a new one, no
+  migration. `Round::begin(PlayRound): bool` starts the clock of a round that has none and is not completed (idempotent);
+  `Round::tick(PlayRound): bool` closes a round whose clock and grace have run out (the four games at the first
+  moment `now >= play_ends_at + grace`; Longest Word's own `tick()` strictly after its grace) through
+  `expire()` (the handler's own Finish or Give up state change: Connections and Step by Step `done`, Associations every
+  unsolved column and the final `miss` with the message "Time is up. No points for the unsolved parts.", Quickfire
+  nothing) and sets `timed_out`; the score is untouched and nothing is written to `guesses`. Quickfire's
+  `isCompleted()` and `view()` count `timed_out` (no `question` or `options` once done), and its `answer()` refuses a
+  timed out round with 409 "The round is over.". `view()` of the four games carries `seconds`, `play_ends_at` and
+  `timed_out` (scalars only). `GameService::act()` ticks, then begins the clock, before the move, so the first move on
+  a round without a clock starts it and no client plays a round untimed; `play_ends_at` is start + 60 s and never moves; a move
+  before `play_ends_at` plus the grace is accepted and scored, one at or after it gets 409 "The round is over." (from
+  `assertOpen()`) and the round closes in that request (the close is kept); the view reports `timed_out` only after the
+  close; `refresh()` ticks every round of an unfinished play
+  and so closes and finishes a play without a request of the player. `LongestWordRound` overrides `begin()` (returns
+  false: its clock starts at Stop) and is otherwise unchanged. The start routes (guests too, inside `games/{game}`, no
+  throttle, answer 200 `GameResource`, idempotent): `POST /api/games/{game}/connections/start`, `.../quickfire/start`,
+  `.../steps/start`, `.../associations/start` (`RoundController::begin()`, each controller's `start()`).
   `LongestWordRound::draw(?string $avoid = null, ?Randomizer $random = null)` (#115; the `Randomizer` is for tests,
   default `new Randomizer`; same return keys as before): the seed word is one enabled `seed` or `term` word of 7 to 10
   letters (never an `entity` word), padded to 12 letters with fillers by the unchanged rule (40 % vowels, no J Q W X
@@ -1316,6 +1337,23 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   `realtime/client.ts`, which only `realtime/index.ts` imports, dynamically. `components/NotificationsBell.vue` is the
   bell with its list in a `ui/Sheet`. `pages/Account.vue` has a "Live connection" row (`data-testid="live-state"`)
   and a "Test" button that calls `POST /api/realtime/ping`.
+- Round clock (#132): `components/games/RoundClock.vue` (props `round`, `path` (`connections`, `quickfire`, `steps` or
+  `associations`) and `kit`; first node of the four boards, never of Longest Word's, which keeps its own ring on the
+  board). While the round is open it teleports a 48 px `kit/TimerRing` (`data-testid="round-clock"`) to `#dock-action`;
+  `kit/ActionDock` styles it with `.kit-dock-action > :deep(.kit-timer) { flex: none; order: -1; align-self: center; }`,
+  so it stays left of Finish, Skip, Next step or Give up and no board changes size. It asks the store to start the
+  clock (`store.startRound(path)`) once the board is shown and no intro covers it, shows `play_ends_at` minus
+  `store.serverNow()` on every ticker beat (a still `seconds` while the clock is null) and 0 from `play_ends_at` on,
+  and from then on reads the game again (`store.reload()`, every second until the round is completed, at most the 3 s
+  grace later): the server closes the round, the client never marks one closed. `stores/game.ts`: `covered` (true while an intro lies over the board; `pages/Play.vue` sets
+  it from the round intro and the VS intro, and resets it on unmount) and `startRound(path)` (`POST
+  /games/{id}/<path>/start`; no `busy`, `pending` or toast, errors swallowed; its answer is used only when the scope
+  and game id are unchanged, `busy` is false and no `act()` started meanwhile). `types.ts` `RoundClockView`
+  (`seconds`, `play_ends_at`, `timed_out`) is extended by the four views. The result plate of a round closed by the
+  clock starts with "Time is up." (Connections "Time is up. 3 of 8 linked. Dashed lines show the ones you missed.",
+  Quickfire "Time is up. 4 of 10 right.", Step by Step "Time is up. No points this round.", Associations the server's
+  message). The four rule texts in `resources/js/games.json` end with "You have 60 seconds."; Longest Word's keeps "in 60
+  seconds".
 - Board-to-dock contract: a board renders only the board inside GameStage (`stage`, `board`). Round result, main
   action, answer input and tried guesses go to the dock with `<Teleport to="#dock-status|#dock-action|
   #dock-input|#dock-tried" defer>` (targets in `kit/ActionDock`, in that order, so the tried chips are the dock's last
@@ -1465,6 +1503,18 @@ the developer machine.
   `[70, 50]`), and a player is an answer only from 60 sitelinks with a career that reaches 2000 and a big-league club
   or 30 caps, or from 90 sitelinks in any era (tiers `[80, 65]`). The clue texts and the round's rules are unchanged;
   the difficulty, `type`, `rank` and `fact` never reach the browser.
+- Round clock (new, #132): every game of a play lasts at most 60 seconds (`game.<key>.seconds`), in the match, a single
+  play and a battle; the original has a clock only in Longest Word. Connections, Quickfire, Step by Step and
+  Associations start their clock when the board is first shown after the round intro (`POST
+  /api/games/{game}/<game>/start`, or the first move), stored on the server as `play_ends_at` (start + 60 s, never moved), with a 3 s
+  grace (`game.<key>.grace_seconds`): a move before `play_ends_at` plus the grace is accepted and scored, one at or after
+  it is refused with 409 "The round is over.". When the clock and grace have run out (a read, a refresh or a move) the
+  server closes the round as the game's own Finish or Give up does: the points so far stand, nothing
+  unanswered scores or costs, the answers Finish or Give up reveal are shown, a Quickfire question that was not reached
+  is never shown, and the result plate starts with "Time is up.". Quickfire's 1.3 s answer pause (#131) counts against the
+  60 s. The countdown of the four games is a ring in the dock's action row. The four rule texts end with "You have 60
+  seconds.". Longest Word is unchanged (Stop, reveal, 60 s, 3 s grace). In a battle each player has their own clocks,
+  and they run on server time while a player is away.
 - Opening Full Time finishes the game; with rounds still open the player confirms first. A finished game is read only.
 - Full Time's button reads "Play again" (the original: "Play again with new letters"); it starts a new game as before.
 - Longest Word: a submit is accepted up to 3 s after the clock runs out (network latency); later, the round ends with

@@ -72,12 +72,58 @@ abstract class Round
         return $this->isCompleted($round);
     }
 
+    /** The round's seconds of play: config game.<key>.seconds. */
+    public function seconds(): int
+    {
+        return (int) config('game.'.$this->key().'.seconds');
+    }
+
     /**
-     * Time-based changes (Longest Word's clock). Returns true when the state changed.
+     * Starts the clock of a round that has none and is not completed (state play_ends_at, epoch ms). Returns true
+     * when the state changed. Longest Word starts its own clock at Stop.
+     */
+    public function begin(PlayRound $round): bool
+    {
+        if (($round->state['play_ends_at'] ?? null) !== null || $this->isCompleted($round)) {
+            return false;
+        }
+        $this->update($round, ['play_ends_at' => now()->getTimestampMs() + $this->seconds() * 1000]);
+
+        return true;
+    }
+
+    /**
+     * Time-based changes: the round's clock ran out (plus game.<key>.grace_seconds, none by default), so the round
+     * closes as its own give up does (expire()) and is marked timed_out; the score stays. Returns true when the state
+     * changed.
      */
     public function tick(PlayRound $round): bool
     {
-        return false;
+        $endsAt = $round->state['play_ends_at'] ?? null;
+        if ($endsAt === null || $this->isCompleted($round) || now()->getTimestampMs() < $endsAt + $this->graceMs()) {
+            return false;
+        }
+        $this->expire($round);
+        $this->update($round, ['timed_out' => true]);
+
+        return true;
+    }
+
+    /** The state change that closes the round when its clock runs out; the score stays. */
+    protected function expire(PlayRound $round): void {}
+
+    /**
+     * The clock keys of a view: scalars only, never an answer.
+     *
+     * @return array{seconds: int, play_ends_at: int|null, timed_out: bool}
+     */
+    protected function clock(PlayRound $round): array
+    {
+        return [
+            'seconds' => $this->seconds(),
+            'play_ends_at' => $round->state['play_ends_at'] ?? null,
+            'timed_out' => (bool) ($round->state['timed_out'] ?? false),
+        ];
     }
 
     /**
@@ -205,5 +251,10 @@ abstract class Round
     protected function points(string $key): mixed
     {
         return config('game.points.'.$key);
+    }
+
+    private function graceMs(): int
+    {
+        return (int) config('game.'.$this->key().'.grace_seconds', 0) * 1000;
     }
 }

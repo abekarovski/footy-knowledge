@@ -27,4 +27,10 @@ abstract class RoundController extends Controller
 
         return new GameResource($this->games->act($game, $type, $action));
     }
+
+    /** Starts the round's clock (the action does nothing: GameService::act() begins it). */
+    protected function begin(Play $game, Game $type): GameResource
+    {
+        return $this->act($game, $type, static function (PlayRound $r): void {});
+    }
 }

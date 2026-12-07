@@ -139,15 +139,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('longest-word/accept', [LongestWordController::class, 'accept']);
         Route::post('longest-word/check', [LongestWordController::class, 'check'])->middleware('throttle:30,1,longest-word-check');
 
+        Route::post('connections/start', [ConnectionsController::class, 'start']);
         Route::post('connections/match', [ConnectionsController::class, 'match']);
         Route::post('connections/finish', [ConnectionsController::class, 'finish']);
 
+        Route::post('quickfire/start', [QuickfireController::class, 'start']);
         Route::post('quickfire/answer', [QuickfireController::class, 'answer']);
 
+        Route::post('steps/start', [StepsController::class, 'start']);
         Route::post('steps/next', [StepsController::class, 'next']);
         Route::post('steps/guess', [StepsController::class, 'guess']);
         Route::post('steps/give-up', [StepsController::class, 'giveUp']);
 
+        Route::post('associations/start', [AssociationsController::class, 'start']);
         Route::post('associations/open', [AssociationsController::class, 'open']);
         Route::post('associations/guess', [AssociationsController::class, 'guess']);
         Route::post('associations/give-up', [AssociationsController::class, 'giveUp']);

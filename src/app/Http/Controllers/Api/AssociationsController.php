@@ -12,6 +12,11 @@ use App\Models\PlayRound;
 
 class AssociationsController extends RoundController
 {
+    public function start(Play $game): GameResource
+    {
+        return $this->begin($game, Game::Associations);
+    }
+
     public function open(OpenFieldRequest $request, Play $game, AssociationsRound $round): GameResource
     {
         $field = (string) $request->validated('field');

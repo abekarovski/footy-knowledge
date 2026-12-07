@@ -11,6 +11,11 @@ use App\Models\PlayRound;
 
 class ConnectionsController extends RoundController
 {
+    public function start(Play $game): GameResource
+    {
+        return $this->begin($game, Game::Connections);
+    }
+
     public function match(MatchConnectionRequest $request, Play $game, ConnectionsRound $round): GameResource
     {
         $left = (int) $request->validated('left_id');

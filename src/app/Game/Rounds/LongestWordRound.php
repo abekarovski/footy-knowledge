@@ -171,6 +171,12 @@ class LongestWordRound extends Round
         }
     }
 
+    /** Longest Word's clock starts at Stop, never with the first move or a start. */
+    public function begin(PlayRound $round): bool
+    {
+        return false;
+    }
+
     /** The clock ran out (plus the grace period) without a submit: the round ends with no word. */
     public function tick(PlayRound $round): bool
     {

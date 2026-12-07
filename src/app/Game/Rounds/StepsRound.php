@@ -22,7 +22,8 @@ use Random\Randomizer;
  * A round draws its puzzle's difficulty by the weights of config game.steps.mix (1 easy, 2 medium, 3 hard; none counts
  * as medium), a level without a puzzle left out, then a random puzzle of that level.
  *
- * state: step, guessed (steps with a guess), tried (wrong guesses), done, win, points.
+ * state: step, guessed (steps with a guess), tried (wrong guesses), done, win, points, play_ends_at and timed_out (the
+ * 60 second clock: both absent on a round from before #132).
  */
 class StepsRound extends Round
 {
@@ -173,6 +174,7 @@ class StepsRound extends Round
             'win' => (bool) $state['win'],
             'points' => $state['points'],
             'answer' => $done ? $puzzle->solution['answer']['text'] : null,
+            ...$this->clock($round),
         ];
     }
 
@@ -189,6 +191,11 @@ class StepsRound extends Round
     public function isCompleted(PlayRound $round): bool
     {
         return (bool) $round->state['done'];
+    }
+
+    protected function expire(PlayRound $round): void
+    {
+        $this->update($round, ['done' => true]);
     }
 
     /**

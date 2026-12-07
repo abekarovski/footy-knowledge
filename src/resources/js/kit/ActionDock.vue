@@ -202,6 +202,13 @@ const style = computed(() => ({ '--dock-lift': `${lift.value}px` }));
         min-height: 48px;
     }
 
+    /* The round clock (RoundClock teleports a 48 px ring here): it keeps its size and stays left of the button. */
+    .kit-dock-action > :deep(.kit-timer) {
+        flex: none;
+        order: -1;
+        align-self: center;
+    }
+
     /* No box of its own: the input, a row or a sheet, is a block of the dock. */
     .kit-dock-input {
         display: contents;

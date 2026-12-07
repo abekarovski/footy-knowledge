@@ -20,7 +20,8 @@ use RuntimeException;
  * when it has every keyword group, or equals the final text or one of its accepted spellings after norm().
  *
  * state: opened (field ids such as "A1"), solved (letter => ok|miss), final (null|ok|miss),
- * tried (wrong guesses as {target, guess}), points, message.
+ * tried (wrong guesses as {target, guess}), points, message, play_ends_at and timed_out (the 60 second clock: both absent
+ * on a round from before #132).
  */
 class AssociationsRound extends Round
 {
@@ -128,11 +129,7 @@ class AssociationsRound extends Round
     public function giveUp(PlayRound $round): void
     {
         $this->assertOpen($round);
-        $solved = $round->state['solved'];
-        foreach ($this->unsolved($round) as $letter) {
-            $solved[$letter] = 'miss';
-        }
-        $this->update($round, ['solved' => $solved, 'final' => 'miss', 'message' => 'No points for the unsolved parts.']);
+        $this->reveal($round, 'No points for the unsolved parts.');
     }
 
     public function view(PlayRound $round): array
@@ -175,6 +172,7 @@ class AssociationsRound extends Round
             'points' => $state['points'],
             'message' => $state['message'],
             'done' => $done,
+            ...$this->clock($round),
         ];
     }
 
@@ -198,6 +196,21 @@ class AssociationsRound extends Round
         $opened = count(array_filter($round->state['opened'], fn (string $f) => $f[0] === $letter));
 
         return max(2, min(5, 6 - $opened));
+    }
+
+    /** The clock ran out: as Give up, every unsolved part is missed and the points stay. */
+    protected function expire(PlayRound $round): void
+    {
+        $this->reveal($round, 'Time is up. No points for the unsolved parts.');
+    }
+
+    private function reveal(PlayRound $round, string $message): void
+    {
+        $solved = $round->state['solved'];
+        foreach ($this->unsolved($round) as $letter) {
+            $solved[$letter] = 'miss';
+        }
+        $this->update($round, ['solved' => $solved, 'final' => 'miss', 'message' => $message]);
     }
 
     /**

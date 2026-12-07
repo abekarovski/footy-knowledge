@@ -52,6 +52,8 @@ const previousBest = ref<number | null | 'unknown'>('unknown');
 /** True only when this game finished while this page was open, until Full Time is left: its sequence plays once. */
 const animate = ref(false);
 const introKey = ref<RoundKey | null>(null);
+/** True from a tab or game change until the intro watcher has decided whether a round intro opens (the board is covered meanwhile). */
+const introPending = ref(false);
 /** Bumped by "Try again" on a board that failed to load, so the board is asked for again. */
 const boardRetry = ref(0);
 
@@ -284,19 +286,29 @@ watch(
     () => `${store.tab}|${store.game?.id ?? ''}|${reduced.value}|${versusIntro.value}`,
     () => {
         introKey.value = null;
+        introPending.value = true;
         void nextTick(() => {
-            const tab = store.tab;
-            const id = store.game?.id;
-            // The VS intro comes first: the round intro of the first round waits for it.
-            if (id === undefined || tab === 'end' || reduced.value || versusIntro.value) return;
-            const shown = shownIntros(id);
-            if (shown.value.includes(tab)) return;
-            shown.value = [...shown.value, tab];
-            introKey.value = tab;
+            try {
+                const tab = store.tab;
+                const id = store.game?.id;
+                // The VS intro comes first: the round intro of the first round waits for it.
+                if (id === undefined || tab === 'end' || reduced.value || versusIntro.value) return;
+                const shown = shownIntros(id);
+                if (shown.value.includes(tab)) return;
+                shown.value = [...shown.value, tab];
+                introKey.value = tab;
+            } finally {
+                introPending.value = false;
+            }
         });
     },
     { immediate: true },
 );
+
+// An intro lies over the board (or is about to): the round clocks wait (RoundClock starts a clock only when this is false).
+const covered = computed(() => introPending.value || introKey.value !== null || versusIntro.value);
+watch(covered, (value) => (store.covered = value), { immediate: true, flush: 'sync' });
+onBeforeUnmount(() => (store.covered = false));
 
 // The next round's board is fetched while the player is busy with this one.
 watch(

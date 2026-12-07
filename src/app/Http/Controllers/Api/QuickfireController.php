@@ -11,6 +11,11 @@ use App\Models\PlayRound;
 
 class QuickfireController extends RoundController
 {
+    public function start(Play $game): GameResource
+    {
+        return $this->begin($game, Game::Quickfire);
+    }
+
     public function answer(QuickfireAnswerRequest $request, Play $game, QuickfireRound $round): GameResource
     {
         $index = (int) $request->validated('index');

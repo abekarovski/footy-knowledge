@@ -87,7 +87,7 @@ class GameService
     }
 
     /**
-     * Applies time-based changes (Longest Word's clock running out) before the game is shown.
+     * Applies time-based changes (every game's clock running out) before the game is shown.
      */
     public function refresh(Play $play): Play
     {
@@ -109,14 +109,7 @@ class GameService
                 return;
             }
             $before = $duel?->isActive() ? $this->referee->progress($locked) : null;
-            $changed = false;
-            foreach ($this->rounds($locked) as $round) {
-                if (Rounds::for($round->round->game)->tick($round)) {
-                    $this->syncRound($round);
-                    $changed = true;
-                }
-            }
-            if ($changed) {
+            if ($this->tickRounds($this->rounds($locked))) {
                 $this->syncPlay($locked);
                 if ($duel !== null && $before !== null) {
                     $this->referee->afterPlay($duel, $locked, $before);
@@ -146,6 +139,8 @@ class GameService
             }
             if (! $locked->isFinished()) {
                 $before = $duel !== null ? $this->referee->progress($locked) : null;
+                // A round whose clock ran out counts as closed, with the points it had.
+                $this->tickRounds($this->rounds($locked));
                 $locked->markFinished();
                 if ($duel !== null && $before !== null) {
                     $this->referee->afterPlay($duel, $locked, $before);
@@ -182,12 +177,16 @@ class GameService
                 throw RoundActionException::conflict('This game is finished. Start a new one.');
             }
             $before = $duel !== null ? $this->referee->progress($locked) : null;
+            $rounds = $this->rounds($locked);
             // A game the play does not have is not found (404), the same as an unknown play.
-            $round = $this->rounds($locked)->first(fn (PlayRound $r) => $r->round->game === $game)
+            $round = $rounds->first(fn (PlayRound $r) => $r->round->game === $game)
                 ?? throw (new ModelNotFoundException)->setModel(PlayRound::class);
             $round->setRelation('play', $locked);
 
-            Rounds::for($game)->tick($round);
+            // Every round whose clock ran out closes, not only the one acted on; the clock starts on this one only.
+            $this->tickRounds($rounds);
+            $handler = Rounds::for($game);
+            $handler->begin($round);
             try {
                 $action($round);
             } catch (RoundActionException $e) {
@@ -370,6 +369,24 @@ class GameService
     private function rounds(Play $play): \Illuminate\Database\Eloquent\Collection
     {
         return $play->playRounds()->with('round.roundPuzzles.puzzle')->lockForUpdate()->get();
+    }
+
+    /**
+     * Ticks every round of a locked play and syncs the ones the clock closed. True when one changed.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, PlayRound>  $rounds
+     */
+    private function tickRounds(\Illuminate\Database\Eloquent\Collection $rounds): bool
+    {
+        $changed = false;
+        foreach ($rounds as $round) {
+            if (Rounds::for($round->round->game)->tick($round)) {
+                $this->syncRound($round);
+                $changed = true;
+            }
+        }
+
+        return $changed;
     }
 
     private function syncRound(PlayRound $round): void
