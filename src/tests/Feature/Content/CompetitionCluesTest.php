@@ -7,17 +7,19 @@ use App\Content\Generation\StepCandidate;
 use App\Enums\Confirmation;
 use App\Enums\FactSource;
 use App\Enums\Stage;
+use App\Models\Edition;
 use App\Models\EditionTeam;
 use App\Models\Entity;
 use App\Models\FootballMatch;
+use App\Models\Goal;
 use App\Models\Honour;
 use Tests\Fixtures\CatalogueFixture;
 
 // The Step by Step competition clues, from a synced catalogue of made-up competitions: a Ruritanian league (Q990700)
 // with nine seasons, a Sylvanian cup that only Ruritanian clubs won (Q990701), an award (Q990702), a Ruritanian
 // league with winners from two nations (Q990704), a cup without a nation (Q990705), and the real World Cup and
-// Champions League. The sync stores no edition stage and no match of a made-up edition, so the finalists and the
-// matches are written through EntityWriter.
+// Champions League. The sync stores no edition stage, host, points, match or goal of a made-up edition, so those are
+// written through EntityWriter or the models.
 
 afterEach(function () {
     CatalogueFixture::cleanup();
@@ -83,16 +85,36 @@ function cpcHonourConfirmation(string $edition, ?Confirmation $confirmation): vo
  *
  * @return array<string, mixed>
  */
-function cpcMatchRow(string $edition, string $home, string $away, int $homeScore, int $awayScore, string $day, Confirmation $confirmation = Confirmation::Confirmed): array
+function cpcMatchRow(string $edition, string $home, string $away, int $homeScore, int $awayScore, string $day, Confirmation $confirmation = Confirmation::Confirmed, ?string $round = null): array
 {
     $team = fn (string $qid) => Entity::query()->where('wikidata_qid', $qid)->firstOrFail();
 
     return [
-        'edition_id' => cpcId($edition), 'played_on' => $day,
+        'edition_id' => cpcId($edition), 'round' => $round, 'played_on' => $day,
         'home_team_id' => $team($home)->id, 'home_team_kind' => $team($home)->kind,
         'away_team_id' => $team($away)->id, 'away_team_kind' => $team($away)->kind,
         'home_score' => $homeScore, 'away_score' => $awayScore,
         'source' => FactSource::Openfootball, 'source_ref' => "openfootball/football.json@abc123:$edition/$home-$away.json#/matches/0",
+        'retrieved_at' => '2026-12-01', 'confirmation' => $confirmation,
+    ];
+}
+
+function cpcMatchId(string $edition, string $home, string $away): int
+{
+    return (int) FootballMatch::query()->where('edition_id', cpcId($edition))->where('home_team_id', cpcId($home))
+        ->where('away_team_id', cpcId($away))->value('id');
+}
+
+/**
+ * A goal of a club in a match, with a reference of its own.
+ *
+ * @return array<string, mixed>
+ */
+function cpcGoal(string $team, string $person, int $n, bool $own = false, Confirmation $confirmation = Confirmation::Confirmed, string $ref = ''): array
+{
+    return [
+        'team_id' => cpcId($team), 'team_kind' => Entity::query()->where('wikidata_qid', $team)->firstOrFail()->kind, 'person_id' => cpcId($person),
+        'scorer_name' => 'Scorer', 'own_goal' => $own, 'source' => FactSource::Openfootball, 'source_ref' => "$ref/goals1/$n",
         'retrieved_at' => '2026-12-01', 'confirmation' => $confirmation,
     ];
 }
@@ -102,12 +124,16 @@ function cpcSync(): void
     $nation = fn (string $qid, string $name, int $sitelinks) => [
         'qid' => $qid, 'name' => $name, 'fifa_code' => null, 'confederation' => 'UEFA', 'sitelinks' => $sitelinks,
     ];
+    $person = fn (string $qid, string $name, int $sitelinks) => [
+        'qid' => $qid, 'name' => $name, 'born' => null, 'nation' => null, 'position' => null, 'spells' => [], 'sitelinks' => $sitelinks,
+    ];
     $team = fn (string $qid, string $name, string $of, int $sitelinks) => [
         'qid' => $qid, 'name' => $name, 'nation' => $of, 'gender' => 'men', 'sitelinks' => $sitelinks,
     ];
     $league = 'Q990700';
     $lines = [
-        'nations' => [$nation('Q990100', 'Ruritania', 120), $nation('Q990120', 'Sylvania', 70)],
+        'nations' => [$nation('Q990100', 'Ruritania', 120), $nation('Q990120', 'Sylvania', 70), $nation('Q990130', 'Moravia', 40)],
+        'people' => [$person('Q990600', 'Ada Striker', 50), $person('Q990601', 'Bob Boots', 30), $person('Q990602', 'Cleo Header', 20)],
         'clubs' => [
             cpcClub('Q990400', 'Rovers', 'Q990100', 70),
             cpcClub('Q990401', 'Athletic', 'Q990100', 60),
@@ -126,6 +152,7 @@ function cpcSync(): void
         'national_teams' => [
             $team('Q990200', 'Ruritania national football team', 'Q990100', 90),
             $team('Q990220', 'Sylvania national football team', 'Q990120', 60),
+            $team('Q990230', 'Moravia national football team', 'Q990130', 45),
         ],
         'competitions' => [
             cpcCompetition('Q18756', 'UEFA Champions League', 'continental', 150),
@@ -151,6 +178,7 @@ function cpcSync(): void
             // A final whose winner nobody gives.
             cpcEdition('Q990509', $league, '1999-00', null, ['Q990407']),
             cpcEdition('Q990510', 'Q19317', '1990', 'Q990200', ['Q990220']),
+            cpcEdition('Q990511', 'Q19317', '1994', 'Q990230', ['Q990200']),
             cpcEdition('Q990520', 'Q18756', '1990-91', 'Q990400'),
             cpcEdition('Q990530', 'Q990701', '1990-91', 'Q990401'),
             cpcEdition('Q990531', 'Q990701', '1991-92', 'Q990400'),
@@ -171,6 +199,12 @@ function cpcSync(): void
     cpcTeamRows('Q990503', ['Q990402', 'Q990403'], $final);
     cpcTeamRows('Q990509', ['Q990407'], $final);
     cpcTeamRows('Q990510', ['Q990200', 'Q990220'], $final);
+    cpcTeamRows('Q990511', ['Q990200', 'Q990230'], $final);
+    // The league tables of two seasons: first place with its points.
+    cpcTeamRows('Q990502', ['Q990400'], ['position' => 1, 'points' => 80]);
+    cpcTeamRows('Q990505', ['Q990404'], ['position' => 1, 'points' => 70]);
+    Edition::query()->whereKey(cpcId('Q990506'))->update(['host_nation_id' => cpcId('Q990120')]);
+    Edition::query()->whereKey(cpcId('Q990507'))->update(['host_nation_id' => cpcId('Q990100')]);
 
     $match = cpcMatchRow(...);
     app(EntityWriter::class)->replaceMatches([
@@ -181,6 +215,14 @@ function cpcSync(): void
         $match('Q990503', 'Q990402', 'Q990403', 4, 0, '1993-08-10'),
         $match('Q990503', 'Q990403', 'Q990402', 0, 9, '1993-09-01', Confirmation::Conflicting),
         $match('Q990504', 'Q990414', 'Q990412', 3, 0, '1994-08-10'),
+        // Finals: one per edition counts; a drawn final and an edition with two finals give none.
+        $match('Q990500', 'Q990400', 'Q990401', 2, 0, '1991-05-20', round: 'Final'),
+        $match('Q990502', 'Q990400', 'Q990401', 3, 1, '1993-05-20', round: 'Final'),
+        $match('Q990503', 'Q990402', 'Q990404', 1, 1, '1994-05-20', round: 'Final'),
+        $match('Q990504', 'Q990412', 'Q990414', 1, 0, '1995-05-20', round: 'Final'),
+        $match('Q990504', 'Q990414', 'Q990413', 2, 1, '1995-05-27', round: 'Final'),
+        $match('Q990508', 'Q990407', 'Q990406', 2, 0, '1999-03-01'),
+        $match('Q990509', 'Q990407', 'Q990412', 1, 0, '2000-03-01'),
         // The same margin: the match with more goals (the winner is named first, also when it is away), then the
         // earlier day.
         $match('Q990530', 'Q990401', 'Q990410', 2, 0, '1990-09-10'),
@@ -188,8 +230,22 @@ function cpcSync(): void
         $match('Q990530', 'Q990400', 'Q990411', 3, 1, '1990-09-24'),
         // A draw is no result.
         $match('Q990531', 'Q990401', 'Q990400', 1, 1, '1991-09-10'),
-        $match('Q990510', 'Q990200', 'Q990220', 2, 1, '1990-06-10'),
-    ], '1990-01-01', '1999-12-31');
+        $match('Q990510', 'Q990200', 'Q990220', 2, 1, '1990-06-10', round: 'Final'),
+        $match('Q990511', 'Q990230', 'Q990200', 1, 0, '1994-07-17', round: 'Final'),
+    ], '1990-01-01', '2000-12-31');
+
+    // Goals: Ada scores twice in 1998-99 (an own goal does not count), Cleo three times and has one disputed goal, Bob
+    // once in 1999-00.
+    $ref = fn (string $edition, string $home, string $away) => "openfootball/football.json@abc123:$edition/$home-$away.json#/matches/0";
+    $goals = $ref('Q990508', 'Q990407', 'Q990406');
+    app(EntityWriter::class)->replaceGoals(cpcMatchId('Q990508', 'Q990407', 'Q990406'), [
+        cpcGoal('Q990407', 'Q990600', 1, ref: $goals), cpcGoal('Q990407', 'Q990600', 2, ref: $goals), cpcGoal('Q990407', 'Q990600', 3, own: true, ref: $goals),
+        cpcGoal('Q990407', 'Q990602', 4, ref: $goals), cpcGoal('Q990407', 'Q990602', 5, ref: $goals), cpcGoal('Q990407', 'Q990602', 6, ref: $goals),
+        cpcGoal('Q990407', 'Q990602', 7, confirmation: Confirmation::Conflicting, ref: $goals),
+    ]);
+    app(EntityWriter::class)->replaceGoals(cpcMatchId('Q990509', 'Q990407', 'Q990412'), [
+        cpcGoal('Q990407', 'Q990601', 1, ref: $ref('Q990509', 'Q990407', 'Q990412')),
+    ]);
 }
 
 /** @return list<StepCandidate> */
@@ -214,6 +270,22 @@ function cpcClue(string $text, string $qid = 'Q990700'): Clue
     return collect(cpcCandidate($qid)->clues)->firstOrFail(fn (Clue $clue) => $clue->text === $text);
 }
 
+/** @return list<array<int, mixed>> the clues as [type, rank, text, sitelinks, tags, fact, keys, match] */
+function cpcRows(string $qid = 'Q990700'): array
+{
+    return array_map(fn (Clue $clue) => [$clue->type, $clue->rank, $clue->text, $clue->sitelinks, $clue->tags, $clue->fact, $clue->keys, $clue->match], cpcCandidate($qid)->clues);
+}
+
+function cpcOfType(string $type, string $qid = 'Q990700'): ?Clue
+{
+    return collect(cpcCandidate($qid)->clues)->first(fn (Clue $clue) => $clue->type === $type);
+}
+
+function cpcText(string $type, string $qid = 'Q990700'): ?string
+{
+    return cpcOfType($type, $qid)?->text;
+}
+
 it('gives every competition that reaches the threshold, by QID number', function () {
     cpcSync();
 
@@ -226,84 +298,169 @@ it('gives every competition that reaches the threshold, by QID number', function
         ->toBe(['competition', 'Ruritanian League', 80, ['Ruritanian League'], null, []]);
 });
 
-it('words every row of the ladder, with the sitelinks, tags and fact of what a clue names', function () {
+it('words every row of the ladder, with the sitelinks, tags, fact, keys and match of what a clue names', function () {
     cpcSync();
 
-    expect(array_map(fn (Clue $clue) => [$clue->type, $clue->rank, $clue->text, $clue->sitelinks, $clue->tags, $clue->fact], cpcCandidate()->clues))->toBe([
-        // The two least known teams that were neither winner nor runner-up, each with its first season that no kept
-        // result names it in: Dynamo won later, Hotspur is the third. Wanderers is in two seasons, and the 1990-91
-        // result names it, so its season is 1994-95.
-        ['entrant', 1, 'Wanderers played in it in 1994-95', 15, ['Q990412'], 'entrant:Q990412'],
-        ['entrant', 1, 'Albion played in it in 1991-92', 25, ['Q990413'], 'entrant:Q990413'],
-        // The widest win of each edition, ordered by the less known team of the pair; the 9-0 is conflicting, and
-        // Wanderers (15) ties between 1990-91 and 1994-95 on the earlier year.
-        ['result', 2, 'City beat Brigadiers 4-0 in it in 1993-94', 10, ['Q990402', 'Q990403'], 'match:openfootball/football.json@abc123:Q990503/Q990402-Q990403.json#/matches/0'],
-        ['result', 2, 'Rovers beat Wanderers 5-0 in it in 1990-91', 15, ['Q990400', 'Q990412'], 'match:openfootball/football.json@abc123:Q990500/Q990400-Q990412.json#/matches/0'],
-        // The fewest sitelinks first; Athletic lost two finals, the earlier one counts. Neither winner is a runner-up,
-        // and the 1999-00 final has no known winner.
-        ['runners_up', 3, 'Brigadiers were runners-up in 1993-94', 10, ['Q990403'], 'runners_up:Q990503'],
-        ['runners_up', 3, 'Athletic were runners-up in 1990-91', 60, ['Q990401'], 'runners_up:Q990500'],
-        ['type', 4, 'Contested by clubs from Ruritania', 120, ['Q990100'], 'type'],
-        // The two least known winners (City and Brigadiers tie on sitelinks, the lower QID number first) and the
-        // best known one.
-        ['winners', 5, 'Won by City in 1993-94', 10, ['Q990402'], 'winner:Q990402'],
-        ['winners', 5, 'Won by Brigadiers in 1994-95', 10, ['Q990403'], 'winner:Q990403'],
-        ['winners', 5, 'Won by United in 1998-99', 100, ['Q990407'], 'winner:Q990407'],
+    $match = fn (string $edition, string $pair) => "match:openfootball/football.json@abc123:$edition/$pair.json#/matches/0";
+
+    expect(cpcRows())->toBe([
+        // The least known runner-up of a decided final: Brigadiers lost the 1993-94 final.
+        ['runners_up', 1, 'Brigadiers were runners-up in 1993-94', 10, ['Q990403'], 'runners_up:Q990503', ['edition:Q990503', 'entity:Q990403'],
+            ['rule' => 'runner_up', 'season' => '1993-94', 'team' => 'Q990403']],
+        // The least known loser of a final that is one match, not drawn, not conflicting: 1990-91 and 1992-93 tie on
+        // Athletic, the earlier year counts. The 1993-94 final is drawn, the 1994-95 edition has two finals.
+        ['final', 2, 'Rovers beat Athletic 2-0 in its 1990-91 final', 60, ['Q990400', 'Q990401'], 'final:Q990500', ['edition:Q990500', 'entity:Q990400', 'entity:Q990401'],
+            ['rule' => 'final', 'season' => '1990-91', 'winner' => 'Q990400', 'loser' => 'Q990401', 'for' => 2, 'against' => 0]],
+        // Rovers (1992-93) has points too, but the final named it already; Dynamo is the other first place.
+        ['points', 3, 'Dynamo won it with 70 points in 1995-96', 20, ['Q990404'], 'points:Q990505', ['edition:Q990505', 'entity:Q990404'],
+            ['rule' => 'points', 'season' => '1995-96', 'team' => 'Q990404', 'points' => 70]],
+        // Sylvania (70) is less known than Ruritania (120).
+        ['host', 4, 'Hosted by Sylvania in 1996-97', 70, ['Q990120'], 'host:Q990506', ['edition:Q990506', 'entity:Q990120'],
+            ['rule' => 'host', 'season' => '1996-97', 'nation' => 'Q990120']],
+        // City, Brigadiers, Dynamo and Spartak are named or their season is: Town is the least known winner that is left.
+        ['winners', 5, 'Won by Town in 1997-98', 40, ['Q990406'], 'winner:Q990406', ['edition:Q990507', 'entity:Q990406'],
+            ['rule' => 'winner', 'season' => '1997-98', 'team' => 'Q990406']],
+        // The widest win of 1994-95; the 9-0 of 1993-94 is conflicting and the other seasons are named by harder types.
+        ['result', 6, 'Hotspur beat Wanderers 3-0 in it in 1994-95', 15, ['Q990414', 'Q990412'], $match('Q990504', 'Q990414-Q990412'),
+            ['edition:Q990504', 'entity:Q990414', 'entity:Q990412'], null],
+        // Ada (50) and Bob (30): the less known one of the seasons that are left.
+        ['top_scorer', 7, 'Bob Boots scored 1 goal in it in 1999-00', 30, ['Q990601'], 'top_scorer:Q990509', ['edition:Q990509', 'entity:Q990601'], null],
+        ['type', 8, 'Contested by clubs from Ruritania', 120, ['Q990100'], 'type', ['entity:Q990100'],
+            ['rule' => 'type', 'type' => 'league', 'nation' => 'Q990100']],
+        // The best known winner of a season no other type took.
+        ['top_winner', 9, 'Won by United in 1998-99', 100, ['Q990407'], 'winner:Q990407', ['edition:Q990508', 'entity:Q990407'], null],
     ]);
-});
-
-it('names no team and season in an entrant clue that a kept result clue names', function () {
-    cpcSync();
-
-    // Rovers beat Wanderers in 1990-91 (kept), so Wanderers is an entrant of its next season; Hotspur beat Wanderers
-    // in 1994-95 (not kept: the 1990-91 pair is less known), so that season stays.
-    expect(cpcTexts())->toContain('Rovers beat Wanderers 5-0 in it in 1990-91', 'Wanderers played in it in 1994-95')
-        ->not->toContain('Wanderers played in it in 1990-91');
-});
-
-it('offers every winner once when there are no more than three teams, and gives no runner-up without a final', function () {
-    cpcSync();
-    foreach (['Q990500', 'Q990502', 'Q990503'] as $edition) {
-        cpcTeamRows($edition, ['Q990400', 'Q990401', 'Q990402', 'Q990403'], ['stage' => null]);
-    }
-
-    expect(array_values(array_filter(cpcTexts(), fn (string $text) => str_contains($text, 'runners-up'))))->toBe([])
-        ->and(array_values(array_filter(cpcTexts(), fn (string $text) => str_starts_with($text, 'Won by'))))
-        ->toBe(['Won by City in 1993-94', 'Won by Brigadiers in 1994-95', 'Won by United in 1998-99']);
 });
 
 it('names a national team by its nation and tags both', function () {
     cpcSync();
 
-    expect(array_map(fn (Clue $clue) => [$clue->type, $clue->rank, $clue->text, $clue->sitelinks, $clue->tags, $clue->fact], cpcCandidate('Q19317')->clues))->toBe([
-        ['result', 2, 'Ruritania beat Sylvania 2-1 in it in 1990', 60, ['Q990200', 'Q990100', 'Q990220', 'Q990120'], 'match:openfootball/football.json@abc123:Q990510/Q990200-Q990220.json#/matches/0'],
-        ['runners_up', 3, 'Sylvania were runners-up in 1990', 60, ['Q990220', 'Q990120'], 'runners_up:Q990510'],
-        ['type', 4, 'Contested by national teams', 0, [], 'type'],
-        ['winners', 5, 'Won by Ruritania in 1990', 90, ['Q990200', 'Q990100'], 'winner:Q990200'],
+    expect(cpcRows('Q19317'))->toBe([
+        ['runners_up', 1, 'Sylvania were runners-up in 1990', 60, ['Q990220', 'Q990120'], 'runners_up:Q990510', ['edition:Q990510', 'entity:Q990120'],
+            ['rule' => 'runner_up', 'season' => '1990', 'team' => 'Q990120']],
+        ['final', 2, 'Moravia beat Ruritania 1-0 in its 1994 final', 45, ['Q990230', 'Q990130', 'Q990200', 'Q990100'], 'final:Q990511',
+            ['edition:Q990511', 'entity:Q990130', 'entity:Q990100'],
+            ['rule' => 'final', 'season' => '1994', 'winner' => 'Q990130', 'loser' => 'Q990100', 'for' => 1, 'against' => 0]],
+        ['type', 8, 'Contested by national teams', 0, [], 'type', [], ['rule' => 'type', 'type' => 'international']],
     ]);
+});
+
+it('gives each type of a candidate a season and a team no harder type took', function () {
+    cpcSync();
+
+    foreach (cpcCandidates() as $candidate) {
+        $types = array_map(fn (Clue $clue) => $clue->type, $candidate->clues);
+        $keys = array_merge(...array_map(fn (Clue $clue) => $clue->keys, $candidate->clues));
+
+        expect($types)->toBe(array_values(array_unique($types)))
+            ->and($keys)->toBe(array_values(array_unique($keys)))
+            ->and(array_diff($types, ['runners_up', 'final', 'points', 'host', 'winners', 'result', 'top_scorer', 'type', 'top_winner']))->toBe([]);
+    }
+});
+
+it('gives no runner-up without a final and none from an edition with a conflicting finalist row', function () {
+    cpcSync();
+    cpcTeamRows('Q990503', ['Q990402'], ['confirmation' => Confirmation::Conflicting]);
+
+    // The 1993-94 edition is out; the least known of the other finalists is Athletic.
+    expect(cpcText('runners_up'))->toBe('Athletic were runners-up in 1990-91')
+        ->and(cpcTexts())->toContain('Won by City in 1993-94');
+
+    foreach (['Q990500', 'Q990502', 'Q990503'] as $edition) {
+        cpcTeamRows($edition, ['Q990400', 'Q990401', 'Q990402', 'Q990403'], ['stage' => null]);
+    }
+
+    expect(cpcOfType('runners_up'))->toBeNull();
+});
+
+it('takes the final of an edition that is one match, not drawn and not conflicting', function () {
+    cpcSync();
+
+    // The first final is conflicting: the 1992-93 one is next. The drawn 1993-94 final and the two finals of 1994-95
+    // give nothing.
+    FootballMatch::query()->where('edition_id', cpcId('Q990500'))->where('round', 'Final')->update(['confirmation' => Confirmation::Conflicting]);
+    expect(cpcText('final'))->toBe('Rovers beat Athletic 3-1 in its 1992-93 final');
+
+    FootballMatch::query()->whereIn('edition_id', [cpcId('Q990500'), cpcId('Q990502')])->update(['round' => null]);
+    expect(cpcOfType('final'))->toBeNull();
+});
+
+it('gives no final from a match without a source page', function () {
+    cpcSync();
+    FootballMatch::query()->where('edition_id', cpcId('Q990500'))->where('round', 'Final')->update(['source_ref' => 'not a reference']);
+
+    expect(cpcText('final'))->toBe('Rovers beat Athletic 3-1 in its 1992-93 final');
+});
+
+it('gives the points of the only first place of a season, from a row that is not conflicting', function () {
+    cpcSync();
+    cpcTeamRows('Q990505', ['Q990404'], ['confirmation' => Confirmation::Conflicting]);
+
+    // Dynamo's row is conflicting, and Rovers (1992-93) is named by the final.
+    expect(cpcOfType('points'))->toBeNull();
+
+    cpcTeamRows('Q990505', ['Q990404'], ['confirmation' => Confirmation::Single, 'points' => null]);
+    expect(cpcOfType('points'))->toBeNull();
+
+    cpcTeamRows('Q990505', ['Q990404'], ['confirmation' => Confirmation::Single, 'points' => 1]);
+    expect(cpcText('points'))->toBe('Dynamo won it with 1 point in 1995-96');
+});
+
+it('gives the host of an edition that has a source page and is not conflicting', function () {
+    cpcSync();
+    Edition::query()->whereKey(cpcId('Q990506'))->update(['source_ref' => 'not a reference']);
+
+    expect(cpcText('host'))->toBe('Hosted by Ruritania in 1997-98');
+
+    Edition::query()->whereKey(cpcId('Q990507'))->update(['host_nation_id' => null]);
+    expect(cpcOfType('host'))->toBeNull();
+});
+
+it('names the person with the most goals of a season, own goals and disputed goals left out', function () {
+    cpcSync();
+    app(EntityWriter::class)->replaceGoals(cpcMatchId('Q990509', 'Q990407', 'Q990412'), []);
+
+    // Cleo has three goals and a disputed one: nothing of her counts, Ada has two (her own goal does not count).
+    expect(cpcText('top_scorer'))->toBe('Ada Striker scored 2 goals in it in 1998-99')
+        ->and(cpcClue('Ada Striker scored 2 goals in it in 1998-99')->tags)->toBe(['Q990600']);
+
+    Goal::query()->where('person_id', cpcId('Q990600'))->update(['person_id' => null]);
+    expect(cpcOfType('top_scorer'))->toBeNull();
+});
+
+it('gives no top scorer of an edition that only has goals of a conflicting match', function () {
+    cpcSync();
+    FootballMatch::query()->where('edition_id', cpcId('Q990509'))->update(['confirmation' => Confirmation::Conflicting]);
+
+    expect(cpcText('top_scorer'))->toBe('Ada Striker scored 2 goals in it in 1998-99');
 });
 
 it('breaks a tie of margins by the goals, then the earlier day, and names the winner first', function () {
     cpcSync();
+    // Without a winner no other type names Rovers or the 1990-91 season first.
+    app(EntityWriter::class)->replaceHonours(cpcId('Q990530'), []);
+    app(EntityWriter::class)->replaceHonours(cpcId('Q990531'), []);
 
     // Q990530: 2-0 (margin 2, 2 goals), a 3-1 won by the away side (margin 2, 4 goals) and a 3-1 on a later day.
-    expect(cpcClue('Rovers beat Corinthians 3-1 in it in 1990-91', 'Q990701')->tags)->toBe(['Q990400', 'Q990410'])
-        ->and(cpcClue('Rovers beat Corinthians 3-1 in it in 1990-91', 'Q990701')->fact)
-        ->toBe('match:openfootball/football.json@abc123:Q990530/Q990410-Q990400.json#/matches/0');
+    $clue = cpcClue('Rovers beat Corinthians 3-1 in it in 1990-91', 'Q990701');
+
+    expect($clue->tags)->toBe(['Q990400', 'Q990410'])
+        ->and($clue->fact)->toBe('match:openfootball/football.json@abc123:Q990530/Q990410-Q990400.json#/matches/0')
+        ->and($clue->match)->toBeNull();
 });
 
 it('says what kind of competition it is, with the nation of a league or cup', function () {
     cpcSync();
 
-    expect(cpcTexts('Q18756'))->toBe(['Contested by clubs from across a continent', 'Won by Rovers in 1990-91'])
-        // The competition's own nation, whatever the nations of its winners. No match of the draw 1-1 in 1991-92.
+    expect(cpcTexts('Q18756'))->toBe(['Won by Rovers in 1990-91', 'Contested by clubs from across a continent'])
+        // The competition's own nation, whatever the nations of its winners. The 1990-91 season is the winner's.
         ->and(cpcTexts('Q990701'))->toBe([
-            'Rovers beat Corinthians 3-1 in it in 1990-91', 'A knockout competition for clubs from Sylvania',
-            'Won by Athletic in 1990-91', 'Won by Rovers in 1991-92',
+            'Won by Athletic in 1990-91', 'A knockout competition for clubs from Sylvania', 'Won by Rovers in 1991-92',
         ])
         ->and(cpcClue('A knockout competition for clubs from Sylvania', 'Q990701')->tags)->toBe(['Q990120'])
+        ->and(cpcClue('A knockout competition for clubs from Sylvania', 'Q990701')->match)->toBe(['rule' => 'type', 'type' => 'cup', 'nation' => 'Q990120'])
         ->and(cpcTexts('Q990702'))->toBe(['Won by Rovers in 1990-91'])
-        ->and(cpcTexts('Q990704'))->toBe(['Contested by clubs from Ruritania', 'Won by Corinthians in 1991-92', 'Won by Rovers in 1990-91'])
+        ->and(cpcTexts('Q990704'))->toBe(['Won by Corinthians in 1991-92', 'Contested by clubs from Ruritania', 'Won by Rovers in 1990-91'])
         ->and(cpcTexts('Q990705'))->toBe(['Won by Nomads in 1991-92', 'Won by Rovers in 1990-91']);
 });
 
@@ -313,34 +470,29 @@ it('cites the rows and the Wikidata pages the clues stand on', function () {
     $item = fn (string $qid) => "https://www.wikidata.org/wiki/$qid";
     $row = fn (string $subject, string $property, string $ref) => [['url' => $item($subject), 'note' => "Wikidata $property: $subject\$$ref, retrieved 2026-12-01"]];
     $column = fn (string $qid, string $what) => ['url' => $item($qid), 'note' => "Wikidata $what: $qid"];
+    $file = fn (string $kind, string $edition, string $pair, string $tail = '') => [[
+        'url' => "https://github.com/openfootball/football.json/blob/abc123/$edition/$pair.json",
+        'note' => "openfootball $kind: openfootball/football.json@abc123:$edition/$pair.json#/matches/0$tail, retrieved 2026-12-01",
+    ]];
 
-    expect(cpcClue('Brigadiers were runners-up in 1993-94')->sources)->toBe($row('Q990503', 'P1923', 'team-Q990403'))
-        ->and(cpcClue('Wanderers played in it in 1994-95')->sources)->toBe($row('Q990504', 'P1923', 'team-Q990412'))
-        ->and(cpcClue('Won by City in 1993-94')->sources)->toBe($row('Q990503', 'P1346', 'winner'))
-        ->and(cpcClue('City beat Brigadiers 4-0 in it in 1993-94')->sources)->toBe([[
-            'url' => 'https://github.com/openfootball/football.json/blob/abc123/Q990503/Q990402-Q990403.json',
-            'note' => 'openfootball match: openfootball/football.json@abc123:Q990503/Q990402-Q990403.json#/matches/0, retrieved 2026-12-01',
-        ]])
-        ->and(cpcClue('Contested by clubs from Ruritania')->sources)
-        ->toBe([$column('Q990700', 'competition type and nation')])
-        ->and(cpcClue('Contested by national teams', 'Q19317')->sources)->toBe([$column('Q19317', 'competition type')]);
+    expect(cpcOfType('runners_up')->sources)->toBe($row('Q990503', 'P1923', 'team-Q990403'))
+        ->and(cpcOfType('final')->sources)->toBe($file('match', 'Q990500', 'Q990400-Q990401'))
+        ->and(cpcOfType('points')->sources)->toBe($row('Q990505', 'P1923', 'team-Q990404'))
+        ->and(cpcOfType('host')->sources)->toBe($row('Q990506', 'host nation', 'edition'))
+        ->and(cpcOfType('winners')->sources)->toBe($row('Q990507', 'P1346', 'winner'))
+        ->and(cpcOfType('result')->sources)->toBe($file('match', 'Q990504', 'Q990414-Q990412'))
+        ->and(cpcOfType('top_scorer')->sources)->toBe($file('goal', 'Q990509', 'Q990407-Q990412', '/goals1/1'))
+        ->and(cpcOfType('type')->sources)->toBe([$column('Q990700', 'competition type and nation')])
+        ->and(cpcOfType('type', 'Q19317')->sources)->toBe([$column('Q19317', 'competition type')]);
 });
 
 it('gives no result from a match without a source page', function () {
     cpcSync();
-    FootballMatch::query()->where('edition_id', cpcId('Q990503'))->update(['source_ref' => 'not a reference']);
+    FootballMatch::query()->where('edition_id', cpcId('Q990504'))->update(['source_ref' => 'not a reference']);
 
-    expect(array_values(array_filter(cpcTexts(), fn (string $text) => str_contains($text, ' beat '))))
-        ->toBe(['Rovers beat Wanderers 5-0 in it in 1990-91', 'Hotspur beat Wanderers 3-0 in it in 1994-95']);
-});
-
-it('gives each team its first season that is not conflicting and not named by a result as an entrant', function () {
-    cpcSync();
-    cpcTeamRows('Q990504', ['Q990412'], ['confirmation' => Confirmation::Conflicting]);
-
-    // 1990-91 is named by the kept result, 1994-95 is conflicting: no season is left for Wanderers.
-    expect(array_values(array_filter(cpcTexts(), fn (string $text) => str_contains($text, 'played in it'))))
-        ->toBe(['Albion played in it in 1991-92', 'Hotspur played in it in 1994-95']);
+    // The next widest win of an edition no harder type took is the 1-0 of 1999-00; Bob then scores in another season.
+    expect(cpcText('result'))->toBe('United beat Wanderers 1-0 in it in 1999-00')
+        ->and(cpcText('top_scorer'))->toBe('Ada Striker scored 2 goals in it in 1998-99');
 });
 
 it('uses single, confirmed and unmarked winners and nothing of an edition with a conflicting one', function () {
@@ -348,38 +500,21 @@ it('uses single, confirmed and unmarked winners and nothing of an edition with a
 
     foreach ([null, Confirmation::Confirmed, Confirmation::Single] as $confirmation) {
         cpcHonourConfirmation('Q990503', $confirmation);
-        expect(cpcTexts())->toContain('Won by City in 1993-94', 'Brigadiers were runners-up in 1993-94', 'City beat Brigadiers 4-0 in it in 1993-94');
+        expect(cpcTexts())->toContain('Brigadiers were runners-up in 1993-94');
     }
 
     cpcHonourConfirmation('Q990503', Confirmation::Conflicting);
 
-    expect(cpcTexts())->toBe([
-        // Both Wanderers seasons are named by a kept result, and so is Hotspur's.
-        'Albion played in it in 1991-92',
-        'Rovers beat Wanderers 5-0 in it in 1990-91', 'Hotspur beat Wanderers 3-0 in it in 1994-95',
-        'Athletic were runners-up in 1990-91', 'Athletic were runners-up in 1992-93',
-        'Contested by clubs from Ruritania',
-        'Won by Brigadiers in 1994-95', 'Won by Dynamo in 1995-96', 'Won by United in 1998-99',
-    ]);
-});
-
-it('gives no runner-up from an edition with a conflicting finalist row', function () {
-    cpcSync();
-    cpcTeamRows('Q990503', ['Q990402'], ['confirmation' => Confirmation::Conflicting]);
-
-    expect(array_values(array_filter(cpcTexts(), fn (string $text) => str_contains($text, 'runners-up'))))
-        ->toBe(['Athletic were runners-up in 1990-91', 'Athletic were runners-up in 1992-93'])
-        ->and(cpcTexts())->toContain('Won by City in 1993-94');
+    $texts = cpcTexts();
+    expect($texts)->toContain('Athletic were runners-up in 1990-91')
+        ->and(array_values(array_filter($texts, fn (string $text) => str_contains($text, '1993-94'))))->toBe([]);
 });
 
 it('takes only editions that ended before the as-of year', function () {
     cpcSync();
 
-    expect(cpcTexts(asOfYear: 1993))->toBe([
-        'Albion played in it in 1991-92',
-        'Rovers beat Wanderers 5-0 in it in 1990-91', 'Athletic were runners-up in 1990-91', 'Contested by clubs from Ruritania',
-        'Won by Athletic in 1991-92', 'Won by Rovers in 1990-91',
-    ])
+    // Two seasons are closed: the runner-up takes the first, and the winner of the second is named already.
+    expect(cpcTexts(asOfYear: 1993))->toBe(['Athletic were runners-up in 1990-91', 'Contested by clubs from Ruritania'])
         ->and(cpcTexts(asOfYear: null))->toBe(['Contested by clubs from Ruritania'])
         ->and(cpcTexts('Q19317', null))->toBe(['Contested by national teams']);
 });

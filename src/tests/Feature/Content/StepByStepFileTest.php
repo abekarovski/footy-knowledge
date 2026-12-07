@@ -26,6 +26,9 @@ function sbsFileDir(?string $content): string
     return $dir;
 }
 
+/** A rule of FirstClueCounter::RULES that counts each kind. */
+const SBS_FILE_RULES = ['player' => 'shirt', 'club' => 'founded', 'nation' => 'host', 'stadium' => 'opened', 'competition' => 'winner'];
+
 /**
  * A valid item of the generated file.
  *
@@ -42,10 +45,12 @@ function sbsFileItem(string $kind = 'player', string $qid = 'Q900001', string $n
         'extra_aliases' => [],
         'difficulty' => 2,
         'tags' => [$qid],
+        'first' => ['match' => ['rule' => SBS_FILE_RULES[$kind], 'year' => 1900], 'candidates' => 2],
         'steps' => array_map(fn (int $i) => [
-            'type' => 'type'.intdiv($i + 1, 2),
+            'type' => "type$i",
             'rank' => $i,
             'fact' => "fact:$i",
+            'keys' => $i === 7 ? [] : ['entity:Q'.(5000 + $i)],
             'text' => "Clue $i about $qid",
             'sources' => [['url' => "https://www.wikidata.org/wiki/$qid", 'note' => "Wikidata P569: $qid"]],
         ], range(1, 7)),
@@ -154,15 +159,16 @@ it('reports a broken item field', function (Closure $change, string $error) {
     'a tag twice' => [fn (array $i) => [...$i, 'tags' => ['Q900001', 'Q5', 'Q5']], 'lists tag "Q5" twice'],
     'no steps' => [fn (array $i) => array_diff_key($i, ['steps' => 0]), 'needs exactly 7 steps'],
     'six steps' => [fn (array $i) => [...$i, 'steps' => array_slice($i['steps'], 0, 6)], 'needs exactly 7 steps'],
-    'eight steps' => [fn (array $i) => [...$i, 'steps' => [...$i['steps'], [...$i['steps'][6], 'type' => 'type5', 'rank' => 8, 'fact' => 'fact:8', 'text' => 'Clue 8']]], 'needs exactly 7 steps'],
+    'eight steps' => [fn (array $i) => [...$i, 'steps' => [...$i['steps'], [...$i['steps'][6], 'type' => 'type8', 'rank' => 8, 'fact' => 'fact:8', 'keys' => [], 'text' => 'Clue 8']]], 'needs exactly 7 steps'],
     'a step without a text' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['text' => ' ']]]), 'step 3 needs a text'],
-    'a step that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => [...$i['steps'][2], 'sources' => 'x']])], 'step 3 needs a source'],
-    'a step without sources' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => array_diff_key($i['steps'][1], ['sources' => 0])])], 'step 2 needs a source'],
-    'a step with an empty source list' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => []]])], 'step 2 needs a source'],
+    'a step that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => [...$i['steps'][2], 'sources' => 'x']])], 'step 3 needs exactly one source'],
+    'a step without sources' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => array_diff_key($i['steps'][1], ['sources' => 0])])], 'step 2 needs exactly one source'],
+    'a step with an empty source list' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => []]])], 'step 2 needs exactly one source'],
+    'a step with two sources' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [...$i['steps'][1]['sources'], ...$i['steps'][1]['sources']]]])], 'step 2 needs exactly one source'],
     'an http source' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['sources' => [['url' => 'http://example.org/a']]]]]), 'step 2 source 1 needs an https url and a note'],
     'a source without a url' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [['note' => 'x']]]])], 'step 2 source 1 needs an https url and a note'],
     'a source without a note' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [['url' => 'https://example.org/a']]]])], 'step 2 source 1 needs an https url and a note'],
-    'a blank note on the second source' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [...$i['steps'][1]['sources'], ['url' => 'https://example.org/a', 'note' => '']]]])], 'step 2 source 2 needs an https url and a note'],
+    'a blank note' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => [['url' => 'https://example.org/a', 'note' => '']]]])], 'step 2 source 1 needs an https url and a note'],
     'a source that is no object' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [1 => [...$i['steps'][1], 'sources' => ['https://example.org/a']]])], 'step 2 source 1 needs an https url and a note'],
     'a step without a type' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => array_diff_key($i['steps'][2], ['type' => 0])])], 'step 3 needs a type'],
     'a blank type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['type' => ' ']]]), 'step 3 needs a type'],
@@ -173,26 +179,64 @@ it('reports a broken item field', function (Closure $change, string $error) {
     'rank 0' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['rank' => 0]]]), 'step 1 needs a rank of 1 or more'],
     'a text as rank' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['rank' => '3']]]), 'step 3 needs a rank of 1 or more'],
     'a rank that descends' => [fn (array $i) => array_replace_recursive($i, ['steps' => [3 => ['rank' => 2]]]), 'step 4 has rank 2 after rank 3'],
-    'three steps of one type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['type' => 'x'], 2 => ['type' => 'x'], 6 => ['type' => 'x']]]), 'has 3 steps of type "x", at most 2'],
+    'two steps of one type' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['type' => 'x'], 2 => ['type' => 'x']]]), 'has 2 steps of type "x", at most 1'],
+    'a step without keys' => [fn (array $i) => [...$i, 'steps' => array_replace($i['steps'], [2 => array_diff_key($i['steps'][2], ['keys' => 0])])], 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'keys that are no list' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => ['a' => 'place']]]]), 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'a text as keys' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => 'place']]]), 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'a key of another form' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => ['club:Q5']]]]), 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'a key with a lower case q' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => ['entity:q5']]]]), 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'a number as key' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => [5]]]]), 'step 3 keys must be a list of place, edition:<QID> or entity:<QID>'],
+    'a key twice in one step' => [fn (array $i) => array_replace_recursive($i, ['steps' => [2 => ['keys' => ['place', 'place']]]]), 'step 3 lists the key "place" twice'],
+    'a key in two steps' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['keys' => ['edition:Q5']], 4 => ['keys' => ['edition:Q5']]]]), 'steps 2 and 5 share the key "edition:Q5"'],
+    'a location in two steps' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['keys' => ['place']], 6 => ['keys' => ['place', 'entity:Q9']]]]), 'steps 1 and 7 share the key "place"'],
+    'no first' => [fn (array $i) => array_diff_key($i, ['first' => 0]), 'needs first'],
+    'a text as first' => [fn (array $i) => [...$i, 'first' => 'x'], 'needs first'],
+    'a first that is no object' => [fn (array $i) => [...$i, 'first' => [3]], 'needs first'],
+    'a first without a match' => [fn (array $i) => [...$i, 'first' => ['candidates' => 2]], 'first.match must be an object with a rule'],
+    'a match that is no object' => [fn (array $i) => [...$i, 'first' => ['match' => ['shirt'], 'candidates' => 2]], 'first.match must be an object with a rule'],
+    'a match without a rule' => [fn (array $i) => [...$i, 'first' => ['match' => ['year' => 1900], 'candidates' => 2]], 'first.match must be an object with a rule'],
+    'a number as rule' => [fn (array $i) => [...$i, 'first' => ['match' => ['rule' => 5], 'candidates' => 2]], 'first.match must be an object with a rule'],
+    'an unknown rule' => [fn (array $i) => [...$i, 'first' => ['match' => ['rule' => 'born', 'year' => 1987], 'candidates' => 2]], 'first.match rule "born" is not a rule of FirstClueCounter'],
+    'a rule of another kind' => [fn (array $i) => [...$i, 'first' => ['match' => ['rule' => 'opened', 'year' => 1900], 'candidates' => 2]], 'first.match rule "opened" does not count a player'],
+    'a list in a match' => [fn (array $i) => [...$i, 'first' => ['match' => ['rule' => 'shirt', 'team' => ['Q5']], 'candidates' => 2]], 'first.match holds only QIDs, texts and whole numbers'],
+    'a fraction in a match' => [fn (array $i) => [...$i, 'first' => ['match' => ['rule' => 'shirt', 'number' => 1.5], 'candidates' => 2]], 'first.match holds only QIDs, texts and whole numbers'],
+    'no candidates' => [fn (array $i) => [...$i, 'first' => ['match' => $i['first']['match']]], 'first.candidates must be a whole number from 1 to 5'],
+    'zero candidates' => [fn (array $i) => [...$i, 'first' => [...$i['first'], 'candidates' => 0]], 'first.candidates must be a whole number from 1 to 5'],
+    'more candidates than the limit' => [fn (array $i) => [...$i, 'first' => [...$i['first'], 'candidates' => 6]], 'first.candidates must be a whole number from 1 to 5'],
+    'a text as candidates' => [fn (array $i) => [...$i, 'first' => [...$i['first'], 'candidates' => '2']], 'first.candidates must be a whole number from 1 to 5'],
+    'a bare first step' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['type' => 'born']]]), 'step 1 is of type "born", which is never a first clue'],
+    'a first step of type caps' => [fn (array $i) => array_replace_recursive($i, ['steps' => [0 => ['type' => 'caps']]]), 'step 1 is of type "caps", which is never a first clue'],
     'one fact twice' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['fact' => 'club:Q5'], 5 => ['fact' => 'club:Q5']]]), 'steps 2 and 6 state the same fact "club:Q5"'],
     'two steps alike after normalising' => [fn (array $i) => array_replace_recursive($i, ['steps' => [1 => ['text' => 'Born in 1980'], 4 => ['text' => 'born in 1980!'], 5 => ['text' => 'Born, in 1980']]]), 'steps 2 and 5 are the same after normalising'],
 ]);
 
-it('allows equal ranks and as many steps of a type as the limit says', function () {
+it('allows equal ranks, and as many steps of a type as the limit says', function () {
     $item = sbsFileItem();
     $item['steps'][1]['rank'] = 1;
     $item['steps'][1]['type'] = $item['steps'][0]['type'];
 
-    expect(sbsFileOf([$item])->errors())->toBe([]);
-
-    config(['content.step_by_step.max_per_type' => 1]);
-
     expect(sbsFileOf([$item])->errors())->toBe([
         'step-by-step-generated.json: "player-q900001" has 2 steps of type "type1", at most 1',
-        'step-by-step-generated.json: "player-q900001" has 2 steps of type "type2", at most 1',
-        'step-by-step-generated.json: "player-q900001" has 2 steps of type "type3", at most 1',
     ]);
+
+    config(['content.step_by_step.max_per_type' => 2]);
+
+    expect(sbsFileOf([$item])->errors())->toBe([]);
 });
+
+it('takes the most candidates of the first clue from the config', function () {
+    $item = sbsFileItem(changes: ['first' => ['match' => ['rule' => 'shirt', 'number' => 10], 'candidates' => 6]]);
+
+    expect(sbsFileOf([$item])->errors())->toBe(['step-by-step-generated.json: "player-q900001" first.candidates must be a whole number from 1 to 5']);
+
+    config(['content.step_by_step.first_clue_max_candidates' => 6]);
+
+    expect(sbsFileOf([$item])->errors())->toBe([]);
+});
+
+it('accepts a first clue of every kind with its rule', function (string $kind) {
+    expect(sbsFileOf([sbsFileItem($kind)])->errors())->toBe([]);
+})->with(['player', 'club', 'nation', 'stadium', 'competition']);
 
 it('accepts two puzzles with the same first step', function () {
     $first = array_replace_recursive(sbsFileItem(), ['steps' => [0 => ['text' => 'Born in 1987']]]);
@@ -267,7 +311,7 @@ it('names the expected kind of every answer kind', function (string $kind, strin
 })->with([['player', 'person'], ['club', 'club'], ['nation', 'nation'], ['stadium', 'stadium'], ['competition', 'competition']]);
 
 it('encodes items as one JSON list, indented by one space per level, with a trailing newline', function () {
-    $items = [['key' => 'player-q1', 'name' => 'Pelé "O Rei"', 'extra_aliases' => [], 'tags' => ['Q1'], 'steps' => [['type' => 'born', 'rank' => 1, 'fact' => 'born', 'text' => 'AC/DC']]]];
+    $items = [['key' => 'player-q1', 'name' => 'Pelé "O Rei"', 'extra_aliases' => [], 'tags' => ['Q1'], 'first' => ['match' => ['rule' => 'shirt', 'number' => 10], 'candidates' => 2], 'steps' => [['type' => 'shirt', 'rank' => 1, 'fact' => 'edition:Q5', 'keys' => ['edition:Q5'], 'text' => 'AC/DC']]]];
 
     expect(StepByStepFile::encode($items))->toBe(<<<'JSON'
         [
@@ -278,11 +322,21 @@ it('encodes items as one JSON list, indented by one space per level, with a trai
           "tags": [
            "Q1"
           ],
+          "first": {
+           "match": {
+            "rule": "shirt",
+            "number": 10
+           },
+           "candidates": 2
+          },
           "steps": [
            {
-            "type": "born",
+            "type": "shirt",
             "rank": 1,
-            "fact": "born",
+            "fact": "edition:Q5",
+            "keys": [
+             "edition:Q5"
+            ],
             "text": "AC/DC"
            }
           ]

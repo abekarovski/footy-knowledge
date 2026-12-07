@@ -10,6 +10,7 @@ use App\Content\Generation\StepSources;
 use App\Enums\Confirmation;
 use App\Enums\Position;
 use App\Models\Entity;
+use App\Models\Goal;
 use App\Models\Honour;
 use App\Models\Spell;
 use App\Models\Squad;
@@ -218,54 +219,50 @@ function pclConfirm(string $person, int $year, ?Confirmation $confirmation): voi
     expect(Spell::query()->where('person_id', pclId($person))->where('started_year', $year)->update(['confirmation' => $confirmation?->value]))->toBe(1);
 }
 
+/** @return list<string> the types of every clue of the candidate */
+function pclTypes(StepCandidate $candidate): array
+{
+    return array_map(fn (Clue $clue): string => $clue->type, $candidate->clues);
+}
+
 /**
- * A player (Q770000100) with a fact for every row of the ladder: spells at four clubs (one still open) and two
- * national teams, squads in three editions and goals in four.
+ * A player (Q770000100) with a fact for every row of the ladder: spells at five clubs and two national teams, a squad
+ * of the 2018 World Cup, a goal in the 2014 World Cup final and two in a 2018 group match. The best known club is Beta
+ * United (the 2010-12 spell), Alpha to Gamma is a pair (2006), Echo scored 7 league goals and Delta is the plain club.
  */
 function pclStriker(): void
 {
     $person = 'Q770000100';
     $first = pclMatch('champions_league', '2016-17', '2016-09-14', PCL_BETA, PCL_ALPHA, 100);
-    $second = pclMatch('champions_league', '2017-18', '2017-09-13', PCL_BETA, PCL_GAMMA, 200);
-    $future = pclMatch('champions_league', '2026-27', '2026-09-16', PCL_DELTA, PCL_ALPHA, 300);
+    $final = [...pclMatch('world_cup', '2014', '2014-07-13', PCL_TESTLAND, PCL_OTHERLAND, 500), 'round' => 'Final'];
     $cup = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 400);
-    $cupAgain = pclMartjMatch($cup, 9000);
 
     pclSync([
         'people' => [pclPerson($person, 'Ada Striker', [
             pclSpell(PCL_ALPHA, '2004', '2006', 50, 12),
-            pclSpell(PCL_BETA, '2006-07-01', '2012-06-30', 200, 1001),
-            pclSpell(PCL_GAMMA, '2012', '2012'),
-            pclSpell(PCL_DELTA, '2014', null, 10, 3),
+            pclSpell(PCL_GAMMA, '2006', '2008'),
+            pclSpell(PCL_ECHO, '2008', '2010', 40, 7),
+            pclSpell(PCL_BETA, '2010-07-01', '2012-06-30', 200, 1001),
+            pclSpell(PCL_DELTA, '2014', '2016', 10, 3),
             pclSpell(PCL_TESTLAND, '2007', '2018', 104, 45),
             pclSpell(PCL_OTHERLAND, '2005', '2006', 5, 2),
         ])],
+        // The Champions League squad of a club names no nation: no shirt clue comes of it.
         'openfootball/squads' => [
             pclSquad('world_cup', '2018', PCL_TESTLAND, $person, 10, 1),
             pclSquad('champions_league', '2016-17', PCL_BETA, $person, 7, 2),
-            pclSquad('champions_league', '2026-27', PCL_DELTA, $person, 99, 3),
         ],
-        'openfootball/matches' => [$first, $second, $future, $cup],
+        'openfootball/matches' => [$first, $final, $cup],
         'openfootball/goals' => [
             pclGoal($first, PCL_BETA, $person, 10, 101),
-            pclGoal($second, PCL_BETA, $person, 5, 201),
-            pclGoal($second, PCL_BETA, $person, 20, 202),
-            pclGoal($second, PCL_BETA, $person, 30, 203),
-            pclGoal($future, PCL_DELTA, $person, 8, 301),
+            pclGoal($final, PCL_TESTLAND, $person, 10, 501),
             pclGoal($cup, PCL_TESTLAND, $person, 12, 401),
             pclGoal($cup, PCL_TESTLAND, $person, 40, 402),
-            pclGoal($cup, PCL_OTHERLAND, $person, 70, 403, true),
-        ],
-        'martj42/matches' => [$cupAgain],
-        'martj42/goals' => [
-            pclMartjGoal($cupAgain, PCL_TESTLAND, $person, 12, 9001),
-            pclMartjGoal($cupAgain, PCL_TESTLAND, $person, 40, 9002),
-            pclMartjGoal($cupAgain, PCL_OTHERLAND, $person, 70, 9003, true),
         ],
     ]);
 }
 
-it('makes every row of the player ladder with its exact text', function () {
+it('makes every row of the player ladder with its exact text, one clue per type', function () {
     pclStriker();
 
     $candidate = pclCandidate('Q770000100');
@@ -273,58 +270,50 @@ it('makes every row of the player ladder with its exact text', function () {
     expect([$candidate->kind, $candidate->qid, $candidate->name, $candidate->sitelinks, $candidate->aliases, $candidate->nation, $candidate->tags])
         ->toBe(['player', 'Q770000100', 'Ada Striker', 60, ['Ada Striker'], 'Q770000001', []])
         ->and(pclClues($candidate))->toBe([
-            ['born', 1, 'Born in 1987'],
-            ['position', 2, 'Played as a forward'],
-            ['shirt', 3, 'Wore number 7 at the 2016-17 UEFA Champions League'],
-            ['shirt', 3, 'Wore number 10 at the 2018 FIFA World Cup'],
-            ['tournament_goals', 4, 'Scored 1 goal at the 2016-17 UEFA Champions League'],
-            ['tournament_goals', 4, 'Scored 2 goals at the 2018 FIFA World Cup'],
-            ['league_goals', 5, 'Scored 12 league goals for Alpha Town'],
-            ['club', 6, 'Played for Alpha Town from 2004 to 2006'],
-            ['club', 6, 'Played for Gamma City in 2012'],
-            ['nt_goals', 8, 'Scored 45 goals for Testland'],
-            ['caps', 9, 'Won 104 caps for Testland'],
-            ['club', 11, 'Played for Beta United from 2006 to 2012'],
-        ]);
+            ['shirt', 1, 'Wore number 10 for Testland at the 2018 FIFA World Cup'],
+            ['final_goal', 2, 'Scored in the final of the 2014 FIFA World Cup'],
+            ['two_clubs', 4, 'Played for Alpha Town and Gamma City in 2006'],
+            ['club_goals', 5, 'Scored 7 league goals for Echo Wanderers from 2008 to 2010'],
+            ['club', 6, 'Played for Delta Rovers from 2014 to 2016'],
+            ['born', 7, 'Born in 1987'],
+            ['position', 8, 'Played as a forward'],
+            ['best_club', 11, 'Played for Beta United from 2010 to 2012'],
+        ])
+        // The nation is named once (the shirt clue): no tournament goals, no international, no title; the old types are gone.
+        ->and(pclTypes($candidate))->each->not->toBeIn(['tournament_goals', 'international', 'caps', 'title', 'league_goals', 'nt_goals'])
+        ->and(array_unique(pclTypes($candidate)))->toHaveCount(count($candidate->clues));
 });
 
-it('names the fact each clue states', function () {
+it('names the fact, the keys and the match of each clue', function () {
     pclStriker();
 
-    expect(array_map(fn (Clue $clue): array => [$clue->type, $clue->rank, $clue->fact], pclCandidate('Q770000100')->clues))->toBe([
-        ['born', 1, 'born'],
-        ['position', 2, 'position'],
-        ['shirt', 3, 'edition:Q770000401'],
-        ['shirt', 3, 'edition:Q770000404'],
-        ['tournament_goals', 4, 'edition:Q770000401'],
-        ['tournament_goals', 4, 'edition:Q770000404'],
-        ['league_goals', 5, 'league_goals:'.PCL_ALPHA],
-        ['club', 6, 'club:'.PCL_ALPHA],
-        ['club', 6, 'club:'.PCL_GAMMA],
-        ['nt_goals', 8, 'nt_goals:'.PCL_TESTLAND],
-        ['caps', 9, 'caps:'.PCL_TESTLAND],
-        ['club', 11, 'club:'.PCL_BETA],
+    expect(array_map(fn (Clue $clue): array => [$clue->type, $clue->fact, $clue->keys, $clue->match], pclCandidate('Q770000100')->clues))->toBe([
+        ['shirt', 'edition:Q770000404', ['edition:Q770000404', 'entity:Q770000001'],
+            ['rule' => 'shirt', 'edition' => 'Q770000404', 'team' => 'Q770000001', 'number' => 10]],
+        ['final_goal', 'final_goal:Q770000405', ['edition:Q770000405'], ['rule' => 'final_goal', 'edition' => 'Q770000405']],
+        ['two_clubs', 'two_clubs:'.PCL_ALPHA.':'.PCL_GAMMA, ['entity:'.PCL_ALPHA, 'entity:'.PCL_GAMMA],
+            ['rule' => 'two_clubs', 'first' => PCL_ALPHA, 'second' => PCL_GAMMA, 'year' => 2006]],
+        ['club_goals', 'club:'.PCL_ECHO, ['entity:'.PCL_ECHO],
+            ['rule' => 'club_goals', 'club' => PCL_ECHO, 'from' => 2008, 'to' => 2010, 'goals' => 7]],
+        ['club', 'club:'.PCL_DELTA, ['entity:'.PCL_DELTA], ['rule' => 'club_spell', 'club' => PCL_DELTA, 'from' => 2014, 'to' => 2016]],
+        ['born', 'born', [], null],
+        ['position', 'position', [], null],
+        ['best_club', 'club:'.PCL_BETA, ['entity:'.PCL_BETA], ['rule' => 'club_spell', 'club' => PCL_BETA, 'from' => 2010, 'to' => 2012]],
     ]);
 });
 
 it('records the sitelinks of the entity a clue names and the entities it tags', function () {
     pclStriker();
 
-    $clues = pclCandidate('Q770000100')->clues;
-
-    expect(array_map(fn (Clue $clue): array => [$clue->type, $clue->sitelinks, $clue->tags], $clues))->toBe([
+    expect(array_map(fn (Clue $clue): array => [$clue->type, $clue->sitelinks, $clue->tags], pclCandidate('Q770000100')->clues))->toBe([
+        ['shirt', 40, ['Q19317', PCL_TESTLAND, 'Q770000001']],
+        ['final_goal', 25, ['Q19317']],
+        ['two_clubs', 30, [PCL_ALPHA, PCL_GAMMA]],
+        ['club_goals', 30, [PCL_ECHO]],
+        ['club', 40, [PCL_DELTA]],
         ['born', 0, []],
         ['position', 0, []],
-        ['shirt', 25, ['Q18756']],
-        ['shirt', 40, ['Q19317']],
-        ['tournament_goals', 25, ['Q18756']],
-        ['tournament_goals', 40, ['Q19317']],
-        ['league_goals', 20, [PCL_ALPHA]],
-        ['club', 20, [PCL_ALPHA]],
-        ['club', 30, [PCL_GAMMA]],
-        ['nt_goals', 70, [PCL_TESTLAND, 'Q770000001']],
-        ['caps', 70, [PCL_TESTLAND, 'Q770000001']],
-        ['club', 90, [PCL_BETA]],
+        ['best_club', 90, [PCL_BETA]],
     ]);
 });
 
@@ -333,95 +322,227 @@ it('cites the rows and columns each clue stands on', function () {
 
     $sources = [];
     foreach (pclCandidate('Q770000100')->clues as $clue) {
-        $sources[$clue->text] = $clue->sources;
+        $sources[$clue->type] = $clue->sources;
     }
-    $spell = fn (int $n): array => [['url' => 'https://www.wikidata.org/wiki/Q770000100', 'note' => "Wikidata P54: Q770000100\$spell-$n, retrieved 2026-12-01"]];
+    $spell = fn (int $n): array => ['url' => 'https://www.wikidata.org/wiki/Q770000100', 'note' => "Wikidata P54: Q770000100\$spell-$n, retrieved 2026-12-01"];
     $column = fn (string $property): array => [['url' => 'https://www.wikidata.org/wiki/Q770000100', 'note' => "Wikidata $property: Q770000100"]];
     $cl = 'https://github.com/openfootball/champions-league/blob/abfaeddc2ee3d14f99ecc163c9ddb46cb4d67cef';
     $wc = 'https://github.com/openfootball/worldcup/blob/25260b1d629c74ade80b5724b0b7e21cd1104458';
-    $martj = 'https://github.com/martj42/international_results/blob/ca84241bb3eed854a1956a2fab442fe4daad40dd';
 
-    expect($sources['Played for Alpha Town from 2004 to 2006'])->toBe($spell(1))
-        ->and($sources['Played for Gamma City in 2012'])->toBe($spell(3))
-        ->and($sources['Played for Beta United from 2006 to 2012'])->toBe($spell(2))
-        ->and($sources['Scored 12 league goals for Alpha Town'])->toBe($spell(1))
-        ->and($sources['Scored 45 goals for Testland'])->toBe($spell(5))
-        ->and($sources['Won 104 caps for Testland'])->toBe($spell(5))
-        ->and($sources['Born in 1987'])->toBe($column('P569'))
-        ->and($sources['Played as a forward'])->toBe($column('P413'))
-        ->and($sources['Wore number 7 at the 2016-17 UEFA Champions League'])->toBe([
-            ['url' => "$wc/more/2016-17_squads.txt#L2", 'note' => 'openfootball squad: '.PCL_WC.':more/2016-17_squads.txt#L2, retrieved 2026-12-01'],
-        ])
-        ->and($sources['Wore number 10 at the 2018 FIFA World Cup'])->toBe([
+    expect($sources['club'])->toBe([$spell(5)])
+        ->and($sources['best_club'])->toBe([$spell(4)])
+        ->and($sources['club_goals'])->toBe([$spell(3)])
+        // Both spells; the assembler writes the first one.
+        ->and($sources['two_clubs'])->toBe([$spell(1), $spell(2)])
+        ->and($sources['born'])->toBe($column('P569'))
+        ->and($sources['position'])->toBe($column('P413'))
+        ->and($sources['shirt'])->toBe([
             ['url' => "$wc/more/2018_squads.txt#L1", 'note' => 'openfootball squad: '.PCL_WC.':more/2018_squads.txt#L1, retrieved 2026-12-01'],
         ])
-        ->and($sources['Scored 1 goal at the 2016-17 UEFA Champions League'])->toBe([
-            ['url' => "$cl/2016-17/cup.txt#L101", 'note' => 'openfootball goal: '.PCL_CL.':2016-17/cup.txt#L101, retrieved 2026-12-01'],
-        ])
-        // Counted over two rows, each given by both sources; the row with the smallest ref is cited, the own goal not
-        // counted.
-        ->and($sources['Scored 2 goals at the 2018 FIFA World Cup'])->toBe([
-            ['url' => "$cl/2018/cup.txt#L401", 'note' => 'openfootball goal: '.PCL_CL.':2018/cup.txt#L401, retrieved 2026-12-01 (1 of 2 rows)'],
-            ['url' => "$martj/goalscorers.csv#L9001", 'note' => 'martj42/international_results goal: '.PCL_MARTJ.':goalscorers.csv#L9001, retrieved 2026-12-01 (1 of 2 rows)'],
+        ->and($sources['final_goal'])->toBe([
+            ['url' => "$cl/2014/cup.txt#L501", 'note' => 'openfootball goal: '.PCL_CL.':2014/cup.txt#L501, retrieved 2026-12-01'],
         ]);
 });
 
-it('takes edition clues only from editions that ended before the as-of year', function () {
+it('takes edition clues only from editions that ended before the as-of year, the nation falling through the slots', function () {
     pclStriker();
 
+    // The 2018 edition has not ended in 2018: no shirt, and its goals are no clue either, so the caps name the nation.
     $in2018 = pclCandidate('Q770000100', 2018);
     $without = pclCandidate('Q770000100', null);
 
-    expect(pclTexts($in2018, 'shirt'))->toBe(['Wore number 7 at the 2016-17 UEFA Champions League'])
-        ->and(pclTexts($in2018, 'tournament_goals'))->toBe(['Scored 1 goal at the 2016-17 UEFA Champions League'])
-        ->and(pclTexts(pclCandidate('Q770000100', 2017), 'shirt'))->toBe([])
+    expect(pclTexts($in2018, 'shirt'))->toBe([])
+        ->and(pclTexts($in2018, 'tournament_goals'))->toBe([])
+        ->and(pclTexts($in2018, 'final_goal'))->toBe(['Scored in the final of the 2014 FIFA World Cup'])
+        ->and(pclTexts($in2018, 'international'))->toBe(['Won 104 caps and scored 45 goals for Testland'])
+        ->and(pclTexts(pclCandidate('Q770000100', 2014), 'final_goal'))->toBe([])
         ->and(pclTexts($without, 'shirt'))->toBe([])
-        ->and(pclTexts($without, 'tournament_goals'))->toBe([])
-        ->and(pclTexts($without, 'caps'))->toBe(['Won 104 caps for Testland']);
+        ->and(pclTexts($without, 'final_goal'))->toBe([])
+        ->and(pclTexts($without, 'international'))->toBe(['Won 104 caps and scored 45 goals for Testland']);
 });
 
-it('picks the least sitelinked entities, on a tie the lower QID number and then the earlier year', function () {
+it('names the nation in one clue: the title, else the shirt, else the tournament goals, else the caps', function () {
     $person = 'Q770000100';
+    $final18 = [...pclMatch('world_cup', '2018', '2018-07-15', PCL_TESTLAND, PCL_OTHERLAND, 400), 'round' => 'Final'];
+    $final14 = [...pclMatch('world_cup', '2014', '2014-07-13', PCL_TESTLAND, PCL_OTHERLAND, 500), 'round' => 'Final'];
     pclSync([
-        'people' => [pclPerson($person, 'Ada Striker', [
-            pclSpell(PCL_ECHO, '1999', '2000', 20, 4),
-            pclSpell(PCL_GAMMA, '2010', '2011'),
-            pclSpell(PCL_GAMMA, '2002', '2003'),
-            pclSpell(PCL_BETA, '2008', '2009', 30, 9),
-            pclSpell(PCL_BETA, '2004', '2005'),
-        ])],
-        // Both editions have 25 sitelinks: the lower QID number is the Champions League's.
+        'editions' => pclTitleEditions(),
+        'people' => [pclPerson($person, 'Ada Striker', [pclSpell(PCL_TESTLAND, '2007', '2019', 104, 45)])],
         'openfootball/squads' => [
             pclSquad('world_cup', '2014', PCL_TESTLAND, $person, 5, 1),
-            pclSquad('champions_league', '2016-17', PCL_BETA, $person, 8, 2),
+            pclSquad('world_cup', '2018', PCL_TESTLAND, $person, 10, 2),
         ],
+        'openfootball/matches' => [$final18, $final14],
+        'openfootball/goals' => [pclGoal($final18, PCL_TESTLAND, $person, 12, 401), pclGoal($final14, PCL_TESTLAND, $person, 30, 501)],
     ]);
 
     $candidate = pclCandidate($person);
 
-    // Gamma and Echo have 30 sitelinks each, and Gamma the lower QID number; the next club is another one.
-    expect(pclTexts($candidate, 'club', 6))->toBe(['Played for Gamma City from 2002 to 2003', 'Played for Echo Wanderers from 1999 to 2000'])
-        ->and(pclTexts($candidate, 'club', 11))->toBe(['Played for Beta United from 2004 to 2005'])
-        ->and(pclTexts($candidate, 'shirt'))->toBe(['Wore number 8 at the 2016-17 UEFA Champions League', 'Wore number 5 at the 2014 FIFA World Cup'])
-        // Echo's is the only spell at that club; Beta has two.
-        ->and(pclTexts($candidate, 'league_goals'))->toBe(['Scored 4 league goals for Echo Wanderers']);
+    // Testland won both finals. The final-goal clue (rank 2) takes the best known one, 2018; the title, the only clue
+    // that names the nation, takes the other edition.
+    expect(pclClues($candidate))->toBe([
+        ['final_goal', 2, 'Scored in the final of the 2018 FIFA World Cup'],
+        ['born', 7, 'Born in 1987'],
+        ['position', 8, 'Played as a forward'],
+        ['title', 10, 'Won the 2014 FIFA World Cup with Testland, wearing number 5'],
+    ]);
+});
+
+it('gives the shirt of the least known edition with a number, a tie going to the lower QID number', function () {
+    $person = 'Q770000100';
+    pclSync([
+        'people' => [pclPerson($person, 'Ada Striker', [])],
+        'openfootball/squads' => [pclSquad('world_cup', '2014', PCL_TESTLAND, $person, 5, 1), pclSquad('world_cup', '2018', PCL_TESTLAND, $person, 10, 2)],
+    ]);
+
+    expect(pclTexts(pclCandidate($person), 'shirt'))->toBe(['Wore number 5 for Testland at the 2014 FIFA World Cup']);
+
+    // Both editions have 25 sitelinks: the lower QID number is the 2018 one's.
+    pclSync([
+        'editions' => [
+            pclEdition('Q770000404', 'Q19317', '2018', 25), pclEdition('Q770000405', 'Q19317', '2014', 25),
+        ],
+        'people' => [pclPerson($person, 'Ada Striker', [])],
+        'openfootball/squads' => [pclSquad('world_cup', '2014', PCL_TESTLAND, $person, 5, 1), pclSquad('world_cup', '2018', PCL_TESTLAND, $person, 10, 2)],
+    ]);
+
+    expect(pclTexts(pclCandidate($person), 'shirt'))->toBe(['Wore number 10 for Testland at the 2018 FIFA World Cup']);
+});
+
+it('makes a tournament goals clue when there is no shirt clue and cites the first of the rows', function () {
+    $person = 'Q770000100';
+    $cup = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 400);
+    $cupAgain = pclMartjMatch($cup, 9000);
+    pclSync([
+        'people' => [pclPerson($person, 'Ada Striker', [pclSpell(PCL_TESTLAND, '2007', '2018', 104, 45)])],
+        'openfootball/matches' => [$cup],
+        'openfootball/goals' => [pclGoal($cup, PCL_TESTLAND, $person, 12, 401), pclGoal($cup, PCL_TESTLAND, $person, 40, 402), pclGoal($cup, PCL_OTHERLAND, $person, 70, 403, true)],
+        'martj42/matches' => [$cupAgain],
+        'martj42/goals' => [
+            pclMartjGoal($cupAgain, PCL_TESTLAND, $person, 12, 9001),
+            pclMartjGoal($cupAgain, PCL_TESTLAND, $person, 40, 9002),
+            pclMartjGoal($cupAgain, PCL_OTHERLAND, $person, 70, 9003, true),
+        ],
+    ]);
+
+    $clues = pclCandidate($person)->clues;
+    $goals = array_values(array_filter($clues, fn (Clue $clue): bool => $clue->type === 'tournament_goals'));
+    $cl = 'https://github.com/openfootball/champions-league/blob/abfaeddc2ee3d14f99ecc163c9ddb46cb4d67cef';
+    $martj = 'https://github.com/martj42/international_results/blob/ca84241bb3eed854a1956a2fab442fe4daad40dd';
+
+    // Two rows, each given by both sources; the row with the smallest ref is cited, the own goal not counted; the caps
+    // clue is not made, the goals clue names the nation.
+    expect($goals)->toHaveCount(1)
+        ->and([$goals[0]->rank, $goals[0]->text, $goals[0]->fact, $goals[0]->keys, $goals[0]->match, $goals[0]->sitelinks, $goals[0]->tags])->toBe([
+            3, 'Scored 2 goals for Testland at the 2018 FIFA World Cup', 'edition:Q770000404', ['edition:Q770000404', 'entity:Q770000001'],
+            ['rule' => 'tournament_goals', 'edition' => 'Q770000404', 'team' => 'Q770000001', 'goals' => 2], 40, ['Q19317', PCL_TESTLAND, 'Q770000001'],
+        ])
+        ->and($goals[0]->sources)->toBe([
+            ['url' => "$cl/2018/cup.txt#L401", 'note' => 'openfootball goal: '.PCL_CL.':2018/cup.txt#L401, retrieved 2026-12-01 (1 of 2 rows)'],
+            ['url' => "$martj/goalscorers.csv#L9001", 'note' => 'martj42/international_results goal: '.PCL_MARTJ.':goalscorers.csv#L9001, retrieved 2026-12-01 (1 of 2 rows)'],
+        ])
+        ->and(pclTexts(pclCandidate($person), 'international'))->toBe([])
+        ->and(pclTexts(pclCandidate($person), 'caps'))->toBe([]);
+});
+
+it('makes the caps clue for a player with neither a title, a shirt nor tournament goals', function () {
+    pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [pclSpell(PCL_TESTLAND, '2007', '2018', 104, 45)])]]);
+
+    $clue = pclCandidate('Q770000100')->clues[2];
+
+    expect([$clue->type, $clue->rank, $clue->text, $clue->fact, $clue->keys, $clue->match, $clue->sitelinks, $clue->tags])->toBe([
+        'international', 9, 'Won 104 caps and scored 45 goals for Testland', 'caps:'.PCL_TESTLAND, ['entity:Q770000001'], null, 70, [PCL_TESTLAND, 'Q770000001'],
+    ]);
+});
+
+it('skips an edition whose goals the sources disagree on, and a goalkeeper with more than 5', function () {
+    $person = 'Q770000100';
+    $old = pclMatch('world_cup', '2014', '2014-06-15', PCL_TESTLAND, PCL_OTHERLAND, 100);
+    $new = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 200);
+    $oldAgain = pclMartjMatch($old, 9000);
+    pclSync([
+        'people' => [pclPerson($person, 'Ada Striker', [])],
+        'openfootball/matches' => [$old, $new],
+        'openfootball/goals' => [pclGoal($old, PCL_TESTLAND, $person, 12, 101), pclGoal($old, PCL_TESTLAND, $person, 30, 102), pclGoal($new, PCL_TESTLAND, $person, 50, 201)],
+        'martj42/matches' => [$oldAgain],
+        // The second goal of 2014 agrees, the first has another minute: the reconciler writes it as conflicting.
+        'martj42/goals' => [pclMartjGoal($oldAgain, PCL_TESTLAND, $person, 80, 9001), pclMartjGoal($oldAgain, PCL_TESTLAND, $person, 30, 9002)],
+    ]);
+
+    expect(pclTexts(pclCandidate($person), 'tournament_goals'))->toBe(['Scored 1 goal for Testland at the 2018 FIFA World Cup']);
+});
+
+it('gives a goalkeeper no tournament goals above 5', function (int $goals, array $texts) {
+    $match = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 100);
+    pclSync([
+        'people' => [pclPerson('Q770000100', 'Ada Keeper', [], position: 'goalkeeper')],
+        'openfootball/matches' => [$match],
+        'openfootball/goals' => array_map(fn (int $n): array => pclGoal($match, PCL_TESTLAND, 'Q770000100', $n, 100 + $n), range(1, $goals)),
+    ]);
+
+    expect(pclTexts(pclCandidate('Q770000100'), 'tournament_goals'))->toBe($texts);
+})->with([
+    '5 goals' => [5, ['Scored 5 goals for Testland at the 2018 FIFA World Cup']],
+    '6 goals' => [6, []],
+]);
+
+it('counts no tournament goals for a club', function () {
+    $match = pclMatch('champions_league', '2016-17', '2016-09-14', PCL_BETA, PCL_ALPHA, 100);
+    pclSync([
+        'people' => [pclPerson('Q770000100', 'Ada Striker', [])],
+        'openfootball/matches' => [$match],
+        'openfootball/goals' => [pclGoal($match, PCL_BETA, 'Q770000100', 10, 101)],
+    ]);
+
+    expect(pclTexts(pclCandidate('Q770000100'), 'tournament_goals'))->toBe([]);
+});
+
+it('makes a final goal clue at the best known edition whose final the player scored in', function () {
+    $person = 'Q770000100';
+    $final14 = [...pclMatch('world_cup', '2014', '2014-07-13', PCL_TESTLAND, PCL_OTHERLAND, 100), 'round' => 'Final'];
+    $final18 = [...pclMatch('world_cup', '2018', '2018-07-15', PCL_TESTLAND, PCL_OTHERLAND, 200), 'round' => 'Final'];
+    $group = pclMatch('champions_league', '2016-17', '2016-09-14', PCL_BETA, PCL_ALPHA, 300);
+    pclSync([
+        'people' => [pclPerson($person, 'Ada Striker', [])],
+        'openfootball/matches' => [$final14, $final18, $group],
+        'openfootball/goals' => [
+            pclGoal($final14, PCL_TESTLAND, $person, 12, 101),
+            // An own goal is no goal scored; a group match is no final.
+            pclGoal($final18, PCL_TESTLAND, $person, 30, 201, true),
+            pclGoal($group, PCL_BETA, $person, 10, 301),
+        ],
+    ]);
+
+    expect(pclTexts(pclCandidate($person), 'final_goal'))->toBe(['Scored in the final of the 2014 FIFA World Cup']);
+
+    pclSync([
+        'people' => [pclPerson($person, 'Ada Striker', [])],
+        'openfootball/matches' => [$final14, $final18],
+        'openfootball/goals' => [pclGoal($final14, PCL_TESTLAND, $person, 12, 101), pclGoal($final18, PCL_TESTLAND, $person, 30, 201)],
+    ]);
+
+    // 2018 has the most sitelinks (40 against 25).
+    expect(pclTexts(pclCandidate($person), 'final_goal'))->toBe(['Scored in the final of the 2018 FIFA World Cup']);
+
+    Goal::query()->update(['confirmation' => Confirmation::Conflicting->value]);
+
+    expect(pclTexts(pclCandidate($person), 'final_goal'))->toBe([]);
 });
 
 it('gives only the best known club of a player with spells at one club', function () {
     pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [pclSpell(PCL_ALPHA, '2004', '2006')], born: null, position: null)]]);
 
-    expect(pclClues(pclCandidate('Q770000100')))->toBe([['club', 11, 'Played for Alpha Town from 2004 to 2006']]);
+    expect(pclClues(pclCandidate('Q770000100')))->toBe([['best_club', 11, 'Played for Alpha Town from 2004 to 2006']]);
 });
 
-// The same club can give the league goals (rank 5) and be the best known club (rank 11): two facts, two clues.
-it('gives the league goals of a club and the club itself different facts', function () {
+// A club is named once: the best known club is kept for the last clue, so a player with one club gets no league goals clue.
+it('keeps the best known club for the best club clue', function () {
     pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [pclSpell(PCL_BETA, '2004', '2006', 50, 12)])]]);
 
     expect(array_map(fn (Clue $clue): array => [$clue->type, $clue->rank, $clue->fact], pclCandidate('Q770000100')->clues))->toBe([
-        ['born', 1, 'born'],
-        ['position', 2, 'position'],
-        ['league_goals', 5, 'league_goals:'.PCL_BETA],
-        ['club', 11, 'club:'.PCL_BETA],
+        ['born', 7, 'born'],
+        ['position', 8, 'position'],
+        ['best_club', 11, 'club:'.PCL_BETA],
     ]);
 });
 
@@ -435,7 +556,7 @@ it('says whether a goal count can be true through a public static method', funct
     'a defender above half the games' => [51, 100, Position::Defender, false],
 ]);
 
-it('offers the three least known clubs and the best known one, no more', function () {
+it('offers one plain club, the least known one but the best known, and the best known club', function () {
     pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [
         pclSpell(PCL_ALPHA, '2000', '2001'),
         pclSpell(PCL_BETA, '2002', '2003'),
@@ -444,19 +565,35 @@ it('offers the three least known clubs and the best known one, no more', functio
         pclSpell(PCL_ECHO, '2008', '2009'),
     ])]]);
 
-    $candidate = pclCandidate('Q770000100');
+    expect(pclClues(pclCandidate('Q770000100')))->toBe([
+        ['club', 6, 'Played for Alpha Town from 2000 to 2001'],
+        ['born', 7, 'Born in 1987'],
+        ['position', 8, 'Played as a forward'],
+        ['best_club', 11, 'Played for Beta United from 2002 to 2003'],
+    ]);
+});
 
-    // Delta (40) is neither among the three least known (Alpha 20, Gamma 30, Echo 30) nor the best known (Beta 90).
-    expect(pclTexts($candidate, 'club', 6))->toBe([
-        'Played for Alpha Town from 2000 to 2001', 'Played for Gamma City from 2004 to 2005', 'Played for Echo Wanderers from 2008 to 2009',
-    ])->and(pclTexts($candidate, 'club', 11))->toBe(['Played for Beta United from 2002 to 2003']);
+it('makes a two clubs clue from a spell that ends the year the next starts, never with the best known club', function () {
+    pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [
+        pclSpell(PCL_ALPHA, '2000', '2002'),
+        pclSpell(PCL_GAMMA, '2002', '2004'),
+        pclSpell(PCL_DELTA, '2004', '2006'),
+        pclSpell(PCL_BETA, '2006', '2008'),
+        pclSpell(PCL_ECHO, '2008', null),
+    ])]]);
+
+    $clues = pclCandidate('Q770000100')->clues;
+    $pair = array_values(array_filter($clues, fn (Clue $clue): bool => $clue->type === 'two_clubs'));
+
+    // Alpha to Gamma (2002) is the less known pair (Gamma 30 against Delta 40); Delta to Beta and Beta to Echo name the
+    // best known club.
+    expect($pair)->toHaveCount(1)
+        ->and([$pair[0]->rank, $pair[0]->text, $pair[0]->sitelinks])->toBe([4, 'Played for Alpha Town and Gamma City in 2002', 30])
+        ->and(pclTexts(pclCandidate('Q770000100'), 'club'))->toBe(['Played for Delta Rovers from 2004 to 2006']);
 });
 
 it('uses single, confirmed and unclassified facts and none a conflicting row contradicts', function () {
     $person = 'Q770000100';
-    $old = pclMatch('world_cup', '2014', '2014-06-15', PCL_TESTLAND, PCL_OTHERLAND, 100);
-    $new = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 200);
-    $oldAgain = pclMartjMatch($old, 9000);
     pclSync([
         'people' => [pclPerson($person, 'Ada Striker', [
             pclSpell(PCL_ALPHA, '2000', '2002'),
@@ -472,18 +609,6 @@ it('uses single, confirmed and unclassified facts and none a conflicting row con
             pclSquad('world_cup', '2014', PCL_TESTLAND, $person, 4, 1),
             pclSquad('world_cup', '2018', PCL_TESTLAND, $person, 6, 2),
         ],
-        'openfootball/matches' => [$old, $new],
-        'openfootball/goals' => [
-            pclGoal($old, PCL_TESTLAND, $person, 12, 101),
-            pclGoal($old, PCL_TESTLAND, $person, 30, 102),
-            pclGoal($new, PCL_TESTLAND, $person, 50, 201),
-        ],
-        'martj42/matches' => [$oldAgain],
-        // The second goal of 2014 agrees, the first has another minute: the reconciler writes it as conflicting.
-        'martj42/goals' => [
-            pclMartjGoal($oldAgain, PCL_TESTLAND, $person, 80, 9001),
-            pclMartjGoal($oldAgain, PCL_TESTLAND, $person, 30, 9002),
-        ],
     ]);
     pclConfirm($person, 2000, Confirmation::Conflicting);
     pclConfirm($person, 1998, Confirmation::Conflicting);
@@ -493,18 +618,14 @@ it('uses single, confirmed and unclassified facts and none a conflicting row con
 
     $candidate = pclCandidate($person);
 
-    // The spell of 2001 overlaps the conflicting one of 2000 at the same club, the one of 2008 does not. The 2014
-    // World Cup sorts first (25 sitelinks), but one of its goals and its squad row are conflicting.
+    // The spell of 2001 overlaps the conflicting one of 2000 at the same club, the one of 2008 does not. The 2014 World
+    // Cup sorts first (25 sitelinks), but its squad row is conflicting.
     expect(pclClues($candidate))->toBe([
-        ['born', 1, 'Born in 1987'],
-        ['position', 2, 'Played as a forward'],
-        ['shirt', 3, 'Wore number 6 at the 2018 FIFA World Cup'],
-        ['tournament_goals', 4, 'Scored 1 goal at the 2018 FIFA World Cup'],
+        ['shirt', 1, 'Wore number 6 for Testland at the 2018 FIFA World Cup'],
         ['club', 6, 'Played for Alpha Town from 2008 to 2009'],
-        ['club', 6, 'Played for Gamma City from 2003 to 2004'],
-        ['club', 6, 'Played for Echo Wanderers from 2005 to 2006'],
-        ['caps', 9, 'Won 3 caps for Testland'],
-        ['club', 11, 'Played for Beta United in 2007'],
+        ['born', 7, 'Born in 1987'],
+        ['position', 8, 'Played as a forward'],
+        ['best_club', 11, 'Played for Beta United in 2007'],
     ])->and($candidate->nation)->toBe('Q770000001');
 });
 
@@ -531,9 +652,9 @@ it('uses no spell that started before the player was born', function () {
     $candidate = pclCandidate('Q770000100');
 
     // Beta United, the most sitelinked club, would be the best known club and give the league goals.
-    expect(pclTexts($candidate, 'club', 6))->toBe(['Played for Alpha Town from 2005 to 2006'])
-        ->and(pclTexts($candidate, 'club', 11))->toBe(['Played for Gamma City from 1987 to 1999'])
-        ->and(pclTexts($candidate, 'league_goals'))->toBe([]);
+    expect(pclTexts($candidate, 'club'))->toBe(['Played for Alpha Town from 2005 to 2006'])
+        ->and(pclTexts($candidate, 'best_club'))->toBe(['Played for Gamma City from 1987 to 1999'])
+        ->and(pclTexts($candidate, 'club_goals'))->toBe([]);
 });
 
 // A wrong year at the source, such as 53 years at Adana Demirspor, makes a spell nobody had.
@@ -545,43 +666,48 @@ it('uses no spell longer than 30 years', function (string $end, bool $used) {
 
     $candidate = pclCandidate('Q770000100');
 
-    expect([
-        pclTexts($candidate, 'club'), pclTexts($candidate, 'league_goals'), pclTexts($candidate, 'nt_goals'),
-        pclTexts($candidate, 'caps'), $candidate->nation,
-    ])->toBe($used
-        ? [["Played for Beta United from 1990 to $end"], ['Scored 12 league goals for Beta United'], ['Scored 12 goals for Testland'], ['Won 100 caps for Testland'], 'Q770000001']
-        : [[], [], [], [], null]);
+    expect([pclTexts($candidate, 'best_club'), pclTexts($candidate, 'international'), $candidate->nation])
+        ->toBe($used
+            ? [["Played for Beta United from 1990 to $end"], ['Won 100 caps and scored 12 goals for Testland'], 'Q770000001']
+            : [[], [], null]);
 })->with(['30 years' => ['2020', true], '31 years' => ['2021', false]]);
 
-it('counts league goals only for the one spell at a club, once it ended', function () {
+it('makes a league goals clue only for the one spell at a club, once it ended and started', function () {
     pclSync(['people' => [
         pclPerson('Q770000100', 'Ada Striker', [
-            pclSpell(PCL_ALPHA, '2000', '2001', null, 5),
+            pclSpell(PCL_ALPHA, '2000', '2001', 20, 5),
             pclSpell(PCL_ALPHA, '2008', null),
-            pclSpell(PCL_BETA, null, '2005', 1100, 1001),
+            pclSpell(PCL_ECHO, '2002', '2005', 1100, 1001),
             pclSpell(PCL_GAMMA, '2006', null, null, 7),
-            pclSpell(PCL_DELTA, '2002', '2003', null, 0),
+            pclSpell(PCL_DELTA, '2004', '2005', null, 0),
         ]),
-        pclPerson('Q770000101', 'Bea Winger', [pclSpell(PCL_GAMMA, '2001', '2002', 30, 1)]),
+        pclPerson('Q770000101', 'Bea Winger', [pclSpell(PCL_ALPHA, '2001', '2002', 30, 1), pclSpell(PCL_GAMMA, '2005', '2006')]),
+        // A spell without a start year gives no clue at all.
+        pclPerson('Q770000102', 'Cat Keeper', [pclSpell(PCL_ALPHA, null, '2002', 30, 1), pclSpell(PCL_GAMMA, '2005', '2006')]),
     ]]);
 
-    // A spell without a start year still gives its goals, but no "Played for" clue.
-    expect(pclTexts(pclCandidate('Q770000100'), 'league_goals'))->toBe(['Scored 1,001 league goals for Beta United'])
-        ->and(pclTexts(pclCandidate('Q770000100'), 'club', 11))->toBe(['Played for Delta Rovers from 2002 to 2003'])
-        ->and(pclTexts(pclCandidate('Q770000101'), 'league_goals'))->toBe(['Scored 1 league goal for Gamma City']);
+    // Alpha has two spells, Gamma's is open, Delta's has no goals; Delta, the best known closed club, is kept for the
+    // last clue.
+    expect(pclTexts(pclCandidate('Q770000100'), 'club_goals'))->toBe(['Scored 1,001 league goals for Echo Wanderers from 2002 to 2005'])
+        ->and(pclTexts(pclCandidate('Q770000100'), 'club'))->toBe(['Played for Alpha Town from 2000 to 2001'])
+        ->and(pclTexts(pclCandidate('Q770000100'), 'best_club'))->toBe(['Played for Delta Rovers from 2004 to 2005'])
+        ->and(pclTexts(pclCandidate('Q770000101'), 'club_goals'))->toBe(['Scored 1 league goal for Alpha Town from 2001 to 2002'])
+        ->and(pclTexts(pclCandidate('Q770000102'), 'club_goals'))->toBe([]);
 });
 
 // Wikidata holds goal counts that cannot be true, such as 571 goals in 61 games.
 it('states a goal count only when it can be true of the player', function (?string $position, ?int $apps, int $goals, bool $stated) {
     pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [
+        pclSpell(PCL_BETA, '2000', '2003'),
         pclSpell(PCL_ALPHA, '2004', '2006', $apps, $goals),
         pclSpell(PCL_TESTLAND, '2007', '2010', $apps, $goals),
     ], position: $position)]]);
 
     $candidate = pclCandidate('Q770000100');
 
-    expect(pclTexts($candidate, 'league_goals'))->toBe($stated ? ["Scored $goals league goals for Alpha Town"] : [])
-        ->and(pclTexts($candidate, 'nt_goals'))->toBe($stated ? ["Scored $goals goals for Testland"] : []);
+    expect(pclTexts($candidate, 'club_goals'))->toBe($stated ? ["Scored $goals league goals for Alpha Town from 2004 to 2006"] : [])
+        ->and(pclTexts($candidate, 'international'))->toBe($stated ? ["Won $apps caps and scored $goals goals for Testland"] : [])
+        ->and(pclTexts($candidate, 'caps'))->toBe(! $stated && $apps !== null ? ["Won $apps caps for Testland"] : []);
 })->with([
     'a goal in every game' => ['forward', 61, 61, true],
     'more goals than games' => ['forward', 61, 571, false],
@@ -597,26 +723,14 @@ it('states a goal count only when it can be true of the player', function (?stri
 
 it('takes the league goals of the next club when a count cannot be true', function () {
     pclSync(['people' => [pclPerson('Q770000100', 'Ada Striker', [
+        pclSpell(PCL_BETA, '1995', '1999'),
         pclSpell(PCL_ALPHA, '2000', '2001', 10, 30),
         pclSpell(PCL_GAMMA, '2002', '2003', 40, 12),
     ])]]);
 
-    expect(pclTexts(pclCandidate('Q770000100'), 'league_goals'))->toBe(['Scored 12 league goals for Gamma City']);
+    expect(pclTexts(pclCandidate('Q770000100'), 'club_goals'))->toBe(['Scored 12 league goals for Gamma City from 2002 to 2003'])
+        ->and(pclTexts(pclCandidate('Q770000100'), 'club'))->toBe(['Played for Alpha Town from 2000 to 2001']);
 });
-
-it('gives a goalkeeper no tournament goals above 5', function (int $goals, array $texts) {
-    $match = pclMatch('world_cup', '2018', '2018-06-15', PCL_TESTLAND, PCL_OTHERLAND, 100);
-    pclSync([
-        'people' => [pclPerson('Q770000100', 'Ada Keeper', [], position: 'goalkeeper')],
-        'openfootball/matches' => [$match],
-        'openfootball/goals' => array_map(fn (int $n): array => pclGoal($match, PCL_TESTLAND, 'Q770000100', $n, 100 + $n), range(1, $goals)),
-    ]);
-
-    expect(pclTexts(pclCandidate('Q770000100'), 'tournament_goals'))->toBe($texts);
-})->with([
-    '5 goals' => [5, ['Scored 5 goals at the 2018 FIFA World Cup']],
-    '6 goals' => [6, []],
-]);
 
 it('takes the nation and the caps from the national team spell with the most caps', function () {
     pclSync(['people' => [
@@ -625,7 +739,7 @@ it('takes the nation and the caps from the national team spell with the most cap
         pclPerson('Q770000101', 'Bea Winger', [pclSpell(PCL_TESTLAND, '2015', null, 30, 4), pclSpell(PCL_OTHERLAND, '2001', '2002', 2, 1)]),
         // Two spells at the same team: neither holds all the caps.
         pclPerson('Q770000102', 'Cat Keeper', [pclSpell(PCL_TESTLAND, '1990', '1992', 20, 2), pclSpell(PCL_TESTLAND, '1996', '1998', 10, 1)]),
-        // As many caps for both: the lower QID number.
+        // As many caps for both: the lower QID number; no goals, so the caps only.
         pclPerson('Q770000103', 'Dee Back', [pclSpell(PCL_OTHERLAND, '1990', '1992', 8, 0), pclSpell(PCL_TESTLAND, '1996', '1998', 8, 0)]),
         pclPerson('Q770000104', 'Eve Loner', [pclSpell(PCL_ALPHA, '1990', '1992')]),
     ]]);
@@ -635,11 +749,11 @@ it('takes the nation and the caps from the national team spell with the most cap
     $keeper = pclCandidate('Q770000102');
     $back = pclCandidate('Q770000103');
 
-    expect([$striker->nation, pclTexts($striker, 'nt_goals'), pclTexts($striker, 'caps')])
-        ->toBe(['Q770000002', ['Scored 1 goal for Otherland'], ['Won 1 cap for Otherland']])
-        ->and([$winger->nation, pclTexts($winger, 'nt_goals'), pclTexts($winger, 'caps')])->toBe(['Q770000001', [], []])
-        ->and([$keeper->nation, pclTexts($keeper, 'nt_goals'), pclTexts($keeper, 'caps')])->toBe(['Q770000001', [], []])
-        ->and([$back->nation, pclTexts($back, 'nt_goals'), pclTexts($back, 'caps')])->toBe(['Q770000001', [], ['Won 8 caps for Testland']])
+    expect([$striker->nation, pclTexts($striker, 'international'), pclTexts($striker, 'caps')])
+        ->toBe(['Q770000002', ['Won 1 cap and scored 1 goal for Otherland'], []])
+        ->and([$winger->nation, pclTexts($winger, 'international'), pclTexts($winger, 'caps')])->toBe(['Q770000001', [], []])
+        ->and([$keeper->nation, pclTexts($keeper, 'international'), pclTexts($keeper, 'caps')])->toBe(['Q770000001', [], []])
+        ->and([$back->nation, pclTexts($back, 'international'), pclTexts($back, 'caps')])->toBe(['Q770000001', [], ['Won 8 caps for Testland']])
         ->and(pclCandidate('Q770000104')->nation)->toBeNull();
 });
 
@@ -686,14 +800,33 @@ it('makes a title clue from the best known edition the national team won with th
     $wc = 'https://github.com/openfootball/worldcup/blob/25260b1d629c74ade80b5724b0b7e21cd1104458';
 
     expect($title)->toHaveCount(1)
-        ->and([$title[0]->rank, $title[0]->text, $title[0]->fact, $title[0]->sitelinks, $title[0]->tags])
-        ->toBe([10, 'Won the 2018 FIFA World Cup with Testland', 'title:Q770000404', 40, ['Q19317']])
+        ->and([$title[0]->rank, $title[0]->text, $title[0]->fact, $title[0]->keys, $title[0]->match, $title[0]->sitelinks, $title[0]->tags])
+        ->toBe([
+            10, 'Won the 2018 FIFA World Cup with Testland, wearing number 10', 'title:Q770000404', ['edition:Q770000404', 'entity:Q770000001'],
+            ['rule' => 'title', 'edition' => 'Q770000404', 'team' => 'Q770000001', 'number' => 10], 40, ['Q19317', PCL_TESTLAND, 'Q770000001'],
+        ])
         ->and($title[0]->sources)->toBe([
             ['url' => "$wc/more/2018_squads.txt#L2", 'note' => 'openfootball squad: '.PCL_WC.':more/2018_squads.txt#L2, retrieved 2026-12-01'],
             ['url' => 'https://www.wikidata.org/wiki/Q770000404', 'note' => 'Wikidata P1346: Q770000404$winner, retrieved 2026-12-01'],
         ])
-        // A squad of the other team, which did not win.
-        ->and(pclTexts(pclCandidate('Q770000101'), 'title'))->toBe([]);
+        // The title names the nation, so no shirt clue; a squad of the other team, which did not win, gives a shirt clue.
+        ->and(pclTexts(pclCandidate('Q770000100'), 'shirt'))->toBe([])
+        ->and(pclTexts(pclCandidate('Q770000101'), 'title'))->toBe([])
+        ->and(pclTexts(pclCandidate('Q770000101'), 'shirt'))->toBe(['Wore number 4 for Otherland at the 2018 FIFA World Cup']);
+});
+
+it('leaves the number out of a title clue when the squad row has none', function () {
+    pclSync([
+        'editions' => pclTitleEditions(),
+        'people' => [pclPerson('Q770000100', 'Ada Striker', [])],
+        'openfootball/squads' => [pclSquad('world_cup', '2018', PCL_TESTLAND, 'Q770000100', null, 1)],
+    ]);
+
+    $title = array_values(array_filter(pclCandidate('Q770000100')->clues, fn (Clue $clue): bool => $clue->type === 'title'));
+
+    expect([$title[0]->text, $title[0]->match])->toBe([
+        'Won the 2018 FIFA World Cup with Testland', ['rule' => 'title', 'edition' => 'Q770000404', 'team' => 'Q770000001'],
+    ]);
 });
 
 it('makes no title clue for an edition that has not ended or whose squad row is conflicting', function () {
@@ -703,7 +836,7 @@ it('makes no title clue for an edition that has not ended or whose squad row is 
         'openfootball/squads' => [pclSquad('world_cup', '2018', PCL_TESTLAND, 'Q770000100', 10, 1)],
     ]);
 
-    expect(pclTexts(pclCandidate('Q770000100'), 'title'))->toBe(['Won the 2018 FIFA World Cup with Testland'])
+    expect(pclTexts(pclCandidate('Q770000100'), 'title'))->toBe(['Won the 2018 FIFA World Cup with Testland, wearing number 10'])
         ->and(pclTexts(pclCandidate('Q770000100', 2018), 'title'))->toBe([])
         ->and(pclTexts(pclCandidate('Q770000100', null), 'title'))->toBe([]);
 

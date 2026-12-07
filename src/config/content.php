@@ -54,7 +54,9 @@ return [
         'min_sitelinks' => ['player' => 60, 'club' => 50, 'nation' => 60, 'stadium' => 45, 'competition' => 80],
         'tiers' => ['player' => [80, 65], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [70, 50], 'competition' => [100, 80]],
         // No puzzle holds more clues of one type than this.
-        'max_per_type' => 2,
+        'max_per_type' => 1,
+        // The first clue of a puzzle is true of at most this many entities of the answer's kind (FirstClueCounter).
+        'first_clue_max_candidates' => 5,
         // A stadium is rated by the lower of its own count and the count of its best known home club.
         'stadium' => ['rate_by_home_club' => true],
         // A person is an answer when the career reaches career_from (the latest end year of a spell, the start year of

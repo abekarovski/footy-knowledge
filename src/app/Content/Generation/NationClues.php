@@ -18,25 +18,36 @@ use App\Models\Entity;
 use App\Models\FootballMatch;
 use App\Models\Honour;
 use App\Models\NationalTeam;
+use App\Models\Shootout;
 use App\Models\Spell;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The Step by Step candidates of the nations whose men's national team reaches the popularity threshold, with every
  * clue the synced catalogue gives about that team and its nation. No clue comes from a conflicting row, from a spell
  * without an end year or from an edition that did not end before the as-of year.
  *
- * The ladder, hardest first (type, rank, fact): scorer 1 (`scorer:<person>`), appearance 2 and stage 3
- * (`edition:<edition>`), confederation 4, result 5 (`match:<source ref>`), honour 6 (up to two, `edition:<edition>`),
- * club 7 (`club:<club>`), caps 8 (`caps:<person>`, the best known player) and fifa_code 9. One clue of each type but
- * honour. The scorer is never the caps player, and the stage and appearance clues never name the same edition. The
- * result is the nation's widest win in a closed, undisputed edition (the larger goal margin, then the more goals, then
- * the earlier day, then the source reference), "Beat <opponent> <its goals>-<their goals> at the <edition>"; a draw, a
- * defeat, a conflicting match, a match outside an edition and a match without a citable source give none.
+ * The ladder, hardest first (type, rank): stage 1, shootout 2, result 3, exit 4, host 5, final 6, honour 7,
+ * confederation 8, scorer 9, club 10, caps 11, fifa_code 12. A builder offers at most one clue of each type. The
+ * clues that name an edition (stage to honour) each take a different edition and a different opponent: in rank order
+ * every type takes the least known usable one that no harder type took (honour: the best known), and the clue that
+ * names a player never is the one of the caps player. The edition clues, and only they, carry the `match` of
+ * FirstClueCounter; the clues that name a person, a club or nothing never open a puzzle.
  *
- * The static helpers are the rules this builder shares with StadiumClues and CompetitionClues.
+ * - stage: a final or semi-final of an edition the team did not win (`edition_teams.stage`); exit: a quarter-final,
+ *   round of 16 or group stage exit of an edition it did not win.
+ * - shootout: a penalty shoot-out it won at an edition (a `shootouts` row, the opponent a national team of a nation).
+ * - result: its widest win in a closed, undisputed edition (the larger goal margin, then the more goals, then the
+ *   earlier day, then the source reference); a draw, a defeat, a conflicting match, a match outside an edition and a
+ *   match without a citable source give none.
+ * - host: an edition whose `host_nation_id` is the nation. final: the final (matches.round 'Final') it won or lost,
+ *   its winner the side with more goals, else more penalties, else its shootouts row; no winner, no clue.
+ * - honour: the best known edition it won, its winner undisputed.
+ * - confederation: left out when every edition clue names an edition of a competition only that confederation's
+ *   members play (the Euro for UEFA): then it says what the clues already do.
+ *
+ * The static helpers are the rules this builder shares with ClubClues, StadiumClues and CompetitionClues.
  */
 final class NationClues
 {
@@ -70,7 +81,7 @@ final class NationClues
      * @param  string  $what  what a row of another source says
      * @return list<array{url: string, note: string}>
      */
-    public static function rowSources(Spell|Honour|EditionTeam|ClubStadium $row, string $property, string $what): array
+    public static function rowSources(Spell|Honour|EditionTeam|ClubStadium|Edition $row, string $property, string $what): array
     {
         $references = [
             [$row->source, $row->source_ref, $row->retrieved_at],
@@ -206,6 +217,7 @@ final class NationClues
     private function nations(array $teams, int $minPlayer, ?int $asOfYear): array
     {
         $teamIds = array_map(fn (NationalTeam $team): int => $team->entity_id, $teams);
+        $nationIds = array_map(fn (NationalTeam $team): ?int => $team->nation_id, $teams);
         $relations = ['edition.entity', 'edition.competition.entity'];
 
         $spells = Spell::query()
@@ -213,11 +225,15 @@ final class NationClues
             ->with('person.entity')->get()->groupBy('team_id');
         $honours = Honour::query()->whereIn('winner_id', $teamIds)->with($relations)->get()->groupBy('winner_id');
         $appearances = EditionTeam::query()->whereIn('team_id', $teamIds)->with($relations)->get()->groupBy('team_id');
-        $disputed = self::disputedEditions($honours->flatten()->pluck('edition_id')->all());
-        $clubs = Club::query()->whereIn('nation_id', array_map(fn (NationalTeam $team): ?int => $team->nation_id, $teams))
-            ->with('entity')->get()->groupBy('nation_id');
+        $hosted = Edition::query()->whereIn('host_nation_id', $nationIds)->with(['entity', 'competition.entity'])->get()->groupBy('host_nation_id');
+        $disputed = self::disputedEditions(array_values(array_unique([
+            ...$honours->flatten()->pluck('edition_id')->all(),
+            ...$appearances->flatten()->pluck('edition_id')->all(),
+            ...$hosted->flatten()->pluck('entity_id')->all(),
+        ])));
+        $clubs = Club::query()->whereIn('nation_id', $nationIds)->with('entity')->get()->groupBy('nation_id');
+        $matches = $this->matchOptions($teamIds, $asOfYear);
 
-        $results = $this->results($teamIds, $asOfYear);
         $candidates = [];
 
         foreach ($teams as $team) {
@@ -230,70 +246,81 @@ final class NationClues
             $teamQid = (string) $team->entity->wikidata_qid;
             $qid = (string) $nation->entity->wikidata_qid;
             $players = $this->players($spells->get($team->entity_id, new Collection), $minPlayer, [$teamQid, $qid]);
+            $mine = $matches[$team->entity_id] ?? [];
             $won = [];
             $honourOptions = [];
+            $stageOptions = [];
+            $exitOptions = [];
+            $hostOptions = [];
 
             foreach ($honours->get($team->entity_id, new Collection) as $honour) {
                 $won[$honour->edition_id] = true;
 
                 if (! isset($disputed[$honour->edition_id])) {
-                    $honourOptions[] = $this->edition($honour->edition, 'honour', 6, 'Won the', self::rowSources($honour, 'P1346', 'winner'), $asOfYear);
+                    $honourOptions[] = $this->edition($honour->edition, 'honour', 'Won the', self::rowSources($honour, 'P1346', 'winner'), $asOfYear, ['rule' => 'honour']);
                 }
             }
 
-            $caps = self::pick($this->playerClues($players, 'caps', 8, 'caps'), 1, most: true);
-            $capsQid = $caps === [] ? null : mb_substr($caps[0]->fact, mb_strlen('caps:'));
-            $scorers = array_values(array_filter($players, fn (array $player): bool => $player['goals'] > 0 && $player['qid'] !== $capsQid));
-            $scorer = self::pick($this->scorerClues($scorers), 1);
-
-            $stageOptions = [];
-            $appearanceOptions = [];
-            $disputedStages = self::disputedEditions($appearances->get($team->entity_id, new Collection)->pluck('edition_id')->all());
-
             foreach ($appearances->get($team->entity_id, new Collection) as $appearance) {
-                if (isset($won[$appearance->edition_id]) || $appearance->confirmation === Confirmation::Conflicting) {
+                if (isset($won[$appearance->edition_id]) || isset($disputed[$appearance->edition_id]) || $appearance->confirmation === Confirmation::Conflicting) {
                     continue;
                 }
 
-                $appearanceOptions[$appearance->edition_id] = $this->edition($appearance->edition, 'appearance', 2, 'Played at the', self::rowSources($appearance, 'P1923', 'team'), $asOfYear);
+                $sources = self::rowSources($appearance, 'P1923', 'team');
 
-                if (in_array($appearance->stage, [Stage::Final, Stage::SemiFinal], true) && ! isset($disputedStages[$appearance->edition_id])) {
+                if (in_array($appearance->stage, [Stage::Final, Stage::SemiFinal], true)) {
                     $verb = $appearance->stage === Stage::Final ? 'Reached the final of the' : 'Reached the semi-finals of the';
-                    $stageOptions[] = $this->edition($appearance->edition, 'stage', 3, $verb, self::rowSources($appearance, 'P1923', 'team'), $asOfYear);
+                    $stageOptions[] = $this->edition($appearance->edition, 'stage', $verb, $sources, $asOfYear, ['rule' => 'stage', 'stage' => $appearance->stage->value]);
+                }
+
+                $out = match ($appearance->stage) {
+                    Stage::QuarterFinal => 'Went out in the quarter-finals of the',
+                    Stage::RoundOf16 => 'Went out in the round of 16 of the',
+                    Stage::Group => 'Went out in the group stage of the',
+                    default => null,
+                };
+
+                if ($out !== null) {
+                    $exitOptions[] = $this->edition($appearance->edition, 'exit', $out, $sources, $asOfYear, ['rule' => 'exit', 'stage' => $appearance->stage->value]);
                 }
             }
 
-            $stage = self::pick(array_values(array_filter($stageOptions)), 1);
-            // Appearance and stage state the same fact when they name one edition: the appearance leaves it to the stage.
-            // The same goes for the edition of the result clue: a win at an edition says the team played in it.
-            $taken = [$stage === [] ? null : $stage[0]->fact, $results[$team->entity_id]['fact'] ?? null];
-            $appearanceOptions = array_filter($appearanceOptions, fn (?array $option): bool => $option !== null && ! in_array($option['clue']->fact, $taken, true));
-
-            // Only members of a confederation play a competition confined to it: an appearance there makes "A member of
-            // <confederation>" a clue that adds nothing. The appearance names another edition when there is one, else it
-            // stays and the confederation clue goes.
-            $confined = $nation->confederation === null ? []
-                : array_filter($appearanceOptions, fn (array $option): bool => self::confinedTo($option['clue']->tags[0] ?? '') === $nation->confederation);
-            $others = array_diff_key($appearanceOptions, $confined);
-            $appearance = self::pick(array_values($others !== [] ? $others : $appearanceOptions), 1);
-
-            $clues = [
-                ...$scorer,
-                ...$appearance,
-                ...$stage,
-            ];
-
-            if ($nation->confederation !== null && ($confined === [] || $others !== [])) {
-                $clues[] = new Clue('confederation', 4, "A member of {$nation->confederation->value}", 0, [$this->sources->forColumn($qid, 'P463')], [], 'confederation');
+            foreach ($hosted->get($nation->entity_id, new Collection) as $edition) {
+                if ($edition->confirmation !== Confirmation::Conflicting) {
+                    $hostOptions[] = $this->edition($edition, 'host', 'Hosted the', self::rowSources($edition, 'P17', 'host'), $asOfYear, ['rule' => 'host']);
+                }
             }
 
-            array_push($clues, ...(isset($results[$team->entity_id]) ? [$results[$team->entity_id]['clue']] : []));
-            array_push($clues, ...self::pick(array_values(array_filter($honourOptions)), 2));
-            array_push($clues, ...self::pick($this->clubClues($clubs->get($nation->entity_id, new Collection)), 1, most: true));
-            array_push($clues, ...$caps);
+            // The caps player first: the scorer is never that person.
+            $taken = [];
+            $caps = $this->take($this->playerClues($players, 'caps', 11), $taken, most: true);
+            $scorer = $this->take($this->scorerClues(array_values(array_filter($players, fn (array $player): bool => $player['goals'] > 0))), $taken);
+
+            // Each type, hardest first, takes an edition and an opponent no harder type took.
+            $stage = $this->take(array_values(array_filter($stageOptions)), $taken);
+            $shootout = $this->first($mine['shootout'] ?? [], $taken);
+            $result = $this->first($mine['result'] ?? [], $taken);
+            $exit = $this->take(array_values(array_filter($exitOptions)), $taken);
+            $host = $this->take(array_values(array_filter($hostOptions)), $taken);
+            $final = $this->first($mine['final'] ?? [], $taken);
+            $honour = $this->take(array_values(array_filter($honourOptions)), $taken, most: true);
+            $club = $this->take($this->clubClues($clubs->get($nation->entity_id, new Collection)), $taken, most: true);
+
+            $editionClues = [...$stage, ...$shootout, ...$result, ...$exit, ...$host, ...$final, ...$honour];
+            $confederation = [];
+
+            // Only members of a confederation play a competition confined to it: when every edition the clues name is
+            // such a competition's, "A member of <confederation>" adds nothing.
+            if ($nation->confederation !== null && ($editionClues === [] || array_filter(
+                $editionClues, fn (Clue $clue): bool => self::confinedTo($clue->tags[0] ?? '') !== $nation->confederation,
+            ) !== [])) {
+                $confederation[] = new Clue('confederation', 8, "A member of {$nation->confederation->value}", 0, [$this->sources->forColumn($qid, 'P463')], [], 'confederation');
+            }
+
+            $clues = [...$stage, ...$shootout, ...$result, ...$exit, ...$host, ...$final, ...$honour, ...$confederation, ...$scorer, ...$club, ...$caps];
 
             if ($nation->fifa_code !== null) {
-                $clues[] = new Clue('fifa_code', 9, "Its FIFA code is {$nation->fifa_code}", 0, [$this->sources->forColumn($qid, 'P3441')], [], 'fifa_code');
+                $clues[] = new Clue('fifa_code', 12, "Its FIFA code is {$nation->fifa_code}", 0, [$this->sources->forColumn($qid, 'P3441')], [], 'fifa_code');
             }
 
             $candidates[] = new StepCandidate(
@@ -302,6 +329,46 @@ final class NationClues
         }
 
         return $candidates;
+    }
+
+    /**
+     * The one clue of an option list that names nothing a harder type took: the fewest (or the most) sitelinks first
+     * (`pick()`). What it names is added to $taken.
+     *
+     * @param  list<array{clue: Clue, qid: string, year: int}>  $options
+     * @param  list<string>  $taken  the keys the chosen clues name
+     * @return list<Clue>
+     */
+    private function take(array $options, array &$taken, bool $most = false): array
+    {
+        $free = array_values(array_filter($options, fn (array $option): bool => array_intersect($option['clue']->keys, $taken) === []));
+        $clues = self::pick($free, 1, $most);
+
+        foreach ($clues as $clue) {
+            array_push($taken, ...$clue->keys);
+        }
+
+        return $clues;
+    }
+
+    /**
+     * The first clue of a list, already in the order they are chosen in, that names nothing a harder type took.
+     *
+     * @param  list<array{key: list<int|string>, clue: Clue}>  $options
+     * @param  list<string>  $taken
+     * @return list<Clue>
+     */
+    private function first(array $options, array &$taken): array
+    {
+        foreach ($options as $option) {
+            if (array_intersect($option['clue']->keys, $taken) === []) {
+                array_push($taken, ...$option['clue']->keys);
+
+                return [$option['clue']];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -351,13 +418,12 @@ final class NationClues
 
     /**
      * @param  list<array{name: string, text: string, qid: string, year: int, sitelinks: int, sources: list<array{url: string, note: string}>, tags: list<string>, goals: int}>  $players
-     * @param  string  $fact  the fact name; the clue states `<fact>:<person QID>`
      * @return list<array{clue: Clue, qid: string, year: int}>
      */
-    private function playerClues(array $players, string $type, int $rank, string $fact): array
+    private function playerClues(array $players, string $type, int $rank): array
     {
         return array_map(fn (array $player): array => [
-            'clue' => new Clue($type, $rank, $player['text'], $player['sitelinks'], $player['sources'], $player['tags'], "$fact:{$player['qid']}"),
+            'clue' => new Clue($type, $rank, $player['text'], $player['sitelinks'], $player['sources'], $player['tags'], "$type:{$player['qid']}", ["entity:{$player['qid']}"]),
             'qid' => $player['qid'],
             'year' => $player['year'],
         ], $players);
@@ -375,7 +441,7 @@ final class NationClues
             $goals = number_format($player['goals']).($player['goals'] === 1 ? ' goal' : ' goals');
 
             return [
-                'clue' => new Clue('scorer', 1, "{$player['name']} scored $goals for them", $player['sitelinks'], $player['sources'], $player['tags'], "scorer:{$player['qid']}"),
+                'clue' => new Clue('scorer', 9, "{$player['name']} scored $goals for them", $player['sitelinks'], $player['sources'], $player['tags'], "scorer:{$player['qid']}", ["entity:{$player['qid']}"]),
                 'qid' => $player['qid'],
                 'year' => $player['year'],
             ];
@@ -383,82 +449,139 @@ final class NationClues
     }
 
     /**
-     * The result clue of each team: its widest win in a closed edition whose winner is not disputed, the larger goal
-     * margin first, then the more goals, then the earlier day, then the source reference. A draw, a defeat, a
-     * conflicting match and a match outside an edition are none, and so is an opponent that is no national team of a
-     * nation or a match without a citable source (the next widest win counts then).
+     * What the team's matches at editions give, by team entity id and type (`result`, `final`, `shootout`), each list in
+     * the order its clues are chosen in. An edition that is not closed or is disputed, a conflicting match or shootout,
+     * an opponent that is no national team of a nation and a match without a citable source give none.
+     *
+     * - result: a win, the larger goal margin first, then the more goals, then the earlier day, then the source reference.
+     * - final: a match of round `Final` with a winner (more goals, else more penalties, else its shootouts row), the
+     *   least known edition first.
+     * - shootout: a match whose shootouts row names the team the winner, the least known edition first.
      *
      * @param  list<int>  $teamIds  national team entity ids
-     * @return array<int, array{clue: Clue, fact: string}> the clue of a team that has one with the fact `edition:<QID>` of
-     *                                                     the edition it names, by team entity id
+     * @return array<int, array<string, list<array{key: list<int|string>, clue: Clue}>>>
      */
-    private function results(array $teamIds, ?int $asOfYear): array
+    private function matchOptions(array $teamIds, ?int $asOfYear): array
     {
         $national = fn (string $side): Closure => fn ($query) => $query->whereIn("{$side}_team_id", $teamIds)->where("{$side}_team_kind", EntityKind::NationalTeam);
         $matches = FootballMatch::query()
             ->whereNotNull('edition_id')
-            ->where('confirmation', '!=', Confirmation::Conflicting)
-            ->where(fn ($query) => $query
-                ->where(fn ($home) => $home->where('home_score', '>', DB::raw('away_score'))->where($national('home')))
-                ->orWhere(fn ($away) => $away->where('away_score', '>', DB::raw('home_score'))->where($national('away'))))
+            ->where(fn ($query) => $query->whereNull('confirmation')->orWhere('confirmation', '!=', Confirmation::Conflicting))
+            ->where(fn ($query) => $query->where($national('home'))->orWhere($national('away')))
             ->get();
 
         $editions = Edition::query()->whereIn('entity_id', $matches->pluck('edition_id')->unique()->all())
             ->with(['entity', 'competition.entity'])->get()->keyBy('entity_id');
         $disputed = self::disputedEditions($editions->keys()->all());
         $opponents = Entity::query()
-            ->whereIn('id', $matches->map(fn (FootballMatch $match): int => in_array($match->home_team_id, $teamIds, true) && $match->home_score > $match->away_score
-                ? $match->away_team_id : $match->home_team_id)->unique()->all())
+            ->whereIn('id', $matches->flatMap(fn (FootballMatch $match): array => [$match->home_team_id, $match->away_team_id])->unique()->all())
             ->with('nationalTeam.nation.entity')->get()->keyBy('id');
+        $shootouts = new Collection;
 
+        foreach (array_chunk($matches->pluck('id')->all(), 1000) as $ids) {
+            $shootouts = $shootouts->concat(Shootout::query()->whereIn('match_id', $ids)
+                ->where(fn ($query) => $query->whereNull('confirmation')->orWhere('confirmation', '!=', Confirmation::Conflicting))->get());
+        }
+
+        $shootouts = $shootouts->keyBy('match_id');
         $options = [];
 
         foreach ($matches as $match) {
-            $homeWon = $match->home_score > $match->away_score && in_array($match->home_team_id, $teamIds, true);
-            [$team, $other] = $homeWon ? [$match->home_team_id, $match->away_team_id] : [$match->away_team_id, $match->home_team_id];
-            [$wins, $losses] = $homeWon ? [$match->home_score, $match->away_score] : [$match->away_score, $match->home_score];
             $edition = $editions->get($match->edition_id);
-            $opponent = $opponents->get($other);
-            $named = $opponent?->nationalTeam?->nation?->entity;
             $competition = $edition?->competition?->entity;
-            $sources = $this->matchSources($match);
+            $editionQid = $edition?->entity->wikidata_qid;
 
-            if ($edition === null || isset($disputed[$edition->entity_id]) || ! self::isClosed($edition, $asOfYear) || $opponent === null
-                || $named === null || $named->wikidata_qid === null || $competition?->wikidata_qid === null || $sources === []) {
+            if ($edition === null || isset($disputed[$edition->entity_id]) || ! self::isClosed($edition, $asOfYear) || $competition?->wikidata_qid === null || $editionQid === null) {
                 continue;
             }
 
-            $options[$team][] = [
-                'fact' => "edition:{$edition->entity->wikidata_qid}",
-                'key' => [-($wins - $losses), -($wins + $losses), $match->played_on->format('Y-m-d'), $match->source_ref],
-                'clue' => new Clue(
-                    'result', 5, "Beat {$named->name} $wins-$losses at the {$edition->season} {$competition->name}", $opponent->sitelinks ?? 0, $sources,
-                    [$competition->wikidata_qid], "match:{$match->source_ref}",
-                ),
+            $shootout = $shootouts->get($match->id);
+            $sides = [
+                [$match->home_team_id, $match->away_team_id, $match->home_score, $match->away_score, $match->home_pens, $match->away_pens],
+                [$match->away_team_id, $match->home_team_id, $match->away_score, $match->home_score, $match->away_pens, $match->home_pens],
             ];
+
+            foreach ($sides as [$team, $other, $for, $against, $pens, $otherPens]) {
+                $named = $opponents->get($other)?->nationalTeam?->nation?->entity;
+
+                if (! in_array($team, $teamIds, true) || $named === null || $named->wikidata_qid === null) {
+                    continue;
+                }
+
+                $opponent = (string) $named->wikidata_qid;
+                $sitelinks = $opponents->get($other)->sitelinks ?? 0;
+                $keys = ["edition:$editionQid", "entity:$opponent"];
+                $at = "{$edition->season} {$competition->name}";
+                $tags = [(string) $competition->wikidata_qid];
+                $editionKey = [$edition->entity->sitelinks ?? 0, $edition->first_year, $match->source_ref];
+
+                if ($for > $against && ($sources = $this->fileSources($match, 'match')) !== []) {
+                    $options[$team]['result'][] = [
+                        'key' => [-($for - $against), -($for + $against), $match->played_on->format('Y-m-d'), $match->source_ref],
+                        'clue' => new Clue(
+                            'result', 3, "Beat {$named->name} $for-$against at the $at", $sitelinks, $sources, $tags, "match:{$match->source_ref}", $keys,
+                            ['rule' => 'result', 'edition' => $editionQid, 'opponent' => $opponent, 'for' => $for, 'against' => $against],
+                        ),
+                    ];
+                }
+
+                $shot = $shootout !== null && $shootout->winner_team_kind === EntityKind::NationalTeam && $shootout->winner_team_id === $team;
+
+                if ($shot && ($sources = $this->fileSources($shootout, 'shootout')) !== []) {
+                    $options[$team]['shootout'][] = [
+                        'key' => $editionKey,
+                        'clue' => new Clue(
+                            'shootout', 2, "Won a penalty shoot-out against {$named->name} at the $at", $sitelinks, $sources, $tags, "edition:$editionQid", $keys,
+                            ['rule' => 'shootout', 'edition' => $editionQid, 'opponent' => $opponent],
+                        ),
+                    ];
+                }
+
+                $won = match (true) {
+                    $for !== $against => $for > $against,
+                    $pens !== null && $otherPens !== null && $pens !== $otherPens => $pens > $otherPens,
+                    $shootout !== null => $shootout->winner_team_id === $team,
+                    default => null,
+                };
+
+                if ($match->round === 'Final' && $won !== null && ($sources = $this->fileSources($match, 'match')) !== []) {
+                    $text = match (true) {
+                        ! $won => "Lost the final of the $at to {$named->name}",
+                        $for > $against => "Beat {$named->name} $for-$against in the final of the $at",
+                        default => "Beat {$named->name} on penalties in the final of the $at",
+                    };
+                    $options[$team]['final'][] = [
+                        'key' => $editionKey,
+                        'clue' => new Clue(
+                            'final', 6, $text, $sitelinks, $sources, $tags, "edition:$editionQid", $keys,
+                            ['rule' => 'final', 'edition' => $editionQid, 'opponent' => $opponent, 'won' => $won ? 1 : 0],
+                        ),
+                    ];
+                }
+            }
         }
 
-        $results = [];
-
-        foreach ($options as $team => $list) {
-            usort($list, fn (array $a, array $b): int => $a['key'] <=> $b['key']);
-            $results[$team] = ['clue' => $list[0]['clue'], 'fact' => $list[0]['fact']];
+        foreach ($options as $team => $types) {
+            foreach ($types as $type => $list) {
+                usort($list, fn (array $a, array $b): int => $a['key'] <=> $b['key']);
+                $options[$team][$type] = $list;
+            }
         }
 
-        return $results;
+        return $options;
     }
 
     /**
-     * The sources of a match row: its own and, when set, the second one. Empty when no page can be built.
+     * The sources of a match or shootout row: its own and, when set, the second one. Empty when no page can be built.
      *
      * @return list<array{url: string, note: string}>
      */
-    private function matchSources(FootballMatch $match): array
+    private function fileSources(FootballMatch|Shootout $row, string $what): array
     {
         $sources = [];
 
-        foreach ([[$match->source, $match->source_ref, $match->retrieved_at], [$match->second_source, $match->second_source_ref, $match->second_retrieved_at]] as [$source, $ref, $retrievedAt]) {
-            $built = $source === null ? null : StepSources::forRow($source, $ref, 'match', $retrievedAt);
+        foreach ([[$row->source, $row->source_ref, $row->retrieved_at], [$row->second_source, $row->second_source_ref, $row->second_retrieved_at]] as [$source, $ref, $retrievedAt]) {
+            $built = $source === null ? null : StepSources::forRow($source, $ref, $what, $retrievedAt);
 
             if ($built !== null) {
                 $sources[] = $built;
@@ -472,9 +595,10 @@ final class NationClues
      * A clue naming an edition, or null when the edition has not ended or nothing can be cited.
      *
      * @param  list<array{url: string, note: string}>  $sources
+     * @param  array<string, int|string>  $match  the rule and its params but the edition
      * @return array{clue: Clue, qid: string, year: int}|null
      */
-    private function edition(Edition $edition, string $type, int $rank, string $verb, array $sources, ?int $asOfYear): ?array
+    private function edition(Edition $edition, string $type, string $verb, array $sources, ?int $asOfYear, array $match): ?array
     {
         $competition = $edition->competition->entity;
         $qid = $edition->entity->wikidata_qid;
@@ -483,10 +607,16 @@ final class NationClues
             return null;
         }
 
-        $text = "$verb {$edition->season} {$competition->name}";
+        $rank = match ($type) {
+            'stage' => 1,
+            'exit' => 4,
+            'host' => 5,
+            default => 7,
+        };
+        $match = ['rule' => $match['rule'], 'edition' => $qid, ...array_diff_key($match, ['rule' => 1])];
 
         return [
-            'clue' => new Clue($type, $rank, $text, $edition->entity->sitelinks ?? 0, $sources, [$competition->wikidata_qid], "edition:$qid"),
+            'clue' => new Clue($type, $rank, "$verb {$edition->season} {$competition->name}", $edition->entity->sitelinks ?? 0, $sources, [$competition->wikidata_qid], "edition:$qid", ["edition:$qid"], $match),
             'qid' => $qid,
             'year' => $edition->first_year,
         ];
@@ -506,7 +636,7 @@ final class NationClues
             if ($qid !== null) {
                 $source = $this->sources->forColumn($qid, 'P159, P131, P17');
                 $options[] = [
-                    'clue' => new Clue('club', 7, "Home of {$club->entity->name}", $club->entity->sitelinks ?? 0, [$source], [$qid], "club:$qid"),
+                    'clue' => new Clue('club', 10, "Home of {$club->entity->name}", $club->entity->sitelinks ?? 0, [$source], [$qid], "club:$qid", ["entity:$qid"]),
                     'qid' => $qid,
                     'year' => 0,
                 ];

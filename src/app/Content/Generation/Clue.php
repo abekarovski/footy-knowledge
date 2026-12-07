@@ -12,6 +12,12 @@ final readonly class Clue
      * @param  list<array{url: string, note: string}>  $sources
      * @param  list<string>  $tags  QIDs
      * @param  string  $fact  the catalogue fact the clue states, e.g. "club:Q9617"; no puzzle states one fact twice
+     * @param  list<string>  $keys  what the clue names: "edition:<edition QID>" for every edition, "entity:<QID>" for every
+     *                              club, nation (a national team by its nation's QID), person and stadium, "place" for a
+     *                              location clue; a clue about an unnamed entity carries no "entity:" key. No puzzle holds
+     *                              one key twice
+     * @param  array<string, int|string>|null  $match  the predicate FirstClueCounter counts, ['rule' => <rule>, ...params]
+     *                                                 (QIDs and scalars only); null: never a first clue
      */
     public function __construct(
         public string $type,
@@ -21,5 +27,7 @@ final readonly class Clue
         public array $sources,
         public array $tags,
         public string $fact = '',
+        public array $keys = [],
+        public ?array $match = null,
     ) {}
 }
