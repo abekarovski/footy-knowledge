@@ -5,18 +5,25 @@ namespace App\Content\Generation;
 use App\Catalogue\Identity\NameForms;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
+use Closure;
 
 /**
  * Turns the candidates of the five builders into the items of the generated Step by Step file: the accepted short
  * forms of each answer, its 7 clues hardest first, its difficulty and tags. Pure: the same input gives the same items.
  *
  * The clues of a candidate are ordered by ladder rank (1 hardest), equal ranks by the sitelinks of the entity the clue
- * names (fewest first), then by text. A clue that states a fact an earlier one states is dropped; of a type with more
- * than max_per_type clues the first ceil(max / 2) and the last floor(max / 2) stay; of more than 7 clues the first
- * four and the last three stay. The difficulty is read from the candidate's rating, else its sitelinks.
+ * names (fewest first), then by text. The first clue is the first of them that is no bare type (BARE_TYPES), has a
+ * predicate (Clue::$match) and is true of at most first_clue_max_candidates entities of the answer's kind, counted by
+ * the counter the caller passes; the clues before it are dropped. From it on a clue is kept unless it states a fact a
+ * kept clue states, names a key (an edition, an entity or the place) a kept clue names, or is of a type that already
+ * has max_per_type kept clues. Of more than 7 clues the first four and the last three stay. Each step carries one
+ * source. The difficulty is read from the candidate's rating, else its sitelinks.
  */
 final class StepPuzzles
 {
+    /** Types that say too little to name anybody: never the first clue of a puzzle. */
+    public const array BARE_TYPES = ['born', 'position', 'capacity', 'caps'];
+
     private const int STEPS = 7;
 
     /** The most words of a guess AnswerMatcher::isName() takes. */
@@ -53,9 +60,14 @@ final class StepPuzzles
     ];
 
     /**
-     * @param  array{min_sitelinks: array<string, int>, tiers: array<string, list<int>>, max_per_type: int}  $config  content.step_by_step (the other keys are the builders')
+     * @param  array{min_sitelinks: array<string, int>, tiers: array<string, list<int>>, max_per_type: int, first_clue_max_candidates: int}  $config  content.step_by_step (the other keys are the builders')
+     * @param  (Closure(string, array<string, int|string>): int)|null  $counter  how many entities of the kind a
+     *                                                                           first clue's predicate is true of,
+     *                                                                           called only for the clues that can open
+     *                                                                           a puzzle, until one does; null counts
+     *                                                                           every predicate as 1
      */
-    public function __construct(private readonly array $config, private readonly AnswerMatcher $matcher) {}
+    public function __construct(private readonly array $config, private readonly AnswerMatcher $matcher, private readonly ?Closure $counter = null) {}
 
     /**
      * @param  list<StepCandidate>  $candidates  sorted by kind, then QID number
@@ -67,7 +79,7 @@ final class StepPuzzles
      */
     public function build(array $candidates, array $hand, array $nationNames): array
     {
-        $skipped = ['generic_word' => 0, 'given_name' => 0, 'hand_written' => 0, 'long_name' => 0, 'same_first_step' => 0, 'too_few_clues' => 0];
+        $skipped = ['generic_word' => 0, 'given_name' => 0, 'hand_written' => 0, 'long_name' => 0, 'no_first_clue' => 0, 'repeated_facts' => 0, 'same_first_step' => 0, 'too_few_clues' => 0];
         $shortForms = $this->shortForms($candidates, $nationNames);
         $handAnswers = array_column($hand, 'answer');
         $firstSteps = array_map(fn (array $puzzle): string => TextNormalizer::norm($puzzle['first']), $hand);
@@ -103,7 +115,7 @@ final class StepPuzzles
     /**
      * The item of one candidate, or why it gives none.
      *
-     * @return array{key: string, kind: string, answer: string, name: string, extra_aliases: list<string>, difficulty: int, tags: list<string>, steps: list<array{type: string, rank: int, fact: string, text: string, sources: list<array{url: string, note: string}>}>}|string
+     * @return array{key: string, kind: string, answer: string, name: string, extra_aliases: list<string>, difficulty: int, tags: list<string>, first: array{match: array<string, int|string>, candidates: int}, steps: list<array{type: string, rank: int, fact: string, keys: list<string>, text: string, sources: list<array{url: string, note: string}>}>}|string
      */
     private function item(StepCandidate $candidate, ?string $shortForm): array|string
     {
@@ -130,10 +142,19 @@ final class StepPuzzles
             }
         }
 
-        $clues = $this->usableClues($candidate, $extra, $accepted);
+        $ordered = $this->orderedClues($candidate, $extra, $accepted);
+        $first = $this->firstClue($candidate->kind, $ordered);
+
+        if ($first === null) {
+            return 'no_first_clue';
+        }
+
+        // The clues from the first clue on.
+        $open = array_slice($ordered, $first['index']);
+        $clues = $this->distinctClues($open);
 
         if (count($clues) < self::STEPS) {
-            return 'too_few_clues';
+            return count($open) < self::STEPS ? 'too_few_clues' : 'repeated_facts';
         }
 
         if (count($clues) > self::STEPS) {
@@ -148,12 +169,14 @@ final class StepPuzzles
             'extra_aliases' => $extra,
             'difficulty' => StepDifficulty::level($candidate->rating ?? $candidate->sitelinks, $this->config['tiers'][$candidate->kind]),
             'tags' => $this->tags($candidate, $clues),
+            'first' => ['match' => $first['match'], 'candidates' => $first['candidates']],
             'steps' => array_map(fn (Clue $clue): array => [
                 'type' => $clue->type,
                 'rank' => $clue->rank,
                 'fact' => $clue->fact,
+                'keys' => $clue->keys,
                 'text' => $clue->text,
-                'sources' => $clue->sources,
+                'sources' => array_slice($clue->sources, 0, 1),
             ], $clues),
         ];
     }
@@ -257,14 +280,13 @@ final class StepPuzzles
     /**
      * The clues that give the answer away neither by a word of its names nor by words the round would take as a guess
      * ("Seville" for Sevilla), hardest first: by rank, then the sitelinks of the entity the clue names, then the
-     * text. Of clues with the same words only the first stays, then of clues that state one fact, then the limit per
-     * type applies.
+     * text. Of clues with the same words only the first stays.
      *
      * @param  list<string>  $extra
      * @param  list<string>  $accepted  the spellings a round of the item accepts, as norm() gives them
      * @return list<Clue>
      */
-    private function usableClues(StepCandidate $candidate, array $extra, array $accepted): array
+    private function orderedClues(StepCandidate $candidate, array $extra, array $accepted): array
     {
         $answerWords = StepAliases::answerWords([$candidate->name, ...$candidate->aliases, ...$extra]);
         $ordered = $candidate->clues;
@@ -279,57 +301,64 @@ final class StepPuzzles
             }
         }
 
-        return $this->limitPerType($this->uniqueFacts(array_values($clues)));
+        return array_values($clues);
     }
 
     /**
-     * Of clues that state the same fact only the first stays. A clue without a fact is never dropped.
+     * The first clue that can open a puzzle: no bare type, a predicate, true of 1 to first_clue_max_candidates
+     * entities of the kind. Counts only as far as it needs.
+     *
+     * @param  list<Clue>  $clues  in order
+     * @return array{index: int, match: array<string, int|string>, candidates: int}|null
+     */
+    private function firstClue(string $kind, array $clues): ?array
+    {
+        foreach ($clues as $index => $clue) {
+            if ($clue->match === null || in_array($clue->type, self::BARE_TYPES, true)) {
+                continue;
+            }
+
+            $candidates = $this->counter === null ? 1 : ($this->counter)($kind, $clue->match);
+
+            if ($candidates >= 1 && $candidates <= $this->config['first_clue_max_candidates']) {
+                return ['index' => $index, 'match' => $clue->match, 'candidates' => $candidates];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The clues kept from the first one on, in order: a clue is dropped when a kept one states its fact (a clue
+     * without a fact never clashes), names one of its keys, or is of a type that has max_per_type kept clues already.
      *
      * @param  list<Clue>  $clues
      * @return list<Clue>
      */
-    private function uniqueFacts(array $clues): array
+    private function distinctClues(array $clues): array
     {
-        $seen = [];
+        $max = $this->config['max_per_type'];
+        $facts = [];
+        $keys = [];
+        $types = [];
         $kept = [];
 
         foreach ($clues as $clue) {
-            if ($clue->fact === '' || ! isset($seen[$clue->fact])) {
-                $kept[] = $clue;
+            if (($clue->fact !== '' && isset($facts[$clue->fact]))
+                || ($types[$clue->type] ?? 0) >= $max
+                || array_any($clue->keys, fn (string $key): bool => isset($keys[$key]))) {
+                continue;
             }
-            $seen[$clue->fact] = true;
+
+            $facts[$clue->fact] = true;
+            $types[$clue->type] = ($types[$clue->type] ?? 0) + 1;
+            foreach ($clue->keys as $key) {
+                $keys[$key] = true;
+            }
+            $kept[] = $clue;
         }
 
         return $kept;
-    }
-
-    /**
-     * Of a type with more than max_per_type clues the first ceil(max / 2) and the last floor(max / 2) stay.
-     *
-     * @param  list<Clue>  $clues
-     * @return list<Clue>
-     */
-    private function limitPerType(array $clues): array
-    {
-        $max = $this->config['max_per_type'];
-        $first = intdiv($max + 1, 2);
-        $byType = [];
-
-        foreach ($clues as $i => $clue) {
-            $byType[$clue->type][] = $i;
-        }
-
-        $dropped = [];
-
-        foreach ($byType as $positions) {
-            if (count($positions) > $max) {
-                foreach (array_slice($positions, $first, count($positions) - $max) as $position) {
-                    $dropped[$position] = true;
-                }
-            }
-        }
-
-        return array_values(array_filter($clues, fn (int $i): bool => ! isset($dropped[$i]), ARRAY_FILTER_USE_KEY));
     }
 
     /**

@@ -13,9 +13,14 @@ use JsonException;
  * written by content:generate-step-by-step, synced by StepByStepSync, never read by the content pack. load() reads the
  * file and checks its shape in one pass, so errors() lists every problem at once; checkDatabase() adds what depends on
  * the stored catalogue. Format: one JSON list of items {key, kind, answer, name, extra_aliases, difficulty, tags,
- * steps: [{type, rank, fact, text, sources: [{url, note}]}]}. A step's type names the kind of information (at most
- * config content.step_by_step.max_per_type steps of one type per item), its rank the place in the ladder (1 hardest,
- * never descending along the steps), its fact what it states (no fact twice per item). Neither is stored in a puzzle.
+ * first: {match, candidates}, steps: [{type, rank, fact, keys, text, sources: [{url, note}]}]}. A step's type names
+ * the kind of information (at most config content.step_by_step.max_per_type steps of one type per item, and never a
+ * bare type as step 1), its rank the place in the ladder (1 hardest, never descending along the steps), its fact what
+ * it states (no fact twice per item), its keys what it names (`place`, `edition:<QID>`, `entity:<QID>`; no key twice
+ * per item), and it has exactly one source. `first` is the predicate of step 1 (`match`: a `rule` of
+ * FirstClueCounter::RULES that counts the item's kind, and its QID, text and whole number params) and how many
+ * entities of the kind it is true of (`candidates`, 1 to config content.step_by_step.first_clue_max_candidates). None
+ * of them is stored in a puzzle: the sync reads the texts, the answer, the difficulty and the tags only.
  */
 final class StepByStepFile
 {
@@ -25,6 +30,9 @@ final class StepByStepFile
     private const string KEY = '/^(?<kind>player|club|nation|stadium|competition)-q(?<number>[1-9][0-9]*)$/D';
 
     private const string QID = '/^Q[1-9][0-9]*$/D';
+
+    /** A step's key: the location, an edition or an entity it names. */
+    private const string STEP_KEY = '/^(place|(edition|entity):Q[1-9][0-9]*)$/D';
 
     /** The difficulties of a Step by Step puzzle: easy, medium, hard. */
     private const array DIFFICULTIES = [1, 2, 3];
@@ -227,6 +235,7 @@ final class StepByStepFile
             $this->checkDifficulty($label, $item['difficulty'] ?? null);
             $this->checkTags($label, $item['tags'] ?? null, $answer);
 
+            $this->checkFirst($label, $match['kind'], $item['first'] ?? null);
             $this->checkSteps($label, $item['steps'] ?? null);
         }
     }
@@ -269,10 +278,40 @@ final class StepByStepFile
     }
 
     /**
-     * Seven steps, each with a type, a rank, a fact, a text and a source, no two alike after TextNormalizer::norm() (only
-     * the first such pair is named), ranks that never descend, at most max_per_type steps of one type and no fact
-     * twice. Two puzzles may open alike, and the file has no access to the pack's hand-written first steps: the
-     * generator skips an item that opens like one of them.
+     * The predicate of the first clue and the number of entities it is true of.
+     */
+    private function checkFirst(string $label, string $kind, mixed $first): void
+    {
+        if (! is_array($first) || array_is_list($first)) {
+            $this->error("$label needs first");
+
+            return;
+        }
+
+        $match = $first['match'] ?? null;
+        $rule = is_array($match) ? ($match['rule'] ?? null) : null;
+        if (! is_array($match) || array_is_list($match) || ! is_string($rule)) {
+            $this->error("$label first.match must be an object with a rule");
+        } elseif (! isset(FirstClueCounter::RULES[$rule])) {
+            $this->error("$label first.match rule ".json_encode($rule).' is not a rule of FirstClueCounter');
+        } elseif (! in_array($kind, FirstClueCounter::RULES[$rule], true)) {
+            $this->error("$label first.match rule ".json_encode($rule)." does not count a $kind");
+        } elseif (! array_all($match, fn (mixed $param): bool => is_int($param) || is_string($param))) {
+            $this->error("$label first.match holds only QIDs, texts and whole numbers");
+        }
+
+        $max = (int) config('content.step_by_step.first_clue_max_candidates');
+        $candidates = $first['candidates'] ?? null;
+        if (! is_int($candidates) || $candidates < 1 || $candidates > $max) {
+            $this->error("$label first.candidates must be a whole number from 1 to $max");
+        }
+    }
+
+    /**
+     * Seven steps, each with a type, a rank, a fact, keys, a text and one source, no two alike after
+     * TextNormalizer::norm() (only the first such pair is named), ranks that never descend, at most max_per_type steps
+     * of one type, no fact and no key twice, and no bare type as step 1. Two puzzles may open alike, and the file has
+     * no access to the pack's hand-written first steps: the generator skips an item that opens like one of them.
      */
     private function checkSteps(string $label, mixed $steps): void
     {
@@ -284,6 +323,8 @@ final class StepByStepFile
         $norms = [];
         $types = [];
         $facts = [];
+        /** @var array<int|string, int> $keys the step number that named each key */
+        $keys = [];
         $previousRank = null;
         foreach ($steps as $i => $step) {
             $where = "$label step ".($i + 1);
@@ -298,6 +339,9 @@ final class StepByStepFile
             $type = $step['type'] ?? null;
             if ($this->isText($type)) {
                 $types[$type] = ($types[$type] ?? 0) + 1;
+                if ($i === 0 && in_array($type, StepPuzzles::BARE_TYPES, true)) {
+                    $this->error("$where is of type ".json_encode($type).', which is never a first clue');
+                }
             } else {
                 $this->error("$where needs a type");
             }
@@ -320,6 +364,8 @@ final class StepByStepFile
                 }
                 $previousRank = $rank;
             }
+
+            $this->checkKeys($label, $where, $i + 1, $step['keys'] ?? null, $keys);
 
             if ($step !== []) {
                 $this->checkSources($where, $step['sources'] ?? null);
@@ -344,21 +390,46 @@ final class StepByStepFile
         }
     }
 
-    /** At least one source, each an https url with a note. */
-    private function checkSources(string $where, mixed $sources): void
+    /**
+     * A step's keys: a list of `place`, `edition:<QID>` and `entity:<QID>`, none twice in the step or in an earlier one.
+     *
+     * @param  array<int|string, int>  $seen  the step number that named each key so far
+     */
+    private function checkKeys(string $label, string $where, int $number, mixed $keys, array &$seen): void
     {
-        if (! is_array($sources) || ! array_is_list($sources) || $sources === []) {
-            $this->error("$where needs a source");
+        if (! is_array($keys) || ! array_is_list($keys)
+            || ! array_all($keys, fn (mixed $key): bool => is_string($key) && preg_match(self::STEP_KEY, $key) === 1)) {
+            $this->error("$where keys must be a list of place, edition:<QID> or entity:<QID>");
 
             return;
         }
 
-        foreach ($sources as $i => $source) {
-            $url = is_array($source) ? ($source['url'] ?? null) : null;
-            if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false || parse_url($url, PHP_URL_SCHEME) !== 'https'
-                || ! $this->isText($source['note'] ?? null)) {
-                $this->error("$where source ".($i + 1).' needs an https url and a note');
+        foreach ($keys as $key) {
+            $shown = json_encode($key);
+            if (! isset($seen[$key])) {
+                $seen[$key] = $number;
+            } elseif ($seen[$key] === $number) {
+                $this->error("$where lists the key $shown twice");
+            } else {
+                $this->error("$label steps {$seen[$key]} and $number share the key $shown");
             }
+        }
+    }
+
+    /** Exactly one source: an https url with a note. */
+    private function checkSources(string $where, mixed $sources): void
+    {
+        if (! is_array($sources) || ! array_is_list($sources) || count($sources) !== 1) {
+            $this->error("$where needs exactly one source");
+
+            return;
+        }
+
+        $source = $sources[0];
+        $url = is_array($source) ? ($source['url'] ?? null) : null;
+        if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false || parse_url($url, PHP_URL_SCHEME) !== 'https'
+            || ! $this->isText($source['note'] ?? null)) {
+            $this->error("$where source 1 needs an https url and a note");
         }
     }
 

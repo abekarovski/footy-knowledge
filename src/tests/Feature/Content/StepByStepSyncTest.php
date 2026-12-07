@@ -33,6 +33,9 @@ afterEach(function () {
     CatalogueFixture::cleanup();
 });
 
+/** A rule of FirstClueCounter::RULES that counts each kind. */
+const SBS_SYNC_RULES = ['player' => 'shirt', 'club' => 'founded', 'nation' => 'host', 'stadium' => 'opened', 'competition' => 'winner'];
+
 /**
  * An item of the generated file.
  *
@@ -49,10 +52,12 @@ function sbsSyncItem(string $kind = 'player', string $qid = 'Q900001', string $n
         'extra_aliases' => ['Extra'],
         'difficulty' => 2,
         'tags' => [$qid],
+        'first' => ['match' => ['rule' => SBS_SYNC_RULES[$kind], 'year' => 1900], 'candidates' => 2],
         'steps' => array_map(fn (int $i) => [
             'type' => "type$i",
             'rank' => $i,
             'fact' => "fact:$i",
+            'keys' => ['entity:Q'.(5000 + $i)],
             'text' => "Generated clue $i about $qid",
             'sources' => [['url' => "https://www.wikidata.org/wiki/$qid", 'note' => "Wikidata P569: $qid"]],
         ], range(1, 7)),
@@ -179,6 +184,35 @@ it('creates published generated puzzles with their difficulty, tags and a tag ro
         ->and(sbsSyncLinks($player, PuzzleEntityRole::Answer))->toBe([sbsSyncEntity('Q900001')])
         ->and(sbsSyncPuzzle('club-q700001')->difficulty)->toBe(3)
         ->and(sbsSyncLinks(sbsSyncPuzzle('club-q700001'), PuzzleEntityRole::Tag))->toBe([sbsSyncEntity('Q700001')]);
+});
+
+it('stores neither the keys nor the first clue of an item, so no answer data reaches a player before the reveal', function () {
+    sbsSyncPack();
+    sbsSyncRun(sbsSyncItems());
+
+    $player = sbsSyncPuzzle('player-q900001');
+
+    expect(array_keys($player->content))->toBe(['steps'])
+        ->and(array_keys($player->solution))->toBe(['answer', 'extra_aliases'])
+        ->and(DB::table('puzzles')->where('id', $player->id)->get()->map(fn (object $row) => json_encode($row))->implode(''))
+        ->not->toContain('entity:Q5001')->not->toContain('candidates')->not->toContain('"rule"')
+        // The answer and the other hidden fields stay out of the serialised puzzle.
+        ->and(array_keys($player->toArray()))->not->toContain('solution', 'first', 'keys', 'difficulty', 'tags');
+});
+
+it('reports a changed first clue or changed keys as unchanged and writes nothing, as neither is stored', function () {
+    sbsSyncPack();
+    sbsSyncRun(sbsSyncItems());
+    $before = sbsSyncRows();
+    [$player, $club] = sbsSyncItems();
+    $player['first']['candidates'] = 4;
+    $player['steps'][2]['keys'] = ['edition:Q77'];
+    $club['steps'][0]['fact'] = 'founded';
+
+    $report = sbsSyncRun([$player, $club]);
+
+    expect($report->lines())->toBe(['step_by_step_generated: 2 unchanged'])
+        ->and(sbsSyncRows())->toBe($before);
 });
 
 it('reports everything unchanged on a second run and writes nothing', function () {

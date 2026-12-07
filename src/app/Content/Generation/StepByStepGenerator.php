@@ -14,8 +14,9 @@ use Illuminate\Console\ManuallyFailedException;
 
 /**
  * The items of the generated Step by Step file: the candidates of the five builders, read from the synced catalogue
- * tables, assembled by StepPuzzles beside the hand-written puzzles of the content pack. It reads the database and the
- * pack, writes nothing and sends no request: the same database and pack give the same items.
+ * tables, assembled by StepPuzzles beside the hand-written puzzles of the content pack; StepPuzzles counts each first
+ * clue against the same tables through FirstClueCounter. It reads the database and the pack, writes nothing and sends
+ * no request: the same database and pack give the same items.
  *
  * No clue states a number of titles or a total over a competition's editions: the snapshot misses the 1999-2000
  * Champions League.
@@ -29,6 +30,7 @@ final class StepByStepGenerator
         private readonly StadiumClues $stadiums,
         private readonly CompetitionClues $competitions,
         private readonly AnswerMatcher $matcher,
+        private readonly FirstClueCounter $counter,
     ) {}
 
     /**
@@ -49,7 +51,7 @@ final class StepByStepGenerator
             array_push($candidates, ...$builder->candidates($config['min_sitelinks'], $asOfYear));
         }
 
-        return (new StepPuzzles($config, $this->matcher))->build($candidates, $handWritten, $this->nationNames());
+        return (new StepPuzzles($config, $this->matcher, $this->counter->count(...)))->build($candidates, $handWritten, $this->nationNames());
     }
 
     /**

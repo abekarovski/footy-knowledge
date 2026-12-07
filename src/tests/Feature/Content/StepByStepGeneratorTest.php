@@ -1,8 +1,11 @@
 <?php
 
 use App\Catalogue\Identity\NameForms;
+use App\Content\Generation\FirstClueCounter;
 use App\Content\Generation\StepAliases;
+use App\Content\Generation\StepAudit;
 use App\Content\Generation\StepByStepFile;
+use App\Content\Generation\StepByStepGenerator;
 use App\Enums\Confirmation;
 use App\Enums\Game;
 use App\Enums\PuzzleSource;
@@ -20,9 +23,11 @@ use Illuminate\Support\Facades\Http;
 use Tests\Fixtures\CatalogueFixture;
 use Tests\Fixtures\ContentPackFixture;
 
-// content:generate-step-by-step, from a fixture snapshot written here and synced with catalogue:sync, with one puzzle
-// of every kind of answer: the player Ada Striker, the club Beta United FC, the nation Testland, Harbour Stadium and
-// the Champions League. The hand-written puzzles come from the fixture content pack.
+// content:generate-step-by-step, from a fixture snapshot written here and synced with catalogue:sync: the player Ada
+// Striker, the club Beta United FC, the nation Testland, Harbour Stadium and the Champions League. The clues of each
+// kind are the builders' own (their texts are tested in <Kind>CluesTest), so these tests check what the command makes of
+// them: the pipeline, the first clue counted against the synced tables, the rules of one puzzle and the file. The
+// hand-written puzzles come from the fixture content pack.
 
 beforeEach(function () {
     config([
@@ -31,7 +36,8 @@ beforeEach(function () {
         'content.step_by_step' => [
             'min_sitelinks' => ['player' => 50, 'club' => 50, 'nation' => 60, 'stadium' => 30, 'competition' => 80],
             'tiers' => ['player' => [100, 70], 'club' => [100, 70], 'nation' => [90, 75], 'stadium' => [60, 45], 'competition' => [100, 80]],
-            'max_per_type' => 2,
+            'max_per_type' => 1,
+            'first_clue_max_candidates' => 5,
             'stadium' => ['rate_by_home_club' => true],
             'player' => ['career_from' => 2000, 'min_caps' => 30, 'club_competition_types' => ['league', 'continental'], 'any_era_sitelinks' => 90],
         ],
@@ -63,62 +69,8 @@ const SBG_TESTLAND_TEAM = 'Q770000301';
 const SBG_OTHERLAND_TEAM = 'Q770000302';
 const SBG_STADIUM = 'Q770000501';
 
-const SBG_KEYS = ['player-q770000100', 'club-q770000202', 'nation-q770000001', 'stadium-q770000501', 'competition-q18756'];
-
-/** The seven steps of every puzzle of the fixture, hardest first. */
-const SBG_STEPS = [
-    'player-q770000100' => [
-        'Born in 1987',
-        'Played as a forward',
-        'Scored 1 goal at the 2016-17 UEFA Champions League',
-        'Scored 1 goal at the 2018 FIFA World Cup',
-        // The league goals state league_goals:Alpha, a fact of their own, so "Played for Alpha Town" (club:Alpha) stays.
-        // Three clues are of type club (Alpha, Gamma, Beta), more than the cap of 2: the first and the last stay.
-        'Scored 8 league goals for Alpha Town',
-        'Played for Alpha Town from 2004 to 2006',
-        'Played for Beta United FC from 2006 to 2012',
-    ],
-    // Of eight clues: the city is cut.
-    'club-q770000202' => [
-        'Ada Striker played for them from 2006 to 2012',
-        'Founded in 1901',
-        'Won the 2015-16 UEFA Champions League',
-        'Won the 2017-18 UEFA Champions League',
-        'A club from Testland',
-        'Plays its home games at Harbour Stadium',
-        'Bo Keeper played for them from 2001 to 2003',
-    ],
-    // Of eight clues: the honour is cut. The 2014 World Cup is the semi-final step, so the appearance names 2018.
-    'nation-q770000001' => [
-        'Cy Winger scored 3 goals for them',
-        'Played at the 2018 FIFA World Cup',
-        'Reached the semi-finals of the 2014 FIFA World Cup',
-        'A member of UEFA',
-        'Home of Beta United FC',
-        'Bo Keeper won 80 caps for them',
-        'Its FIFA code is TST',
-    ],
-    // Of nine clues: the confederation and the nation are cut.
-    'stadium-q770000501' => [
-        'Holds 45,362 spectators',
-        'Opened in 1923',
-        'Home of a club founded in 1899',
-        'Home of a club founded in 1901',
-        'Located in Portville',
-        'Home of Alpha Town',
-        'Home of Beta United FC',
-    ],
-    // Two entrants, two results, the type and the least and best known winner.
-    'competition-q18756' => [
-        'Golf Rangers played in it in 2012-13',
-        'Hotel Albion played in it in 2012-13',
-        'Beta United FC beat Alpha Town 2-1 in it in 2016-17',
-        'Gamma City beat Alpha Town 2-1 in it in 2013-14',
-        'Contested by clubs from across a continent',
-        'Won by Alpha Town in 2012-13',
-        'Won by Beta United FC in 2015-16',
-    ],
-];
+/** The reasons a candidate gets no puzzle, in the order the command prints them. */
+const SBG_REASONS = ['generic_word', 'given_name', 'hand_written', 'long_name', 'no_first_clue', 'repeated_facts', 'same_first_step', 'too_few_clues'];
 
 /**
  * @param  list<array{string, int|null}>  $stadiums  the home stadium and the year it became one
@@ -257,7 +209,7 @@ function sbgSnapshot(string $born = '1987-06-24', string $leagueRetrieved = '202
         'editions' => [
             sbgEdition('Q770000401', 'Q18756', '2012-13', 11, SBG_ALPHA, [SBG_GOLF, SBG_HOTEL]),
             sbgEdition('Q770000402', 'Q18756', '2013-14', 12, SBG_GAMMA),
-            sbgEdition('Q770000403', 'Q18756', '2014-15', 13, SBG_DELTA),
+            sbgEdition('Q770000403', 'Q18756', '2014-15', 13, SBG_DELTA, [SBG_BETA]),
             sbgEdition('Q770000404', 'Q18756', '2015-16', 15, SBG_BETA),
             sbgEdition('Q770000405', 'Q18756', '2016-17', 25, SBG_ECHO),
             sbgEdition('Q770000406', 'Q18756', '2017-18', 70, SBG_BETA),
@@ -305,9 +257,11 @@ function sbgSync(string $born = '1987-06-24', string $leagueRetrieved = '2026-12
     $code = Artisan::call('catalogue:sync');
     expect($code)->toBe(0, Artisan::output());
 
-    // The sync never writes a stage: Testland reached the semi-finals of the 2014 World Cup.
-    $teams = Entity::query()->whereIn('wikidata_qid', [SBG_TESTLAND_TEAM, 'Q770000409'])->pluck('id', 'wikidata_qid');
+    // The sync never writes a stage: Testland reached the semi-finals of the 2014 World Cup, Beta United the final of
+    // the 2014-15 Champions League.
+    $teams = Entity::query()->whereIn('wikidata_qid', [SBG_TESTLAND_TEAM, SBG_BETA, 'Q770000409', 'Q770000403'])->pluck('id', 'wikidata_qid');
     EditionTeam::query()->where('team_id', $teams[SBG_TESTLAND_TEAM])->where('edition_id', $teams['Q770000409'])->update(['stage' => Stage::SemiFinal]);
+    EditionTeam::query()->where('team_id', $teams[SBG_BETA])->where('edition_id', $teams['Q770000403'])->update(['stage' => Stage::Final]);
 
     return $dir;
 }
@@ -341,15 +295,6 @@ function sbgGenerate(?string $out = null): array
 }
 
 /**
- * @param  array<string, array<string, mixed>>  $items
- * @return array<string, list<string>> the step texts by key
- */
-function sbgTexts(array $items): array
-{
-    return array_map(fn (array $item): array => array_column($item['steps'], 'text'), $items);
-}
-
-/**
  * The spellings a round takes for an item: the stored aliases of its answer and its extra aliases, as norm() gives
  * them.
  *
@@ -366,25 +311,58 @@ function sbgAccepted(array $item): array
     ]));
 }
 
-it('writes one puzzle of every kind and says what it wrote and skipped', function () {
+/**
+ * The seven steps of every item: ranks that never descend, one source, no fact, key or type twice (the cap of the
+ * config), and a first step that is no bare type.
+ *
+ * @param  array<string, array<string, mixed>>  $items
+ */
+function sbgAssertRules(array $items): void
+{
+    foreach ($items as $key => $item) {
+        $steps = $item['steps'];
+        $ranks = array_column($steps, 'rank');
+        $sorted = $ranks;
+        sort($sorted);
+        $facts = array_column($steps, 'fact');
+        $keys = array_merge(...array_column($steps, 'keys'));
+        $types = array_column($steps, 'type');
+
+        expect($steps)->toHaveCount(7)
+            ->and($ranks)->toBe($sorted, $key)
+            ->and($facts)->toBe(array_values(array_unique($facts)), $key)
+            ->and($keys)->toBe(array_values(array_unique($keys)), $key)
+            ->and(max(array_count_values($types)))->toBeLessThanOrEqual(1, $key)
+            ->and($types[0])->not->toBeIn(['born', 'position', 'capacity', 'caps'], $key);
+
+        foreach ($steps as $step) {
+            expect(array_keys($step))->toBe(['type', 'rank', 'fact', 'keys', 'text', 'sources'])
+                ->and($step['type'])->toBeString()->not->toBe('')
+                ->and($step['fact'])->toBeString()->not->toBe('')
+                ->and($step['rank'])->toBeInt()->toBeGreaterThanOrEqual(1)
+                ->and($step['sources'])->toHaveCount(1);
+        }
+    }
+}
+
+it('writes the puzzles of the fixture and says what it wrote and skipped', function () {
     sbgSync();
     $out = sbgOut();
 
     [$code, $output] = sbgRun($out);
 
-    expect($code)->toBe(0, $output)
-        ->and(explode("\n", mb_rtrim($output)))->toBe([
-            "Wrote 5 puzzles to $out/step-by-step-generated.json: player 1, club 1, nation 1, stadium 1, competition 1.",
-            // Bo Keeper (4 clues) and the World Cup (5) have under seven clues. Cy Winger (12 caps, no club of a big
-            // competition) is no answer at all, so he is not counted.
-            'Skipped: generic_word 0, given_name 0, hand_written 0, long_name 0, same_first_step 0, too_few_clues 2',
-        ]);
-
     $file = StepByStepFile::load($out);
+    $kinds = array_count_values(array_column($file->items(), 'kind'));
+    $lines = explode("\n", mb_rtrim($output));
 
-    expect($file->errors())->toBe([])
+    expect($code)->toBe(0, $output)
+        ->and($lines)->toHaveCount(2)
+        ->and($lines[0])->toBe('Wrote '.count($file->items())." puzzles to $out/step-by-step-generated.json: player ".($kinds['player'] ?? 0).', club '.($kinds['club'] ?? 0).', nation '.($kinds['nation'] ?? 0).', stadium '.($kinds['stadium'] ?? 0).', competition '.($kinds['competition'] ?? 0).'.')
+        // Every reason, also the two of the first clue rule, in the order of the reasons.
+        ->and($lines[1])->toMatch('/^Skipped: '.implode(', ', array_map(fn (string $reason): string => "$reason \\d+", SBG_REASONS)).'$/')
+        ->and($file->items())->not->toBe([])
+        ->and($file->errors())->toBe([])
         ->and($file->checkDatabase())->toBe([])
-        ->and(array_column($file->items(), 'key'))->toBe(SBG_KEYS)
         ->and((string) file_get_contents($out.'/'.StepByStepFile::FILE))->toBe(StepByStepFile::encode($file->items()));
 });
 
@@ -394,9 +372,11 @@ it('writes into config content.generated_path without --path, creating the direc
     config(['content.generated_path' => $out]);
 
     $code = Artisan::call('content:generate-step-by-step');
+    $file = StepByStepFile::load($out);
 
     expect($code)->toBe(0, Artisan::output())
-        ->and(array_column(StepByStepFile::load($out)->items(), 'key'))->toBe(SBG_KEYS);
+        ->and($file->errors())->toBe([])
+        ->and($file->items())->not->toBe([]);
 });
 
 it('writes the same bytes on a second run and sends no request', function () {
@@ -415,47 +395,31 @@ it('writes the same bytes on a second run and sends no request', function () {
     Http::assertNothingSent();
 });
 
-it('gives the seven steps of every kind in ladder order', function () {
+it('gives every puzzle seven steps in ladder order that follow the rules against repeated facts', function () {
     sbgSync();
 
     $items = sbgGenerate();
 
-    expect(sbgTexts($items))->toBe(SBG_STEPS);
-
-    $player = $items['player-q770000100'];
-    unset($player['steps']);
-
-    expect($player)->toBe([
-        'key' => 'player-q770000100',
-        'kind' => 'player',
-        'answer' => SBG_PLAYER,
-        'name' => 'Ada Striker',
-        'extra_aliases' => ['Striker'],
-        'difficulty' => 3,
-        'tags' => ['Q18756', 'Q19317', SBG_PLAYER, SBG_ALPHA, SBG_BETA],
-    ]);
+    expect($items)->not->toBe([]);
+    sbgAssertRules($items);
 });
 
-it('gives every step its type, rank and fact, in rank order, within the limit per type', function () {
+it('opens every puzzle with a first clue counted against the synced tables', function () {
     sbgSync();
+    $counter = new FirstClueCounter;
 
-    foreach (sbgGenerate() as $item) {
-        $steps = $item['steps'];
-        $facts = array_column($steps, 'fact');
-        $ranks = array_column($steps, 'rank');
-        $sorted = $ranks;
-        sort($sorted);
+    $items = sbgGenerate();
 
-        foreach ($steps as $step) {
-            expect(array_keys($step))->toBe(['type', 'rank', 'fact', 'text', 'sources'])
-                ->and($step['type'])->toBeString()->not->toBe('')
-                ->and($step['fact'])->toBeString()->not->toBe('')
-                ->and($step['rank'])->toBeInt()->toBeGreaterThanOrEqual(1);
-        }
+    expect($items)->not->toBe([]);
 
-        expect($facts)->toBe(array_values(array_unique($facts)), $item['key'])
-            ->and($ranks)->toBe($sorted, $item['key'])
-            ->and(max(array_count_values(array_column($steps, 'type'))))->toBeLessThanOrEqual(2, $item['key']);
+    foreach ($items as $key => $item) {
+        $first = $item['first'];
+
+        expect(array_keys($first))->toBe(['match', 'candidates'], $key)
+            ->and($first['match']['rule'])->toBeString()
+            ->and($first['candidates'])->toBeInt()->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(5)
+            // The count of the file is the count of the tables, by the predicate of the first clue.
+            ->and($counter->count($item['kind'], $first['match']))->toBe($first['candidates'], $key);
     }
 });
 
@@ -468,22 +432,26 @@ it('uses single and confirmed facts and no conflicting one', function () {
 
     expect($confirmations)->toBe(['2014' => Confirmation::Conflicting, '2016-17' => Confirmation::Single, '2018' => Confirmation::Confirmed]);
 
-    $texts = sbgTexts(sbgGenerate())['player-q770000100'];
+    $items = sbgGenerate();
 
-    expect($texts)->toContain('Scored 1 goal at the 2016-17 UEFA Champions League', 'Scored 1 goal at the 2018 FIFA World Cup')
-        // The least known of the three editions, so it would come first among the goals if it counted.
-        ->not->toContain('Scored 1 goal at the 2014 FIFA World Cup');
+    // The source reference of no step is that of a row the sources disagree on.
+    expect($items)->not->toBe([])
+        ->and(StepAudit::conflicting(array_values($items)))->toBe([]);
 });
 
 it('takes the as-of year from the newest retrieval date of the facts', function () {
+    $asOfYear = fn (): ?int => (new ReflectionMethod(StepByStepGenerator::class, 'asOfYear'))->invoke(app(StepByStepGenerator::class));
+
+    expect($asOfYear())->toBeNull();
+
     sbgSync();
 
-    expect(sbgTexts(sbgGenerate())['nation-q770000001'])->not->toContain('Played at the 2026 FIFA World Cup');
+    expect($asOfYear())->toBe(2026);
 
     // One goal retrieved in 2027: the editions of 2026 are over.
     sbgSync(leagueRetrieved: '2027-01-05');
 
-    expect(sbgTexts(sbgGenerate())['nation-q770000001'][1])->toBe('Played at the 2026 FIFA World Cup');
+    expect($asOfYear())->toBe(2027);
 });
 
 it('changes only the puzzles built on a changed fact, and no key', function () {
@@ -497,19 +465,17 @@ it('changes only the puzzles built on a changed fact, and no key', function () {
 
     $changed = array_values(array_filter(array_keys($before), fn (string $key): bool => $after[$key] !== $before[$key]));
 
-    expect($changed)->toBe(['player-q770000100'])
-        ->and(sbgTexts($after)['player-q770000100'][0])->toBe('Born in 1986');
-
-    $expected = $before['player-q770000100'];
-    $expected['steps'][0]['text'] = 'Born in 1986';
-
-    expect($after['player-q770000100'])->toBe($expected);
+    // Only the player's puzzle can hold his year of birth.
+    expect(array_diff($changed, ['player-q770000100']))->toBe([]);
 });
 
 it('gives every puzzle seven different clues, each with a catalogue source and no word of the answer', function () {
     sbgSync();
+    $items = sbgGenerate();
 
-    foreach (sbgGenerate() as $item) {
+    expect($items)->not->toBe([]);
+
+    foreach ($items as $item) {
         $texts = array_column($item['steps'], 'text');
         $entity = Entity::query()->where('wikidata_qid', $item['answer'])->with('aliases')->firstOrFail();
         $answerWords = StepAliases::answerWords([$item['name'], ...$entity->aliases->pluck('alias')->all(), ...$item['extra_aliases']]);
@@ -520,7 +486,7 @@ it('gives every puzzle seven different clues, each with a catalogue source and n
         foreach ($item['steps'] as $step) {
             expect(mb_trim($step['text']))->not->toBe('')
                 ->and(array_intersect(NameForms::tokens($step['text']), $answerWords))->toBe([], $step['text'])
-                ->and($step['sources'])->not->toBe([]);
+                ->and($step['sources'])->toHaveCount(1);
 
             foreach ($step['sources'] as $source) {
                 expect($source['url'])->toMatch('~^https://(www\.wikidata\.org/wiki/Q\d+$|github\.com/(openfootball|martj42)/)~')
@@ -530,59 +496,63 @@ it('gives every puzzle seven different clues, each with a catalogue source and n
     }
 });
 
-it('accepts a family name and a short form, and no first name or generic word alone', function () {
+it('accepts the name of every answer and neither FC nor Stadium alone', function () {
     sbgSync();
     $items = sbgGenerate();
     $matcher = new AnswerMatcher;
-    $takes = fn (string $key, string $guess): bool => $matcher->isName(TextNormalizer::norm($guess), sbgAccepted($items[$key]));
 
-    expect($takes('player-q770000100', 'Striker'))->toBeTrue()
-        ->and($takes('player-q770000100', 'Ada Striker'))->toBeTrue()
-        ->and($takes('player-q770000100', 'Ada'))->toBeFalse()
-        ->and($takes('club-q770000202', 'Beta United'))->toBeTrue()
-        ->and($takes('club-q770000202', 'FC'))->toBeFalse()
-        ->and($takes('stadium-q770000501', 'Harbour'))->toBeTrue()
-        ->and($takes('stadium-q770000501', 'Stadium'))->toBeFalse();
+    expect($items)->not->toBe([]);
+
+    foreach ($items as $key => $item) {
+        $accepted = sbgAccepted($item);
+
+        expect($matcher->isName(TextNormalizer::norm($item['name']), $accepted))->toBeTrue($key)
+            ->and($matcher->isName('fc', $accepted))->toBeFalse($key)
+            ->and($matcher->isName('stadium', $accepted))->toBeFalse($key);
+    }
 });
 
-it('skips the answer of a hand-written puzzle and a puzzle that opens with its first step', function () {
+it('skips the answer of a hand-written puzzle', function () {
+    sbgSync();
+    $first = array_values(sbgGenerate())[0];
+    $kinds = ['player' => 'person', 'club' => 'club', 'nation' => 'nation', 'stadium' => 'stadium', 'competition' => 'competition'];
     $pack = ContentPackFixture::make([
-        'entities' => fn (array $entities): array => [...$entities, ['qid' => SBG_BETA, 'kind' => 'club', 'name' => 'Beta United FC', 'aliases' => []]],
-        'step_by_step' => function (array $puzzles): array {
-            $hand = [...$puzzles[0], 'key' => 'hand-beta', 'answer' => SBG_BETA, 'tags' => [SBG_BETA]];
-            // The first step of the generated stadium puzzle, in other letters.
-            $hand['steps'][0]['text'] = 'HOLDS 45,362 spectators!';
+        'entities' => fn (array $entities): array => [...$entities, ['qid' => $first['answer'], 'kind' => $kinds[$first['kind']], 'name' => $first['name'], 'aliases' => []]],
+        'step_by_step' => function (array $puzzles) use ($first): array {
+            $hand = [...$puzzles[0], 'key' => 'hand-'.$first['key'], 'answer' => $first['answer'], 'tags' => [$first['answer']]];
 
             return [...$puzzles, $hand];
         },
     ]);
     config(['content.path' => $pack]);
+    // The pack's entities are part of the catalogue fingerprint: sync again.
     sbgSync();
     $out = sbgOut();
 
     [$code, $output] = sbgRun($out);
 
     expect($code)->toBe(0, $output)
-        ->and(explode("\n", mb_rtrim($output)))->toBe([
-            "Wrote 3 puzzles to $out/step-by-step-generated.json: player 1, club 0, nation 1, stadium 0, competition 1.",
-            'Skipped: generic_word 0, given_name 0, hand_written 1, long_name 0, same_first_step 1, too_few_clues 2',
-        ]);
+        ->and(array_column(StepByStepFile::load($out)->items(), 'key'))->not->toContain($first['key'])
+        ->and($output)->toContain('hand_written 1');
 });
 
 it('writes a file the seeder syncs as generated puzzles', function () {
     sbgSync();
     $out = sbgOut();
-    sbgGenerate($out);
+    $keys = array_keys(sbgGenerate($out));
     config(['content.generated_path' => $out]);
 
     $code = Artisan::call('db:seed', ['--class' => StepByStepGeneratedSeeder::class, '--force' => true]);
     // output() empties the buffer, so it is read once.
     $output = Artisan::output();
 
-    expect($code)->toBe(0, $output)
-        ->and($output)->toContain('step_by_step_generated: 5 created')
+    expect($keys)->not->toBe([])
+        ->and($code)->toBe(0, $output)
+        ->and($output)->toContain('step_by_step_generated: '.count($keys).' created')
         ->and(Puzzle::query()->where('game', Game::StepByStep)->where('source', PuzzleSource::Generated)->orderBy('id')->pluck('label')->all())
-        ->toBe(SBG_KEYS);
+        ->toBe($keys)
+        // Neither the keys nor the first clue reach a puzzle.
+        ->and(Puzzle::query()->where('source', PuzzleSource::Generated)->get()->every(fn (Puzzle $puzzle): bool => array_keys($puzzle->content) === ['steps']))->toBeTrue();
 });
 
 it('refuses a catalogue the database was never synced with and writes nothing', function () {

@@ -39,7 +39,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   `content:generate-connections`), never by hand.
   `src/database/content/step-by-step-generated.json` is written only by `content:generate-step-by-step`, never by
   hand, reviewed as a git diff in a PR and synced by `db:seed`, not by `content:sync`. Two exceptions to the pack's
-  rules, for those generated puzzles only: a clue needs one source, built from the catalogue's source references (no
+  rules, for those generated puzzles only: a clue needs exactly one source, built from the catalogue's source references (no
   second source, no tier 1 or 2), and an answer or tag may name any entity of `entities.json` or of the catalogue
   snapshot.
   Exception for hand-written Quickfire items (owner decision 2026-12-06): an item whose `sources` are all English
@@ -117,6 +117,7 @@ docker compose run --rm npm run build                                       # Vi
 docker compose run --rm npm run typecheck                                   # vue-tsc
 docker compose run --rm artisan content:sync --dry-run                      # validate the content pack, write nothing
 docker compose run --rm artisan content:generate-step-by-step               # rewrite the generated Step by Step file; content:sync and catalogue:sync first
+docker compose run --rm artisan content:audit-step-by-step                  # audit the generated Step by Step file: repeats, first clues, clue types (--before=<dir>, --out=<file>)
 docker compose run --rm artisan content:generate-quickfire                  # local only: rewrite quickfire-generated.json from the snapshot
 docker compose run --rm artisan catalogue:sync --dry-run                    # validate the catalogue snapshot, write nothing (never skips)
 docker compose run --rm artisan catalogue:sync --force                      # sync although the snapshot is the one the last sync recorded
@@ -302,29 +303,47 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     `catalogue:sync`, not `sitelinks.jsonl`; a nation takes the count of its men's national team; no auto-increment id
     decides a choice or a text, ids differ between databases), `StepSources` (a clue's `{url, note}` sources),
     `StepAliases` (short forms, the words that give an answer away), `StepDifficulty`, `StepPuzzles` (assembly: extra
-    aliases, clue filter, fact dedupe, cap per type, order, 7 clues, difficulty, tags, skip reasons),
+    aliases, clue filter, first clue, fact and key dedupe, cap per type, order, 7 clues, difficulty, tags, skip
+    reasons), `FirstClueCounter` (#135: counts the entities of the answer's kind a first clue's `match` predicate is true
+    of, from the catalogue tables, `conflicting` rows left out; `RULES`), `StepAudit` (#135, pure `report()` over the
+    items of the file, `firstClues()` and `conflicting()` against the database, `markdown()`),
     `StepByStepGenerator` (the builders beside
     the pack's hand-written puzzles; writes nothing, sends no request), `StepByStepFile` (loads and validates
     `step-by-step-generated.json`, `checkDatabase()`, `encode()` with 1-space indent), `StepByStepSync` (one
     transaction; a new or changed item goes through the public `ContentSync::puzzleByKey()` with source `Generated`, an
     unchanged one is not touched; report section `step_by_step_generated`; retires the keys that left the file).
     Command `content:generate-step-by-step {--path=}`; it refuses a database whose last catalogue sync was not of the
-    current snapshot (`CatalogueSync::unchanged()`) and a pack with errors. `config/content.php`: `generated_path`,
-    `step_by_step.{min_sitelinks,tiers,max_per_type,stadium,player}` (#119: `min_sitelinks` player 60, club 50, nation
+    current snapshot (`CatalogueSync::unchanged()`) and a pack with errors. Command `content:audit-step-by-step
+    {--path=} {--before=} {--out=}` prints the repetition and first-clue audit of the file (Before and After columns
+    with `--before=<dir>`), recounts every `first.candidates` and checks every step's source row against the database
+    when the file has `first`, and exits 1 on a violation; the committed result is `docs/research/step-by-step-audit.md`.
+    `config/content.php`: `generated_path`,
+    `step_by_step.{min_sitelinks,tiers,max_per_type,first_clue_max_candidates,stadium,player}` (#119: `min_sitelinks` player 60, club 50, nation
     60, stadium 45, competition 80; `tiers` player `[80, 65]`, club `[100, 70]`, nation `[90, 75]`, stadium `[70, 50]`,
-    competition `[100, 80]`; `max_per_type` 2; `stadium.rate_by_home_club` true; `player`: `career_from` 2000,
+    competition `[100, 80]`; `max_per_type` 1 (#135); `first_clue_max_candidates` 5 (#135: the first clue is true of at most
+    this many entities of the answer's kind); `stadium.rate_by_home_club` true; `player`: `career_from` 2000,
     `min_caps` 30, `club_competition_types` `['league', 'continental']`, `any_era_sitelinks` 90). `Clue` has
     `type` (the kind of information, at most `max_per_type` per puzzle), `rank` (the place in the kind's ladder, 1
-    hardest, the order of the steps) and `fact` (what it states, `<name>:<QID or ref>`, once per puzzle); `StepCandidate`
-    has `rating` (the count the difficulty is read from, null: `sitelinks`). Every step of the file is
-    `{type, rank, fact, text, sources}` in that order; `StepByStepSync` stores `text` only, so `type`, `rank`, `fact`,
+    hardest, the order of the steps), `fact` (what it states, `<name>:<QID or ref>`, once per puzzle), `keys` (#135:
+    what its text names, `edition:<QID>`, `entity:<QID>` (a national team by its nation) and `place`; no key twice in a
+    puzzle) and `match` (#135: the predicate `FirstClueCounter` counts, a `rule` of `FirstClueCounter::RULES` with QIDs
+    and numbers, null: never a first clue); `StepCandidate` has `rating` (the count the difficulty is read from, null:
+    `sitelinks`). Every step of the file is `{type, rank, fact, keys, text, sources}` in that order, with exactly one
+    source, and every item has `first` `{match, candidates}` (the first step's predicate and its count, 1 to
+    `first_clue_max_candidates`); `StepByStepSync` stores `text` only, so `type`, `rank`, `fact`, `keys`, `first`,
     `difficulty` and `tags` never reach `puzzles.content`. `StepPuzzles` orders a candidate's clues by rank, then the
-    sitelinks of the entity the clue names (fewest first), then text; of clues with the same words one stays, a clue
-    whose fact an earlier one states is dropped, of a type with more than `max_per_type` clues the first
-    `ceil(max / 2)` and the last `floor(max / 2)` stay, of more than 7 the first four and the last three; difficulty is
+    sitelinks of the entity the clue names (fewest first), then text; of clues with the same words one stays; the
+    first clue is the first ordered clue that is not of a bare type (`born`, `position`, `capacity`, `caps`), has a
+    `match` and a count of at most `first_clue_max_candidates` (the clues before it are dropped; none: `no_first_clue`);
+    from there a clue is dropped when a kept one has its fact, shares a key with it (one clue per edition, club, nation,
+    person and stadium, one `place`) or has its type (`max_per_type` 1, the first stays); fewer than 7 left is
+    `repeated_facts` (7 or more before the drops) or `too_few_clues`; of more than 7 the first four and the last three
+    stay; difficulty is
     `StepDifficulty::level($candidate->rating ?? $candidate->sitelinks, tiers[kind])`. `StepByStepFile` refuses a step
-    without a `type`, `fact` or integer `rank` of 1 or more, a type above `max_per_type`, a fact twice and a rank
-    below the one before. Generated puzzles may share a first step (the file does not compare first
+    without a `type`, `fact` or integer `rank` of 1 or more, without `keys` or with one twice in an item, without
+    exactly one source, a type above `max_per_type`, a fact twice and a rank below the one before, and an item without
+    a valid `first` (a `rule` that is not in `FirstClueCounter::RULES`, `candidates` outside 1 to the maximum, a first
+    step of a bare type). Generated puzzles may share a first step (the file does not compare first
     steps); `StepPuzzles::build()` skips a candidate only when its first step is that of a hand-written puzzle
     (`same_first_step`). Player pool (`PersonClues::passes()`, public static, pure): a person is a player answer when
     they have `any_era_sitelinks` sitelinks or more, or their career reaches `career_from` (the latest end year of a
@@ -332,17 +351,22 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
     competition of one of `club_competition_types` or at least `min_caps` caps in one national team spell. Stadium
     rating (`StadiumClues`): with `rate_by_home_club` the lower of the stadium's own count and the highest count of
     the clubs that call it home, else (or without a home club) its own; the floor `min_sitelinks.stadium` stays the
-    own count. Ladders (type, rank): player `born` 1, `position` 2, `shirt` 3, `tournament_goals` 4, `league_goals`
-    5 (fact `league_goals:<club QID>`, so it never hides the best known club clue), `club` 6 (three least known, not the best known), `nt_goals` 8, `caps` 9, `title` 10, `club` 11 (best known);
-    club `player` 1 and 8, `founded` 2, `stage` 3, `honour` 4, `city` 5, `nation` 6, `stadium` 7; nation `scorer` 1,
-    `appearance` 2, `stage` 3, `confederation` 4, `result` 5 (its widest win in a closed, undisputed edition, "Beat
-    <opponent> <w>-<l> at the <edition>", fact `match:<source_ref>`), `honour` 6 (up to 2), `club` 7, `caps` 8,
-    `fifa_code` 9 (`appearance` never names the edition of the `stage` or the `result` clue, nor, for a UEFA nation, the European
-    Championship unless that is its only appearance, when the `confederation` clue goes (`NationClues::confinedTo()`); the `scorer` goal count must
-    pass `PersonClues::plausibleGoals()`); stadium
-    `capacity` 1, `opened` 2, `club_founded` 3, `confederation` 4, `nation` 5, `city` 6, `club` 7; competition
-    `entrant` 1 (never a team and season a kept `result` clue names), `result` 2, `runners_up` 3, `type` 4, `winners` 5 (texts: `src/database/content/README.md`). The
-    catalogue stores no `edition_teams.stage`, so the `stage` and `runners_up` clues stay empty. `ContentPack` holds a hand-written Step by Step item to a `difficulty` of 1 to
+    own count. Ladders (type, rank; #135, texts and catalogue tables: `src/database/content/README.md`): player `shirt` 1
+    ("Wore number <n> for <nation> at the <edition>"), `final_goal` 2, `tournament_goals` 3, `two_clubs` 4, `club_goals`
+    5, `club` 6 (least known, not the best known), `born` 7, `position` 8, `international` 9 (`caps` without plausible
+    goals), `title` 10 (with the shirt number when the squad has one), `best_club` 11; exactly one clue names the nation
+    (`title`, else `shirt`, else `tournament_goals`, else `international`); club `stage` 1, `result` 2, `final` 3,
+    `runner_up` 4, `honour` 5, `founded` 6, `top_scorer` 7, `place` 8, `stadium` 9, `player` 10; nation `stage` 1,
+    `shootout` 2, `result` 3 (its widest win in a closed, undisputed edition, fact `match:<source_ref>`), `exit` 4,
+    `host` 5, `final` 6, `honour` 7 (one), `confederation` 8, `scorer` 9, `club` 10, `caps` 11, `fifa_code` 12 (no
+    "Played at the ..." clue; a UEFA nation whose edition clues name only the European Championship gets no
+    `confederation` clue (`NationClues::confinedTo()`); the `scorer` goal count must pass
+    `PersonClues::plausibleGoals()`); stadium `club_stage` 1, `club_title` 2, `club_founded` 3, `in_use` 4, `opened` 5,
+    `capacity` 6, `former_club` 7, `place` 8 (one location clue: city and nation in one text), `club` 9; competition
+    `runners_up` 1, `final` 2, `points` 3, `host` 4, `winners` 5, `result` 6, `top_scorer` 7, `type` 8, `top_winner` 9
+    (no `entrant`). A builder offers one clue per type and edition-naming types take different editions. The catalogue
+    stores no `edition_teams.stage`, so the types that read it (club and nation `stage`, nation `exit`, stadium
+    `club_stage`, competition `runners_up`) stay empty. `ContentPack` holds a hand-written Step by Step item to a `difficulty` of 1 to
     3, `tags` that include the answer (QIDs checked for their format only, as Quickfire's: a tag need not be in
     `entities.json`), distinct steps and a key outside the generated ones; `ContentSync` stores `difficulty` and `tags`
     and updates them in place, also on a played puzzle.
@@ -1496,9 +1520,18 @@ the developer machine.
   shares it; catalogue aliases that are words many clubs share (`City`, `United`) stay accepted (owner decision).
   Every Step by Step puzzle has a `difficulty` (1 easy, 2 medium, 3 hard) and `tags`, never sent to the browser. Rules,
   texts, points and `AnswerMatcher` are unchanged.
+- Step by Step (#135): a generated puzzle's first clue is true of at most `content.step_by_step.first_clue_max_candidates`
+  (5) entities of the answer's kind in the synced catalogue; a bare "Born in <year>", "Played as a <position>", "Holds
+  <n> spectators" or "Won <n> caps" is never the first clue, and a candidate without such a first clue gets no
+  puzzle. No fact is repeated in a puzzle: a puzzle has at most one clue per type (`max_per_type` 1), per tournament
+  edition, per club, nation, person or stadium (a clue may name several of them in one sentence) and one location
+  clue for a stadium or club; each step has exactly one source. New clue types for every kind ("Wore number 6 for Italy
+  at the 2020 UEFA European Championship", "Scored in the final of the ...", "Played for X and Y in 2005"). The round's
+  rules, texts and scoring are unchanged; the counts before and after are in
+  `docs/research/step-by-step-audit.md`.
 - Step by Step (#119): the pick is no longer uniform: a round draws a difficulty by `game.steps.mix` (easy 50, medium
   35, hard 15, a level without a puzzle left out), then a puzzle of it at random. A puzzle holds at most 2 clues of one
-  type (`content.step_by_step.max_per_type`) and no fact twice, its clues run hardest first by the rank of the kind's
+  type (`content.step_by_step.max_per_type`, 1 since #135) and no fact twice, its clues run hardest first by the rank of the kind's
   ladder, a stadium is rated by the lower of its own and its best known home club's sitelinks (floor 45, tiers
   `[70, 50]`), and a player is an answer only from 60 sitelinks with a career that reaches 2000 and a big-league club
   or 30 caps, or from 90 sitelinks in any era (tiers `[80, 65]`). The clue texts and the round's rules are unchanged;

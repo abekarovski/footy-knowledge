@@ -425,11 +425,17 @@ content pack, committed, and never edited by hand. Nothing is generated at runti
 the same database and pack give a byte-identical file. It is a JSON list sorted by kind (player, club, nation,
 stadium, competition), then QID number. An item has `key` (`<kind>-q<QID number>`, so a regeneration keeps the key of
 every puzzle that stays), `kind`, `answer` (QID), `name` (the stored entity name, the round's answer),
-`extra_aliases`, `difficulty`, `tags` and 7 `steps` (`type`, `rank`, `fact`, `text`, `sources` of `url` and `note`, in
-that key order); no `context` and no `facts_as_of`. A step's `type` is the kind of information it gives, its `rank` its
-place in the kind's ladder (1 hardest) and its `fact` the catalogue fact it states (`<name>:<QID or ref>`, lower case
-name). All three only drive the generator and the checks of the file: `StepByStepSync` stores `text` only (the
-puzzle's `content` is the list of texts), so none of them, nor `difficulty` or `tags`, ever reaches the browser.
+`extra_aliases`, `difficulty`, `tags`, `first` (`match` and `candidates`, below) and 7 `steps` (`type`, `rank`, `fact`,
+`keys`, `text`, `sources` of `url` and `note`, in that key order); no `context` and no `facts_as_of`. A step's `type` is
+the kind of information it gives, its `rank` its place in the kind's ladder (1 hardest), its `fact` the catalogue fact it
+states (`<name>:<QID or ref>`, lower case name) and its `keys` what its text names: `edition:<edition QID>` for every
+edition, `entity:<QID>` for every club, nation (a national team is its nation), person and stadium, and `place` for a
+location clue; a clue about an unnamed entity ("Home of a club founded in 1886") has no `entity:` key. A step has
+exactly one source. All of `type`, `rank`, `fact` and `keys` only drive the generator and the checks of the file:
+`StepByStepSync` stores `text` only (the puzzle's `content` is the list of texts), so none of them, nor `difficulty`,
+`tags` or `first`, ever reaches the browser. `first` describes the first step ([The first clue](#the-first-clue)):
+`match` is its predicate (a text `rule` of `FirstClueCounter::RULES` and the QIDs and numbers it needs, no database id)
+and `candidates` the number of entities of the answer's kind it is true of, 1 to `first_clue_max_candidates`.
 
 Regenerate in the same pull request after a change to the catalogue snapshot, `entities.json`, `step_by_step.json`,
 the generator (`src/app/Content/Generation/`) or `content.step_by_step`:
@@ -438,11 +444,23 @@ the generator (`src/app/Content/Generation/`) or `content.step_by_step`:
 docker compose run --rm artisan content:sync                      # the pack's names and aliases
 docker compose run --rm artisan catalogue:sync                    # the snapshot's facts
 docker compose run --rm artisan content:generate-step-by-step     # --path=<dir> writes the file elsewhere
+docker compose run --rm artisan content:audit-step-by-step        # --path=<dir>, --before=<dir>, --out=<file>
 ```
 
 Then review the git diff and commit. The command refuses (non-zero exit, no file) a database whose last catalogue sync
 was not of the current snapshot, `entities.json` and sync code, and a pack with errors. It prints the puzzles per kind
 and the candidates it skipped per reason.
+
+`content:audit-step-by-step` reads the file (`--path`, default `content.generated_path`) and prints one table per
+measure with a row per kind and a total: puzzles, steps whose first type is bare, clue pairs that share a fact, a key,
+an edition or an entity, a clue whose keys another clue's contain, more than one location clue, more than
+`max_per_type` of a type, puzzles without 7 steps or a step without exactly one source, the uses per type and the
+difficulty counts. With `--before=<dir>` (a directory holding an older `step-by-step-generated.json`, also of the
+format without `keys`) the table has a Before and an After column; `--out` writes the markdown to a file. For a file
+with `first` it also recounts every first clue against the synced catalogue and checks every step's source reference
+against the confirmation of its row, and exits 1 on a count that differs from `first.candidates`, one above the
+maximum or a `conflicting` row. The committed result of the change that introduced these rules is
+`docs/research/step-by-step-audit.md`.
 
 `db:seed` syncs the file (`StepByStepGeneratedSeeder`, after the pack and catalogue syncs). A format error, an answer
 or tag that is not a stored entity, or an answer whose kind or name differs from the stored one stops the seed before
@@ -452,8 +470,8 @@ are not touched, and `content:sync` never touches the generated Step by Step one
 
 ### Two exceptions, for generated puzzles only
 
-- Sources: a clue needs one source, built from the catalogue's source references. No second source and no tier 1 or
-  tier 2.
+- Sources: a clue needs exactly one source, built from the catalogue's source references. No second source and no tier
+  1 or tier 2. A clue that combines several facts cites the first of them.
 - Entities: an answer and its tags may name any entity of `entities.json` or of the catalogue snapshot.
 
 ### Facts and sources
@@ -507,7 +525,9 @@ competition types `league` and `continental` of the catalogue, so the five leagu
 `min_caps` (30) caps in one national team spell; a person with `any_era_sitelinks` (90) sitelinks or more is one in any
 era. A spell is usable as for every clue (not longer than 30 years, not conflicting, not before the birth year).
 
-At most `content.step_by_step.max_per_type` (2) steps of one type stand in a puzzle, and no fact twice.
+At most `content.step_by_step.max_per_type` (1) step of one type stands in a puzzle, and no fact, key or edition twice
+([Assembly](#clues-hardest-first)). The first step is true of at most `content.step_by_step.first_clue_max_candidates`
+(5) entities of the answer's kind ([The first clue](#the-first-clue)).
 
 The round picks the difficulty first, by the weights of `config('game.steps.mix')` (`game.php`: easy 50, medium 35, hard
 15; a level without a published puzzle in the scope is left out of the draw), then one puzzle of that level at random.
@@ -515,89 +535,112 @@ A puzzle without a difficulty counts as medium; when none of the levels left car
 
 ### Clues, hardest first
 
-Every kind has a ladder: each row is a clue `type` at a `rank`; rank 1 is the hardest. "Least known" and "best known"
+Every kind has a ladder: each row is a clue `type` at a `rank`; rank 1 is the hardest. A builder offers at most one clue
+per type, and the types that name an edition take different editions: each type, in rank order, takes its least known
+usable edition that no harder type of the candidate took, unless its row says best known. "Least known" and "best known"
 mean the fewest or most sitelinks of the entity the clue names (ties: lower QID number, then earlier year); where
 several facts fit a row, the least known one is taken unless the row says best known. A national team is named by its
-nation, a spell of one year reads `in <year>`. The facts a row states are in brackets.
+nation, a spell of one year reads `in <year>`. The facts a row states are in brackets, the catalogue tables it reads in
+the third column, and the last column is the rule that counts the entities of the answer's kind the clue is true of
+(`-`: the type is never a first clue; [The first clue](#the-first-clue)). A clue may state several facts in one
+sentence (`Wore number 6 for Italy at the 2020 UEFA European Championship`).
 
-Player (`PersonClues`):
+Player (`PersonClues`). Exactly one clue names the nation: `title` when there is one, else `shirt`, else
+`tournament_goals`, else `international`.
 
-| Rank | Type | Text (fact) |
-|------|------|-------------|
-| 1 | `born` | `Born in <year>` (`born`) |
-| 2 | `position` | `Played as a <position>` (`position`) |
-| 3 | `shirt` | `Wore number <n> at the <season> <competition>`: up to 2, the least known editions (`edition:<edition QID>`) |
-| 4 | `tournament_goals` | `Scored <n> goals at the <season> <competition>`: up to 2, the least known editions, own goals aside (`edition:<edition QID>`) |
-| 5 | `league_goals` | `Scored <n> league goals for <club>`: a club with one spell only (`league_goals:<club QID>`: the best known club clue at rank 11 stays when it is the same club) |
-| 6 | `club` | `Played for <club> from <a> to <b>`: the 3 least known clubs, never the best known one (`club:<club QID>`) |
-| 8 | `nt_goals` | `Scored <n> goals for <nation>` (`nt_goals:<team QID>`) |
-| 9 | `caps` | `Won <n> caps for <nation>` (`caps:<team QID>`) |
-| 10 | `title` | `Won the <season> <competition> with <nation>`: the best known edition the national team won with the player in its squad, the winner undisputed and the squad row not conflicting (`title:<edition QID>`) |
-| 11 | `club` | `Played for <club> from <a> to <b>`: the best known club (`club:<club QID>`) |
+| Rank | Type | Text (fact) | Catalogue | First clue |
+|------|------|-------------|-----------|------------|
+| 1 | `shirt` | `Wore number <n> for <nation> at the <season> <competition>`: the least known edition with a number (`edition:<edition QID>`) | `squads` (`shirt_number`), `editions` | `shirt` |
+| 2 | `final_goal` | `Scored in the final of the <season> <competition>`: the best known edition, own goals aside (`final_goal:<edition QID>`) | `goals`, `matches` (round `Final`), `editions` | `final_goal` |
+| 3 | `tournament_goals` | `Scored <n> goal(s) for <nation> at the <season> <competition>`: own goals aside (`edition:<edition QID>`) | `goals`, `matches`, `editions` | `tournament_goals` |
+| 4 | `two_clubs` | `Played for <club> and <club> in <year>`: the first spell ended and the second started that year, the least known pair, never with the best known club (`two_clubs:<club QID>:<club QID>`) | `spells` | `two_clubs` |
+| 5 | `club_goals` | `Scored <n> league goal(s) for <club> from <a> to <b>` (`in <a>` for the only spell there) (`club:<club QID>`) | `spells` (`league_goals`) | `club_goals` |
+| 6 | `club` | `Played for <club> from <a> to <b>`: the least known club, never the best known one (`club:<club QID>`) | `spells` | `club_spell` |
+| 7 | `born` | `Born in <year>` (`born`) | `people` (born year) | - |
+| 8 | `position` | `Played as a <position>` (`position`) | `people` (position) | - |
+| 9 | `international` | `Won <n> cap(s) and scored <m> goal(s) for <nation>`; without plausible goals the type is `caps` and the text `Won <n> cap(s) for <nation>` (`caps:<team QID>`) | `spells` (national team: caps, goals) | - |
+| 10 | `title` | `Won the <season> <competition> with <nation>, wearing number <n>` (without a number `Won the <season> <competition> with <nation>`): the best known edition the national team won with the player in its squad, the winner undisputed and the squad row not conflicting (`title:<edition QID>`) | `honours`, `squads`, `editions` | `title` |
+| 11 | `best_club` | `Played for <club> from <a> to <b>`: the best known club (`club:<club QID>`) | `spells` | `club_spell` |
 
-A player's goals and caps for a nation (ranks 8 and 9) come from the national team with the most caps, only when the
-player has one spell there.
+A player's goals and caps for a nation (rank 9) come from the national team with the most caps, only when the player
+has one spell there. A league goal count at a club (rank 5) and the caps and goals of rank 9 need an ended spell with
+appearances and plausible goals, as before.
 
 Club (`ClubClues`):
 
-| Rank | Type | Text (fact) |
-|------|------|-------------|
-| 1 | `player` | `<person> played for them from <a> to <b>`: least known person (`player:<person QID>`) |
-| 2 | `founded` | `Founded in <year>` (`founded`) |
-| 3 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): up to 2 it did not win (`edition:<edition QID>`) |
-| 4 | `honour` | `Won the <season> <competition>`: up to 2 (`edition:<edition QID>`) |
-| 5 | `city` | `Based in <city>` (`city`) |
-| 6 | `nation` | `A club from <nation>` (`nation:<QID>`) |
-| 7 | `stadium` | `Plays its home games at <stadium>`: current, best known (`stadium:<stadium QID>`) |
-| 8 | `player` | `<person> played for them from <a> to <b>`: best known, another person (`player:<person QID>`) |
+| Rank | Type | Text (fact) | Catalogue | First clue |
+|------|------|-------------|-----------|------------|
+| 1 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): an edition it did not win (`edition:<edition QID>`) | `edition_teams` (`stage`), `editions` | `stage` |
+| 2 | `result` | `Beat <opponent> <w>-<l> in the <season> <competition>`: the club's widest win (largest margin, then more goals, then the earlier day, then the source reference; a draw and a conflicting match are none) (`edition:<edition QID>`) | `matches`, `editions` | `result` |
+| 3 | `final` | `Beat <opponent> <w>-<l> in the final of the <season> <competition>` or `Lost the final of the <season> <competition> to <opponent>` (`edition:<edition QID>`) | `matches` (round `Final`), `editions` | `final` |
+| 4 | `runner_up` | `Finished second in the <season> <competition>` (`edition:<edition QID>`) | `edition_teams` (`position` 2), `editions` | `runner_up` |
+| 5 | `honour` | `Won the <season> <competition>` (`edition:<edition QID>`) | `honours`, `editions` | `honour` |
+| 6 | `founded` | `Founded in <year>` (`founded`) | `clubs` (`founded_year`) | `founded` |
+| 7 | `top_scorer` | `<person> scored <n> league goals for them from <a> to <b>`: the most plausible league goal count in one usable ended spell (`scorer:<person QID>`) | `spells` (`league_goals`) | - |
+| 8 | `place` | `Based in <city>, <nation>`; without a city `A club from <nation>`; without a nation `Based in <city>` (`place`) | `clubs` (`city`, nation) | `place` (with a city only) |
+| 9 | `stadium` | `Plays its home games at <stadium>`: current, best known (`stadium:<stadium QID>`) | `club_stadiums` | `stadium` |
+| 10 | `player` | `<person> played for them from <a> to <b>`: best known, not the top scorer (`player:<person QID>`) | `spells` | - |
 
-Nation (`NationClues`; its men's national team), one clue per type but `honour`:
+A club has no clue that names a little known former player first. Keys: the edition types name their edition (and the
+opponent), `top_scorer`, `player` and `stadium` their person or stadium, `place` the `place` key and the nation.
 
-| Rank | Type | Text (fact) |
-|------|------|-------------|
-| 1 | `scorer` | `<person> scored <n> goals for them`: the least known person with at least one goal in their one spell at the team, never the `caps` person (`scorer:<person QID>`) |
-| 2 | `appearance` | `Played at the <season> <competition>`: an edition it did not win (`edition:<edition QID>`) |
-| 3 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): an edition it did not win (`edition:<edition QID>`) |
-| 4 | `confederation` | `A member of <confederation>` (`confederation`) |
-| 5 | `result` | `Beat <opponent> <w>-<l> at the <season> <competition>`: the nation's widest win in a closed, undisputed edition (largest margin, then more goals, then the earlier day, then the source reference); a draw, a defeat, a conflicting match, a match outside an edition and one without a citable source give none (`match:<source reference>`) |
-| 6 | `honour` | `Won the <season> <competition>`: up to 2 (`edition:<edition QID>`) |
-| 7 | `club` | `Home of <club>`: best known (`club:<club QID>`) |
-| 8 | `caps` | `<person> won <n> caps for them`: best known person with one spell at the team (`caps:<person QID>`) |
-| 9 | `fifa_code` | `Its FIFA code is <code>` (`fifa_code`) |
+Nation (`NationClues`; its men's national team):
 
-When `appearance` would name the edition of the `stage` clue or of the `result` clue, `appearance` takes another
-edition: a stage or a win at an edition implies that the nation played at it. A UEFA nation gets no
-appearance at the UEFA European Championship (the one competition confined to a confederation) when another edition
-exists, since the confederation clue says the same; when the Euro is its only appearance, the appearance stays and the
-`confederation` clue is dropped. The `scorer` clue states a goal count only
-when `PersonClues::plausibleGoals()` accepts it for the person's position (as the player ladder does); a doubtful count
-gives no scorer.
+| Rank | Type | Text (fact) | Catalogue | First clue |
+|------|------|-------------|-----------|------------|
+| 1 | `stage` | `Reached the final of the <season> <competition>` (or `semi-finals`): an edition it did not win (`edition:<edition QID>`) | `edition_teams` (`stage`), `editions` | `stage` |
+| 2 | `shootout` | `Won a penalty shoot-out against <opponent> at the <season> <competition>` | `shootouts`, `matches`, `editions` | `shootout` |
+| 3 | `result` | `Beat <opponent> <w>-<l> at the <season> <competition>`: the nation's widest win in a closed, undisputed edition (largest margin, then more goals, then the earlier day, then the source reference; a draw, a defeat, a conflicting match, a match outside an edition and one without a citable source give none) (`match:<source reference>`) | `matches`, `editions` | `result` |
+| 4 | `exit` | `Went out in the quarter-finals` (or `round of 16`, `group stage`) `of the <season> <competition>` | `edition_teams` (`stage`), `editions` | `exit` |
+| 5 | `host` | `Hosted the <season> <competition>` | `editions` (`host_nation_id`) | `host` |
+| 6 | `final` | `Beat <opponent> <w>-<l> in the final of the <season> <competition>` or `Lost the final of the <season> <competition> to <opponent>` | `matches` (round `Final`), `editions` | `final` |
+| 7 | `honour` | `Won the <season> <competition>`: one, the best known edition (`edition:<edition QID>`) | `honours`, `editions` | `honour` |
+| 8 | `confederation` | `A member of <confederation>` (`confederation`) | `nations` (confederation) | - |
+| 9 | `scorer` | `<person> scored <n> goals for them`: the least known person with at least one goal in their one spell at the team, never the `caps` person (`scorer:<person QID>`) | `spells` (national team) | - |
+| 10 | `club` | `Home of <club>`: best known (`club:<club QID>`) | `clubs` | - |
+| 11 | `caps` | `<person> won <n> caps for them`: best known person with one spell at the team (`caps:<person QID>`) | `spells` (national team) | - |
+| 12 | `fifa_code` | `Its FIFA code is <code>` (`fifa_code`) | `nations` (`fifa_code`) | - |
 
-Stadium (`StadiumClues`):
+There is no "Played at the <competition>" clue: `exit`, `stage` and `honour` say it with more. The `scorer` clue states a
+goal count only when `PersonClues::plausibleGoals()` accepts it for the person's position (as the player ladder does);
+a doubtful count gives no scorer. A UEFA nation whose edition clues (`stage`, `shootout`, `result`, `exit`, `host`,
+`final`, `honour`) name no edition but the UEFA European Championship (the one competition confined to a confederation)
+gets no `confederation` clue, since it says the same; with any other edition it keeps it.
 
-| Rank | Type | Text (fact) |
-|------|------|-------------|
-| 1 | `capacity` | `Holds <n> spectators` (`capacity`) |
-| 2 | `opened` | `Opened in <year>` (`opened`) |
-| 3 | `club_founded` | `Home of a club founded in <year>`: up to 2 (`club_founded:<club QID>`) |
-| 4 | `confederation` | `Located in a <confederation> country` (`an AFC`, `an OFC`) (`confederation`) |
-| 5 | `nation` | `Located in <nation>`: the stored one, else the one all its clubs share (`nation:<QID>`) |
-| 6 | `city` | `Located in <city>` (`city`) |
-| 7 | `club` | `Home of <club>`: up to 2, best known (`club:<club QID>`) |
+Stadium (`StadiumClues`; `capacity` is the only bare type, and one `place` clue replaces the separate confederation,
+nation and city clues):
 
-Competition (`CompetitionClues`), at most 2 of each of the types:
+| Rank | Type | Text (fact) | Catalogue | First clue |
+|------|------|-------------|-----------|------------|
+| 1 | `club_stage` | `Home of a finalist of the <season> <competition>` (or `semi-finalist`): the home club's stage, not won; where the tenancy years are known they cover the edition | `club_stadiums`, `edition_teams` (`stage`), `editions` | `club_stage` |
+| 2 | `club_title` | `Home of the winners of the <season> <competition>`: the same tenancy rule | `club_stadiums`, `honours`, `editions` | `club_title` |
+| 3 | `club_founded` | `Home of a club founded in <year>` (`club_founded:<club QID>`) | `club_stadiums`, `clubs` (`founded_year`) | `club_founded` |
+| 4 | `in_use` | `A home ground since <year>`: the earliest `from_year` of its rows | `club_stadiums` (`from_year`) | `in_use` |
+| 5 | `opened` | `Opened in <year>` (`opened`) | `stadiums` (`opened_year`) | `opened` |
+| 6 | `capacity` | `Holds <n> spectators` (`capacity`) | `stadiums` (`capacity`) | - |
+| 7 | `former_club` | `Former home of <club>`: a row with `to_year`, the club has no open row here | `club_stadiums` | - |
+| 8 | `place` | `Located in <city>, <nation>`; else `Located in <nation>`; else `Located in <city>` (`place`) | `stadiums` (`city`, nation) | `place` (with a city only) |
+| 9 | `club` | `Home of <club>`: best known home club with an open row (`club:<club QID>`) | `club_stadiums` | - |
 
-| Rank | Type | Text (fact) |
-|------|------|-------------|
-| 1 | `entrant` | `<team> played in it in <season>`: a team that played in an edition of the competition and never won or lost a final of it, in its first such season that no kept `result` clue names it in (a season a result implies is skipped), the 2 least known (`entrant:<team QID>`) |
-| 2 | `result` | `<winner> beat <loser> <h>-<a> in it in <season>`: the widest win of an edition (largest margin, then more goals, then the earlier day, then the source reference; a draw and a conflicting match are none), offered by its less known team, the 2 least known (`match:<source reference>`) |
-| 3 | `runners_up` | `<team> were runners-up in <season>`: up to 2 (`runners_up:<edition QID>`) |
-| 4 | `type` | by type: `Contested by national teams`, `Contested by clubs from across a continent`, `Contested by clubs from <nation>` (league), `A knockout competition for clubs from <nation>` (cup) (`type`); the competition's nation is `competitions.nation_id`, a league or cup without one has no such clue, an award none at all |
-| 5 | `winners` | `Won by <team> in <season>`: each team's first win, the 2 least known winners and the best known one (`winner:<team QID>`) |
+Competition (`CompetitionClues`; there is no `entrant` clue):
+
+| Rank | Type | Text (fact) | Catalogue | First clue |
+|------|------|-------------|-----------|------------|
+| 1 | `runners_up` | `<team> were runners-up in <season>`: the least known | `edition_teams` (`stage`), `editions` | `runner_up` |
+| 2 | `final` | `<winner> beat <loser> <h>-<a> in its <season> final` | `matches` (round `Final`), `editions` | `final` |
+| 3 | `points` | `<team> won it with <points> points in <season>`: `position` 1 with points | `edition_teams` (`position`, points), `editions` | `points` |
+| 4 | `host` | `Hosted by <nation> in <season>` | `editions` (`host_nation_id`) | `host` |
+| 5 | `winners` | `Won by <team> in <season>`: the least known winner (`winner:<team QID>`) | `honours`, `editions` | `winner` |
+| 6 | `result` | `<winner> beat <loser> <h>-<a> in it in <season>`: the widest win of an edition (largest margin, then more goals, then the earlier day, then the source reference; a draw and a conflicting match are none) (`match:<source reference>`) | `matches`, `editions` | - |
+| 7 | `top_scorer` | `<person> scored <n> goals in it in <season>`: the person with the most goals of an edition, own goals aside, no conflicting goal of theirs in it | `goals`, `matches`, `editions` | - |
+| 8 | `type` | by type: `Contested by national teams`, `Contested by clubs from across a continent`, `Contested by clubs from <nation>` (league), `A knockout competition for clubs from <nation>` (cup) (`type`); the competition's nation is `competitions.nation_id`, a league or cup without one has no such clue, an award none at all | `competitions` (`type`, `nation_id`) | `type` |
+| 9 | `top_winner` | `Won by <team> in <season>`: the best known winner, another team and edition than rank 5 (`winner:<team QID>`) | `honours`, `editions` | - |
 
 A team is named by its name when a club or nation and by its nation when a national team. The catalogue stores no stage
-of an edition (`edition_teams.stage` is null in every row), so the club and nation `stage` clues and the competition
-`runners_up` clue stay empty; nothing is derived in their place.
+of an edition (`edition_teams.stage` is null in every row), so the types that read it (club and nation `stage`, nation
+`exit`, stadium `club_stage`, competition `runners_up`) stay empty until a refresh of the snapshot stores one; nothing is
+derived in their place. A type no row of any candidate supports is still built, and the audit lists the types with no
+use.
 
 Assembly (`StepPuzzles`), in this order:
 
@@ -606,14 +649,36 @@ Assembly (`StepPuzzles`), in this order:
    rank is below the one before it.
 2. A clue that gives the answer away (a word of its names, or words the round takes as a guess) is dropped; of clues
    with the same words after `TextNormalizer::norm()` one stays.
-3. A clue whose `fact` an earlier kept clue states is dropped (a clue without a fact is never dropped).
-4. Of a type with more than `max_per_type` clues the first `ceil(max / 2)` and the last `floor(max / 2)` stay (max 2:
-   the first, the hardest to name, and the last).
-5. Of more than 7 clues the first four and the last three are kept; a candidate with fewer than 7 gets no puzzle
-   (`too_few_clues`).
+3. The first clue is chosen ([The first clue](#the-first-clue)); every clue before it is dropped. A candidate without
+   one gets no puzzle (`no_first_clue`).
+4. From the first clue on, a clue is kept unless a kept clue has the same `fact`, shares a key with it (the same
+   edition, the same club, nation, person or stadium, a second `place`), or has its type: a type keeps its first clue
+   (`max_per_type` 1). A clue whose keys another clue's contain shares a key with it, so it is dropped too; to say
+   several things about one edition or entity, a builder writes them as one clue ("Wore number 6 for Italy at the 2020
+   UEFA European Championship"). A clue without a fact or without keys is never dropped for it.
+5. Fewer than 7 clues left: no puzzle, `repeated_facts` when 7 or more clues were left before step 4, else
+   `too_few_clues`.
+6. Of more than 7 clues the first four and the last three are kept.
 
-Generated puzzles may open with the same first step (`Born in 1987`); a candidate whose first step is the first step of a
-hand-written puzzle is skipped (`same_first_step`).
+A step is written with exactly one source, the first of its clue, and the item with the `first` of its first clue.
+
+### The first clue
+
+The first clue of a puzzle is true of at most `content.step_by_step.first_clue_max_candidates` (5) entities of the
+answer's kind, counted against the synced catalogue tables (every entity of the kind, whatever its popularity; a
+`conflicting` row never counts). A clue that can be counted carries a `match`: a `rule` and the QIDs and numbers it
+needs. `App\Content\Generation\FirstClueCounter` counts it (`FirstClueCounter::RULES`; the last column of the ladder
+tables names the rule of each type), for example `shirt` counts the people with a `squads` row of that edition, team and
+shirt number, `final` the clubs or nations that played the `Final` match of that edition against that opponent with that
+outcome, `club_founded` the stadiums with a `club_stadiums` row of a club founded that year. `StepPuzzles` walks the
+ordered clues and takes the first one that is not `born`, `position`, `capacity` or `caps` (a bare "Born in 1987",
+"Played as a forward", "Holds 40 000 spectators" or "Won 90 caps" is never a first clue), has a `match` and has a count
+of at most the maximum. A clue that names a person (a club's, nation's, stadium's or competition's `top_scorer`,
+`scorer`, `player` clues) has no `match` and is never a first clue. The count is stored as `first.candidates`; the audit
+recounts it.
+
+Generated puzzles may still open with the same first step when it is true of a few entities; a candidate whose first
+step is the first step of a hand-written puzzle is skipped (`same_first_step`).
 
 ### Accepted answers
 
@@ -649,7 +714,7 @@ from the shared word rule:
   olimpico olympique municipal`.
 
 A candidate is skipped when the answer is already in `step_by_step.json` (`hand_written`), its first clue is the first
-clue of a hand-written puzzle (`same_first_step`), it has too few clues (`too_few_clues`), a player's given name alone would
+clue of a hand-written puzzle (`same_first_step`), it has no first clue ([The first clue](#the-first-clue), `no_first_clue`), repeated facts leave it fewer than 7 clues (`repeated_facts`), it has too few clues (`too_few_clues`), a player's given name alone would
 be accepted (`given_name`), a club's or stadium's stored spellings would accept `FC` or `Stadium` (`generic_word`), or
 every accepted spelling has more than 4 words, so no guess could be taken (`long_name`).
 
@@ -666,6 +731,7 @@ docker compose run --rm artisan content:sync --dry-run                # validate
 docker compose run --rm artisan content:sync --dry-run --check-qids   # also compare entities with Wikidata
 docker compose run --rm artisan content:sync                          # write the changes
 docker compose run --rm artisan content:generate-quickfire            # local only: rewrite quickfire-generated.json
+docker compose run --rm artisan content:audit-step-by-step        # repeats, first clues and clue types of step-by-step-generated.json
 docker compose run --rm artisan lexicon:derive --dry-run              # report the entity words that would change
 docker compose run --rm artisan db:seed --force                       # what a deploy runs (includes the sync)
 ```

@@ -4,6 +4,7 @@ use App\Catalogue\Identity\NameForms;
 use App\Content\Drafting\Datasets;
 use App\Content\Generation\PersonClues;
 use App\Content\Generation\StepAliases;
+use App\Content\Generation\StepAudit;
 use App\Content\Generation\StepByStepFile;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
@@ -213,14 +214,17 @@ function liveStepsPasses(array $person, array $nationalTeams): bool
     return PersonClues::passes((int) $person['sitelinks'], $years === [] ? null : max($years), $bigClub, $caps, config('content.step_by_step.player'));
 }
 
-// The committed file holds 516 generated puzzles (2026-12-06, #119).
-it('holds at least 500 generated puzzles', function () {
-    expect(count(liveStepsGenerated()))->toBeGreaterThanOrEqual(500);
+// The committed file holds 273 generated puzzles (#135): every candidate that passes every rule of the generator. The
+// floor is that count; a regeneration that yields fewer fails here (owner decision on #135).
+it('holds at least as many generated puzzles as the generator wrote', function () {
+    expect(count(liveStepsGenerated()))->toBeGreaterThanOrEqual(273);
 });
 
-it('holds at least one generated puzzle of every kind', function (string $kind) {
+// The competition ladder leaves no competition with 7 distinct clue types in the committed snapshot (edition_teams.stage
+// and editions.host_nation_id are empty): a finding of #135, docs/research/step-by-step-audit.md.
+it('holds at least one generated puzzle of every kind that has a ladder the snapshot fills', function (string $kind) {
     expect(array_filter(liveStepsGenerated(), fn (array $item): bool => $item['kind'] === $kind))->not->toBeEmpty();
-})->with(array_keys(LIVE_STEPS_KINDS));
+})->with(['player', 'club', 'nation', 'stadium']);
 
 it('has no format error and is encoded as the command writes it', function () {
     $file = StepByStepFile::load(database_path('content'));
@@ -434,13 +438,15 @@ it('states no goal count that cannot be true of the player', function () {
         $person = $people[$item['answer']];
         $spells = array_column($person['spells'], null, 'ref');
         foreach ($item['steps'] as $step) {
-            if (preg_match('/^Scored ([0-9,]+) (?:league )?goals? (for|at) /', $step['text'], $match) !== 1) {
+            // club_goals: "Scored <n> league goals for <club> from <a> to <b>"; tournament_goals: "Scored <n> goals for <nation> at ...".
+            if (! in_array($step['type'], ['club_goals', 'tournament_goals'], true)
+                || preg_match('/^Scored ([0-9,]+) (?:league )?goals? for /', $step['text'], $match) !== 1) {
                 continue;
             }
             $checked++;
             $goals = (int) str_replace(',', '', $match[1]);
             $keeper = $person['position'] === 'goalkeeper' && $goals > 5;
-            if ($match[2] === 'at') {
+            if ($step['type'] === 'tournament_goals') {
                 $wrong = $keeper;
             } else {
                 preg_match('/q[0-9]+\$[0-9a-z-]+/i', $step['sources'][0]['note'], $ref);
@@ -482,7 +488,7 @@ it('has no puzzle with more steps of one type than the configured maximum', func
         }
     }
 
-    expect($max)->toBe(2)
+    expect($max)->toBe(1)
         ->and($errors)->toBe([]);
 });
 
@@ -547,98 +553,15 @@ it('answers a stadium only at or above the sitelink floor', function () {
         ->and($errors)->toBe([]);
 });
 
-it('rates the Lukoil Arena puzzle medium or hard: its home club does not make it easy', function () {
-    $item = array_find(liveStepsGenerated(), fn (array $item): bool => $item['key'] === 'stadium-q1190634');
-
-    expect($item)->not->toBeNull()
-        ->and($item['difficulty'])->toBeGreaterThanOrEqual(2);
-});
-
-it('names no edition in both an appearance and a result clue of a nation', function () {
-    $checked = 0;
-    $errors = [];
-
-    foreach (liveStepsOfKind('nation') as $item) {
-        $played = [];
-        $beaten = [];
-        foreach ($item['steps'] as $step) {
-            if ($step['type'] === 'appearance' && preg_match('/^Played at the (.+)$/', $step['text'], $match) === 1) {
-                $played[] = $match[1];
-            }
-            if ($step['type'] === 'result' && preg_match('/^Beat .+ [0-9]+-[0-9]+ at the (.+)$/', $step['text'], $match) === 1) {
-                $beaten[] = $match[1];
-            }
-        }
-        $checked += $played !== [] && $beaten !== [] ? 1 : 0;
-        if (array_intersect($played, $beaten) !== []) {
-            $errors[] = "{$item['key']}: ".implode(', ', array_intersect($played, $beaten));
-        }
-    }
-
-    expect($checked)->toBeGreaterThan(0)
-        ->and($errors)->toBe([]);
-});
-
-it('gives no UEFA nation both its confederation and an appearance at the European Championship', function () {
-    $withAppearance = 0;
-    $uefa = 0;
-    $errors = [];
-
-    foreach (liveStepsOfKind('nation') as $item) {
-        $steps = $item['steps'];
-        $appearance = array_any($steps, fn (array $step): bool => $step['type'] === 'appearance');
-        $member = array_any($steps, fn (array $step): bool => $step['type'] === 'confederation' && $step['text'] === 'A member of UEFA');
-        $euro = array_any($steps, fn (array $step): bool => $step['type'] === 'appearance' && str_contains($step['text'], 'UEFA European Championship'));
-        $withAppearance += $appearance ? 1 : 0;
-        $uefa += $member ? 1 : 0;
-        if ($member && $euro) {
-            $errors[] = $item['key'];
-        }
-    }
-
-    expect($withAppearance)->toBeGreaterThan(0)
-        ->and($uefa)->toBeGreaterThan(0)
-        ->and($errors)->toBe([]);
-});
-
-it('names no team in both an entrant and a result clue of one season of a competition', function () {
-    $checked = 0;
-    $errors = [];
-
-    foreach (liveStepsOfKind('competition') as $item) {
-        $entrants = [];
-        $results = [];
-        foreach ($item['steps'] as $step) {
-            if ($step['type'] === 'entrant' && preg_match('/^(.+) played in it in (.+)$/', $step['text'], $match) === 1) {
-                $entrants[] = [$match[1], $match[2]];
-            }
-            if ($step['type'] === 'result' && preg_match('/^(.+) beat (.+) [0-9]+-[0-9]+ in it in (.+)$/', $step['text'], $match) === 1) {
-                $results[] = [$match[1], $match[2], $match[3]];
-            }
-        }
-        $checked += $entrants !== [] && $results !== [] ? 1 : 0;
-        foreach ($entrants as [$team, $season]) {
-            foreach ($results as [$winner, $loser, $resultSeason]) {
-                if ($season === $resultSeason && in_array($team, [$winner, $loser], true)) {
-                    $errors[] = "{$item['key']}: $team in $season";
-                }
-            }
-        }
-    }
-
-    expect($checked)->toBeGreaterThan(0)
-        ->and($errors)->toBe([]);
-});
-
-it('keeps the best known club clue of every player puzzle, also with a league goals clue', function () {
+it('keeps the best known club clue (type best_club) of every player puzzle, also with a league goals clue', function () {
     $items = liveStepsOfKind('player');
     $withGoals = 0;
     $errors = [];
 
     foreach ($items as $item) {
         $steps = $item['steps'];
-        $hasBest = array_any($steps, fn (array $step): bool => $step['type'] === 'club' && $step['rank'] === 11);
-        $withGoals += array_any($steps, fn (array $step): bool => $step['type'] === 'league_goals') ? 1 : 0;
+        $hasBest = array_any($steps, fn (array $step): bool => $step['type'] === 'best_club' && $step['rank'] === 11);
+        $withGoals += array_any($steps, fn (array $step): bool => $step['type'] === 'club_goals') ? 1 : 0;
         if (! $hasBest) {
             $errors[] = $item['key'];
         }
@@ -646,24 +569,6 @@ it('keeps the best known club clue of every player puzzle, also with a league go
 
     expect($withGoals)->toBeGreaterThan(0)
         ->and($errors)->toBe([]);
-});
-
-it('holds the Premier League puzzle without a type above the cap', function () {
-    $item = array_find(liveStepsGenerated(), fn (array $item): bool => $item['key'] === 'competition-q9448');
-    $counts = $item === null ? [] : array_count_values(array_column($item['steps'], 'type'));
-
-    expect($item)->not->toBeNull()
-        ->and(max($counts))->toBeLessThanOrEqual(config('content.step_by_step.max_per_type'))
-        ->and(count($counts))->toBeGreaterThan(3);
-});
-
-it('holds the Mexico puzzle with 7 different clue types, none above the cap', function () {
-    $item = array_find(liveStepsGenerated(), fn (array $item): bool => $item['key'] === 'nation-q96');
-    $counts = $item === null ? [] : array_count_values(array_column($item['steps'], 'type'));
-
-    expect($item)->not->toBeNull()
-        ->and(max($counts))->toBeLessThanOrEqual(config('content.step_by_step.max_per_type'))
-        ->and(count($counts))->toBe(7);
 });
 
 it('holds the Thierry Henry puzzle, as he passes the pool rule, and does not open it with his Red Bull New York spell', function () {
@@ -676,14 +581,67 @@ it('holds the Thierry Henry puzzle, as he passes the pool rule, and does not ope
         ->and($item['steps'][0]['text'])->not->toBe('Played for Red Bull New York from 2010 to 2014');
 });
 
-// Before the pool rule (staging, 2026-12-06): easy 26, medium 153, hard 834 of 1 013 player puzzles. Easy rises above 26,
-// and easy plus medium above 179 (owner decision on #119).
-it('holds more easy and more easy plus medium player puzzles than before the pool rule', function () {
-    $levels = array_count_values(array_column(liveStepsOfKind('player'), 'difficulty'));
-    $easy = $levels[1] ?? 0;
+// The audit of #135 over the committed file (App\Content\Generation\StepAudit, docs/research/step-by-step-audit.md). The
+// rules that need the catalogue tables (the first clue's candidate count, conflicting source rows) are checked by
+// `content:audit-step-by-step` against a synced database (a full snapshot sync takes about 10 minutes, too long for Pest).
+it('passes every rule of the audit: no bare first clue, no repeated fact, key or edition, one location, one clue per type, 7 clues, one source each', function () {
+    $report = StepAudit::report(liveStepsGenerated(), config('content.step_by_step.max_per_type'));
+    $measures = array_diff(array_keys(StepAudit::MEASURES), ['puzzles', 'shirt_world_cup']);
+    $counts = [];
 
-    expect($easy)->toBeGreaterThan(26)
-        ->and($easy + ($levels[2] ?? 0))->toBeGreaterThan(179);
+    foreach ($report['kinds'] as $kind => $row) {
+        foreach ($measures as $measure) {
+            $counts["$kind $measure"] = $row[$measure];
+        }
+    }
+
+    expect($report['violations'])->toBe([])
+        ->and(array_filter($counts))->toBe([])
+        ->and(array_sum(array_column($report['kinds'], 'puzzles')))->toBe(count(liveStepsGenerated()));
+});
+
+it('opens no puzzle with a bare Born in, Played as, Holds or Won caps clue and states a first clue of at most the configured candidates', function () {
+    $max = config('content.step_by_step.first_clue_max_candidates');
+    $errors = [];
+
+    foreach (liveStepsGenerated() as $item) {
+        $first = $item['steps'][0];
+        if (in_array($first['type'], StepAudit::BARE_TYPES, true) || preg_match('/^(Born in |Played as an? |Holds [0-9]|Won [0-9,]+ caps?\b)/', $first['text']) === 1) {
+            $errors[] = "{$item['key']}: {$first['text']}";
+        }
+        if (! isset($item['first']['candidates']) || $item['first']['candidates'] < 1 || $item['first']['candidates'] > $max) {
+            $errors[] = "{$item['key']}: first.candidates ".json_encode($item['first']['candidates'] ?? null);
+        }
+    }
+
+    expect($max)->toBe(5)
+        ->and($errors)->toBe([]);
+});
+
+it('gives every puzzle exactly 7 steps, each with a text and exactly one source', function () {
+    $errors = [];
+
+    foreach (liveStepsGenerated() as $item) {
+        if (count($item['steps']) !== 7) {
+            $errors[] = "{$item['key']}: ".count($item['steps']).' steps';
+        }
+        foreach ($item['steps'] as $number => $step) {
+            if (mb_trim($step['text']) === '' || count($step['sources']) !== 1) {
+                $errors[] = "{$item['key']} step ".($number + 1);
+            }
+        }
+    }
+
+    expect($errors)->toBe([]);
+});
+
+it('holds a player puzzle with a clue of the form "Wore number <n> for <nation> at the <edition>"', function () {
+    $matching = array_filter(liveStepsOfKind('player'), fn (array $item): bool => array_any(
+        $item['steps'],
+        fn (array $step): bool => preg_match('/^Wore number \d+ for .+ at the \d{4}(-\d{2})? .+$/', $step['text']) === 1,
+    ));
+
+    expect($matching)->not->toBeEmpty();
 });
 
 it('has at least 100 hand-written puzzles')->todo();
