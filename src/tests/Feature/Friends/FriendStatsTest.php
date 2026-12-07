@@ -31,7 +31,7 @@ function friendStatsBefriend(User $a, User $b): void
     Friendship::query()->create(['user_one_id' => $one, 'user_two_id' => $two]);
 }
 
-/** A finished single play of one game for the user: Quickfire scores 10 per right answer, Step by Step 20 or 0. */
+/** A finished single play of one game for the user: Quickfire scores 3 per right answer, Step by Step 20 or 0. */
 function friendStatsSingle(User $user, string $key, int $right = 0): int
 {
     $game = startSingle($key, $user);
@@ -131,10 +131,10 @@ it('counts finished matches of the player only, the average as a float', functio
 
     $response = friendStatsGet($this->me, $this->friend)->assertOk();
 
-    expect($response->json('you.matches'))->toBe(['played' => 2, 'best' => 100, 'average' => 55.0])
-        ->and($response->json('friend.matches'))->toBe(['played' => 1, 'best' => 30, 'average' => 30.0])
-        ->and($response->getContent())->toContain('"average":55.0')
-        ->and($response->getContent())->toContain('"average":30.0');
+    expect($response->json('you.matches'))->toBe(['played' => 2, 'best' => 30, 'average' => 16.5])
+        ->and($response->json('friend.matches'))->toBe(['played' => 1, 'best' => 9, 'average' => 9.0])
+        ->and($response->getContent())->toContain('"average":16.5')
+        ->and($response->getContent())->toContain('"average":9.0');
 });
 
 it('answers the best finished single play of each game', function () {
@@ -146,7 +146,7 @@ it('answers the best finished single play of each game', function () {
 
     $response = friendStatsGet($this->me, $this->friend)->assertOk();
 
-    expect($response->json('friend.singles.quickfire.best'))->toBe(70)
+    expect($response->json('friend.singles.quickfire.best'))->toBe(21)
         ->and($response->json('friend.singles.steps.best'))->toBe(20)
         ->and($response->json('friend.singles.longest_word.best'))->toBeNull()
         ->and($response->json('friend.singles.connections.best'))->toBeNull()
@@ -171,7 +171,7 @@ it('gives the caller the same figures as their own stats endpoints', function ()
         $single = $this->getJson("/api/single-games/{$key}")->assertOk()->json();
         expect($you['singles'][$key])->toBe(['max' => $single['max'], 'best' => $single['best']]);
     }
-    expect($you['singles']['quickfire']['best'])->toBe(40);
+    expect($you['singles']['quickfire']['best'])->toBe(12);
 });
 
 it('counts the friend\'s ranked plays only and every play of the caller', function () {
@@ -184,14 +184,14 @@ it('counts the friend\'s ranked plays only and every play of the caller', functi
         ->and($seen->json('friend.singles.quickfire.best'))->toBeNull();
 
     $own = friendStatsGet($this->friend, $this->me)->assertOk();
-    expect($own->json('you.matches'))->toBe(['played' => 1, 'best' => 30, 'average' => 30.0])
-        ->and($own->json('you.singles.quickfire.best'))->toBe(40);
+    expect($own->json('you.matches'))->toBe(['played' => 1, 'best' => 9, 'average' => 9.0])
+        ->and($own->json('you.singles.quickfire.best'))->toBe(12);
 });
 
 it('counts the finished battles of the pair from the caller\'s side', function () {
-    friendStatsDuel($this->me, $this->friend, 5, 2);       // win 50-20
-    friendStatsDuel($this->me, $this->friend, 3, 3);       // draw 30-30
-    friendStatsDuel($this->friend, $this->me, 4, 1);       // loss 10-40
+    friendStatsDuel($this->me, $this->friend, 5, 2);       // win 15-6
+    friendStatsDuel($this->me, $this->friend, 3, 3);       // draw 9-9
+    friendStatsDuel($this->friend, $this->me, 4, 1);       // loss 3-12
     startDuel($this->me, $this->friend);
     app(VersusService::class)->forfeit($this->me);          // forfeit by me
     $disconnect = startDuel($this->me, $this->friend);

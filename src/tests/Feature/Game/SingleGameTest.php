@@ -14,7 +14,7 @@ function singleGames(): array
     return [
         'longest_word' => ['longest_word', Game::LongestWord, 24],
         'connections' => ['connections', Game::Connections, 16],
-        'quickfire' => ['quickfire', Game::Quickfire, 100],
+        'quickfire' => ['quickfire', Game::Quickfire, 30],
         'steps' => ['steps', Game::StepByStep, 20],
         'associations' => ['associations', Game::Associations, 30],
     ];
@@ -55,7 +55,7 @@ function singlePlayRight(int $playId, Game $game): array
     }
 }
 
-/** A finished single play of the given game for the user, with the Quickfire score 10 * $right (Steps: 20 or 0). */
+/** A finished single play of the given game for the user, with the Quickfire score 3 * $right (Steps: 20 or 0). */
 function finishSingle(User $user, string $key, int $right = 0): int
 {
     $game = startSingle($key, $user);
@@ -140,10 +140,10 @@ it('starts a single Quickfire play with one round', function () {
     expect($game['mode'])->toBe('single')
         ->and($game['status'])->toBe('in_progress')
         ->and($game['total'])->toBe(0)
-        ->and($game['max'])->toBe(100)
+        ->and($game['max'])->toBe(30)
         ->and($game['finished_at'])->toBeNull()
         ->and(array_keys($game['rounds']))->toBe(['quickfire'])
-        ->and($game['rounds']['quickfire']['max'])->toBe(100)
+        ->and($game['rounds']['quickfire']['max'])->toBe(30)
         ->and($game['rounds']['quickfire']['completed'])->toBeFalse();
 
     $play = Play::query()->with('roundSet.rounds.roundPuzzles', 'playRounds')->findOrFail($game['id']);
@@ -170,7 +170,7 @@ it('starts a single play of every game with that game\'s maximum', function (str
 it('marks a five-game match with mode match', function () {
     $game = startGame();
 
-    expect($game['mode'])->toBe('match')->and($game['max'])->toBe(190);
+    expect($game['mode'])->toBe('match')->and($game['max'])->toBe(120);
     $this->getJson('/api/games/current')->assertOk()->assertJsonPath('mode', 'match');
 });
 
@@ -286,7 +286,7 @@ it('finishes the single play of the same game only, with its score', function ()
     $second = startSingle('quickfire', $user);
     $old = Play::query()->findOrFail($first['id']);
     expect($old->finished_at)->not->toBeNull()
-        ->and($old->total_score)->toBe(10)
+        ->and($old->total_score)->toBe(3)
         ->and(Play::query()->findOrFail($steps['id'])->finished_at)->toBeNull()
         ->and(Play::query()->findOrFail($match['id'])->finished_at)->toBeNull()
         ->and($user->plays()->whereNull('finished_at')->orderBy('id')->pluck('id')->all())->toBe([$steps['id'], $match['id'], $second['id']]);
@@ -317,7 +317,7 @@ it('returns no best and no average without finished single plays', function () {
 
     $this->getJson('/api/single-games/quickfire')->assertOk()->assertExactJson([
         'game' => 'quickfire',
-        'max' => 100,
+        'max' => 30,
         'played' => 0,
         'best' => null,
         'average' => null,
@@ -343,14 +343,14 @@ it('returns the caller\'s best, average and history of one game', function () {
 
     expect(array_keys($stats))->toBe(['game', 'max', 'played', 'best', 'average', 'in_progress', 'history'])
         ->and($stats['game'])->toBe('quickfire')
-        ->and($stats['max'])->toBe(100)
+        ->and($stats['max'])->toBe(30)
         ->and($stats['played'])->toBe(3)
-        ->and($stats['best'])->toBe(30)
-        ->and($stats['average'])->toBe(13.3)
+        ->and($stats['best'])->toBe(9)
+        ->and($stats['average'])->toBe(4.0)
         ->and($stats['in_progress'])->toBeFalse()
         ->and(array_column($stats['history'], 'id'))->toBe([$c, $b, $a])
-        ->and(array_column($stats['history'], 'score'))->toBe([0, 30, 10])
-        ->and(array_column($stats['history'], 'max'))->toBe([100, 100, 100]);
+        ->and(array_column($stats['history'], 'score'))->toBe([0, 9, 3])
+        ->and(array_column($stats['history'], 'max'))->toBe([30, 30, 30]);
     foreach ($stats['history'] as $row) {
         expect(array_keys($row))->toBe(['id', 'score', 'max', 'finished_at'])
             ->and($row['finished_at'])->toBeString();
@@ -369,7 +369,7 @@ it('keeps a whole number average a float', function () {
     finishSingle($user, 'quickfire', 2);
 
     $stats = $this->getJson('/api/single-games/quickfire')->assertOk();
-    expect($stats->getContent())->toContain('"average":20.0');
+    expect($stats->getContent())->toContain('"average":6.0');
 });
 
 it('lists the newest 20 finished single plays of a game in the history', function () {
@@ -403,7 +403,7 @@ it('ranks the finished single plays of one game', function () {
     expect(array_keys($board))->toBe(['data'])
         ->and(array_column($board['data'], 'game_id'))->toBe([$b, $a, $a2])
         ->and(array_column($board['data'], 'name'))->toBe(['Bob', 'Alice', 'Alice'])
-        ->and(array_column($board['data'], 'score'))->toBe([50, 20, 20])
+        ->and(array_column($board['data'], 'score'))->toBe([15, 6, 6])
         ->and(array_column($board['data'], 'rank'))->toBe([1, 2, 3])
         ->and(array_column($board['data'], 'is_me'))->toBe([false, true, true]);
     foreach ($board['data'] as $row) {

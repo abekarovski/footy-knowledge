@@ -12,7 +12,7 @@
     {
         "key": "quickfire",
         "title": "Quickfire",
-        "description": "Ten questions. Right is +10, wrong is −5, skipping is 0. You have 60 seconds."
+        "description": "Ten questions. Right is +3, wrong is −1, skipping is 0. You have 60 seconds."
     },
     {
         "key": "steps",

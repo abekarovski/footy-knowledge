@@ -37,11 +37,11 @@ it('broadcasts a scoring action to both players with the new totals', function (
 
         return true;
     });
-    expect($views[$this->a->id]['me']['total'])->toBe(10)
+    expect($views[$this->a->id]['me']['total'])->toBe(3)
         ->and($views[$this->a->id]['opponent']['total'])->toBe(0)
-        ->and($views[$this->b->id]['opponent']['total'])->toBe(10)
+        ->and($views[$this->b->id]['opponent']['total'])->toBe(3)
         ->and($views[$this->b->id]['me']['total'])->toBe(0)
-        ->and($views[$this->b->id]['opponent']['rounds']['quickfire'])->toBe(['score' => 10, 'max' => 100, 'completed' => false])
+        ->and($views[$this->b->id]['opponent']['rounds']['quickfire'])->toBe(['score' => 3, 'max' => 30, 'completed' => false])
         ->and($views[$this->a->id]['game_id'])->toBe(duelPlayOf($this->duel, $this->a)->id);
 });
 
@@ -150,8 +150,8 @@ it('declares at the finish deadline and keeps the score so far of the unfinished
         ->and($duel->end_reason)->toBe(DuelEndReason::Deadline)
         ->and($duel->winner_id)->toBe($this->b->id)
         ->and(duelPlayOf($this->duel, $this->b)->isFinished())->toBeTrue()
-        ->and(duelPlayOf($this->duel, $this->b)->total_score)->toBe(40)
-        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(10);
+        ->and(duelPlayOf($this->duel, $this->b)->total_score)->toBe(12)
+        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(3);
 });
 
 it('does nothing at the deadline when the battle is already declared', function () {
@@ -181,7 +181,7 @@ it('makes a forfeit a loss whatever the totals, and declares exactly once', func
     expect($duel->winner_id)->toBe($this->b->id)
         ->and($duel->forfeited_by)->toBe($this->a->id)
         ->and($duel->end_reason)->toBe(DuelEndReason::Forfeit)
-        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(100)
+        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(30)
         ->and(duelPlayOf($this->duel, $this->b)->isFinished())->toBeTrue();
 
     // A second forfeit, a late declaration and a late job change nothing.
@@ -258,8 +258,8 @@ it('refuses an action and a finish after the finish deadline with no job run, an
     expect($duel->status)->toBe(DuelStatus::Finished)
         ->and($duel->end_reason)->toBe(DuelEndReason::Deadline)
         ->and($duel->winner_id)->toBe($this->b->id)
-        ->and(duelPlayOf($this->duel, $this->b)->total_score)->toBe(20)
-        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(10);
+        ->and(duelPlayOf($this->duel, $this->b)->total_score)->toBe(6)
+        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(3);
 })->with(['answer', 'finish']);
 
 it('refuses an action and a finish once a reconnect window has passed with no job run, and forfeits the one away', function (string $kind, string $actor) {
@@ -287,7 +287,7 @@ it('refuses an action and a finish once a reconnect window has passed with no jo
         ->and($duel->forfeited_by)->toBe($this->b->id)
         ->and($duel->winner_id)->toBe($this->a->id)
         ->and(duelPlayOf($this->duel, $this->b)->total_score)->toBe(0)
-        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(10);
+        ->and(duelPlayOf($this->duel, $this->a)->total_score)->toBe(3);
 })->with(['answer', 'finish'])->with(['away', 'other']);
 
 it('lets an action through when the reconnect window has passed but the player is back', function () {

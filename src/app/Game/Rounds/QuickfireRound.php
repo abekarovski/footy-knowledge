@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 /**
  * Quickfire: 10 puzzles (one question each) asked easy to hard, 4/4/2: 4 easy, 4 medium and 2 hard by
- * puzzles.difficulty (1, 2 or 3; none counts as medium). 4 options each. Right +10, wrong -5, skip 0.
+ * puzzles.difficulty (1, 2 or 3; none counts as medium). 4 options each.
+ * Right +3, wrong -1, skip 0 (#137): round maximum 30, minimum -10.
  * The server moves to the next question on answer; the 2.2 s pause that shows the right option is UI only.
  *
  * round_puzzles: the 10 questions, positions 1-10.

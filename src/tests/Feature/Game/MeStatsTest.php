@@ -45,9 +45,8 @@ function emptyStats(): array
 {
     $none = ['played' => 0, 'guesses' => 0, 'accepted' => 0, 'accuracy' => null];
     $buckets = [
-        [-50, -1], [0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 69], [70, 79], [80, 89], [90, 99],
-        [100, 109], [110, 119], [120, 129], [130, 139], [140, 149], [150, 159], [160, 169], [170, 179], [180, 189],
-        [190, 190],
+        [-10, -1], [0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 69], [70, 79], [80, 89], [90, 99],
+        [100, 109], [110, 119], [120, 120],
     ];
 
     return [
@@ -61,7 +60,7 @@ function emptyStats(): array
         'versus' => ['played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0, 'win_rate' => null, 'points' => 0],
         'games' => array_map(
             fn (int $max) => ['plays' => 0, 'best' => null, 'average' => null, 'max' => $max],
-            ['longest_word' => 24, 'connections' => 16, 'quickfire' => 100, 'steps' => 20, 'associations' => 30],
+            ['longest_word' => 24, 'connections' => 16, 'quickfire' => 30, 'steps' => 20, 'associations' => 30],
         ),
         'form' => [],
     ];
@@ -98,7 +97,7 @@ it('counts the finished solo games of the caller', function () {
 
     $stats = $this->getJson('/api/me/stats')->assertOk()->json();
 
-    expect(basics($stats))->toBe(['played' => 2, 'best' => 100, 'average' => 55.0])
+    expect(basics($stats))->toBe(['played' => 2, 'best' => 30, 'average' => 16.5])
         ->and($stats['average'])->toBeFloat();
 });
 
@@ -109,7 +108,7 @@ it('leaves out a game in progress', function () {
     $open = startGame($user);
     play($open['id'], 'quickfire/answer', ['index' => 0, 'option' => puzzlesOf($open['id'], Game::Quickfire)[0]->solution['answer_index']])->assertOk();
 
-    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 3, 'average' => 3.0]);
 });
 
 it('leaves out the games of other players', function () {
@@ -119,7 +118,7 @@ it('leaves out the games of other players', function () {
     finishGameWithRightAnswers($user, 1);
 
     $this->actingAs($user);
-    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 3, 'average' => 3.0]);
 
     $this->actingAs(User::factory()->create());
     $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
@@ -135,7 +134,7 @@ it('leaves out a finished duel play', function () {
     $this->getJson('/api/me/stats')->assertOk()->assertExactJson(emptyStats());
 
     finishGameWithRightAnswers($user, 1);
-    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 10, 'average' => 10.0]);
+    expect(basics(myStats()))->toBe(['played' => 1, 'best' => 3, 'average' => 3.0]);
 });
 
 it('rounds the average to one decimal', function () {
@@ -145,7 +144,7 @@ it('rounds the average to one decimal', function () {
     finishGameWithRightAnswers($user, 1);
     finishGameWithRightAnswers($user, 2);
 
-    expect(basics(myStats()))->toBe(['played' => 3, 'best' => 20, 'average' => 13.3]);
+    expect(basics(myStats()))->toBe(['played' => 3, 'best' => 6, 'average' => 4.0]);
 });
 
 it('leaves out the finished play of a running battle', function () {
@@ -190,8 +189,8 @@ it('counts finished matches and finished single plays per game, and matches only
     foreach (['longest_word', 'connections', 'steps', 'associations'] as $key) {
         expect($stats['per_game'][$key])->toBe(['played' => 1, 'guesses' => 0, 'accepted' => 0, 'accuracy' => null]);
     }
-    expect(basics($stats))->toBe(['played' => 1, 'best' => 15, 'average' => 15.0])
-        ->and($stats['histogram'][2])->toBe(['from' => 10, 'to' => 19, 'count' => 1])
+    expect(basics($stats))->toBe(['played' => 1, 'best' => 5, 'average' => 5.0])
+        ->and($stats['histogram'][1])->toBe(['from' => 0, 'to' => 9, 'count' => 1])
         ->and(array_sum(array_column($stats['histogram'], 'count')))->toBe(1);
 });
 
@@ -259,23 +258,36 @@ it('counts the match totals in buckets of 10, empty ones included', function () 
     finishGameWith($user, 0);
 
     $histogram = myStats()['histogram'];
-    // -5, 0, 10 and 100.
+    // -1, 0, 3 and 30.
     $expected = emptyStats()['histogram'];
-    foreach ([0, 1, 2, 11] as $index) {
-        $expected[$index]['count'] = 1;
+    foreach ([0 => 1, 1 => 2, 4 => 1] as $index => $count) {
+        $expected[$index]['count'] = $count;
     }
 
-    expect($histogram)->toHaveCount(21)->toBe($expected);
+    expect($histogram)->toHaveCount(14)->toBe($expected);
 });
 
 it('counts a stored total above the maximum in the last bucket', function () {
     $user = User::factory()->create();
-    storedMatch($user, 194);
+    storedMatch($user, 190);
 
     $histogram = myStats($user)['histogram'];
 
-    expect($histogram[20])->toBe(['from' => 190, 'to' => 190, 'count' => 1])
+    expect($histogram[13])->toBe(['from' => 120, 'to' => 120, 'count' => 1])
         ->and(array_sum(array_column($histogram, 'count')))->toBe(1);
+});
+
+it('counts totals at and beyond the bounds in the first and last bucket', function () {
+    $user = User::factory()->create();
+    storedMatch($user, -10);
+    storedMatch($user, -11);
+    storedMatch($user, 120);
+
+    $histogram = myStats($user)['histogram'];
+
+    expect($histogram[0])->toBe(['from' => -10, 'to' => -1, 'count' => 2])
+        ->and($histogram[13])->toBe(['from' => 120, 'to' => 120, 'count' => 1])
+        ->and(array_sum(array_column($histogram, 'count')))->toBe(3);
 });
 
 it('gives the share of players whose best match is below the caller\'s best', function () {
@@ -333,7 +345,7 @@ it('sums the points of the finished matches', function () {
     $open = startGame($user);
     play($open['id'], 'quickfire/answer', ['index' => 0, 'option' => puzzlesOf($open['id'], Game::Quickfire)[0]->solution['answer_index']])->assertOk();
 
-    expect(myStats()['points'])->toBe(110);
+    expect(myStats()['points'])->toBe(33);
 });
 
 it('gives plays, best and average per game over finished matches', function () {
@@ -344,7 +356,7 @@ it('gives plays, best and average per game over finished matches', function () {
 
     $games = myStats()['games'];
 
-    expect($games['quickfire'])->toBe(['plays' => 2, 'best' => 100, 'average' => 55.0, 'max' => 100])
+    expect($games['quickfire'])->toBe(['plays' => 2, 'best' => 30, 'average' => 16.5, 'max' => 30])
         ->and($games['quickfire']['average'])->toBeFloat()
         ->and($games['steps'])->toBe(['plays' => 2, 'best' => 0, 'average' => 0.0, 'max' => 20]);
     foreach ($games as $key => $game) {
@@ -368,8 +380,8 @@ it('counts no single play and no battle in points and games', function () {
 
     $stats = myStats($user);
 
-    expect($stats['points'])->toBe(10)
-        ->and($stats['games']['quickfire'])->toBe(['plays' => 1, 'best' => 10, 'average' => 10.0, 'max' => 100]);
+    expect($stats['points'])->toBe(3)
+        ->and($stats['games']['quickfire'])->toBe(['plays' => 1, 'best' => 3, 'average' => 3.0, 'max' => 30]);
 });
 
 it('counts a stored match without rounds in points only', function () {

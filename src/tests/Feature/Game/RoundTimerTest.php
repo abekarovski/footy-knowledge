@@ -68,12 +68,12 @@ function rtScore(int $id, string $key): int
 
             return 2;
         case 'quickfire':
-            // One right answer (+10) and one wrong one (-5).
+            // One right answer (+3) and one wrong one (-1).
             $puzzles = puzzlesOf($id, Game::Quickfire);
             play($id, 'quickfire/answer', ['index' => 0, 'option' => $puzzles[0]->solution['answer_index']])->assertOk();
             play($id, 'quickfire/answer', ['index' => 1, 'option' => ($puzzles[1]->solution['answer_index'] + 1) % 4])->assertOk();
 
-            return 5;
+            return 2;
         case 'steps':
             // One wrong guess: 0 points.
             play($id, 'steps/guess', ['guess' => 'zzzz not an answer'])->assertOk();
@@ -158,7 +158,7 @@ it('accepts a move 59 seconds after the start and scores it as before', function
 
     $round = rtRound(play($this->id, 'quickfire/answer', ['index' => 0, 'option' => $puzzle->solution['answer_index']])->assertOk()->json(), 'quickfire');
 
-    expect($round['score'])->toBe(10)
+    expect($round['score'])->toBe(3)
         ->and(Guess::query()->count())->toBe(1);
 });
 
@@ -189,7 +189,7 @@ it('accepts a Quickfire answer 62 seconds after the start and scores it', functi
 
     $round = rtRound(play($this->id, 'quickfire/answer', ['index' => 0, 'option' => $puzzle->solution['answer_index']])->assertOk()->json(), 'quickfire');
 
-    expect($round['score'])->toBe(10)->and(Guess::query()->count())->toBe(1);
+    expect($round['score'])->toBe(3)->and(Guess::query()->count())->toBe(1);
 });
 
 it('refuses a move 63 seconds after the start and writes nothing', function (string $key) {

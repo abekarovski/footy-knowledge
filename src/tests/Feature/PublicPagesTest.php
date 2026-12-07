@@ -38,7 +38,7 @@ function publicPageGames(): array
         'quickfire' => [
             'quickfire',
             'Quickfire',
-            'Ten questions. Right is +10, wrong is −5, skipping is 0. You have 60 seconds.',
+            'Ten questions. Right is +3, wrong is −1, skipping is 0. You have 60 seconds.',
         ],
         'steps' => [
             'steps',

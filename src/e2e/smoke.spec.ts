@@ -87,7 +87,7 @@ test('a full match: every round scored, Full Time, the leaderboard and Stats', a
 
     await page.getByRole('button', { name: 'Next: Quickfire' }).click();
     await playQuickfire(page, (q) => q.answer);
-    await expect(status(page)).toHaveText('100 points', { timeout: 15_000 });
+    await expect(status(page)).toHaveText('30 points', { timeout: 15_000 });
     await expect(page.getByText('10 of 10 right.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Next: Step by Step' }).click();
@@ -105,22 +105,22 @@ test('a full match: every round scored, Full Time, the leaderboard and Stats', a
     await guessAssociation(page, 'F', assoc.final);
     await expect(status(page)).toHaveText('Solved, 30 points');
 
-    const total = longest + connections + 100 + 20 + 30;
+    const total = longest + connections + 30 + 20 + 30;
     await page.getByRole('button', { name: 'See your result' }).click();
-    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 190));
-    await expect(page.getByTestId('score')).toHaveText(outOf(total, 190));
+    await expect(page.getByTestId('final-score')).toHaveText(outOf(total, 120));
+    await expect(page.getByTestId('score')).toHaveText(outOf(total, 120));
 
     await page.goto('/leaderboard');
     const row = page.getByTestId('leaderboard-row').filter({ hasText: player.name });
     await expect(row).toHaveCount(1);
-    await expect(row.getByTestId('leaderboard-score')).toHaveText(outOf(total, 190));
+    await expect(row.getByTestId('leaderboard-score')).toHaveText(outOf(total, 120));
     // The caller's own row is marked, nobody else's is.
     await expect(row.getByTestId('you-chip')).toHaveText('You');
     await expect(page.getByTestId('you-chip')).toHaveCount(1);
 
     await page.goto('/stats');
     await expect(page.getByTestId('game-card')).toHaveCount(1);
-    await expect(page.getByTestId('game-card').getByTestId('game-score')).toHaveText(outOf(total, 190));
+    await expect(page.getByTestId('game-card').getByTestId('game-score')).toHaveText(outOf(total, 120));
 });
 
 test('a versus battle between two players: challenge, accept, both finish, the result on both pages', async ({ page, newPlayerPage }) => {

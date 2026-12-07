@@ -82,7 +82,7 @@ function aliasesOf(int $entityId): array
     return Entity::query()->findOrFail($entityId)->aliases()->pluck('alias_norm')->all();
 }
 
-/** Finishes a new game for the user with the given number (0 to 10) of right Quickfire answers: 10 points each. */
+/** Finishes a new game for the user with the given number (0 to 10) of right Quickfire answers: 3 points each. */
 function finishGameWithRightAnswers(User $user, int $right): int
 {
     $game = startGame($user);
@@ -184,7 +184,7 @@ function releasedFor(object $job): ?int
     return $job->job->isReleased() ? (int) $job->job->releaseDelay : null;
 }
 
-/** The user answers the first $right Quickfire questions of the duel right (10 points each). */
+/** The user answers the first $right Quickfire questions of the duel right (3 points each). */
 function duelScore(Duel $duel, User $user, int $right): void
 {
     $play = duelPlayOf($duel, $user);

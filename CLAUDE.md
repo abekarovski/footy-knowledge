@@ -414,7 +414,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   drops out. A Connections round's size is the number of entries in its own `payload['right_order']`, 8 for a new one:
   a round stored with 10 pairs keeps them. `Round::maxFor(PlayRound)` is the maximum of a stored round (`max()` unless
   the handler overrides it; Connections: its size times the pair points), `Rounds::maxOf(Play)` the sum over a play's
-  rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (190) stay the configured maxima of
+  rounds (the caller loads `playRounds.round`); `max()` and `Rounds::maxTotal()` (120) stay the configured maxima of
   new rounds. No player can choose a scope yet. Every answer is written to `guesses`; Longest Word's "count it" writes
   a pending `word_suggestions` row. `writePlay()` stores `ranked` = the player is not a guest.
   Round clock (#132): every round has `seconds()` (`config('game.<key>.seconds')`, 60 for each of the five keys;
@@ -481,10 +481,10 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   of that round's score, 0 without a play round, both null without a play; `max`, the handler's `max()`),
   `histogram(User)` (the finished match totals counted into
   `buckets(minTotal(), Rounds::maxTotal())`), `percentile(?int $best)` (its population is accounts: `users.guest`
-  false), and the statics `minTotal()` (-50, every
+  false), and the statics `minTotal()` (-10, every
   Quickfire question wrong), `buckets($min, $max)` (tens from 0, the last cut at `$max`, and one bucket from `$min`
-  to -1 before them when `$min` is negative) and `bucketOf($total, $buckets)` (a total above 190 goes in the last
-  bucket, one below -50 in the first).
+  to -1 before them when `$min` is negative) and `bucketOf($total, $buckets)` (a total above 120 goes in the last
+  bucket, one below -10 in the first).
 - `src/app/Accounts/`: `AccountDeleter`, one transaction per call (up to 3 runs on a deadlock); no user foreign key
   cascades. Each first locks, in one statement in id order, the deleted users rows and the rows of the receivers of the
   pending requests they sent (read before the transaction), the lock every `FriendGraph` write takes first; the
@@ -783,7 +783,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   finished matches (`best`/`average` null when none), `per_game` (the five round keys, each `{played, guesses,
   accepted, accuracy}` over the caller's finished matches and finished single plays; every `guesses` row counts, a
   Quickfire skip is a wrong answer; `accuracy` null without a guess), `histogram` (the caller's finished match totals,
-  always 21 buckets `{from, to, count}`: `{-50,-1}`, `{0,9}` to `{180,189}`, `{190,190}`; a stored total above 190
+  always 14 buckets `{from, to, count}`: `{-10,-1}`, `{0,9}` to `{110,119}`, `{120,120}`; a stored total above 120
   counts in the last), `percentile` (the share, in whole percent, of the players with a finished match, soft deleted
   accounts and guests left out, whose best match is below the caller's best; a tie is not below; null without a
   finished match, and for a guest also while no account has one),
@@ -1475,14 +1475,19 @@ the developer machine.
 - Content lives in MySQL and every game picks one set or puzzle per game at random (the original always used the
   first; Connections picks a category first, below); a Quickfire round asks 4 easy, 4 medium and 2 hard questions, in
   that order, random within a level; a short level fills from the adjacent level, then the other outer one (#87).
-  Scoring stays +10 / -5 / 0.
+  Scoring of the other four games stays as in the original.
+- Quickfire scoring (#137, owner decision 2026-12-07): right +3, wrong -1, skip 0 (the original `kzRight` +10 and
+  `kzWrong` -5 in `docs/reference/artifact.html` no longer apply to Quickfire). 10 questions, so a round is at most 30
+  and at least -10 (every question wrong); the match maximum is 120 (`Rounds::maxTotal()`) and the lowest total -10. The rule text reads "Ten
+  questions. Right is +3, wrong is −1, skipping is 0. You have 60 seconds." A play stored before the change keeps its
+  stored score and reads the new maxima; no migration rewrites it.
 - Quickfire's pool (new, #87) is the hand-written questions and trivia of `quickfire.json` plus questions generated
   from the catalogue (`quickfire-generated.json`). Every question has a difficulty and tags (the entities it names,
   which place it in scopes); the player sees neither.
 - Quickfire answer pause (#131): after an answer (right, wrong or skip) the answer shows for 1.3 s, then the next
   question; the original uses 2.2 s. The drain bar empties over the same time, read from the one constant `PAUSE_MS`
   of `QuickfireBoard.vue`. No rule, text or scoring change.
-- Connections (#86): 8 pairs, 2 points each, round maximum 16 and match maximum 190 (the original: 10 pairs, 20). A
+- Connections (#86): 8 pairs, 2 points each, round maximum 16 and match maximum 120 (the original: 10 pairs, 20). A
   round stored with 10 pairs keeps its pairs, score and maximum 20 (a battle already running at the change shows a
   Connections maximum of 16). A round picks a category uniformly, then a puzzle. The pool is the two pack puzzles and
   the generated ones: six categories, difficulty 1 to 5 from Wikidata sitelink counts, players and clubs with at least

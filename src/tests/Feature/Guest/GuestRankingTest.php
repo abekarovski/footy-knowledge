@@ -33,7 +33,7 @@ it('keeps a guest match off the leaderboard for every viewer', function () {
     $guestMatch = finishGameWithRightAnswers($guest, 3);
     $accountMatch = finishGameWithRightAnswers($account, 1);
 
-    expect(Play::query()->findOrFail($guestMatch)->total_score)->toBe(30)
+    expect(Play::query()->findOrFail($guestMatch)->total_score)->toBe(9)
         ->and(Play::query()->findOrFail($guestMatch)->ranked)->toBeFalse()
         ->and(Play::query()->findOrFail($accountMatch)->ranked)->toBeTrue()
         ->and(guestBoardIds($account, '/api/leaderboard'))->toBe([$accountMatch])
@@ -58,7 +58,7 @@ it('counts an unranked play in the player\'s own best and history', function () 
 
     $this->actingAs($guest)->getJson('/api/single-games/quickfire')->assertOk()
         ->assertJsonPath('played', 1)
-        ->assertJsonPath('best', 30)
+        ->assertJsonPath('best', 9)
         ->assertJsonPath('history.0.id', $id);
 });
 
@@ -71,8 +71,8 @@ it('keeps an account\'s unranked play off both boards and in its own results', f
     expect(guestBoardIds($account, '/api/leaderboard'))->toBe([])
         ->and(guestBoardIds($account, '/api/single-games/quickfire/leaderboard'))->toBe([]);
     $this->getJson('/api/me/games')->assertOk()->assertJsonPath('data.0.id', $match);
-    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 20);
-    $this->getJson('/api/single-games/quickfire')->assertOk()->assertJsonPath('best', 30);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 6);
+    $this->getJson('/api/single-games/quickfire')->assertOk()->assertJsonPath('best', 9);
 });
 
 it('leaves guests out of the players an account is compared with', function () {

@@ -22,10 +22,10 @@ import BaseButton from '../../ui/BaseButton.vue';
 const KIT: Record<string, { kit?: string; glyph?: Component; max: number; score: number | null }> = {
     longest_word: { kit: '--kit-longest-word', glyph: LongestWordGlyph, max: 24, score: 18 },
     connections: { kit: '--kit-connections', glyph: ConnectionsGlyph, max: 16, score: 14 },
-    quickfire: { kit: '--kit-quickfire', glyph: QuickfireGlyph, max: 100, score: 35 },
+    quickfire: { kit: '--kit-quickfire', glyph: QuickfireGlyph, max: 30, score: 12 },
     steps: { kit: '--kit-steps', glyph: StepByStepGlyph, max: 20, score: null },
     associations: { kit: '--kit-associations', glyph: AssociationsGlyph, max: 30, score: null },
-    end: { max: 190, score: null },
+    end: { max: 120, score: null },
 };
 
 const rounds: RailRound[] = GAMES.map((g) => {
@@ -123,20 +123,20 @@ function introDone(reason: string): void {
                 data-testid="kit-scorebug-default"
                 name="Floodlight Fan"
                 :total="total"
-                :max="190"
-                label="Quickfire: 35 of 100"
+                :max="120"
+                label="Quickfire: 12 of 30"
                 kit="--kit-quickfire"
             />
-            <ScoreBug data-testid="kit-scorebug-plain" name="A very long player name for the plate" :total="0" :max="190" />
+            <ScoreBug data-testid="kit-scorebug-plain" name="A very long player name for the plate" :total="0" :max="120" />
         </div>
         <div class="hud-demos-row">
-            <BaseButton data-testid="kit-scorebug-add" variant="secondary" size="sm" @click="total += 10">+10</BaseButton>
-            <BaseButton data-testid="kit-scorebug-subtract" variant="secondary" size="sm" @click="total -= 5">-5</BaseButton>
-            <BaseButton data-testid="kit-points-plus" variant="secondary" size="sm" @click="award(10, $event)">
-                Fly +10
+            <BaseButton data-testid="kit-scorebug-add" variant="secondary" size="sm" @click="total += 3">+3</BaseButton>
+            <BaseButton data-testid="kit-scorebug-subtract" variant="secondary" size="sm" @click="total -= 1">-1</BaseButton>
+            <BaseButton data-testid="kit-points-plus" variant="secondary" size="sm" @click="award(3, $event)">
+                Fly +3
             </BaseButton>
-            <BaseButton data-testid="kit-points-minus" variant="secondary" size="sm" @click="award(-5, $event)">
-                Fly -5
+            <BaseButton data-testid="kit-points-minus" variant="secondary" size="sm" @click="award(-1, $event)">
+                Fly -1
             </BaseButton>
         </div>
         <PointsFly ref="points" />
@@ -213,7 +213,7 @@ function introDone(reason: string): void {
                 v-if="intro === 'playing'"
                 :title="quickfire.title"
                 :rule="quickfire.description ?? ''"
-                :max="100"
+                :max="30"
                 kit="--kit-quickfire"
                 :glyph="QuickfireGlyph"
                 @done="introDone"

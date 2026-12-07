@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { prefersReduced } from '../fx/motion';
 
-// Points chips flying into the score bug: "+10" in Turf, "-5" in Red card (the sign always shows), from the tapped
+// Points chips flying into the score bug: "+3" in Turf, "-1" in Red card (the sign always shows), from the tapped
 // element's box to the score's box, by transform and opacity only (Web Animations). Each chip removes itself when
 // its flight ends; several may be in the air at once. Under reduced motion a chip fades in and out right under the
 // target, centred on it (--dur-fade, 120 ms), instead of flying: never over the score, so the total stays readable. The layer is teleported to body, decorative (aria-hidden) and never takes
