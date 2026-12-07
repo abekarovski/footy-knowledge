@@ -1441,6 +1441,9 @@ the developer machine.
 - Quickfire's pool (new, #87) is the hand-written questions and trivia of `quickfire.json` plus questions generated
   from the catalogue (`quickfire-generated.json`). Every question has a difficulty and tags (the entities it names,
   which place it in scopes); the player sees neither.
+- Quickfire answer pause (#131): after an answer (right, wrong or skip) the answer shows for 1.3 s, then the next
+  question; the original uses 2.2 s. The drain bar empties over the same time, read from the one constant `PAUSE_MS`
+  of `QuickfireBoard.vue`. No rule, text or scoring change.
 - Connections (#86): 8 pairs, 2 points each, round maximum 16 and match maximum 190 (the original: 10 pairs, 20). A
   round stored with 10 pairs keeps its pairs, score and maximum 20 (a battle already running at the change shows a
   Connections maximum of 16). A round picks a category uniformly, then a puzzle. The pool is the two pack puzzles and
