@@ -88,13 +88,13 @@ it('turns the guest row into the account on register, with every play and word s
     app('auth')->forgetGuards();
     $this->getJson('/api/me/games')->assertOk()
         ->assertJsonCount(2, 'data')
-        ->assertJsonPath('data.0.score', 20)
-        ->assertJsonPath('data.1.score', 30);
-    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 2)->assertJsonPath('best', 30);
+        ->assertJsonPath('data.0.score', 6)
+        ->assertJsonPath('data.1.score', 9);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 2)->assertJsonPath('best', 9);
 
     $after = $this->getJson('/api/games/current')->assertOk()->json();
     expect($after['id'])->toBe($current['id'])
-        ->and($after['total'])->toBe(10)
+        ->and($after['total'])->toBe(3)
         ->and(array_column($after['rounds'], 'score'))->toBe(array_column($current['rounds'], 'score'));
     $this->getJson('/api/leaderboard')->assertOk()->assertJsonCount(0, 'data');
 

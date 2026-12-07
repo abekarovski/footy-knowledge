@@ -665,6 +665,7 @@ final class ContentPack
             if (! is_array($columns) || ! array_is_list($columns) || count($columns) !== count($keys)) {
                 $this->error($file, "$label needs exactly ".count($keys).' columns');
             }
+            $clues = [];
             foreach (is_array($columns) ? array_values($columns) : [] as $i => $column) {
                 $where = "$label column ".($keys[$i] ?? $i + 1);
                 if (! is_array($column)) {
@@ -678,6 +679,7 @@ final class ContentPack
                 foreach (is_array($column['clues'] ?? null) ? array_values($column['clues']) : [] as $n => $clue) {
                     if (is_string($clue)) {
                         $this->checkClueOrder($file, $where, $n + 1, $clue);
+                        $clues[] = [$where, $n + 1, $clue];
                     }
                 }
                 if ($i === 0) {
@@ -699,6 +701,46 @@ final class ContentPack
             if (! is_array($groups) || ! array_is_list($groups)
                 || array_filter($groups, fn (mixed $g) => ! is_array($g) || $g === [] || ! $this->isTextList($g)) !== []) {
                 $this->error($file, "$label final keyword_groups must be a list of non-empty lists of text");
+            }
+            foreach ($clues as [$where, $n, $clue]) {
+                $this->checkClueFinal($file, $where, $n, $clue, $final);
+            }
+        }
+    }
+
+    /**
+     * A clue must not give the final away (#136): it holds no keyword of any `final.keyword_groups` group (as
+     * `AnswerMatcher::hasKeys()` reads a guess: the keys against the normalised clue between spaces) and is not the
+     * final's text or one of its accepted forms. Only the first hit of a clue is named.
+     *
+     * @param  array<string, mixed>  $final
+     */
+    private function checkClueFinal(string $file, string $where, int $n, string $clue, array $final): void
+    {
+        $norm = TextNormalizer::norm($clue);
+
+        $wholes = array_map(
+            TextNormalizer::norm(...),
+            array_filter([$final['text'] ?? null, ...(is_array($final['accept'] ?? null) ? $final['accept'] : [])], is_string(...)),
+        );
+        if (in_array($norm, array_filter($wholes, fn (string $whole) => $whole !== ''), true)) {
+            $this->error($file, "$where clue $n \"$clue\" is the final: a clue must not give the final away");
+
+            return;
+        }
+
+        $groups = $final['keyword_groups'] ?? null;
+        if (! is_array($groups)) {
+            return;
+        }
+        $padded = ' '.$norm.' ';
+        foreach ($groups as $group) {
+            foreach (is_array($group) ? $group : [] as $key) {
+                if (is_string($key) && $key !== '' && str_contains($padded, $key)) {
+                    $this->error($file, "$where clue $n \"$clue\" holds \"$key\", a keyword of the final: a clue must not give the final away");
+
+                    return;
+                }
             }
         }
     }

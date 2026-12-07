@@ -486,7 +486,7 @@ function escapeRegExp(text: string): string {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** A score "total / max", whatever the whitespace around the slash ("0/ 190", "0 / 190"). */
+/** A score "total / max", whatever the whitespace around the slash ("0/ 120", "0 / 120"). */
 export function outOf(total: number, max: number): RegExp {
     return new RegExp(`^\\s*${escapeRegExp(String(total))}\\s*/\\s*${max}\\s*$`);
 }

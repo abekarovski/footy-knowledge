@@ -1,13 +1,15 @@
 <?php
 
-// Scoring and timing of the original quiz (its PTS constants). Every game's round lasts `seconds` (#132) and a move up to
-// `grace_seconds` after that still counts; the original has a clock in Longest Word only.
+// Scoring and timing: the original quiz's PTS constants, except Quickfire's right and wrong values (#137, the original:
+// kzRight and kzWrong).
+// Every game's round lasts `seconds` (#132) and a move up to `grace_seconds` after that still counts; the original has a
+// clock in Longest Word only.
 return [
     'points' => [
         'letter' => 2,
         'pair' => 2,
-        'quickfire_right' => 10,
-        'quickfire_wrong' => -5,
+        'quickfire_right' => 3,
+        'quickfire_wrong' => -1,
         'steps' => [20, 18, 16, 14, 12, 10, 8],
         'association_final' => 10,
         'association_per_column' => 5,

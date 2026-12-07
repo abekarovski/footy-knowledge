@@ -139,7 +139,7 @@ it('sizes a new round from the puzzle it picks, so a published puzzle of ten pai
         ->and($view['right'])->toHaveCount(10)
         ->and($view['remaining'])->toBe(10)
         ->and(cn($game)['max'])->toBe(20)
-        ->and($game['max'])->toBe(194);
+        ->and($game['max'])->toBe(124);
 });
 
 it('finishes a round of ten pairs from before the change and keeps its maximum afterwards', function () {
@@ -150,7 +150,7 @@ it('finishes a round of ten pairs from before the change and keeps its maximum a
         ->and(cn($game)['view']['right'])->toHaveCount(10)
         ->and(cn($game)['view']['remaining'])->toBe(10)
         ->and(cn($game)['max'])->toBe(20)
-        ->and($game['max'])->toBe(194);
+        ->and($game['max'])->toBe(124);
 
     foreach (range(0, 9) as $i) {
         $game = play($this->id, 'connections/match', ['left_id' => $i, 'right_id' => $tokens[$i]])->assertOk()->json();
@@ -158,17 +158,17 @@ it('finishes a round of ten pairs from before the change and keeps its maximum a
     }
     expect(cn($game)['score'])->toBe(20)->and($game['total'])->toBe(20);
 
-    play($this->id, 'finish')->assertOk()->assertJsonPath('total', 20)->assertJsonPath('max', 194)
+    play($this->id, 'finish')->assertOk()->assertJsonPath('total', 20)->assertJsonPath('max', 124)
         ->assertJsonPath('rounds.connections.max', 20);
 
     $row = $this->getJson('/api/me/games')->assertOk()->json('data.0');
     expect($row['score'])->toBe(20)
-        ->and($row['max'])->toBe(194)
-        ->and($row['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 20, 'quickfire' => 100, 'steps' => 20, 'associations' => 30]);
-    expect($this->getJson('/api/leaderboard')->assertOk()->json('data.0.max'))->toBe(194);
+        ->and($row['max'])->toBe(124)
+        ->and($row['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 20, 'quickfire' => 30, 'steps' => 20, 'associations' => 30]);
+    expect($this->getJson('/api/leaderboard')->assertOk()->json('data.0.max'))->toBe(124);
 
     $next = $this->postJson('/api/games')->assertCreated()->json();
-    expect($next['max'])->toBe(190)->and(cn($next)['max'])->toBe(16)->and(cn($next)['view']['left'])->toHaveCount(8);
+    expect($next['max'])->toBe(120)->and(cn($next)['max'])->toBe(16)->and(cn($next)['view']['left'])->toHaveCount(8);
 });
 
 it('gives a single play of ten pairs its own maximum in the game\'s history and leaderboard', function () {

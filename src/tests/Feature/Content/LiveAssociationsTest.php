@@ -226,9 +226,7 @@ it('has no clue that starts with Later, Then, Afterwards, Also or Next or holds 
     liveAssociationsExpectNone($offenders);
 });
 
-it('has no clue that states the final', function () {
-    $matcher = new AnswerMatcher;
-
+it('has no clue that holds a keyword of its final or is its final', function () {
     $offenders = [];
     foreach (liveAssociationsItems() as $item) {
         $final = $item['final'] ?? [];
@@ -238,9 +236,34 @@ it('has no clue that states the final', function () {
         foreach ($item['columns'] ?? [] as $i => $column) {
             foreach ($column['clues'] ?? [] as $n => $clue) {
                 $norm = TextNormalizer::norm($clue);
-                if (($groups !== [] && $matcher->hasKeys($norm, $groups)) || in_array($norm, $whole, true)) {
-                    $offenders[] = "{$item['key']} column ".LIVE_ASSOCIATIONS_COLUMNS[$i].' clue '.($n + 1).' states the final';
+                $where = "{$item['key']} column ".LIVE_ASSOCIATIONS_COLUMNS[$i].' clue '.($n + 1);
+                if (in_array($norm, $whole, true)) {
+                    $offenders[] = "$where is the final";
+
+                    continue;
                 }
+                foreach (array_merge(...$groups) as $keyword) {
+                    if (str_contains(' '.$norm.' ', $keyword)) {
+                        $offenders[] = "$where holds \"$keyword\"";
+
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+it('names no final, goal or tournament year in the World Cup final scorers puzzle (#136)', function () {
+    $item = array_column(liveAssociationsItems(), null, 'key')['players-who-scored-in-a-world-cup-final'] ?? null;
+
+    $offenders = [];
+    foreach ($item['columns'] ?? [] as $i => $column) {
+        foreach ($column['clues'] as $n => $clue) {
+            if (preg_match('/\b(final|hat-trick|scor\w*|goals?|winner|world cup|1966|1982|2014|2018|2022)\b/iu', $clue) === 1) {
+                $offenders[] = 'column '.LIVE_ASSOCIATIONS_COLUMNS[$i].' clue '.($n + 1).": $clue";
             }
         }
     }

@@ -12,7 +12,7 @@ const props = withDefaults(
         name: string;
         total: number;
         max: number;
-        /** The current round, e.g. "Quickfire: 35 of 100". */
+        /** The current round, e.g. "Quickfire: 12 of 30". */
         label?: string;
         /** The CSS custom property that tints the label, e.g. "--kit-quickfire". */
         kit?: string;
