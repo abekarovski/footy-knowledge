@@ -108,6 +108,9 @@ an origin, a story, a trophy, a stadium, a manager, a transfer or football cultu
   decide it. The player never sees `difficulty` or `tags`.
 - Associations clue A1 (the first clue of the first column) is unique across `associations.json`, compared after
   normalisation.
+- An Associations clue never starts with "Later", "Then", "Afterwards", "Also" or "Next" and never holds "himself" or
+  "herself", in any letter case: a clue must read alone, because the player opens a column's clues in any order.
+  `content:sync` refuses the pack with `a clue must read alone`.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`, counted over both
@@ -302,6 +305,8 @@ sync checks (4 columns of 4 clues, `difficulty`, `tags`, 2 `sources` per column,
 - Clues: 4 a column, each confirmed by a source; a clue no source confirms is corrected from the source or replaced by
   another sourced off-pitch clue. No clue contains its own column's answer (name or alias) and no clue states the
   final. A1 is unique across the file.
+  Every clue is true and unambiguous when it is the first or the only open clue of its column: it never points at
+  another clue.
 - Sources: at least 2 a column, each `{"url": "https://…", "note": "…"}` with a non-empty `note` that names what it
   confirms. Together they confirm all 4 clues and the column's link to the final, under the tier and independence rules
   of [Sources](#sources), with no exception. `LiveAssociationsTest` requires every column to have a source host outside
@@ -373,6 +378,11 @@ Every content pull request is approved by a second person, who checks each chang
 - [ ] Associations `difficulty` (1 easy, 2 medium, 3 hard) fits the puzzle, and `tags` name the entities it involves.
 - [ ] Associations: every clue is off-pitch trivia confirmed by a source, none holds its column's answer or states the
       final, and the final's `accept` and `keyword_groups` accept the plain answer and reject a wrong one.
+- [ ] Associations: every clue reads correctly as the first or only open clue of its column. No "Later", "Then",
+      "Afterwards", "Also", "Next", "also", "himself", "herself", "too", "another", "same", "after that", "earlier",
+      "there", "that <match, final, season>" or "the incident" that needs another clue to make sense; a word that
+      refers only to the clue's own subject stays. The sync enforces the line starts and the two pronouns; the rest is
+      a judgement a word list cannot make.
 - [ ] `content:sync --dry-run` passes and its report shows only the expected changes.
 
 ### Moving an item from `drafts/` into a live file

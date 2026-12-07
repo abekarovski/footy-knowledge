@@ -82,6 +82,41 @@ it('refuses a clue A1 two items start with', function () {
         ->toBe([1, ['associations.json: "second-item" clue A1 "A clue 1" is also clue A1 of associations.json "fixture-association"']]);
 });
 
+/** A change of clue 4 of column B of the first Associations item. */
+function associationsPackClue(string $clue): array
+{
+    return associationsPackFirst(function (array $item) use ($clue) {
+        $item['columns'][1]['clues'][3] = $clue;
+
+        return $item;
+    });
+}
+
+it('refuses an Associations clue that starts with a sequence word or holds himself or herself', function (string $clue, string $error) {
+    expect(associationsPackDryRun(associationsPackDir(associationsPackClue($clue))))
+        ->toBe([1, ["associations.json: \"fixture-association\" column B clue 4 \"$clue\" $error: a clue must read alone"]]);
+})->with([
+    'Later' => ['Later at Rangers.', 'starts with "Later"'],
+    'Then' => ['Then joined Chelsea.', 'starts with "Then"'],
+    'Afterwards' => ['Afterwards a coach.', 'starts with "Afterwards"'],
+    'Also' => ['Also played for Porto.', 'starts with "Also"'],
+    'Next' => ['Next came a move to Spain.', 'starts with "Next"'],
+    'lowercase later' => ['later at Rangers.', 'starts with "later"'],
+    'himself' => ['Started out at West Ham himself.', 'holds "himself"'],
+    'herself' => ['Taught herself to play.', 'holds "herself"'],
+]);
+
+it('accepts a sequence word inside an Associations clue', function (string $clue) {
+    [$exit, $lines] = associationsPackDryRun(associationsPackDir(associationsPackClue($clue)));
+
+    expect($exit)->toBe(0, implode("\n", $lines));
+    expect(implode("\n", $lines))->not->toContain('must read alone');
+})->with([
+    'then inside' => ['Managed Derby County, then Chelsea.'],
+    'also inside' => ['A midfielder who also played as a sweeper.'],
+    'a word that only begins like one' => ['Lateral thinker off the pitch.'],
+]);
+
 it('passes content:sync --dry-run on the committed pack', function () {
     [$exit, $lines] = associationsPackDryRun(null);
 

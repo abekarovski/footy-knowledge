@@ -210,6 +210,22 @@ it('has no clue that holds the name of its own column answer', function () {
     liveAssociationsExpectNone($offenders);
 });
 
+it('has no clue that starts with Later, Then, Afterwards, Also or Next or holds himself or herself', function () {
+    $offenders = [];
+    foreach (liveAssociationsItems() as $item) {
+        foreach ($item['columns'] ?? [] as $i => $column) {
+            foreach ($column['clues'] ?? [] as $n => $clue) {
+                if (preg_match('/^\s*(later|then|afterwards|also|next)\b/iu', $clue) === 1
+                    || preg_match('/\b(himself|herself)\b/iu', $clue) === 1) {
+                    $offenders[] = "{$item['key']} column ".LIVE_ASSOCIATIONS_COLUMNS[$i].' clue '.($n + 1);
+                }
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
 it('has no clue that states the final', function () {
     $matcher = new AnswerMatcher;
 
