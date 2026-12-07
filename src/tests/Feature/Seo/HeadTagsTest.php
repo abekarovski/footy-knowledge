@@ -32,22 +32,22 @@ function seoPublicPages(): array
         '/games/connections' => [
             '/games/connections',
             'Connections – Footy Knowledge',
-            'Link each item on the left to its match on the right. One try per item, 2 points a link.',
+            'Link each item on the left to its match on the right. One try per item, 2 points a link. You have 60 seconds.',
         ],
         '/games/quickfire' => [
             '/games/quickfire',
             'Quickfire – Footy Knowledge',
-            'Ten questions. Right is +10, wrong is −5, skipping is 0.',
+            'Ten questions. Right is +10, wrong is −5, skipping is 0. You have 60 seconds.',
         ],
         '/games/steps' => [
             '/games/steps',
             'Step by Step – Footy Knowledge',
-            'Seven clues, hardest first. One guess per step: 20 points on step 1 down to 8 on step 7.',
+            'Seven clues, hardest first. One guess per step: 20 points on step 1 down to 8 on step 7. You have 60 seconds.',
         ],
         '/games/associations' => [
             '/games/associations',
             'Associations – Footy Knowledge',
-            'Open fields and guess columns or the final whenever you like. Columns 5 / 4 / 3 / 2 by fields opened; the final is 10 plus 5 for each unsolved column.',
+            'Open fields and guess columns or the final whenever you like. Columns 5 / 4 / 3 / 2 by fields opened; the final is 10 plus 5 for each unsolved column. You have 60 seconds.',
         ],
         '/privacy' => [
             '/privacy',

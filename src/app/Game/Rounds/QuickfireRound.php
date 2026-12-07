@@ -18,7 +18,9 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
  * The server moves to the next question on answer; the 2.2 s pause that shows the right option is UI only.
  *
  * round_puzzles: the 10 questions, positions 1-10.
- * state: index (current question, 0-based), answers (chosen option per answered question, -1 = skip).
+ * state: index (current question, 0-based), answers (chosen option per answered question, -1 = skip), play_ends_at and
+ * timed_out (the 60 second clock: both absent on a round from before #132; a timed out round is over with the
+ * questions it has answered).
  */
 class QuickfireRound extends Round
 {
@@ -61,6 +63,9 @@ class QuickfireRound extends Round
 
     public function answer(PlayRound $round, int $index, ?int $option): void
     {
+        if ($round->state['timed_out'] ?? false) {
+            throw RoundActionException::conflict('The round is over.');
+        }
         $current = $round->state['index'];
         if ($current >= $this->count()) {
             throw RoundActionException::conflict('There are no more questions.');
@@ -86,7 +91,8 @@ class QuickfireRound extends Round
     {
         $puzzles = $this->puzzles($round);
         $index = $round->state['index'];
-        $current = $puzzles[$index] ?? null;
+        $done = $this->isCompleted($round);
+        $current = $done ? null : ($puzzles[$index] ?? null);
 
         $answers = [];
         foreach ($round->state['answers'] as $i => $chosen) {
@@ -106,7 +112,8 @@ class QuickfireRound extends Round
             'options' => $current?->content['options'],
             'answers' => $answers,
             'right' => count(array_filter($answers, fn (array $a) => $a['chosen'] === $a['correct'])),
-            'done' => $index >= count($puzzles),
+            'done' => $done,
+            ...$this->clock($round),
         ];
     }
 
@@ -132,7 +139,7 @@ class QuickfireRound extends Round
 
     public function isCompleted(PlayRound $round): bool
     {
-        return $round->state['index'] >= $this->count();
+        return $round->state['index'] >= $this->count() || ($round->state['timed_out'] ?? false);
     }
 
     public function puzzlesNeeded(): int

@@ -11,6 +11,7 @@ import { useGame, type TabKey } from '../../../stores/game';
 import type { AssociationsView, Letter, RoundBase } from '../../../types';
 import BaseButton from '../../../ui/BaseButton.vue';
 import Chip from '../../../ui/Chip.vue';
+import RoundClock from '../RoundClock.vue';
 import { nextLabel, nextRound } from '../registry';
 
 // The Associations board: A and B over C and D with the final answer in the middle. The board holds only tiles. The
@@ -174,6 +175,7 @@ const sheetLabel = computed(() => (sel.value === 'F' ? 'Final answer: what links
 </script>
 
 <template>
+    <RoundClock :round="round" path="associations" kit="associations" />
     <div ref="board" class="assoc">
         <template v-for="cell in cells" :key="cell.key">
             <Tile

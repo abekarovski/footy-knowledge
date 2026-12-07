@@ -26,7 +26,8 @@ use Random\Randomizer;
  * their ids nor their order give the pairing away.
  *
  * rounds.payload: right_order (pair indices in the order the right column shows them).
- * rounds.secret: tokens (pair index => token). state: matches (left index => true|false), done.
+ * rounds.secret: tokens (pair index => token). state: matches (left index => true|false), done, play_ends_at and
+ * timed_out (the 60 second clock: both absent on a round from before #132).
  */
 class ConnectionsRound extends Round
 {
@@ -133,6 +134,7 @@ class ConnectionsRound extends Round
             'remaining' => $this->countOf($round) - count($matches),
             'done' => $done,
             'solution' => $done ? (object) $tokens : null,
+            ...$this->clock($round),
         ];
     }
 
@@ -154,6 +156,11 @@ class ConnectionsRound extends Round
     public function isCompleted(PlayRound $round): bool
     {
         return (bool) $round->state['done'];
+    }
+
+    protected function expire(PlayRound $round): void
+    {
+        $this->update($round, ['done' => true]);
     }
 
     /** The number of pairs of a stored round. */

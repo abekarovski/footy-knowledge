@@ -11,6 +11,7 @@ import BaseButton from '../../../ui/BaseButton.vue';
 import Chip from '../../../ui/Chip.vue';
 import Icon from '../../../ui/Icon.vue';
 import NumberRoll from '../../../ui/NumberRoll.vue';
+import RoundClock from '../RoundClock.vue';
 import { nextLabel, nextRound } from '../registry';
 
 // Step by Step: the stage holds the ladder of seven clue cards and the worth counter; everything the player types or
@@ -91,6 +92,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
 </script>
 
 <template>
+    <RoundClock :round="round" path="steps" kit="steps" />
     <div class="steps-board">
         <header v-if="!view.done" class="steps-head">
             <p class="steps-count t-display">Step {{ view.step }} of {{ view.steps }}</p>
@@ -136,7 +138,7 @@ const head = computed(() => (view.value.win ? `+${view.value.points} points` : '
 
     <Teleport v-if="view.done" to="#dock-status" defer>
         <RoundResult :head="head" kit="--kit-steps">
-            {{ view.win ? `Solved on step ${view.step}.` : 'No points this round.' }}
+            {{ view.win ? `Solved on step ${view.step}.` : view.timed_out ? 'Time is up. No points this round.' : 'No points this round.' }}
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'steps'))">{{ nextLabel(store.game, 'steps') }}</BaseButton>
             </template>

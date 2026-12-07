@@ -35,6 +35,13 @@ export interface RoundBase<V> {
     view: V;
 }
 
+/** The clock keys of the four timed games' views (Longest Word keeps its own). */
+export interface RoundClockView {
+    seconds: number;
+    play_ends_at: number | null;
+    timed_out: boolean;
+}
+
 export interface LongestWordView {
     phase: 'pick' | 'play' | 'done';
     bag: string[] | null;
@@ -47,7 +54,7 @@ export interface LongestWordView {
     computer_word: string | null;
 }
 
-export interface ConnectionsView {
+export interface ConnectionsView extends RoundClockView {
     title: string;
     left: { id: number; text: string; result: 'ok' | 'miss' | null }[];
     right: { id: string; text: string; linked: number | null }[];
@@ -63,7 +70,7 @@ export interface QuickfireAnswer {
     correct: number;
 }
 
-export interface QuickfireView {
+export interface QuickfireView extends RoundClockView {
     index: number;
     count: number;
     question: string | null;
@@ -73,7 +80,7 @@ export interface QuickfireView {
     done: boolean;
 }
 
-export interface StepsView {
+export interface StepsView extends RoundClockView {
     step: number;
     steps: number;
     step_points: number[];
@@ -89,7 +96,7 @@ export interface StepsView {
 
 export type Letter = 'A' | 'B' | 'C' | 'D';
 
-export interface AssociationsView {
+export interface AssociationsView extends RoundClockView {
     fields: { id: string; text: string }[];
     columns: { letter: Letter; solved: 'ok' | 'miss' | null; solution: string | null; clues: string[] | null }[];
     final: { result: 'ok' | 'miss' | null; connection: string | null };

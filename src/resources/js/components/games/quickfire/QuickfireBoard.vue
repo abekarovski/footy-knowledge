@@ -17,6 +17,7 @@ import BaseButton from '../../../ui/BaseButton.vue';
 import Icon from '../../../ui/Icon.vue';
 import { useGame, type TabKey } from '../../../stores/game';
 import type { QuickfireView, RoundBase } from '../../../types';
+import RoundClock from '../RoundClock.vue';
 import { nextLabel, nextRound } from '../registry';
 import Glyph from './Glyph.vue';
 
@@ -96,6 +97,7 @@ function optionState(j: number): TileState {
 </script>
 
 <template>
+    <RoundClock :round="round" path="quickfire" kit="quickfire" />
     <div class="qf-board">
         <ol class="qf-dots" aria-label="Questions">
             <li
@@ -146,7 +148,7 @@ function optionState(j: number): TileState {
 
     <Teleport v-if="!shown" to="#dock-status" defer>
         <RoundResult :head="`${round.score} points`" kit="--kit-quickfire">
-            {{ view.right }} of {{ view.count }} right.
+            <template v-if="view.timed_out">Time is up. </template>{{ view.right }} of {{ view.count }} right.
             <template #actions>
                 <BaseButton @click="emit('next', nextRound(store.game, 'quickfire'))">{{ nextLabel(store.game, 'quickfire') }}</BaseButton>
             </template>

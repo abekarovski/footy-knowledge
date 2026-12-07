@@ -45,6 +45,12 @@ function currentPath(scope: GameScope): string {
     return scope.mode === 'match' ? '/games/current' : `/single-games/${scope.key}/current`;
 }
 
+/** The four games with a clock the client starts (Longest Word starts its own at Stop). */
+export type ClockPath = 'connections' | 'quickfire' | 'steps' | 'associations';
+
+/** Bumped at the start of every `act()`: a clock start answered after a move must not replace that move's game. */
+let moves = 0;
+
 export const useGame = defineStore('game', () => {
     /** The play the match screen shows: the match (/play), the single play of one game (/games/:key/play) or the battle (/versus/play). */
     const scope = ref<GameScope>({ mode: 'match' });
@@ -57,6 +63,9 @@ export const useGame = defineStore('game', () => {
     const busy = ref(false);
     /** The key of the control whose request is running (`act`'s `pendingKey`), else null. */
     const pending = ref<string | null>(null);
+
+    /** True while an intro (VS or round) lies over the board: a round's clock starts only once the board is shown. */
+    const covered = ref(false);
 
     const finished = computed(() => game.value?.status === 'finished');
 
@@ -151,6 +160,7 @@ export const useGame = defineStore('game', () => {
         if (!game.value) return { ok: false, message: 'No game loaded.' };
         const at = scope.value;
         const id = game.value.id;
+        moves += 1;
         busy.value = true;
         if (pendingKey !== undefined) pending.value = pendingKey;
         try {
@@ -186,6 +196,30 @@ export const useGame = defineStore('game', () => {
         if (scope.value === at) set(g);
     }
 
+    /**
+     * Asks the server to start the clock of a round (`POST /games/{id}/{path}/start`). No busy flag, no toast, every error
+     * swallowed: the first move starts the clock too. The answer replaces the game only when nothing else happened since
+     * (same play, no move in flight or answered meanwhile): a move's own answer already carries `play_ends_at`.
+     * Answers `applied`, `dropped` (answered, but the game changed meanwhile: the caller may ask again) or `failed`.
+     */
+    async function startRound(path: ClockPath): Promise<'applied' | 'dropped' | 'failed'> {
+        if (!game.value) return 'failed';
+        const at = scope.value;
+        const id = game.value.id;
+        const before = moves;
+        try {
+            const g = (await api.post<Game>(`/games/${id}/${path}/start`)).data;
+            if (scope.value === at && game.value?.id === id && !busy.value && moves === before) {
+                set(g);
+                return 'applied';
+            }
+            return 'dropped';
+        } catch {
+            // the first move starts the clock
+            return 'failed';
+        }
+    }
+
     /** Forgets the game, the scope and the selected round (logout, or no match in progress). */
     function clear(): void {
         scope.value = { mode: 'match' };
@@ -198,5 +232,5 @@ export const useGame = defineStore('game', () => {
         }
     }
 
-    return { scope, game, loading, error, offset, tab, busy, pending, finished, serverNow, go, open, loadCurrent, start, finish, act, reload, clear };
+    return { scope, game, loading, error, offset, tab, busy, pending, covered, finished, serverNow, go, open, loadCurrent, start, finish, act, startRound, reload, clear };
 });

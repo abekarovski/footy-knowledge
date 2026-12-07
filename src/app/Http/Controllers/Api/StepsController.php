@@ -11,6 +11,11 @@ use App\Models\PlayRound;
 
 class StepsController extends RoundController
 {
+    public function start(Play $game): GameResource
+    {
+        return $this->begin($game, Game::StepByStep);
+    }
+
     public function next(Play $game, StepsRound $round): GameResource
     {
         return $this->act($game, Game::StepByStep, fn (PlayRound $r) => $round->next($r));

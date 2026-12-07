@@ -1,6 +1,7 @@
 <?php
 
-// Scoring and timing of the original quiz (its PTS constants).
+// Scoring and timing of the original quiz (its PTS constants). Every game's round lasts `seconds` (#132) and a move up to
+// `grace_seconds` after that still counts; the original has a clock in Longest Word only.
 return [
     'points' => [
         'letter' => 2,
@@ -33,19 +34,27 @@ return [
 
     'connections' => [
         'pairs' => 8,
+        'seconds' => 60,
+        'grace_seconds' => 3,
     ],
 
     'quickfire' => [
         'questions' => 10,
+        'seconds' => 60,
+        'grace_seconds' => 3,
     ],
 
     // Step by Step draws a difficulty by these weights (1 easy, 2 medium, 3 hard), then a puzzle of it at random; a
     // level without a puzzle is left out of the draw.
     'steps' => [
         'mix' => [1 => 50, 2 => 35, 3 => 15],
+        'seconds' => 60,
+        'grace_seconds' => 3,
     ],
 
     'associations' => [
         'tried_shown' => 12,
+        'seconds' => 60,
+        'grace_seconds' => 3,
     ],
 ];

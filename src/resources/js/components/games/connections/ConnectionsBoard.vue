@@ -8,6 +8,7 @@ import { useConfirm } from '../../../stores/confirm';
 import { useGame, type TabKey } from '../../../stores/game';
 import type { ConnectionsView, RoundBase } from '../../../types';
 import BaseButton from '../../../ui/BaseButton.vue';
+import RoundClock from '../RoundClock.vue';
 import { nextLabel, nextRound } from '../registry';
 
 // The Connections board: two columns of eight (ten in a round from before #86), the left items on the left and their
@@ -256,6 +257,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 </script>
 
 <template>
+    <RoundClock :round="round" path="connections" kit="connections" />
     <div class="cn" :class="{ 'cn--long': pairCount > 8 }" :style="{ '--cn-rows': pairCount }">
         <p class="cn-title t-display" data-testid="connections-title">{{ view.title }}</p>
         <div ref="wrap" class="cn-wrap" :class="{ 'cn-wrap--swap': swapped }">
@@ -342,7 +344,7 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 
     <Teleport v-if="view.done" to="#dock-status" defer>
         <RoundResult :head="`+${round.score} points`" kit="--kit-connections">
-            {{ linkedCount }} of {{ pairCount }} linked. Dashed lines show the ones you missed.
+            <template v-if="view.timed_out">Time is up. </template>{{ linkedCount }} of {{ pairCount }} linked. Dashed lines show the ones you missed.
             <template #actions>
                 <BaseButton block @click="emit('next', nextRound(store.game, 'connections'))">{{ nextLabel(store.game, 'connections') }}</BaseButton>
             </template>
