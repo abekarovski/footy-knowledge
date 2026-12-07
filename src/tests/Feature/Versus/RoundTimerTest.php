@@ -30,7 +30,7 @@ it('closes the round of one player on their own clock and leaves the opponent ro
 
     expect($mine['completed'])->toBeTrue()
         ->and($mine['view']['timed_out'])->toBeTrue()
-        ->and($mine['score'])->toBe(10);
+        ->and($mine['score'])->toBe(3);
 
     $this->actingAs($this->b);
     $theirs = $this->getJson("/api/games/{$this->playB->id}")->assertOk()->json()['rounds']['quickfire'];

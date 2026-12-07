@@ -23,9 +23,9 @@ import Glyph from './Glyph.vue';
 
 // The Quickfire board: ten dots, the question card with four stacked options, and the answer pause shown as a
 // draining bar on the card's lower edge. The Skip button and the round result live in the dock (teleported to
-// #dock-action and #dock-status of the match shell's ActionDock). Rules are the original's: right +10, wrong -5,
-// skipping 0. The answer stays up for PAUSE_MS, then the next question; the pause is shorter than the original's
-// (#131).
+// #dock-action and #dock-status of the match shell's ActionDock). Right +3, wrong -1, skipping 0 (#137); the other
+// rules are the original's. The answer stays up for PAUSE_MS, then the next question; the pause is shorter than the
+// original's (#131).
 
 const props = defineProps<{ round: RoundBase<QuickfireView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();

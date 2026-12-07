@@ -2,7 +2,7 @@
     "id": 42,
     "status": "in_progress",
     "total": 0,
-    "max": 190,
+    "max": 120,
     "mode": "match",
     "finished_at": null,
     "now": 1795875860365,
@@ -120,7 +120,7 @@
         },
         "quickfire": {
             "score": 0,
-            "max": 100,
+            "max": 30,
             "completed": false,
             "view": {
                 "index": 0,

@@ -37,7 +37,7 @@ function seoPublicPages(): array
         '/games/quickfire' => [
             '/games/quickfire',
             'Quickfire – Footy Knowledge',
-            'Ten questions. Right is +10, wrong is −5, skipping is 0. You have 60 seconds.',
+            'Ten questions. Right is +3, wrong is −1, skipping is 0. You have 60 seconds.',
         ],
         '/games/steps' => [
             '/games/steps',

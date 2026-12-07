@@ -5,7 +5,7 @@
             "game_id": 31,
             "name": "Mira Stojanovska",
             "score": 182,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-20T19:42:11+00:00",
             "is_me": false
         },
@@ -14,7 +14,7 @@
             "game_id": 41,
             "name": "Sam Keeper",
             "score": 164,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-28T14:24:20+00:00",
             "is_me": true
         },
@@ -23,7 +23,7 @@
             "game_id": 17,
             "name": "Jonas Berg",
             "score": 151,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-12T21:05:37+00:00",
             "is_me": false
         },
@@ -32,7 +32,7 @@
             "game_id": 25,
             "name": "Ana Petrovska",
             "score": 138,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-18T08:16:02+00:00",
             "is_me": false
         },
@@ -41,7 +41,7 @@
             "game_id": 9,
             "name": "Tom Ridley",
             "score": 126,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-03T17:55:48+00:00",
             "is_me": false
         },
@@ -50,7 +50,7 @@
             "game_id": 36,
             "name": "Lea Novak",
             "score": 126,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-24T12:30:09+00:00",
             "is_me": false
         },
@@ -59,7 +59,7 @@
             "game_id": 12,
             "name": "Kofi Mensah",
             "score": 97,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-08T20:11:54+00:00",
             "is_me": false
         }

@@ -2,7 +2,7 @@
 import type { RoundKey } from '../../types';
 import { KIT, ORDER, title } from './gameKit';
 
-// Five bars side by side, one per game in play order, each with its points as text under it ("60 / 100"). A bar is
+// Five bars side by side, one per game in play order, each with its points as text under it ("18 / 30"). A bar is
 // full at the maximum the server gave for that round.
 
 const props = defineProps<{

@@ -4,7 +4,7 @@
         {
             "id": 41,
             "score": 164,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-28T14:24:20+00:00",
             "rounds": {
                 "longest_word": 20,
@@ -16,7 +16,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -24,7 +24,7 @@
         {
             "id": 38,
             "score": 100,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-26T21:13:45+00:00",
             "rounds": {
                 "longest_word": 16,
@@ -36,7 +36,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -44,7 +44,7 @@
         {
             "id": 33,
             "score": 86,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-21T09:02:17+00:00",
             "rounds": {
                 "longest_word": 14,
@@ -56,7 +56,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -64,7 +64,7 @@
         {
             "id": 29,
             "score": 105,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-19T18:31:09+00:00",
             "rounds": {
                 "longest_word": 18,
@@ -76,7 +76,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -84,7 +84,7 @@
         {
             "id": 26,
             "score": 72,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-17T07:48:33+00:00",
             "rounds": {
                 "longest_word": 10,
@@ -96,7 +96,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -104,7 +104,7 @@
         {
             "id": 22,
             "score": 110,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-14T22:05:51+00:00",
             "rounds": {
                 "longest_word": 14,
@@ -116,7 +116,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -124,7 +124,7 @@
         {
             "id": 19,
             "score": 108,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-12T13:27:40+00:00",
             "rounds": {
                 "longest_word": 22,
@@ -136,7 +136,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -144,7 +144,7 @@
         {
             "id": 15,
             "score": 46,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-09T16:59:02+00:00",
             "rounds": {
                 "longest_word": 8,
@@ -156,7 +156,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -164,7 +164,7 @@
         {
             "id": 11,
             "score": 153,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-06T20:14:26+00:00",
             "rounds": {
                 "longest_word": 16,
@@ -176,7 +176,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -184,7 +184,7 @@
         {
             "id": 8,
             "score": 57,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-04T09:36:18+00:00",
             "rounds": {
                 "longest_word": 12,
@@ -196,7 +196,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }

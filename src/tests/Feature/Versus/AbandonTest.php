@@ -152,6 +152,6 @@ it('leaves abandoned battles out of the stats and lists them in the history as a
         ->and($row['outcome'])->toBe('abandoned')
         ->and($row['reason'])->toBe('abandoned')
         ->and($row['opponent'])->toBe(['id' => $this->b->id, 'name' => 'Ben Beta'])
-        ->and($row['my_total'])->toBe(30)
+        ->and($row['my_total'])->toBe(9)
         ->and($row['opponent_total'])->toBe(0);
 });

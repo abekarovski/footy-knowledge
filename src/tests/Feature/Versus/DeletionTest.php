@@ -39,8 +39,8 @@ it('ends a running battle as a forfeit of the deleted player and keeps every row
         ->and($fresh->forfeited_by)->toBe($this->a->id)
         ->and($fresh->winner_id)->toBe($this->b->id)
         ->and([Duel::query()->count(), RoundSet::query()->count(), Play::query()->count(), PlayRound::query()->count()])->toBe($rows)
-        ->and(duelPlayOf($duel, $this->a)->total_score)->toBe(50)
-        ->and(duelPlayOf($duel, $this->b)->total_score)->toBe(10)
+        ->and(duelPlayOf($duel, $this->a)->total_score)->toBe(15)
+        ->and(duelPlayOf($duel, $this->b)->total_score)->toBe(3)
         ->and(duelPlayOf($duel, $this->a)->isFinished())->toBeTrue();
 
     // The event after the commit reads the anonymised rows.
@@ -65,7 +65,7 @@ it('shows the opponent the deleted player in the battle, the history and the sta
     expect($detail->json('opponent.name'))->toBe('Deleted player')
         ->and($detail->json('opponent.id'))->toBe($this->a->id)
         ->and($detail->json('result.forfeited_by'))->toBe($this->a->id)
-        ->and($detail->json('me.total'))->toBe(20)
+        ->and($detail->json('me.total'))->toBe(6)
         ->and($detail->json('opponent.rounds.quickfire.score'))->toBe(0);
 
     $row = $this->getJson('/api/me/versus')->assertOk()->json('data.0');
@@ -73,7 +73,7 @@ it('shows the opponent the deleted player in the battle, the history and the sta
         ->and($row['outcome'])->toBe('win')
         ->and($row['reason'])->toBe('forfeit');
     $this->getJson('/api/me/versus/stats')->assertOk()
-        ->assertExactJson(['played' => 1, 'won' => 1, 'drawn' => 0, 'lost' => 0, 'points' => 20]);
+        ->assertExactJson(['played' => 1, 'won' => 1, 'drawn' => 0, 'lost' => 0, 'points' => 6]);
 });
 
 it('withdraws a pending invite the deleted player sent and declines one the player received', function () {
@@ -131,5 +131,5 @@ it('keeps the battle for both players when the deleted player was the winner', f
     $row = $this->actingAs($this->b)->getJson('/api/me/versus')->assertOk()->json('data.0');
     expect($row['outcome'])->toBe('loss')
         ->and($row['opponent']['name'])->toBe('Deleted player')
-        ->and($row['opponent_total'])->toBe(30);
+        ->and($row['opponent_total'])->toBe(9);
 });

@@ -29,16 +29,16 @@ function finishedDuel(User $a, User $b, int $x, int $y): App\Models\Duel
 }
 
 it('counts played, won, drawn, lost and points over the finished battles', function () {
-    finishedDuel($this->a, $this->b, 5, 2);   // a wins 50-20
-    finishedDuel($this->a, $this->b, 3, 3);   // draw 30-30
-    finishedDuel($this->b, $this->a, 4, 1);   // a loses 10-40
+    finishedDuel($this->a, $this->b, 5, 2);   // a wins 15-6
+    finishedDuel($this->a, $this->b, 3, 3);   // draw 9-9
+    finishedDuel($this->b, $this->a, 4, 1);   // a loses 3-12
     $open = startDuel($this->a, $this->b);    // running: not counted
     expect($open->status->value)->toBe('active');
 
     $this->actingAs($this->a)->getJson('/api/me/versus/stats')->assertOk()
-        ->assertExactJson(['played' => 3, 'won' => 1, 'drawn' => 1, 'lost' => 1, 'points' => 90]);
+        ->assertExactJson(['played' => 3, 'won' => 1, 'drawn' => 1, 'lost' => 1, 'points' => 27]);
     $this->actingAs($this->b)->getJson('/api/me/versus/stats')->assertOk()
-        ->assertExactJson(['played' => 3, 'won' => 1, 'drawn' => 1, 'lost' => 1, 'points' => 90]);
+        ->assertExactJson(['played' => 3, 'won' => 1, 'drawn' => 1, 'lost' => 1, 'points' => 27]);
 });
 
 it('counts a forfeit and a reconnect timeout as a loss of the player who left', function () {
@@ -50,9 +50,9 @@ it('counts a forfeit and a reconnect timeout as a loss of the player who left', 
     app(DuelReferee::class)->declare($second, DuelEndReason::Disconnect, $this->b);
 
     $this->actingAs($this->a)->getJson('/api/me/versus/stats')->assertOk()
-        ->assertExactJson(['played' => 2, 'won' => 1, 'drawn' => 0, 'lost' => 1, 'points' => 100]);
+        ->assertExactJson(['played' => 2, 'won' => 1, 'drawn' => 0, 'lost' => 1, 'points' => 30]);
     $this->actingAs($this->b)->getJson('/api/me/versus/stats')->assertOk()
-        ->assertExactJson(['played' => 2, 'won' => 1, 'drawn' => 0, 'lost' => 1, 'points' => 20]);
+        ->assertExactJson(['played' => 2, 'won' => 1, 'drawn' => 0, 'lost' => 1, 'points' => 6]);
     $rows = $this->getJson('/api/me/versus')->assertOk()->json('data');
     expect(array_column($rows, 'outcome'))->toBe(['forfeit', 'win']);
     $rows = $this->actingAs($this->a)->getJson('/api/me/versus')->json('data');
@@ -67,8 +67,8 @@ it('leaves versus plays out of the match stats, the games list and the leaderboa
     play($solo['id'], 'finish')->assertOk();
 
     $this->actingAs($this->a);
-    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 10)->assertJsonPath('average', 10.0)
-        ->assertJsonPath('points', 10)->assertJsonPath('games.quickfire.plays', 1);
+    $this->getJson('/api/me/stats')->assertOk()->assertJsonPath('played', 1)->assertJsonPath('best', 3)->assertJsonPath('average', 3.0)
+        ->assertJsonPath('points', 3)->assertJsonPath('games.quickfire.plays', 1);
     expect($this->getJson('/api/me/games')->assertOk()->json('data'))->toHaveCount(1)
         ->and($this->getJson('/api/leaderboard')->assertOk()->json('data'))->toHaveCount(1);
     $this->actingAs($this->b);
@@ -86,9 +86,9 @@ it('keeps a solo match in progress out of the versus stats', function () {
 });
 
 it('carries the battle totals in my stats', function () {
-    finishedDuel($this->a, $this->b, 5, 2);   // a wins 50-20
-    finishedDuel($this->a, $this->b, 3, 3);   // draw 30-30
-    finishedDuel($this->b, $this->a, 4, 1);   // a loses 10-40
+    finishedDuel($this->a, $this->b, 5, 2);   // a wins 15-6
+    finishedDuel($this->a, $this->b, 3, 3);   // draw 9-9
+    finishedDuel($this->b, $this->a, 4, 1);   // a loses 3-12
 
     foreach ([$this->a, $this->b] as $user) {
         $totals = $this->actingAs($user)->getJson('/api/me/versus/stats')->assertOk()->json();

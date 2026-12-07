@@ -71,8 +71,8 @@ it('serves the state of the battle with the exact key sets and the clock', funct
         ->and(array_keys($state['opponent']['rounds']))->toBe(['longest_word', 'connections', 'quickfire', 'steps', 'associations'])
         ->and(array_keys($state['opponent']['rounds']['quickfire']))->toBe(['score', 'max', 'completed'])
         ->and($state['status'])->toBe('active')
-        ->and($state['opponent']['total'])->toBe(20)
-        ->and($state['opponent']['rounds']['quickfire'])->toBe(['score' => 20, 'max' => 100, 'completed' => false])
+        ->and($state['opponent']['total'])->toBe(6)
+        ->and($state['opponent']['rounds']['quickfire'])->toBe(['score' => 6, 'max' => 30, 'completed' => false])
         ->and($state['opponent']['name'])->toBe('Ann Alpha')
         ->and($state['me']['total'])->toBe(0)
         ->and($state['started_at_ms'])->toBe($duel->fresh()->started_at->getTimestampMs())
@@ -109,8 +109,8 @@ it('plays a battle through the game routes', function () {
 
     $response = play($play->id, 'quickfire/answer', ['index' => 0, 'option' => $puzzle->solution['answer_index']])->assertOk();
 
-    expect($response->json('total'))->toBe(10)
-        ->and($response->json('versus.me.total'))->toBe(10)
+    expect($response->json('total'))->toBe(3)
+        ->and($response->json('versus.me.total'))->toBe(3)
         ->and(duelPlayOf($duel, $this->a)->total_score)->toBe(0);
 });
 
@@ -129,7 +129,7 @@ it('serves a finished battle with its result to both players', function () {
         ->and($theirs['result'])->toBe(['outcome' => 'loss', 'reason' => 'completed', 'winner_id' => $this->a->id, 'forfeited_by' => null])
         ->and($mine['finished_at_ms'])->toBeInt()
         ->and($mine['me']['finished'])->toBeTrue()
-        ->and($theirs['opponent']['total'])->toBe(40)
+        ->and($theirs['opponent']['total'])->toBe(12)
         ->and($theirs['game_id'])->toBe(duelPlayOf($duel, $this->b)->id);
     // The result stays reachable only through the battle's id; current has none.
     $this->getJson('/api/versus/current')->assertOk()->assertJsonPath('duel', null);
@@ -154,16 +154,16 @@ it('lists the finished battles newest first, ten a page, with both totals and th
         ->and($response->json('total'))->toBe(2)
         ->and(array_column($rows, 'id'))->toBe([$second->id, $first->id])
         ->and(array_keys($rows[0]))->toBe(['id', 'opponent', 'my_total', 'opponent_total', 'outcome', 'reason', 'finished_at', 'rounds', 'rounds_max'])
-        ->and($rows[0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 30, 'steps' => 0, 'associations' => 0])
-        ->and($rows[0]['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 16, 'quickfire' => 100, 'steps' => 20, 'associations' => 30])
+        ->and($rows[0]['rounds'])->toBe(['longest_word' => 0, 'connections' => 0, 'quickfire' => 9, 'steps' => 0, 'associations' => 0])
+        ->and($rows[0]['rounds_max'])->toBe(['longest_word' => 24, 'connections' => 16, 'quickfire' => 30, 'steps' => 20, 'associations' => 30])
         ->and($rows[0]['opponent'])->toBe(['id' => $this->b->id, 'name' => 'Ben Beta'])
-        ->and($rows[0]['my_total'])->toBe(30)
+        ->and($rows[0]['my_total'])->toBe(9)
         ->and($rows[0]['opponent_total'])->toBe(0)
         ->and($rows[0]['outcome'])->toBe('win')
         ->and($rows[0]['reason'])->toBe('completed')
         ->and($rows[1]['outcome'])->toBe('forfeit')
         ->and($rows[1]['reason'])->toBe('forfeit')
-        ->and($rows[1]['my_total'])->toBe(10)
+        ->and($rows[1]['my_total'])->toBe(3)
         ->and($rows[0]['finished_at'])->toBeString()
         ->and(array_column($this->actingAs($this->b)->getJson('/api/me/versus')->json('data'), 'outcome'))->toBe(['loss', 'win']);
     expect($third->fresh()->status->value)->toBe('active');

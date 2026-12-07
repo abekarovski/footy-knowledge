@@ -4,7 +4,7 @@
         {
             "id": 5,
             "score": 116,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-11-02T19:20:47+00:00",
             "rounds": {
                 "longest_word": 20,
@@ -16,7 +16,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
@@ -24,7 +24,7 @@
         {
             "id": 3,
             "score": 41,
-            "max": 194,
+            "max": 124,
             "finished_at": "2026-10-30T11:02:55+00:00",
             "rounds": {
                 "longest_word": 6,
@@ -36,7 +36,7 @@
             "rounds_max": {
                 "longest_word": 24,
                 "connections": 20,
-                "quickfire": 100,
+                "quickfire": 30,
                 "steps": 20,
                 "associations": 30
             }
