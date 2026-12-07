@@ -23,14 +23,19 @@ import Glyph from './Glyph.vue';
 
 // The Quickfire board: ten dots, the question card with four stacked options, and the answer pause shown as a
 // draining bar on the card's lower edge. The Skip button and the round result live in the dock (teleported to
-// #dock-action and #dock-status of the match shell's ActionDock). Rules and timing are the original's: right +10,
-// wrong -5, skipping 0; the answer stays up for PAUSE_MS, then the next question.
+// #dock-action and #dock-status of the match shell's ActionDock). Rules are the original's: right +10, wrong -5,
+// skipping 0. The answer stays up for PAUSE_MS, then the next question; the pause is shorter than the original's
+// (#131).
 
 const props = defineProps<{ round: RoundBase<QuickfireView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();
 
-/** How long the answer shows before the next question (the original's pause; also the drain bar's duration). */
-const PAUSE_MS = 2200;
+/**
+ * How long the answer shows before the next question, in ms. The only place the pause is written: the timer and the
+ * drain bar's inline animation-duration both read it. Shorter than the original's pause (#131, a decision in
+ * CLAUDE.md).
+ */
+const PAUSE_MS = 1300;
 
 const store = useGame();
 const view = computed(() => props.round.view);
@@ -261,14 +266,15 @@ function optionState(j: number): TileState {
         background: color-mix(in srgb, var(--c-night) 14%, var(--c-chalk));
     }
 
-    /* The answer pause as a bar that empties over PAUSE_MS: scaleX only, from the left edge. */
+    /* The answer pause as a bar that empties over PAUSE_MS: scaleX only, from the left edge. No duration here: the
+       template sets animation-duration inline from PAUSE_MS. */
     .qf-drain {
         display: block;
         width: 100%;
         height: 100%;
         background: var(--kit);
         transform-origin: 0 50%;
-        animation: qf-drain 2200ms linear forwards;
+        animation: qf-drain linear forwards;
     }
 
     @keyframes qf-drain {
