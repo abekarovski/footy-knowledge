@@ -111,6 +111,11 @@ an origin, a story, a trophy, a stadium, a manager, a transfer or football cultu
 - An Associations clue never starts with "Later", "Then", "Afterwards", "Also" or "Next" and never holds "himself" or
   "herself", in any letter case: a clue must read alone, because the player opens a column's clues in any order.
   `content:sync` refuses the pack with `a clue must read alone`.
+- An Associations clue holds no keyword of any group of its puzzle's `final.keyword_groups` (matched as
+  `AnswerMatcher::hasKeys()` reads a guess: the key inside the clue after `TextNormalizer::norm()`, between spaces) and,
+  after `TextNormalizer::norm()`, is neither the final's `text` nor one of its `accept` forms (#136). `content:sync`
+  refuses the pack with `a clue must not give the final away`. The barred words are the final's own, no list is kept by
+  hand; a clue that holds a generic keyword ("2", "two", "first", "club") is reworded, the final never changes.
 - Words: A to Z only, 2 to 12 letters, no duplicates. Longest Word picks its seed words from the 7 to 10 letter
   ones.
 - Enough content for every round: at least 10 Quickfire questions (`game.quickfire.questions`, counted over both
@@ -284,8 +289,8 @@ sync checks (4 columns of 4 clues, `difficulty`, `tags`, 2 `sources` per column,
   key) is in the file.
 - `difficulty`: easy 1, medium 2, hard 3.
 - `final.text` is the final as the batch gives it. `final.accept`: 2 to 4 full phrasings a player would type.
-  `final.keyword_groups`: lowercase as `TextNormalizer::norm()` stores them, as narrow as possible, no group satisfied by
-  a clue of the puzzle.
+  `final.keyword_groups`: lowercase as `TextNormalizer::norm()` stores them, as narrow as possible, no keyword of any
+  group held by a clue of the puzzle (#136).
 - No `context`.
 - `facts_as_of`: the date the batch entered the pack, the same on every puzzle.
 - Entities: every column `answer` and every tag is a QID in `entities.json`, found in the catalogue snapshot
@@ -303,8 +308,8 @@ sync checks (4 columns of 4 clues, `difficulty`, `tags`, 2 `sources` per column,
 - `tags`: the 4 answer QIDs, then the resolved subjects of the final (clubs, nations, competitions), each once. A subject
   with no QID is left out of `tags`.
 - Clues: 4 a column, each confirmed by a source; a clue no source confirms is corrected from the source or replaced by
-  another sourced off-pitch clue. No clue contains its own column's answer (name or alias) and no clue states the
-  final. A1 is unique across the file.
+  another sourced off-pitch clue. No clue contains its own column's answer (name or alias) and no clue gives the
+  final away ([below](#no-clue-gives-the-final-away-136)). A1 is unique across the file.
   Every clue is true and unambiguous when it is the first or the only open clue of its column: it never points at
   another clue.
 - Sources: at least 2 a column, each `{"url": "https://…", "note": "…"}` with a non-empty `note` that names what it
@@ -313,6 +318,26 @@ sync checks (4 columns of 4 clues, `difficulty`, `tags`, 2 `sources` per column,
   Wikipedia, Wikidata and GitHub (an Internet Archive copy counts as its original host). A Wikipedia source is a revision URL (`…/w/index.php?title=…&oldid=…`).
 - A puzzle with an unresolved answer, or a column that cannot reach 4 verified clues and 2 sources, is not in the file;
   the pull request lists it with the reason.
+
+### No clue gives the final away (#136)
+
+The final is found from the four answers, never from a clue. A clue gives the final away when it states, by name, year,
+nickname, demonym or paraphrase, something the final names or the property it states. Two rules:
+
+- Keyword rule (enforced by `ContentPack`, tested by `LiveAssociationsTest`): see "Rules the sync enforces".
+- Tied-fact rule (editorial, checked by the reviewer): barred in every clue of the puzzle, whatever the wording:
+
+| The final names | Barred in every clue |
+|---|---|
+| a match, tournament, season or year | that event, any match, round, goal, squad fact or award of it, its year, its host, its opponent in the named match |
+| a club or two clubs | each named club under any name or nickname, its stadium, its city or district, a move described as between them |
+| a nation or national team | the nation, its demonym ("Danish midfielder."), its league, cup and FA |
+| a competition or award | the competition or award and any edition of it, "won the award" |
+| a property (one-club men, prison, scored in a World Cup final) | the property and its instance for that answer (the goal, the sentence, the single club), in any wording |
+
+Allowed: any fact about the column's answer that is true without the link. A reworded clue is another fact about the same
+answer, covered by the column's `sources` notes or by a source added with a note starting `clue <n>:`. A puzzle with a
+clue that no sourced replacement was found for is not in the file. Of the 91 puzzles, 91 remain after #136.
 
 ## Sources
 
@@ -378,6 +403,8 @@ Every content pull request is approved by a second person, who checks each chang
 - [ ] Associations `difficulty` (1 easy, 2 medium, 3 hard) fits the puzzle, and `tags` name the entities it involves.
 - [ ] Associations: every clue is off-pitch trivia confirmed by a source, none holds its column's answer or states the
       final, and the final's `accept` and `keyword_groups` accept the plain answer and reject a wrong one.
+- [ ] Associations: no clue gives the final away: no keyword of the final (the sync enforces it) and none of the barred
+      tied facts of [No clue gives the final away](#no-clue-gives-the-final-away-136), under any wording.
 - [ ] Associations: every clue reads correctly as the first or only open clue of its column. No "Later", "Then",
       "Afterwards", "Also", "Next", "also", "himself", "herself", "too", "another", "same", "after that", "earlier",
       "there", "that <match, final, season>" or "the incident" that needs another clue to make sense; a word that

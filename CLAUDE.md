@@ -251,7 +251,9 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   every Quickfire item needs `difficulty` 1 to 3 and non-empty `tags`; every Associations item needs `difficulty` 1 to 3
   and non-empty `tags` QIDs in `entities.json`; no generated Associations file is read; an Associations clue that starts
   with "Later", "Then", "Afterwards", "Also" or "Next" or holds "himself" or "herself", in any letter case, is refused
-  (`ORDER_STARTS`, `ORDER_WORDS`, #125): a clue must read alone), `ContentSync` (one
+  (`ORDER_STARTS`, `ORDER_WORDS`, #125): a clue must read alone; one that holds a keyword of any group of its puzzle's
+  `final.keyword_groups` (as `AnswerMatcher::hasKeys()` matches, on the normalised clue) or is its final's `text` or an
+  `accept` form is refused with "a clue must not give the final away", #136), `ContentSync` (one
   transaction: create, update, supersede, retire puzzles; enable, disable words; an `entity` word the pack lists
   becomes a `seed` word with `display` = the word and no `entity_id`; a changed difficulty, tags or (Connections)
   category updates the row in place, also on a played puzzle; `run()` also retires, in its `associations` report
@@ -1635,7 +1637,9 @@ the developer machine.
   links (nation and stadium tags never do). Neither reaches the browser, and no player sees or chooses them: a round
   still picks one published puzzle at random, with no difficulty mix. Rules, texts of the round, scoring, layout and
   `AnswerMatcher` are unchanged. Every clue reads alone (#125): it is true and unambiguous as the first or only open
-  clue of its column and refers to no other clue.
+  clue of its column and refers to no other clue. No clue names or implies what the final names (#136): no keyword of the
+  final, and no tied fact (the event, club, nation, competition or property the final states, under any wording);
+  hand-checked rules in the pack README. A puzzle with a clue no sourced replacement was found for leaves the pack; none did, all 91 remain.
 - The Install app button (Home, Account) and the offline screen of the service worker (#63) are new and add no rule.
   The worker enables no offline play: answers are checked on the server and nothing about a round is stored on the
   device.

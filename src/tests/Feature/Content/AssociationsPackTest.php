@@ -117,6 +117,46 @@ it('accepts a sequence word inside an Associations clue', function (string $clue
     'a word that only begins like one' => ['Lateral thinker off the pitch.'],
 ]);
 
+/** The first Associations item with the final of "Players who scored in a World Cup final" and $clue as clue 4 of column B. */
+function associationsPackFinalClue(string $clue, array $groups = [['scor', 'goal'], ['world cup'], [' 66 ']]): array
+{
+    return associationsPackFirst(function (array $item) use ($clue, $groups) {
+        $item['final'] = [
+            'text' => 'Players who scored in a World Cup final',
+            'accept' => ['Scored in a World Cup final'],
+            'keyword_groups' => $groups,
+        ];
+        $item['columns'][1]['clues'][3] = $clue;
+
+        return $item;
+    });
+}
+
+it('refuses an Associations clue that holds a keyword of its final', function (string $clue, string $key) {
+    expect(associationsPackDryRun(associationsPackDir(associationsPackFinalClue($clue))))
+        ->toBe([1, ["associations.json: \"fixture-association\" column B clue 4 \"$clue\" holds \"$key\", a keyword of the final: a clue must not give the final away"]]);
+})->with([
+    'goal' => ['Hat-trick goal at Wembley.', 'goal'],
+    'world cup' => ['Won the 2018 World Cup at 19.', 'world cup'],
+    'scor in capitals' => ['Screamed after SCORING in 1982.', 'scor'],
+    'a keyword with spaces' => ['England\'s hero of 66.', ' 66 '],
+]);
+
+it('refuses an Associations clue that is its final', function () {
+    expect(associationsPackDryRun(associationsPackDir(associationsPackFinalClue('Scored in a World Cup final.', []))))
+        ->toBe([1, ['associations.json: "fixture-association" column B clue 4 "Scored in a World Cup final." is the final: a clue must not give the final away']]);
+});
+
+it('accepts an Associations clue that holds no keyword of its final', function (string $clue) {
+    [$exit, $lines] = associationsPackDryRun(associationsPackDir(associationsPackFinalClue($clue)));
+
+    expect($exit)->toBe(0, implode("\n", $lines));
+    expect(implode("\n", $lines))->not->toContain('give the final away');
+})->with([
+    'a plain fact' => ['West Ham striker.'],
+    '1966 is not 66' => ['Knighted in 1998.'],
+]);
+
 it('passes content:sync --dry-run on the committed pack', function () {
     [$exit, $lines] = associationsPackDryRun(null);
 
