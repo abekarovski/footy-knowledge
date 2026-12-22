@@ -923,8 +923,8 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - `src/app/Support/`: `TextNormalizer` (norm, lexiconWord) and `AnswerMatcher` (lev, near, isName, hasKeys). Their
   expected values in `src/tests/Fixtures/matching.json` come from running the original JavaScript in Node.
 - `src/database/content/`: the content pack (seven hand-written JSON files and the generated `quickfire-generated.json`;
-  `associations.json` holds only the verified puzzles of the off-pitch trivia batch 2 (#122), hand-written, 2 sources
-  per column, none generated; `README.md`; `drafts/` that `content:sync` never reads;
+  `associations.json` holds only the verified puzzles of the off-pitch trivia batch 2 (#122) and the 40 of batch 3
+  (#143), hand-written, 2 sources per column, none generated; `README.md`; `drafts/` that `content:sync` never reads;
   `drafts/step-by-step-{players,teams}.json`: hand-written Step by Step puzzles waiting for a tier 1 or 2 source) and
   `step-by-step-generated.json` (generated, not part of the pack: `content:sync` neither reads nor validates it).
 - `src/database/catalogue/`: the catalogue snapshot: Wikidata (`nations`, `stadiums`, `clubs`, `people`,

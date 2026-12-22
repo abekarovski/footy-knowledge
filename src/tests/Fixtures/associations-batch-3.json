@@ -1,0 +1,442 @@
+[
+  {
+    "key": "clubs-zlatan-ibrahimovic-played-for",
+    "final": "Clubs Zlatan Ibrahimović played for",
+    "difficulty": 1,
+    "answers": [
+      "Ajax",
+      "Juventus",
+      "AC Milan",
+      "Paris Saint-Germain"
+    ]
+  },
+  {
+    "key": "world-cup-winning-captains",
+    "final": "World Cup-winning captains",
+    "difficulty": 1,
+    "answers": [
+      "Franz Beckenbauer",
+      "Iker Casillas",
+      "Fabio Cannavaro",
+      "Cafu"
+    ]
+  },
+  {
+    "key": "german-clubs-with-a-year-in-their-name",
+    "final": "German clubs with a year in their name",
+    "difficulty": 2,
+    "answers": [
+      "Schalke 04",
+      "Hannover 96",
+      "Mainz 05",
+      "1860 Munich"
+    ]
+  },
+  {
+    "key": "knighted-footballers",
+    "final": "Knighted footballers",
+    "difficulty": 2,
+    "answers": [
+      "Stanley Matthews",
+      "Tom Finney",
+      "Kenny Dalglish",
+      "Trevor Brooking"
+    ]
+  },
+  {
+    "key": "managers-who-never-played-professionally",
+    "final": "Managers who never played professionally",
+    "difficulty": 3,
+    "answers": [
+      "Arrigo Sacchi",
+      "André Villas-Boas",
+      "Julian Nagelsmann",
+      "Carlos Alberto Parreira"
+    ]
+  },
+  {
+    "key": "manchester-united-s-class-of-92",
+    "final": "Manchester United's Class of '92",
+    "difficulty": 1,
+    "answers": [
+      "Ryan Giggs",
+      "Paul Scholes",
+      "Nicky Butt",
+      "Gary Neville"
+    ]
+  },
+  {
+    "key": "real-madrid-s-galacticos",
+    "final": "Real Madrid's Galácticos",
+    "difficulty": 1,
+    "answers": [
+      "Luís Figo",
+      "Zinedine Zidane",
+      "Ronaldo",
+      "David Beckham"
+    ]
+  },
+  {
+    "key": "players-who-crossed-the-manchester-divide",
+    "final": "Players who crossed the Manchester divide",
+    "difficulty": 2,
+    "answers": [
+      "Carlos Tevez",
+      "Andy Cole",
+      "Denis Law",
+      "Owen Hargreaves"
+    ]
+  },
+  {
+    "key": "footballers-who-went-into-politics",
+    "final": "Footballers who went into politics",
+    "difficulty": 2,
+    "answers": [
+      "George Weah",
+      "Romário",
+      "Kakha Kaladze",
+      "Hakan Şükür"
+    ]
+  },
+  {
+    "key": "goalkeepers-who-became-managers",
+    "final": "Goalkeepers who became managers",
+    "difficulty": 3,
+    "answers": [
+      "Dino Zoff",
+      "Nuno Espírito Santo",
+      "Julen Lopetegui",
+      "Walter Zenga"
+    ]
+  },
+  {
+    "key": "graduates-of-barcelona-s-la-masia",
+    "final": "Graduates of Barcelona's La Masia",
+    "difficulty": 1,
+    "answers": [
+      "Xavi",
+      "Andrés Iniesta",
+      "Sergio Busquets",
+      "Carles Puyol"
+    ]
+  },
+  {
+    "key": "premier-league-title-winning-managers",
+    "final": "Premier League title-winning managers",
+    "difficulty": 1,
+    "answers": [
+      "Arsène Wenger",
+      "Jürgen Klopp",
+      "Claudio Ranieri",
+      "Roberto Mancini"
+    ]
+  },
+  {
+    "key": "managers-sacked-by-chelsea",
+    "final": "Managers sacked by Chelsea",
+    "difficulty": 2,
+    "answers": [
+      "Carlo Ancelotti",
+      "Luiz Felipe Scolari",
+      "Thomas Tuchel",
+      "Roberto Di Matteo"
+    ]
+  },
+  {
+    "key": "scorers-of-a-famous-goal-from-the-halfway-line",
+    "final": "Scorers of a famous goal from the halfway line",
+    "difficulty": 2,
+    "answers": [
+      "David Beckham",
+      "Nayim",
+      "Dejan Stanković",
+      "Xabi Alonso"
+    ]
+  },
+  {
+    "key": "clubs-named-after-a-figure-from-greek-myth",
+    "final": "Clubs named after a figure from Greek myth",
+    "difficulty": 3,
+    "answers": [
+      "Aris",
+      "Heracles",
+      "Atalanta",
+      "Ajax"
+    ]
+  },
+  {
+    "key": "players-famous-for-their-hair",
+    "final": "Players famous for their hair",
+    "difficulty": 1,
+    "answers": [
+      "Carlos Valderrama",
+      "Roberto Baggio",
+      "Marouane Fellaini",
+      "Abel Xavier"
+    ]
+  },
+  {
+    "key": "fifa-video-game-cover-stars",
+    "final": "FIFA video game cover stars",
+    "difficulty": 1,
+    "answers": [
+      "Ronaldinho",
+      "Marco Reus",
+      "Kylian Mbappé",
+      "Eden Hazard"
+    ]
+  },
+  {
+    "key": "players-who-scored-a-panenka-penalty-at-a-major-tournament",
+    "final": "Players who scored a Panenka penalty at a major tournament",
+    "difficulty": 2,
+    "answers": [
+      "Andrea Pirlo",
+      "Zinedine Zidane",
+      "Francesco Totti",
+      "Sebastián Abreu"
+    ]
+  },
+  {
+    "key": "clubs-never-relegated-from-the-top-flight",
+    "final": "Clubs never relegated from the top flight",
+    "difficulty": 2,
+    "answers": [
+      "Real Madrid",
+      "Barcelona",
+      "Athletic Club",
+      "Inter Milan"
+    ]
+  },
+  {
+    "key": "golden-boy-winners",
+    "final": "Golden Boy winners",
+    "difficulty": 3,
+    "answers": [
+      "Mario Götze",
+      "Anthony Martial",
+      "Renato Sanches",
+      "Matthijs de Ligt"
+    ]
+  },
+  {
+    "key": "footballers-whose-partner-was-a-pop-star",
+    "final": "Footballers whose partner was a pop star",
+    "difficulty": 1,
+    "answers": [
+      "Gerard Piqué",
+      "Ashley Cole",
+      "Jamie Redknapp",
+      "Alex Oxlade-Chamberlain"
+    ]
+  },
+  {
+    "key": "won-the-ballon-d-or-three-times-or-more",
+    "final": "Won the Ballon d'Or three times or more",
+    "difficulty": 1,
+    "answers": [
+      "Michel Platini",
+      "Marco van Basten",
+      "Johan Cruyff",
+      "Cristiano Ronaldo"
+    ]
+  },
+  {
+    "key": "nations-that-lost-a-world-cup-final-and-never-won-one",
+    "final": "Nations that lost a World Cup final and never won one",
+    "difficulty": 2,
+    "answers": [
+      "Netherlands",
+      "Hungary",
+      "Sweden",
+      "Croatia"
+    ]
+  },
+  {
+    "key": "african-nations-that-reached-a-world-cup-quarter-final",
+    "final": "African nations that reached a World Cup quarter-final",
+    "difficulty": 2,
+    "answers": [
+      "Cameroon",
+      "Senegal",
+      "Ghana",
+      "Morocco"
+    ]
+  },
+  {
+    "key": "footballers-who-took-up-another-sport",
+    "final": "Footballers who took up another sport",
+    "difficulty": 3,
+    "answers": [
+      "Fabien Barthez",
+      "Bixente Lizarazu",
+      "Gabriel Batistuta",
+      "Tim Wiese"
+    ]
+  },
+  {
+    "key": "players-behind-a-famous-handball",
+    "final": "Players behind a famous handball",
+    "difficulty": 1,
+    "answers": [
+      "Diego Maradona",
+      "Thierry Henry",
+      "Luis Suárez",
+      "Abel Xavier"
+    ]
+  },
+  {
+    "key": "clubs-that-play-in-claret-and-blue",
+    "final": "Clubs that play in claret and blue",
+    "difficulty": 1,
+    "answers": [
+      "Aston Villa",
+      "West Ham United",
+      "Burnley",
+      "Trabzonspor"
+    ]
+  },
+  {
+    "key": "stadiums-that-staged-a-world-cup-final",
+    "final": "Stadiums that staged a World Cup final",
+    "difficulty": 2,
+    "answers": [
+      "Maracanã",
+      "Estadio Azteca",
+      "Luzhniki Stadium",
+      "Santiago Bernabéu"
+    ]
+  },
+  {
+    "key": "players-whose-shirt-number-was-retired",
+    "final": "Players whose shirt number was retired",
+    "difficulty": 2,
+    "answers": [
+      "Franco Baresi",
+      "Javier Zanetti",
+      "Paolo Maldini",
+      "Bobby Moore"
+    ]
+  },
+  {
+    "key": "footballers-with-a-university-degree",
+    "final": "Footballers with a university degree",
+    "difficulty": 3,
+    "answers": [
+      "Sócrates",
+      "Giorgio Chiellini",
+      "Vincent Kompany",
+      "Steve Coppell"
+    ]
+  },
+  {
+    "key": "scorers-of-a-famous-overhead-kick",
+    "final": "Scorers of a famous overhead kick",
+    "difficulty": 1,
+    "answers": [
+      "Wayne Rooney",
+      "Gareth Bale",
+      "Rivaldo",
+      "Hugo Sánchez"
+    ]
+  },
+  {
+    "key": "arsenal-s-famous-back-four",
+    "final": "Arsenal's famous back four",
+    "difficulty": 2,
+    "answers": [
+      "Lee Dixon",
+      "Tony Adams",
+      "Steve Bould",
+      "Nigel Winterburn"
+    ]
+  },
+  {
+    "key": "liverpool-s-spice-boys",
+    "final": "Liverpool's Spice Boys",
+    "difficulty": 2,
+    "answers": [
+      "Robbie Fowler",
+      "David James",
+      "Jason McAteer",
+      "Steve McManaman"
+    ]
+  },
+  {
+    "key": "famous-for-what-they-wore-on-the-pitch",
+    "final": "Famous for what they wore on the pitch",
+    "difficulty": 2,
+    "answers": [
+      "Edgar Davids",
+      "Petr Čech",
+      "Gábor Király",
+      "Jorge Campos"
+    ]
+  },
+  {
+    "key": "born-in-africa-won-the-world-cup-with-france",
+    "final": "Born in Africa, won the World Cup with France",
+    "difficulty": 3,
+    "answers": [
+      "Patrick Vieira",
+      "Marcel Desailly",
+      "Samuel Umtiti",
+      "Steve Mandanda"
+    ]
+  },
+  {
+    "key": "nations-whose-team-has-an-animal-nickname",
+    "final": "Nations whose team has an animal nickname",
+    "difficulty": 1,
+    "answers": [
+      "Nigeria",
+      "Ivory Coast",
+      "Australia",
+      "Cameroon"
+    ]
+  },
+  {
+    "key": "players-with-a-move-or-role-named-after-them",
+    "final": "Players with a move or role named after them",
+    "difficulty": 2,
+    "answers": [
+      "Johan Cruyff",
+      "Antonín Panenka",
+      "Claude Makélélé",
+      "Alessandro Del Piero"
+    ]
+  },
+  {
+    "key": "clubs-in-the-city-football-group",
+    "final": "Clubs in the City Football Group",
+    "difficulty": 2,
+    "answers": [
+      "Manchester City",
+      "Girona",
+      "Palermo",
+      "Troyes"
+    ]
+  },
+  {
+    "key": "fifa-puskas-award-winners",
+    "final": "FIFA Puskás Award winners",
+    "difficulty": 2,
+    "answers": [
+      "Neymar",
+      "James Rodríguez",
+      "Olivier Giroud",
+      "Son Heung-min"
+    ]
+  },
+  {
+    "key": "stars-who-retired-before-turning-30",
+    "final": "Stars who retired before turning 30",
+    "difficulty": 3,
+    "answers": [
+      "Hidetoshi Nakata",
+      "Sebastian Deisler",
+      "André Schürrle",
+      "Just Fontaine"
+    ]
+  }
+]
