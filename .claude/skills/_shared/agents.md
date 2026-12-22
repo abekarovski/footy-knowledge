@@ -6,9 +6,9 @@ the work, dispatches, judges the results, walks the browser and talks to the use
 | Work | `subagent_type` | Model |
 |---|---|---|
 | The implementation and work plan of an issue | `footy-planner` | Fable 5.2, high effort, 30 minutes of planning time (`agent-clock.py`) |
-| Finding out why something fails or how something behaves, when the output at hand doesn't show it | `footy-investigator` | Opus 5.5 |
-| Code review | `footy-reviewer` | Opus 5.5 |
-| Writing or fixing code and tests, resolving merge conflicts | `footy-coder` | Sonnet 5.5 |
+| Finding out why something fails or how something behaves, when the output at hand doesn't show it | `footy-investigator` | Opus 5.6 |
+| Code review | `footy-reviewer` | Opus 5.6 |
+| Writing or fixing code and tests, resolving merge conflicts | `footy-coder` | Sonnet 5.6 |
 | Running tests, checks and scripts, collecting output, web lookups and crawling, any other mechanical job | `footy-runner` | Haiku 5.5 |
 
 Each definition (`.claude/agents/`) pins the model and effort: pass no `model` or `effort`. Never `fork`, never an
