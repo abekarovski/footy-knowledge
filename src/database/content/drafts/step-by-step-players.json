@@ -1232,12 +1232,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q34",
-        "kind": "nation",
-        "name": "Sweden",
-        "aliases": []
-      },
-      {
         "qid": "Q204881",
         "kind": "club",
         "name": "Malmö FF",
@@ -1362,12 +1356,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
       {
         "qid": "Q51974",
         "kind": "club",
@@ -1843,12 +1831,6 @@
     "facts_as_of": "2026-12-01",
     "entities": [
       {
-        "qid": "Q26517",
-        "kind": "person",
-        "name": "Luis Suárez",
-        "aliases": []
-      },
-      {
         "qid": "Q77",
         "kind": "nation",
         "name": "Uruguay",
@@ -2088,21 +2070,9 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
-      {
         "qid": "Q857938",
         "kind": "club",
         "name": "İstanbul Başakşehir F.K.",
-        "aliases": []
-      },
-      {
-        "qid": "Q32494",
-        "kind": "club",
-        "name": "Schalke 04",
         "aliases": []
       },
       {
@@ -2578,12 +2548,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q4261",
-        "kind": "person",
-        "name": "Michel Platini",
-        "aliases": []
-      },
       {
         "qid": "Q19523",
         "kind": "club",
@@ -3074,12 +3038,6 @@
         "qid": "Q80471",
         "kind": "person",
         "name": "Miroslav Klose",
-        "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
         "aliases": []
       },
       {
@@ -3713,18 +3671,6 @@
         "qid": "Q107365",
         "kind": "person",
         "name": "Manuel Neuer",
-        "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
-      {
-        "qid": "Q32494",
-        "kind": "club",
-        "name": "Schalke 04",
         "aliases": []
       }
     ],
@@ -4459,12 +4405,6 @@
         "qid": "Q43744",
         "kind": "person",
         "name": "Gerd Müller",
-        "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
         "aliases": []
       },
       {
@@ -5371,12 +5311,6 @@
     "facts_as_of": null,
     "entities": [
       {
-        "qid": "Q1008",
-        "kind": "nation",
-        "name": "Ivory Coast",
-        "aliases": []
-      },
-      {
         "qid": "Q1129531",
         "kind": "club",
         "name": "Levallois SC",
@@ -5516,12 +5450,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q1009",
-        "kind": "nation",
-        "name": "Cameroon",
-        "aliases": []
-      },
       {
         "qid": "Q856119",
         "kind": "club",
@@ -5873,12 +5801,6 @@
     ],
     "facts_as_of": null,
     "entities": [
-      {
-        "qid": "Q624",
-        "kind": "person",
-        "name": "Alessandro Del Piero",
-        "aliases": []
-      },
       {
         "qid": "Q38",
         "kind": "nation",

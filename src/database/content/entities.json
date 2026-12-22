@@ -2409,5 +2409,605 @@
     "type": "award",
     "name": "Ballon d'Or Féminin",
     "aliases": []
+  },
+  {
+    "qid": "Q178683",
+    "kind": "person",
+    "name": "Cafu",
+    "aliases": []
+  },
+  {
+    "qid": "Q32494",
+    "kind": "club",
+    "name": "Schalke 04",
+    "aliases": []
+  },
+  {
+    "qid": "Q33748",
+    "kind": "club",
+    "name": "Hannover 96",
+    "aliases": []
+  },
+  {
+    "qid": "Q105254",
+    "kind": "club",
+    "name": "1. FSV Mainz 05",
+    "aliases": []
+  },
+  {
+    "qid": "Q131603",
+    "kind": "club",
+    "name": "TSV 1860 München",
+    "aliases": []
+  },
+  {
+    "qid": "Q183",
+    "kind": "nation",
+    "name": "Germany",
+    "aliases": []
+  },
+  {
+    "qid": "Q352338",
+    "kind": "person",
+    "name": "Tom Finney",
+    "aliases": []
+  },
+  {
+    "qid": "Q431084",
+    "kind": "person",
+    "name": "Trevor Brooking",
+    "aliases": []
+  },
+  {
+    "qid": "Q294259",
+    "kind": "person",
+    "name": "Arrigo Sacchi",
+    "aliases": []
+  },
+  {
+    "qid": "Q212914",
+    "kind": "person",
+    "name": "André Villas-Boas",
+    "aliases": []
+  },
+  {
+    "qid": "Q21226404",
+    "kind": "person",
+    "name": "Julian Nagelsmann",
+    "aliases": []
+  },
+  {
+    "qid": "Q190917",
+    "kind": "person",
+    "name": "Carlos Alberto Parreira",
+    "aliases": []
+  },
+  {
+    "qid": "Q45613",
+    "kind": "person",
+    "name": "Paul Scholes",
+    "aliases": []
+  },
+  {
+    "qid": "Q295506",
+    "kind": "person",
+    "name": "Nicky Butt",
+    "aliases": []
+  },
+  {
+    "qid": "Q50600",
+    "kind": "person",
+    "name": "Carlos Tevez",
+    "aliases": []
+  },
+  {
+    "qid": "Q233565",
+    "kind": "person",
+    "name": "Denis Law",
+    "aliases": []
+  },
+  {
+    "qid": "Q437545",
+    "kind": "person",
+    "name": "Owen Hargreaves",
+    "aliases": []
+  },
+  {
+    "qid": "Q173139",
+    "kind": "person",
+    "name": "George Weah",
+    "aliases": []
+  },
+  {
+    "qid": "Q178649",
+    "kind": "person",
+    "name": "Romário",
+    "aliases": []
+  },
+  {
+    "qid": "Q192031",
+    "kind": "person",
+    "name": "Kakha Kaladze",
+    "aliases": []
+  },
+  {
+    "qid": "Q192974",
+    "kind": "person",
+    "name": "Hakan Şükür",
+    "aliases": []
+  },
+  {
+    "qid": "Q372372",
+    "kind": "person",
+    "name": "Nuno Espírito Santo",
+    "aliases": []
+  },
+  {
+    "qid": "Q115119",
+    "kind": "person",
+    "name": "Julen Lopetegui",
+    "aliases": []
+  },
+  {
+    "qid": "Q294302",
+    "kind": "person",
+    "name": "Walter Zenga",
+    "aliases": []
+  },
+  {
+    "qid": "Q49704",
+    "kind": "person",
+    "name": "Sergio Busquets",
+    "aliases": []
+  },
+  {
+    "qid": "Q47576",
+    "kind": "person",
+    "name": "Arsène Wenger",
+    "aliases": []
+  },
+  {
+    "qid": "Q83106",
+    "kind": "person",
+    "name": "Jürgen Klopp",
+    "aliases": []
+  },
+  {
+    "qid": "Q48330",
+    "kind": "person",
+    "name": "Roberto Mancini",
+    "aliases": []
+  },
+  {
+    "qid": "Q174614",
+    "kind": "person",
+    "name": "Carlo Ancelotti",
+    "aliases": []
+  },
+  {
+    "qid": "Q191634",
+    "kind": "person",
+    "name": "Luiz Felipe Scolari",
+    "aliases": []
+  },
+  {
+    "qid": "Q702233",
+    "kind": "person",
+    "name": "Thomas Tuchel",
+    "aliases": []
+  },
+  {
+    "qid": "Q193348",
+    "kind": "person",
+    "name": "Roberto Di Matteo",
+    "aliases": []
+  },
+  {
+    "qid": "Q1340746",
+    "kind": "person",
+    "name": "Nayim",
+    "aliases": []
+  },
+  {
+    "qid": "Q192640",
+    "kind": "person",
+    "name": "Dejan Stanković",
+    "aliases": []
+  },
+  {
+    "qid": "Q208104",
+    "kind": "person",
+    "name": "Xabi Alonso",
+    "aliases": []
+  },
+  {
+    "qid": "Q219926",
+    "kind": "club",
+    "name": "Aris Thessaloniki F.C.",
+    "aliases": []
+  },
+  {
+    "qid": "Q11961",
+    "kind": "club",
+    "name": "Heracles Almelo",
+    "aliases": []
+  },
+  {
+    "qid": "Q1886",
+    "kind": "club",
+    "name": "Atalanta BC",
+    "aliases": []
+  },
+  {
+    "qid": "Q204089",
+    "kind": "person",
+    "name": "Carlos Valderrama",
+    "aliases": []
+  },
+  {
+    "qid": "Q275169",
+    "kind": "person",
+    "name": "Marouane Fellaini",
+    "aliases": []
+  },
+  {
+    "qid": "Q5024",
+    "kind": "person",
+    "name": "Abel Xavier",
+    "aliases": []
+  },
+  {
+    "qid": "Q152377",
+    "kind": "person",
+    "name": "Marco Reus",
+    "aliases": []
+  },
+  {
+    "qid": "Q214204",
+    "kind": "person",
+    "name": "Eden Hazard",
+    "aliases": []
+  },
+  {
+    "qid": "Q132056",
+    "kind": "person",
+    "name": "Sebastián Abreu",
+    "aliases": []
+  },
+  {
+    "qid": "Q2091463",
+    "kind": "person",
+    "name": "Anthony Martial",
+    "aliases": []
+  },
+  {
+    "qid": "Q18394009",
+    "kind": "person",
+    "name": "Renato Sanches",
+    "aliases": []
+  },
+  {
+    "qid": "Q26259982",
+    "kind": "person",
+    "name": "Matthijs de Ligt",
+    "aliases": []
+  },
+  {
+    "qid": "Q17507",
+    "kind": "person",
+    "name": "Gerard Piqué",
+    "aliases": []
+  },
+  {
+    "qid": "Q133556",
+    "kind": "person",
+    "name": "Ashley Cole",
+    "aliases": []
+  },
+  {
+    "qid": "Q317810",
+    "kind": "person",
+    "name": "Jamie Redknapp",
+    "aliases": []
+  },
+  {
+    "qid": "Q194149",
+    "kind": "person",
+    "name": "Alex Oxlade-Chamberlain",
+    "aliases": []
+  },
+  {
+    "qid": "Q4261",
+    "kind": "person",
+    "name": "Michel Platini",
+    "aliases": []
+  },
+  {
+    "qid": "Q28",
+    "kind": "nation",
+    "name": "Hungary",
+    "aliases": []
+  },
+  {
+    "qid": "Q34",
+    "kind": "nation",
+    "name": "Sweden",
+    "aliases": []
+  },
+  {
+    "qid": "Q1009",
+    "kind": "nation",
+    "name": "Cameroon",
+    "aliases": []
+  },
+  {
+    "qid": "Q117",
+    "kind": "nation",
+    "name": "Ghana",
+    "aliases": []
+  },
+  {
+    "qid": "Q191139",
+    "kind": "person",
+    "name": "Fabien Barthez",
+    "aliases": []
+  },
+  {
+    "qid": "Q44073",
+    "kind": "person",
+    "name": "Bixente Lizarazu",
+    "aliases": []
+  },
+  {
+    "qid": "Q170376",
+    "kind": "person",
+    "name": "Gabriel Batistuta",
+    "aliases": []
+  },
+  {
+    "qid": "Q105921",
+    "kind": "person",
+    "name": "Tim Wiese",
+    "aliases": []
+  },
+  {
+    "qid": "Q26517",
+    "kind": "person",
+    "name": "Luis Suárez",
+    "aliases": []
+  },
+  {
+    "qid": "Q192641",
+    "kind": "club",
+    "name": "Trabzonspor",
+    "aliases": []
+  },
+  {
+    "qid": "Q155174",
+    "kind": "stadium",
+    "name": "Maracanã Stadium",
+    "aliases": []
+  },
+  {
+    "qid": "Q320454",
+    "kind": "stadium",
+    "name": "Estadio Azteca",
+    "aliases": []
+  },
+  {
+    "qid": "Q202163",
+    "kind": "stadium",
+    "name": "Luzhniki Stadium",
+    "aliases": []
+  },
+  {
+    "qid": "Q189984",
+    "kind": "person",
+    "name": "Franco Baresi",
+    "aliases": []
+  },
+  {
+    "qid": "Q52876",
+    "kind": "person",
+    "name": "Javier Zanetti",
+    "aliases": []
+  },
+  {
+    "qid": "Q191492",
+    "kind": "person",
+    "name": "Bobby Moore",
+    "aliases": []
+  },
+  {
+    "qid": "Q80306",
+    "kind": "person",
+    "name": "Giorgio Chiellini",
+    "aliases": []
+  },
+  {
+    "qid": "Q201381",
+    "kind": "person",
+    "name": "Vincent Kompany",
+    "aliases": []
+  },
+  {
+    "qid": "Q438005",
+    "kind": "person",
+    "name": "Steve Coppell",
+    "aliases": []
+  },
+  {
+    "qid": "Q487155",
+    "kind": "person",
+    "name": "Hugo Sánchez",
+    "aliases": []
+  },
+  {
+    "qid": "Q353358",
+    "kind": "person",
+    "name": "Lee Dixon",
+    "aliases": []
+  },
+  {
+    "qid": "Q738244",
+    "kind": "person",
+    "name": "Steve Bould",
+    "aliases": []
+  },
+  {
+    "qid": "Q373415",
+    "kind": "person",
+    "name": "Nigel Winterburn",
+    "aliases": []
+  },
+  {
+    "qid": "Q206548",
+    "kind": "person",
+    "name": "Robbie Fowler",
+    "aliases": []
+  },
+  {
+    "qid": "Q10598",
+    "kind": "person",
+    "name": "David James",
+    "aliases": []
+  },
+  {
+    "qid": "Q703414",
+    "kind": "person",
+    "name": "Jason McAteer",
+    "aliases": []
+  },
+  {
+    "qid": "Q294501",
+    "kind": "person",
+    "name": "Steve McManaman",
+    "aliases": []
+  },
+  {
+    "qid": "Q185115",
+    "kind": "person",
+    "name": "Edgar Davids",
+    "aliases": []
+  },
+  {
+    "qid": "Q483137",
+    "kind": "person",
+    "name": "Petr Čech",
+    "aliases": []
+  },
+  {
+    "qid": "Q547455",
+    "kind": "person",
+    "name": "Gábor Király",
+    "aliases": []
+  },
+  {
+    "qid": "Q313761",
+    "kind": "person",
+    "name": "Jorge Campos",
+    "aliases": []
+  },
+  {
+    "qid": "Q193625",
+    "kind": "person",
+    "name": "Marcel Desailly",
+    "aliases": []
+  },
+  {
+    "qid": "Q13308",
+    "kind": "person",
+    "name": "Samuel Umtiti",
+    "aliases": []
+  },
+  {
+    "qid": "Q1924",
+    "kind": "person",
+    "name": "Steve Mandanda",
+    "aliases": []
+  },
+  {
+    "qid": "Q1033",
+    "kind": "nation",
+    "name": "Nigeria",
+    "aliases": []
+  },
+  {
+    "qid": "Q1008",
+    "kind": "nation",
+    "name": "Ivory Coast",
+    "aliases": []
+  },
+  {
+    "qid": "Q408",
+    "kind": "nation",
+    "name": "Australia",
+    "aliases": []
+  },
+  {
+    "qid": "Q204978",
+    "kind": "person",
+    "name": "Antonín Panenka",
+    "aliases": []
+  },
+  {
+    "qid": "Q184362",
+    "kind": "person",
+    "name": "Claude Makelélé",
+    "aliases": []
+  },
+  {
+    "qid": "Q624",
+    "kind": "person",
+    "name": "Alessandro Del Piero",
+    "aliases": []
+  },
+  {
+    "qid": "Q11945",
+    "kind": "club",
+    "name": "Girona FC",
+    "aliases": []
+  },
+  {
+    "qid": "Q2674",
+    "kind": "club",
+    "name": "Palermo F.C.",
+    "aliases": []
+  },
+  {
+    "qid": "Q501693",
+    "kind": "club",
+    "name": "ES Troyes AC",
+    "aliases": []
+  },
+  {
+    "qid": "Q368441",
+    "kind": "person",
+    "name": "James Rodríguez",
+    "aliases": []
+  },
+  {
+    "qid": "Q1911",
+    "kind": "person",
+    "name": "Olivier Giroud",
+    "aliases": []
+  },
+  {
+    "qid": "Q160106",
+    "kind": "person",
+    "name": "Sebastian Deisler",
+    "aliases": []
+  },
+  {
+    "qid": "Q58377",
+    "kind": "person",
+    "name": "André Schürrle",
+    "aliases": []
+  },
+  {
+    "qid": "Q192749",
+    "kind": "person",
+    "name": "Just Fontaine",
+    "aliases": []
   }
 ]

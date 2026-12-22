@@ -274,8 +274,9 @@ derivation takes the pack's name and aliases, so a new one-word alias of a notab
 ## Associations: batch 2 (#122)
 
 `associations.json` holds the hand-written off-pitch trivia puzzles of batch 2 (stories, quirks, jobs, films, songs,
-stadium names, nicknames) that passed verification, and nothing else: of the 100 written, 91 passed at #122 (the pull
-request lists the others with their reasons). No Associations puzzle is generated:
+stadium names, nicknames) that passed verification and the 40 of [batch 3](#associations-batch-3-143), and nothing
+else: of the 100 written for batch 2, 91 passed at #122 (the pull request lists the others with their reasons). No
+Associations puzzle is generated:
 there is no generated Associations file, no generator command and no seeder for one, and every sync retires the
 Associations puzzles of source `generated` that an earlier version of the pack left in a database. The rejected
 generated and drafted puzzles are not in the pack or in `drafts/`. A stat may appear in a clue; no puzzle is stats
@@ -339,6 +340,34 @@ Allowed: any fact about the column's answer that is true without the link. A rew
 answer, covered by the column's `sources` notes or by a source added with a note starting `clue <n>:`. A puzzle with a
 clue that no sourced replacement was found for is not in the file. Of the 91 puzzles, 91 remain after #136.
 
+## Associations: batch 3 (#143)
+
+40 hand-written puzzles in the style of PR #141 (specific finals, clues a fan gets at once), appended to
+`associations.json` after the 91 of batch 2 (131 in total); no existing puzzle changed. PR #141 is an open draft and is
+not merged: its puzzles are not in this pack, and no batch 3 key or A1 repeats one of its.
+
+- Split: 14 easy, 18 medium, 8 hard (the file: 29 easy, 75 medium, 27 hard).
+- `facts_as_of` is `2026-12-22` on all 40.
+- The rules of [batch 2](#associations-batch-2-122) and of
+  [No clue gives the final away](#no-clue-gives-the-final-away-136) apply unchanged.
+- The keys, finals, difficulties and answers of the 40 are in `src/tests/Fixtures/associations-batch-3.json`;
+  `LiveAssociationsTest` checks the file against it (the batch is contiguous, after batch 2, and no final repeats
+  another puzzle's final or accepted phrasing).
+- No new `competition` entity. Every answer and tag is a snapshot line (`people`, `clubs`, `nations`, `stadiums`
+  `.jsonl`) identified by its name and a fact of that line; no `catalogue:fetch` ran. `entities.json` gains 100
+  entities (78 person, 11 club, 8 nation, 3 stadium), each with the snapshot's `name` and `aliases: []`.
+- Wikipedia sources are revision permalinks (`LiveAssociationsTest` checks every Wikipedia source of the file).
+- Tier 1 and tier 2 pages: the 160 columns cite 273 distinct tier 1 and tier 2 pages (UEFA, FIFA, the league bodies,
+  clubs, national federations). Reviewer agents, not the writers, opened each of them (see the exception under
+  [Sources](#sources)): of their 275 verdicts (two pages are cited twice and were merged afterwards), 174 confirmed the
+  clue as written and 101 were replaced by another tier 1 or tier 2 page. CAF and CONMEBOL are not in the tier 1 and
+  tier 2 list above, so their pages count as neither tier; the one `cafonline.com` source of batch 3 (the Ivory Coast
+  column of "Nations whose team has an animal nickname") sits next to a tier 1 or tier 2 source in its column.
+- The pull request lists the 273 pages as a checklist for the owner.
+- The entities that batch 3 added to `entities.json` were removed from the own `entities` lists of the two Step by
+  Step drafts (`drafts/step-by-step-players.json`, `drafts/step-by-step-teams.json`), because the drafts' tests require
+  those lists to name only entities the pack lacks; their `tags` and answers are unchanged.
+
 ## Sources
 
 Every published item needs two independent sources, at least one of them primary (tier 1 or tier 2). The only
@@ -364,6 +393,9 @@ How a source may be used:
 - Read by a person only, URL stored, nothing copied, never fetched by a script or tool: UEFA, FIFA, FBref, RSSSF,
   club and federation sites. A web search may find the URL of such a page; the page itself is opened by a person, and
   the reviewer opens it before approving. A tool checks the fact on a Wikidata or Wikipedia revision instead.
+  - **Exception (owner decision 2026-12-22, #143):** for the Associations batch 3 puzzles, reviewer agents (not the
+    writers) opened each tier 1 and tier 2 page read-only, confirmed the clue it supports, copied nothing and wrote
+    the note in their own words. This holds for that batch only; a later batch needs its own decision.
 - Never used: Transfermarkt, StatsBomb, Sportmonks, football-data.org, football-data.co.uk, engsoccerdata.
 - Hand-written Quickfire items cite no FBref, RSSSF or worldfootball.net page, and no source that is never used.
   Each also has at least one source outside Wikidata, Wikipedia and GitHub (`LivePackTest` checks the hosts), except
