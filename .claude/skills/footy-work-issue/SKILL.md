@@ -2,7 +2,7 @@
 name: footy-work-issue
 description: Implements a GitHub issue end-to-end for the Footy Knowledge quiz repo (abekarovski/footy-knowledge) — creates an isolated git worktree off main with its own Docker stack, has the footy-planner agent (Fable 5.2, high effort, at most 30 minutes of planning time) write the implementation and work plan unless the issue's plan is still current, dispatches as many parallel footy-coder agents (Sonnet) as the plan allows to write the tests first and then the code, dispatches coders on the plan's recommended answers and asks open plan questions while they run, verifies with targeted Pest tests and static checks for the changed files (run by Haiku agents), an Opus code review of the local change and a browser walk (no full suite: it runs only before a production release), then commits, opens a PR and posts that review on it (review and targeted QA run again on the PR only when the code changed after the verification), sends every failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging; keeps a recurring session tick that continues the run in the same session after a usage limit reset; the report lists each phase's wall time. Use whenever the user says to work on, implement, or pick up a footy-knowledge GitHub issue by number. Safe to run concurrently on several issues. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 ---
 
 # footy-work-issue

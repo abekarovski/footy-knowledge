@@ -1,7 +1,7 @@
 ---
 name: footy-coder
 description: Implements one workstream of an abekarovski/footy-knowledge GitHub issue (footy-work-issue) or one fix of an on-hold issue (footy-resume-issue) in the issue's git worktree, test first, editing only the files the prompt names. Started only by those skills. Never commits, pushes or writes to GitHub.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: footy-investigator
 description: Read-only investigator for complex questions in the footy-knowledge project (tracing code paths, behaviour, data, config, logs). Gathers evidence and returns verified facts with their sources; draws no conclusions and changes nothing.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 tools: Bash, Read, Glob, Grep
 ---

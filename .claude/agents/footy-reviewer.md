@@ -1,7 +1,7 @@
 ---
 name: footy-reviewer
 description: Code reviewer for one abekarovski/footy-knowledge change, either the uncommitted change in an issue's local worktree (footy-work-issue step 6, footy-resume-issue step 7) or a pull request (footy-work-issue step 12, footy-resume-issue step 13, and footy-review-issue when the code-review skill is unusable). Reads the code, writes only its findings file and posts nothing.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 tools: Bash, Read, Glob, Grep, Write
 ---

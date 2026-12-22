@@ -2,7 +2,7 @@
 name: footy-resume-issue
 description: Resumes work on a GitHub issue in the Footy Knowledge quiz repo (abekarovski/footy-knowledge) that's On hold (its PR failed review and/or QA) — picks the existing branch back up in its worktree and Docker stack, has footy-coder agents fix exactly what failed (test first), verifies with targeted Pest tests and static checks for the changed files and a code review of the fix (no full suite: it runs only before a production release), pushes to the existing PR and posts that review (review and targeted QA run again on the PR only when the code changed after the verification), sends every new failure back to development (up to 3 fix rounds, each verified again) and finally merges and deploys the issue to staging through footy-deploy, so it ends live on staging. Use whenever the user says to resume, retry, fix up, or pick back up an on-hold footy-knowledge GitHub issue by number. Not for North Plan Digital or Zoho Sprints tickets.
 argument-hint: <issue-id>
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 ---
 
 # footy-resume-issue

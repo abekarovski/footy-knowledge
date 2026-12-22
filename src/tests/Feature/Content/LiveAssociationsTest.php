@@ -5,8 +5,10 @@ use App\Content\ContentSync;
 use App\Enums\Game;
 use App\Support\AnswerMatcher;
 use App\Support\TextNormalizer;
+use Illuminate\Support\Str;
 
-// The live Associations content (database/content/associations.json): the verified puzzles of batch 2 (#122).
+// The live Associations content (database/content/associations.json): the verified puzzles of batch 2 (#122) and the
+// 40 of batch 3 (#143).
 // The file checks decode the pack on their own, not through ContentPack, so they don't depend on the code they check.
 // A failing check prints every offender as "<key> column <A-D> clue <n>".
 
@@ -21,6 +23,32 @@ const LIVE_ASSOCIATIONS_OLD_KEYS = ['dyed-blonde-hair', 'never-won-champions-lea
 function liveAssociationsItems(): array
 {
     return json_decode((string) file_get_contents(database_path('content/associations.json')), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/**
+ * The headings of a batch (tests/Fixtures/associations-batch-<number>.json) by key, in file order.
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function liveAssociationsBatch(int $number): array
+{
+    return array_column(
+        json_decode((string) file_get_contents(base_path("tests/Fixtures/associations-batch-$number.json")), true, flags: JSON_THROW_ON_ERROR),
+        null,
+        'key',
+    );
+}
+
+/**
+ * The items of associations.json whose key is in the batch 3 fixture, in file order.
+ *
+ * @return list<array<string, mixed>>
+ */
+function liveAssociationsBatch3(): array
+{
+    $keys = array_keys(liveAssociationsBatch(3));
+
+    return array_values(array_filter(liveAssociationsItems(), fn (array $item) => in_array($item['key'], $keys, true)));
 }
 
 /**
@@ -59,28 +87,36 @@ function liveAssociationsExpectNone(array $offenders): void
     expect($offenders)->toBe([]);
 }
 
-it('holds 1 to 100 puzzles and none of the content before batch 2', function () {
-    $items = liveAssociationsItems();
-    $keys = array_column($items, 'key');
+it('holds the batch 2 puzzles, then the 40 of batch 3 (#143), and none of the content before batch 2', function () {
+    $keys = array_column(liveAssociationsItems(), 'key');
+    $batch2 = array_keys(liveAssociationsBatch(2));
+    $batch3 = array_keys(liveAssociationsBatch(3));
 
-    expect(count($items))->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(100)
+    expect($batch3)->toHaveCount(40);
+
+    $inBatch2 = array_values(array_intersect($keys, $batch2));
+    $positions = array_map(fn (string $key) => array_search($key, $keys, true), $batch3);
+    $lastBatch2 = $inBatch2 === [] ? -1 : max(array_map(fn (string $key) => array_search($key, $keys, true), $inBatch2));
+
+    expect(count($inBatch2))->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(100)
         ->and(array_values(array_intersect($keys, LIVE_ASSOCIATIONS_OLD_KEYS)))->toBe([])
-        ->and(array_keys(array_filter(array_count_values($keys), fn (int $times) => $times > 1)))->toBe([]);
+        ->and(array_keys(array_filter(array_count_values($keys), fn (int $times) => $times > 1)))->toBe([])
+        // The batch 3 keys are all in the file, in fixture order, one block, after every batch 2 key.
+        ->and(in_array(false, $positions, true))->toBeFalse()
+        ->and($positions)->toBe(range($positions[0] ?? 0, ($positions[0] ?? 0) + 39))
+        ->and($positions[0] ?? -1)->toBeGreaterThan($lastBatch2);
 });
 
-it('holds only puzzles of the batch, with the batch heading as final and its difficulty', function () {
-    $batch = array_column(
-        json_decode((string) file_get_contents(base_path('tests/Fixtures/associations-batch-2.json')), true, flags: JSON_THROW_ON_ERROR),
-        null,
-        'key',
-    );
-    expect($batch)->toHaveCount(100);
+it('holds only puzzles of batch 2 or batch 3, with the batch heading as final and its difficulty', function () {
+    $batch2 = liveAssociationsBatch(2);
+    expect($batch2)->toHaveCount(100);
+    $batch3 = liveAssociationsBatch(3);
 
     $offenders = [];
     foreach (liveAssociationsItems() as $item) {
-        $heading = $batch[$item['key']] ?? null;
+        $heading = $batch2[$item['key']] ?? $batch3[$item['key']] ?? null;
         if ($heading === null) {
-            $offenders[] = "{$item['key']} is not a batch 2 key";
+            $offenders[] = "{$item['key']} is not a batch 2 or batch 3 key";
 
             continue;
         }
@@ -312,11 +348,7 @@ function liveAssociationsStripClub(string $name): string
 
 it('accepts the short forms a player types: the batch name, a person\'s family name, a club without its affixes', function () {
     $entities = liveAssociationsEntities();
-    $batch = array_column(
-        json_decode((string) file_get_contents(base_path('tests/Fixtures/associations-batch-2.json')), true, flags: JSON_THROW_ON_ERROR),
-        null,
-        'key',
-    );
+    $batch = liveAssociationsBatch(2) + liveAssociationsBatch(3);
     $matcher = new AnswerMatcher;
 
     $offenders = [];
@@ -388,6 +420,221 @@ it('keeps the answers of a puzzle apart: no form is accepted by two columns or n
                         }
                     }
                 }
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+it('gives every batch 3 puzzle the pack fields, a key that is the slug of its final and one facts_as_of', function () {
+    $items = liveAssociationsBatch3();
+    expect($items)->toHaveCount(40);
+
+    $sorted = function (array $keys): array {
+        sort($keys);
+
+        return $keys;
+    };
+
+    $offenders = [];
+    $dates = [];
+    foreach ($items as $item) {
+        $key = $item['key'];
+        if ($sorted(array_keys($item)) !== $sorted(['key', 'facts_as_of', 'difficulty', 'tags', 'columns', 'final'])) {
+            $offenders[] = "$key has the item keys ".implode(', ', array_keys($item));
+        }
+        foreach ($item['columns'] ?? [] as $i => $column) {
+            if ($sorted(array_keys($column)) !== $sorted(['clues', 'answer', 'extra_aliases', 'sources'])) {
+                $offenders[] = "$key column ".LIVE_ASSOCIATIONS_COLUMNS[$i].' has the keys '.implode(', ', array_keys($column));
+            }
+        }
+        $final = $item['final'] ?? [];
+        if ($sorted(array_keys($final)) !== $sorted(['text', 'accept', 'keyword_groups'])) {
+            $offenders[] = "$key final has the keys ".implode(', ', array_keys($final));
+        }
+        if (count($final['accept'] ?? []) < 2 || count($final['accept'] ?? []) > 4) {
+            $offenders[] = "$key final.accept holds ".count($final['accept'] ?? []).' phrasings';
+        }
+        if (! in_array($item['difficulty'] ?? null, [1, 2, 3], true)) {
+            $offenders[] = "$key difficulty is not 1, 2 or 3";
+        }
+        $slug = mb_trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower(Str::ascii((string) ($final['text'] ?? '')))), '-');
+        if ($key !== $slug) {
+            $offenders[] = "$key is not the slug \"$slug\" of its final";
+        }
+        if (array_slice($item['tags'] ?? [], 0, 4) !== array_column($item['columns'] ?? [], 'answer')) {
+            $offenders[] = "$key tags do not start with the 4 answers in column order";
+        }
+        $dates[] = $item['facts_as_of'] ?? null;
+    }
+
+    if (count(array_unique($dates)) !== 1 || ! is_string($dates[0]) || $dates[0] <= '2026-12-06') {
+        $offenders[] = 'facts_as_of is not one date later than 2026-12-06: '.implode(', ', array_unique(array_map('strval', $dates)));
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+it('cites every Wikipedia source as a revision permalink', function () {
+    $offenders = [];
+    foreach (liveAssociationsItems() as $item) {
+        foreach ($item['columns'] ?? [] as $i => $column) {
+            foreach ($column['sources'] ?? [] as $n => $source) {
+                $url = (string) ($source['url'] ?? '');
+                $host = mb_strtolower((string) parse_url($url, PHP_URL_HOST));
+                if (($host === 'wikipedia.org' || str_ends_with($host, '.wikipedia.org'))
+                    && preg_match('#^https://[a-z]+\.wikipedia\.org/w/index\.php\?title=[^&]+&oldid=\d+$#', $url) !== 1) {
+                    $offenders[] = "{$item['key']} column ".LIVE_ASSOCIATIONS_COLUMNS[$i].' source '.($n + 1)." is not a revision permalink: $url";
+                }
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+/** Keys and first clues (A1) of the 10 puzzles of draft PR #141 (content/easy-associations-batch), which is not merged. */
+const LIVE_ASSOCIATIONS_PR_141 = [
+    'london-clubs' => 'Founded in 1886 by workers at a munitions factory.',
+    'clubs-with-a-bird-on-their-badge' => 'Play at the Estádio da Luz.',
+    'clubs-that-play-in-red-and-white-stripes' => 'Only pick players born or trained in the Basque Country.',
+    'played-for-a-club-and-later-managed-it' => 'Headbutted Marco Materazzi in the 2006 World Cup final.',
+    'goalkeepers-who-scored-a-goal' => 'Played a world-record 1,197 games for São Paulo.',
+    'players-famous-for-a-goal-celebration' => 'Born in Funchal, on the island of Madeira.',
+    'footballers-who-acted-in-films' => 'Was booked within seconds of kick-off in a 1992 FA Cup tie.',
+    'nations-that-hosted-a-world-cup' => 'Team nicknamed Al-Annabi, the Maroons.',
+    'clubs-managed-by-jose-mourinho' => 'Play their home games at the Estádio do Dragão.',
+    'footballers-with-a-famous-footballing-brother' => 'Spent his whole playing career at Manchester United.',
+];
+
+it('repeats no final of another puzzle and no key or A1 of PR #141 in batch 3', function () {
+    $items = liveAssociationsItems();
+    $pr141Keys = array_keys(LIVE_ASSOCIATIONS_PR_141);
+    $pr141A1 = array_map(TextNormalizer::norm(...), array_values(LIVE_ASSOCIATIONS_PR_141));
+
+    $finalsOf = fn (array $item) => array_map(TextNormalizer::norm(...), [$item['final']['text'] ?? '', ...($item['final']['accept'] ?? [])]);
+
+    $offenders = [];
+    foreach (liveAssociationsBatch3() as $item) {
+        $key = $item['key'];
+        if (in_array($key, $pr141Keys, true)) {
+            $offenders[] = "$key is a key of PR #141";
+        }
+        $a1 = TextNormalizer::norm($item['columns'][0]['clues'][0] ?? '');
+        if (in_array($a1, $pr141A1, true)) {
+            $offenders[] = "$key A1 is an A1 of PR #141";
+        }
+        foreach ($items as $other) {
+            if ($other['key'] === $key) {
+                continue;
+            }
+            if ($a1 !== '' && $a1 === TextNormalizer::norm($other['columns'][0]['clues'][0] ?? '')) {
+                $offenders[] = "$key A1 equals the A1 of {$other['key']}";
+            }
+            foreach (array_intersect(array_unique($finalsOf($item)), $finalsOf($other)) as $shared) {
+                $offenders[] = "$key final \"$shared\" is a final or accepted phrasing of {$other['key']}";
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+it('accepts every extra alias and every accept phrasing of batch 3 and rejects a wrong final', function () {
+    $entities = liveAssociationsEntities();
+    $matcher = new AnswerMatcher;
+    expect(liveAssociationsBatch3())->toHaveCount(40);
+
+    $offenders = [];
+    foreach (liveAssociationsBatch3() as $item) {
+        foreach ($item['columns'] as $i => $column) {
+            $entity = $entities[$column['answer']] ?? null;
+            if ($entity === null) {
+                continue;
+            }
+            $forms = array_values(array_filter(array_map(TextNormalizer::norm(...), liveAssociationsForms($entity, $column)), fn (string $f) => $f !== ''));
+            // A name of more than 4 words can never be typed whole; the aliases carry the short forms.
+            $typed = array_map(TextNormalizer::norm(...), $column['extra_aliases']);
+            if (count(explode(' ', TextNormalizer::norm($entity['name']))) <= 4) {
+                $typed[] = TextNormalizer::norm($entity['name']);
+            }
+            foreach ($typed as $form) {
+                if ($form === '' || ! $matcher->isName($form, $forms)) {
+                    $offenders[] = "{$item['key']} column ".LIVE_ASSOCIATIONS_COLUMNS[$i]." rejects \"$form\"";
+                }
+            }
+        }
+
+        $final = $item['final'];
+        $wholes = array_map(TextNormalizer::norm(...), [$final['text'], ...$final['accept']]);
+        foreach ($wholes as $guess) {
+            if (! $matcher->hasKeys($guess, $final['keyword_groups'])) {
+                $offenders[] = "{$item['key']} final rejects \"$guess\"";
+            }
+        }
+        if ($matcher->hasKeys('offside trap', $final['keyword_groups']) || in_array('offside trap', $wholes, true)) {
+            $offenders[] = "{$item['key']} final accepts the wrong guess \"offside trap\"";
+        }
+        foreach (LIVE_ASSOCIATIONS_REJECTED_GUESSES[$item['key']] ?? [] as $wrong) {
+            if ($matcher->hasKeys(TextNormalizer::norm($wrong), $final['keyword_groups']) || in_array(TextNormalizer::norm($wrong), $wholes, true)) {
+                $offenders[] = "{$item['key']} final accepts the wrong guess \"$wrong\"";
+            }
+        }
+    }
+
+    liveAssociationsExpectNone($offenders);
+});
+
+/** Plausible wrong finals that a batch 3 puzzle's keyword groups must not accept (review of #143). */
+const LIVE_ASSOCIATIONS_REJECTED_GUESSES = [
+    'premier-league-title-winning-managers' => ['Foreign Premier League managers', 'Premier League managers'],
+    'players-with-a-move-or-role-named-after-them' => ['Players nicknamed after a painter', 'Players with a stadium named after them'],
+    'stadiums-that-staged-a-world-cup-final' => ['World Cup semi-final venues', 'Stadiums used at the World Cup finals'],
+    'famous-for-what-they-wore-on-the-pitch' => ['Players who wore number 10', 'Players who wore the captains armband'],
+];
+
+/** The entities of entities.json before batch 3: the entries from this index on are the new ones. */
+const LIVE_ASSOCIATIONS_ENTITIES_BEFORE_BATCH_3 = 385;
+
+/** The catalogue snapshot file of each entity kind that batch 3 may add. */
+const LIVE_ASSOCIATIONS_SNAPSHOT_FILES = ['person' => 'people.jsonl', 'club' => 'clubs.jsonl', 'nation' => 'nations.jsonl', 'stadium' => 'stadiums.jsonl'];
+
+it('takes the name of every entity added after batch 2 from the snapshot, with no alias', function () {
+    $entities = json_decode((string) file_get_contents(database_path('content/entities.json')), true, flags: JSON_THROW_ON_ERROR);
+    $added = array_slice($entities, LIVE_ASSOCIATIONS_ENTITIES_BEFORE_BATCH_3);
+
+    $offenders = [];
+    $wanted = [];
+    foreach ($added as $entity) {
+        $qid = (string) ($entity['qid'] ?? '');
+        $kind = $entity['kind'] ?? null;
+        if (($entity['aliases'] ?? null) !== []) {
+            $offenders[] = "$qid has aliases";
+        }
+        if (! isset(LIVE_ASSOCIATIONS_SNAPSHOT_FILES[$kind])) {
+            $offenders[] = "$qid has the kind ".json_encode($kind);
+
+            continue;
+        }
+        $wanted[LIVE_ASSOCIATIONS_SNAPSHOT_FILES[$kind]][$qid] = $entity['name'] ?? null;
+    }
+
+    foreach ($wanted as $file => $names) {
+        $found = [];
+        $handle = fopen(database_path("catalogue/$file"), 'rb');
+        while (($line = fgets($handle)) !== false) {
+            if (preg_match('/^\{"qid":"([^"]+)",/', $line, $m) === 1 && array_key_exists($m[1], $names)) {
+                $found[$m[1]] = json_decode($line, true, flags: JSON_THROW_ON_ERROR)['name'] ?? null;
+            }
+        }
+        fclose($handle);
+
+        foreach ($names as $qid => $name) {
+            if (! array_key_exists($qid, $found)) {
+                $offenders[] = "$qid has no line in $file";
+            } elseif ($found[$qid] !== $name) {
+                $offenders[] = "$qid name ".json_encode($name).' is not the snapshot name '.json_encode($found[$qid]);
             }
         }
     }

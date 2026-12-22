@@ -920,12 +920,6 @@
     ],
     "entities": [
       {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
-      {
         "qid": "Q254903",
         "kind": "stadium",
         "name": "Grünwalder Stadion",
@@ -1959,12 +1953,6 @@
     ],
     "entities": [
       {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
-      {
         "qid": "Q82595",
         "kind": "competition",
         "type": "league",
@@ -2655,12 +2643,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      },
       {
         "qid": "Q39",
         "kind": "nation",
@@ -3590,12 +3572,6 @@
         "kind": "nation",
         "name": "San Marino",
         "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
       }
     ]
   },
@@ -3925,12 +3901,6 @@
         "kind": "nation",
         "name": "San Marino",
         "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
       }
     ]
   },
@@ -4026,12 +3996,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q34",
-        "kind": "nation",
-        "name": "Sweden",
-        "aliases": []
-      },
       {
         "qid": "Q211",
         "kind": "nation",
@@ -4242,14 +4206,7 @@
         "check": "UEFA match report: EURO 1992 final"
       }
     ],
-    "entities": [
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      }
-    ]
+    "entities": []
   },
   {
     "key": "maracana",
@@ -4356,12 +4313,6 @@
       }
     ],
     "entities": [
-      {
-        "qid": "Q155174",
-        "kind": "stadium",
-        "name": "Maracanã Stadium",
-        "aliases": []
-      },
       {
         "qid": "Q80987",
         "kind": "club",
@@ -4914,21 +4865,9 @@
     ],
     "entities": [
       {
-        "qid": "Q131603",
-        "kind": "club",
-        "name": "TSV 1860 München",
-        "aliases": []
-      },
-      {
         "qid": "Q131610",
         "kind": "stadium",
         "name": "Munich Olympic Stadium",
-        "aliases": []
-      },
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
         "aliases": []
       }
     ]
@@ -5359,14 +5298,7 @@
         "check": "Club page: home stadium"
       }
     ],
-    "entities": [
-      {
-        "qid": "Q183",
-        "kind": "nation",
-        "name": "Germany",
-        "aliases": []
-      }
-    ]
+    "entities": []
   },
   {
     "key": "world-cup",

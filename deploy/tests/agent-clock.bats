@@ -456,7 +456,7 @@ print(json.dumps(yaml.safe_load(open(sys.argv[1]).read().split("---")[1])["hooks
     grep -E '^\|.*`footy-planner`' "$AGENTS_DOC" | grep -qF 'Fable 5.2, high effort'
     ! grep -qF 'max effort' "$AGENTS_DOC"
     grep -qF 'Opus only for the two Opus rows' "$AGENTS_DOC"
-    [ "$(grep '^|' "$AGENTS_DOC" | grep -cF 'Opus 5.5')" -eq 2 ]
+    [ "$(grep '^|' "$AGENTS_DOC" | grep -cF 'Opus 5.6')" -eq 2 ]
 }
 
 @test "footy-work-issue names the new planner, the clock and the resume tick" {
