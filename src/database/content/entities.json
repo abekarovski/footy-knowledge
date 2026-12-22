@@ -3009,5 +3009,125 @@
     "kind": "person",
     "name": "Just Fontaine",
     "aliases": []
+  },
+  {
+    "qid": "Q1249859",
+    "kind": "person",
+    "name": "Rogério Ceni",
+    "aliases": []
+  },
+  {
+    "qid": "Q128446",
+    "kind": "club",
+    "name": "FC Porto",
+    "aliases": []
+  },
+  {
+    "qid": "Q12897",
+    "kind": "person",
+    "name": "Pelé",
+    "aliases": []
+  },
+  {
+    "qid": "Q131499",
+    "kind": "club",
+    "name": "S.L. Benfica",
+    "aliases": []
+  },
+  {
+    "qid": "Q159",
+    "kind": "nation",
+    "name": "Russia",
+    "aliases": []
+  },
+  {
+    "qid": "Q164038",
+    "kind": "person",
+    "name": "Pep Guardiola",
+    "aliases": []
+  },
+  {
+    "qid": "Q17",
+    "kind": "nation",
+    "name": "Japan",
+    "aliases": []
+  },
+  {
+    "qid": "Q180939",
+    "kind": "person",
+    "name": "Peter Crouch",
+    "aliases": []
+  },
+  {
+    "qid": "Q182314",
+    "kind": "person",
+    "name": "Peter Schmeichel",
+    "aliases": []
+  },
+  {
+    "qid": "Q18237361",
+    "kind": "person",
+    "name": "Alisson Becker",
+    "aliases": []
+  },
+  {
+    "qid": "Q184277",
+    "kind": "person",
+    "name": "Yaya Touré",
+    "aliases": []
+  },
+  {
+    "qid": "Q185572",
+    "kind": "person",
+    "name": "Mikel Arteta",
+    "aliases": []
+  },
+  {
+    "qid": "Q19467",
+    "kind": "club",
+    "name": "Crystal Palace F.C.",
+    "aliases": []
+  },
+  {
+    "qid": "Q216312",
+    "kind": "person",
+    "name": "José Luis Chilavert",
+    "aliases": []
+  },
+  {
+    "qid": "Q258",
+    "kind": "nation",
+    "name": "South Africa",
+    "aliases": []
+  },
+  {
+    "qid": "Q2609",
+    "kind": "club",
+    "name": "SS Lazio",
+    "aliases": []
+  },
+  {
+    "qid": "Q2739",
+    "kind": "club",
+    "name": "AS Roma",
+    "aliases": []
+  },
+  {
+    "qid": "Q38245",
+    "kind": "club",
+    "name": "Eintracht Frankfurt",
+    "aliases": []
+  },
+  {
+    "qid": "Q846",
+    "kind": "nation",
+    "name": "Qatar",
+    "aliases": []
+  },
+  {
+    "qid": "Q8701",
+    "kind": "club",
+    "name": "Atlético Madrid",
+    "aliases": []
   }
 ]
