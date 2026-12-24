@@ -79,7 +79,7 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
   (the stack script's `walk`, `reference/walk.md` of the shared issue skill).
 - Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and static checks. Never
   add a test file, a check or a run beyond it, not to be safe and not because it is cheap. The mapping is "Verification
-  mapping" in `skills/issue/projects/footy/project.md` of the shared issue skill.
+  mapping" in `plugins/issue/skills/issue/projects/footy/project.md` of the shared issue skill.
 - No test or static check runs twice on unchanged code in one run. A coder runs only the tests it wrote or changed. The
   verification runs the affected set once. After a fix, only the commands whose input changed run again: a Pest file
   when it or a file the mapping maps to it changed, Pint on the PHP files changed since its pass, Larastan when a PHP
@@ -88,13 +88,14 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - The production gate (`/issue footy` production step, `gate.sh` on main's head) runs Pest, Pint, Larastan, vue-tsc,
   the Vite build, the browser smoke set and the bundle budget checks; a failure releases nothing. Review runs no tests.
 - Issue work is the shared skill `/issue footy <issue>` (repo `abekarovski/ai-skills`, checkout
-  `~/PersonalProjects/ai-skills`, installed by its `install.sh`): it runs unattended to staging and, after the gate,
+  `~/PersonalProjects/ai-skills`, installed as the `issue` plugin of the `ai-skills`
+marketplace (`scripts/setup-machine.sh`)): it runs unattended to staging and, after the gate,
   production. Failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged and deployed
   by `ship.py`. It starts the coders on the plan's recommended answers and asks open plan questions while they run.
   Target: a simple issue is live on staging within 30 minutes, waits for the owner not counted. Issues are planned when
   work starts, not when they are created; `issue.py plan-status` says whether a plan is still current. The planner has
   30 minutes of planning time, enforced by `agent-clock.py`. Footy's rules for that skill are in
-  `skills/issue/projects/footy/project.md` of that repo; this file stays the authority for the project's own rules.
+  `plugins/issue/skills/issue/projects/footy/project.md` of that repo; this file stays the authority for the project's own rules.
 - Never delete Pest tests with the behaviour they cover while the frontend still calls it. Exception, owner decision
   2026-12-05 (#103): the Playwright specs were deleted with the frontend behaviour still in use; during development
   frontend behaviour is checked only by the browser walk (accepted risk).
@@ -130,7 +131,7 @@ docker compose run --rm artisan scopes:coverage                             # pu
 docker compose run --rm artisan guests:prune                                # delete the guests not seen for 30 days and their plays (the scheduler service runs it daily)
 ./e2e.sh                                                                    # the browser smoke set and the bundle budget checks (chromium; stack must be up)
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
-bash ~/PersonalProjects/ai-skills/skills/issue/projects/footy/gate.sh <sha>   # the production gate (Pest, static checks, smoke set); needs REPO_ROOT=<this checkout>
+bash ~/PersonalProjects/ai-skills/plugins/issue/skills/issue/projects/footy/gate.sh <sha>   # the production gate (Pest, static checks, smoke set); needs REPO_ROOT=<this checkout>
 bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/ and the smoke helper's Step by Step lookup
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
@@ -140,7 +141,7 @@ docker compose restart reverb queue                                         # af
 `artisan test --parallel` gives every process its own database `footy_knowledge_testing_test_<n>`;
 `mysql_conf/testing-grants.sql` grants them to the test user at every start of `mysql-testing`. It takes one path at
 most: select several files with `--filter` (by basename: `--filter='\\(FooTest|BarTest)::'`, "Verification mapping" in
-`skills/issue/projects/footy/project.md` of the shared issue skill). One run at a time per stack: parallel runs share those databases.
+`plugins/issue/skills/issue/projects/footy/project.md` of the shared issue skill). One run at a time per stack: parallel runs share those databases.
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
 `E2E_TOOLS=1` inside the container, so the icons run uses `docker compose run -e`. It writes

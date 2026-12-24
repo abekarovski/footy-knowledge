@@ -305,7 +305,7 @@ The normal path is the shared issue skill (`~/PersonalProjects/ai-skills`): `/is
 staging and releases; its `ship.py` does the release by hand:
 
 ```bash
-python3 -I <ai-skills>/skills/issue/scripts/ship.py production footy [--tag vX.Y.Z] [--dry-run]   # releases main's head, verifies the deploy
+python3 -I <ai-skills>/plugins/issue/skills/issue/scripts/ship.py production footy [--tag vX.Y.Z] [--dry-run]   # releases main's head, verifies the deploy
 ```
 
 It releases only a main head that deployed to staging successfully. It first runs the production gate, the "full suite"
