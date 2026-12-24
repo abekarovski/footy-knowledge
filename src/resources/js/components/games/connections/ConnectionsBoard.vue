@@ -23,6 +23,12 @@ import { nextLabel, nextRound } from '../registry';
 //
 // The lines are SVG paths measured from the tiles' boxes. A line is revealed by a mask: a rectangle that grows from
 // the left edge with transform scaleX only (no stroke-dashoffset). Under reduced motion the line fades in instead.
+//
+// The rows are equal, so one long text makes every row taller and the board higher than the stage (#100). fit()
+// measures the board against a hidden probe as high as the stage room and raises data-fit (0 as designed, 1 item texts
+// smaller, 2 also a smaller title and no number badges, 3 also no Check icons; a wrong tile keeps its X) until the
+// board fits or its tiles are at the row minimum. data-overflow marks a board that is still higher than the stage. No
+// text is clamped.
 
 const props = defineProps<{ round: RoundBase<ConnectionsView> }>();
 const emit = defineEmits<{ next: [key: TabKey] }>();
@@ -58,6 +64,18 @@ useReportSubject(() => ({ round: 'connections', target: 'round', about: 'this ro
 
 const sel = ref<number | null>(null);
 const wrap = ref<HTMLElement | null>(null);
+/**
+ * The compact levels of the board: 0 as designed, 1 item texts in --fs-12, 2 also the title in --fs-16 and no number
+ * badges, 3 also no Check icons (a wrong tile keeps its X).
+ */
+const FIT_MAX = 3;
+const board = ref<HTMLElement | null>(null);
+const probe = ref<HTMLElement | null>(null);
+const fitLevel = ref(0);
+const overflows = ref(false);
+/** What the last fit was made for: the stage room, the board's width and everything the board shows. */
+let fitKey = '';
+let fitRun = 0;
 const lines = ref<Line[]>([]);
 /** Keys of the lines still drawing in. */
 const fresh = ref(new Set<string>());
@@ -148,6 +166,38 @@ function draw(): void {
     lines.value = out;
 }
 
+/** Raises the compact level until the board fits the stage, the tiles are at their minimum or no level is left. */
+async function fit(): Promise<void> {
+    const b = board.value;
+    const p = probe.value;
+    if (!b || !p) return;
+    const v = view.value;
+    const key = JSON.stringify([
+        Math.round(p.getBoundingClientRect().height),
+        Math.round(b.getBoundingClientRect().width),
+        v.title,
+        v.done,
+        v.left.map((l) => [l.text, l.result]),
+        v.right.map((r) => [r.text, r.linked]),
+    ]);
+    if (key === fitKey) return;
+    fitKey = key;
+    const run = ++fitRun;
+    const minRow = pairCount.value > 8 ? 44 : 48;
+    for (let level = 0; ; level++) {
+        fitLevel.value = level;
+        await nextTick();
+        if (run !== fitRun || !board.value) return;
+        const over = b.getBoundingClientRect().height > p.getBoundingClientRect().height + 0.5;
+        const tile = b.querySelector('.cn-item')?.getBoundingClientRect().height ?? 0;
+        if (!over || tile <= minRow + 0.5 || level === FIT_MAX) {
+            overflows.value = over;
+            break;
+        }
+    }
+    draw();
+}
+
 function settle(key: string): void {
     if (fresh.value.delete(key)) draw();
 }
@@ -210,15 +260,34 @@ watch(
         track();
     },
 );
-watch(view, () => nextTick(draw));
+watch(view, () =>
+    nextTick(() => {
+        draw();
+        void fit();
+    }),
+);
 onMounted(() => {
     draw();
     if (wrap.value) {
-        observer = new ResizeObserver(draw);
+        // fit() changes the board's size, so it runs after the callback, not inside it (no resize loop error).
+        observer = new ResizeObserver(() => {
+            draw();
+            requestAnimationFrame(() => void fit());
+        });
         observer.observe(wrap.value);
+        // The probe's height is the stage room; it changes with the dock's reserve, which the wrap's box does not show
+        // while the board overflows.
+        if (probe.value) observer.observe(probe.value);
     }
+    void fit();
+    // The texts wrap differently once the web fonts have replaced the fallback font.
+    void document.fonts.ready.then(() => {
+        fitKey = '';
+        void fit();
+    });
 });
 onBeforeUnmount(() => {
+    fitRun++;
     observer?.disconnect();
     cancelAnimationFrame(frame);
 });
@@ -258,7 +327,16 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 
 <template>
     <RoundClock :round="round" path="connections" kit="connections" />
-    <div class="cn" :class="{ 'cn--long': pairCount > 8 }" :style="{ '--cn-rows': pairCount }">
+    <div
+        ref="board"
+        class="cn"
+        :class="{ 'cn--long': pairCount > 8 }"
+        :style="{ '--cn-rows': pairCount }"
+        data-testid="connections-board"
+        :data-fit="fitLevel"
+        :data-overflow="overflows ? 'true' : undefined"
+    >
+        <i ref="probe" class="cn-probe" aria-hidden="true"></i>
         <p class="cn-title t-display" data-testid="connections-title">{{ view.title }}</p>
         <div ref="wrap" class="cn-wrap" :class="{ 'cn-wrap--swap': swapped }">
             <div class="cn-cols">
@@ -358,15 +436,28 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 <style scoped>
 @layer game {
     /* The board is as tall as the stage (100cqh of the stage container) and eight rows of at least 48 px share that
-       height (lead decision 23: tight gaps first); where they do not fit, the board grows and the stage scrolls (only
-       on screens 640 px high or less). */
+       height (lead decision 23: tight gaps first). A long text makes every row taller; fit() then sets the compact
+       levels (data-fit) until the board fits. Where the rows do not fit at their minimum (screens 640 px high or
+       less), the board grows and the stage scrolls. */
     .cn {
         --cn-gap: 4px;
 
+        position: relative;
         display: flex;
         flex-direction: column;
         gap: 6px;
         min-height: 100cqh;
+    }
+
+    /* As high as the stage room (the length of .cn's min-height); fit() compares the board with it. */
+    .cn-probe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 0;
+        height: 100cqh;
+        visibility: hidden;
+        pointer-events: none;
     }
 
     .cn-title {
@@ -440,6 +531,25 @@ function leftTestId(l: ConnectionsView['left'][number]): string | undefined {
 
     .cn-text--right {
         text-align: center;
+    }
+
+    /* The compact levels fit() sets while the board is higher than the stage. */
+    .cn:not([data-fit='0']) .cn-item {
+        --tile-fs: var(--fs-12);
+    }
+
+    .cn[data-fit='2'] .cn-title,
+    .cn[data-fit='3'] .cn-title {
+        font-size: var(--fs-16);
+    }
+
+    .cn[data-fit='2'] .cn-num,
+    .cn[data-fit='3'] .cn-num {
+        display: none;
+    }
+
+    .cn[data-fit='3'] .cn-item:not([data-state='wrong']) :deep(.kit-tile-icon) {
+        display: none;
     }
 
     /* The lines sit over the columns and never take a tap. */
