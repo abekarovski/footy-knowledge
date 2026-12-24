@@ -52,7 +52,7 @@ Google sign-in ("Continue with Google") is off until `GOOGLE_CLIENT_ID` and `GOO
 `src/.env` (git-ignored; `src/.env.example` has the three keys empty). Put the local OAuth client's values there and
 leave `GOOGLE_REDIRECT_URI` empty: the callback then follows `APP_URL`
 (`https://local-footy-knowledge.com/auth/google/callback`, the redirect URI registered for local in the Google Cloud
-console). Without both keys the button is hidden and `/auth/google/*` answers 404. Issue stacks (`issue-stack.sh`) set
+console). Without both keys the button is hidden and `/auth/google/*` answers 404. Issue stacks (`stack-laravel.sh` of the shared issue skill) set
 both on the `php` service themselves (`e2e-client-id`, `e2e-client-secret`), so the Google button shows there. Pest
 ignores them: only the `php` service of an issue stack gets them.
 
@@ -190,18 +190,18 @@ Screens:
   generated file is lost; env files, keys and data stay.
 - `./e2e.sh [playwright args]`: the browser smoke set (`src/e2e/smoke.spec.ts`) and the bundle budget checks
   (`src/e2e/budget.spec.ts`) against the running app at https://local-footy-knowledge.com, in the Playwright project
-  `chromium` (Desktop Chrome, reduced motion). The production gate runs the same set through `full-suite.sh`. The test
+  `chromium` (Desktop Chrome, reduced motion). The production gate runs the same set through the shared skill's `gate.sh`. The test
   accounts are on `@e2e.test`; the script hard deletes them afterwards (`artisan e2e:prune`). Report:
   `src/storage/e2e/report/index.html`.
-- Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and their agents
+- Playwright is not part of issue work: the issue skill's `work` and `qa` actions and their agents
   write no browser spec and no screenshot baseline and run no Playwright spec (owner decision 2026-12-05, #103).
   `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget checks (`budget.spec.ts`) and the build tools
-  (`tools/`). The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools are not
+  (`tools/`). The smoke set and the budget checks run only in the production gate (`gate.sh`); the tools are not
   part of it and are run by hand.
 - A change is done when its new and affected Pest tests and the static checks for the files it changed pass, and, when
-  it is player-facing, the flow was walked in the browser. The production gate (`footy-deploy --production`,
-  `bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>` on main's head) runs Pest, Pint, Larastan, vue-tsc,
-  the Vite build, the browser smoke set and the bundle budget checks; a failure releases nothing. Review runs no tests.
+  it is player-facing, the flow was walked in the browser. The production gate (`/issue footy production`, the shared
+  skill's `gate.sh` on main's head) runs Pest, Pint, Larastan, vue-tsc, the Vite build, the browser smoke set and the
+  bundle budget checks; a failure releases nothing. Review runs no tests.
 
 ## Deploy
 
@@ -301,25 +301,21 @@ exits with the server script's exit code. A manual deploy while a runner deploy 
 
 ### Releases and rollback
 
-The normal path is the `/footy-deploy --production` skill, or the same script by hand:
+The normal path is the shared issue skill (`~/PersonalProjects/ai-skills`): `/issue footy <issue>` merges, deploys to
+staging and releases; its `ship.py` does the release by hand:
 
 ```bash
-bash .claude/skills/footy-deploy/scripts/deploy.sh production [--tag vX.Y.Z]    # releases main's head, verifies the deploy
+python3 -I <ai-skills>/skills/issue/scripts/ship.py production footy [--tag vX.Y.Z] [--dry-run]   # releases main's head, verifies the deploy
 ```
 
-It releases only a main head that deployed to staging successfully. `deploy.sh production` first runs the production
-gate, the "full suite" (`full-suite.sh`: Pest, Pint, Larastan, vue-tsc, the Vite build, the browser smoke set and the
-bundle budget checks), on main's head and publishes only when it passes; a failure releases nothing. It then tags the
-latest release's patch + 1 (or `--tag`), follows the "Deploy to production" run and checks
-`https://footy-knowledge.com/up`. The fallback without it:
+It releases only a main head that deployed to staging successfully. It first runs the production gate, the "full suite"
+(`gate.sh`: Pest, Pint, Larastan, vue-tsc, the Vite build, the browser smoke set and the bundle budget checks), on main's
+head and publishes only when it passes; a failure releases nothing. It then tags the latest release's patch + 1 (or
+`--tag`), follows the "Deploy to production" run and checks `https://footy-knowledge.com/up`. The fallback without it:
 
 ```bash
 gh release create <tag> --generate-notes    # tags the latest main and deploys it to production
 ```
-
-After a verified staging or production deploy, `deploy.sh` runs `sync-skills.sh` on the developer machine: when the
-deploy changed `.claude/skills/` or `.claude/agents/`, it fast-forwards the main checkout to `origin/main` and runs
-`.claude/skills/install.sh` and `--check`.
 
 Rollback:
 
@@ -492,7 +488,7 @@ four every run):
   docker compose logs --tail 20 queue
   ```
 
-- Issue stacks (`.claude/skills/_shared/issue-stack.sh`, `.claude/skills/_shared/worktree-conventions.md`): the stack
+- Issue stacks (`stack-laravel.sh` of the shared issue skill, `reference/worktrees.md`): the stack
   has its own `reverb` and `queue`, with Reverb on `127.0.0.1:<port>+30000` (printed by `up` as
   `websocket ws://localhost:<port+30000>`, a port above 35535 is refused) and its app id, key and secret in
   `.stacks/footy-<port>/reverb.env`.

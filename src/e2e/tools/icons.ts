@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 // Renders public/icons/icon.svg to the PNGs the web manifest and the page shell list. Not part of any test run:
 // the `tools` project in playwright.config.ts exists only with E2E_TOOLS=1.
-//   bash .claude/skills/_shared/issue-stack.sh compose <wt> <port> run --rm -T -e E2E_TOOLS=1 e2e --project=tools
+//   docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools (in an issue stack: the issue skill's `stack <project> <issue> compose -- run ...`)
 // Run it again after editing icon.svg and commit the PNGs.
 
 const ICONS_DIR = fileURLToPath(new URL('../../public/icons/', import.meta.url));

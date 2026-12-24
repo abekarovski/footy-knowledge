@@ -68,34 +68,33 @@ Docker, served by the shared Traefik at https://local-footy-knowledge.com. Setup
 - Test first: every API or server change starts with a failing Pest test, then the code. A player-facing change has no
   browser test: it is verified by the browser walk. A change is done when its new and affected Pest tests and the
   static checks for the files it changed pass, and, when it is player-facing, the flow was walked in the browser.
-- Playwright is not part of issue work: `footy-work-issue`, `footy-resume-issue`, `footy-qa-issue` and their agents
+- Playwright is not part of issue work: the issue skill's `work` and `qa` actions and their agents
   write no browser spec and no screenshot baseline and run no Playwright spec (owner decision 2026-12-05, #103).
   `src/e2e` holds only the smoke set (`smoke.spec.ts`), the bundle budget checks (`budget.spec.ts`) and the build tools
-  (`tools/`). The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools are not
+  (`tools/`). The smoke set and the budget checks run only in the production gate (`gate.sh`); the tools are not
   part of it and are run by hand.
 - A player-facing acceptance criterion is verified by the browser walk (`browser-walk.md`), also when an older issue or
   plan asks for a Playwright spec. A missing browser spec is never a finding. The walk is done with the Chrome extension
   (`claude-in-chrome` tools) or, where its tools are absent or don't connect, with the headless Playwright fallback
-  (`issue-stack.sh walk`, `.claude/skills/_shared/browser-walk.md`).
+  (the stack script's `walk`, `reference/walk.md` of the shared issue skill).
 - Test selection is the written mapping of 'Targeted runs' and nothing else: Pest test files and static checks. Never
-  add a test file, a check or a run beyond it, not to be safe and not because it is cheap. The mapping is "Targeted
-  runs" in `.claude/skills/_shared/worktree-conventions.md`.
+  add a test file, a check or a run beyond it, not to be safe and not because it is cheap. The mapping is "Verification
+  mapping" in `skills/issue/projects/footy/project.md` of the shared issue skill.
 - No test or static check runs twice on unchanged code in one run. A coder runs only the tests it wrote or changed. The
   verification runs the affected set once. After a fix, only the commands whose input changed run again: a Pest file
   when it or a file the mapping maps to it changed, Pint on the PHP files changed since its pass, Larastan when a PHP
   file under `src/app/` or `src/database/` changed, vue-tsc and the build when a frontend file changed (no separate
   build when a successful `up` ran after that change).
-- The production gate (`footy-deploy --production`, `full-suite.sh` on main's head) runs Pest, Pint, Larastan, vue-tsc,
+- The production gate (`/issue footy` production step, `gate.sh` on main's head) runs Pest, Pint, Larastan, vue-tsc,
   the Vite build, the browser smoke set and the bundle budget checks; a failure releases nothing. Review runs no tests.
-- `footy-work-issue` and `footy-resume-issue` run unattended to staging: failures go back to development (3 fix rounds,
-  then a draft PR and On hold), a pass is merged and deployed through `footy-deploy`
-  (`.claude/skills/_shared/ship-to-staging.md`). `footy-work-issue` starts the coders on the plan's recommended answers
-  and asks open plan questions while they run. Target: a simple issue is live on staging within 30 minutes, waits for
-  the owner not counted. Issues are planned by `footy-work-issue`, not when they are created:
-  `.claude/skills/_shared/plan-status.py` says whether an issue's plan is still current. The planner (`footy-planner`,
-  Fable 5.2, high effort) plans only and has 30 minutes of planning time, enforced by
-  `.claude/skills/_shared/agent-clock.py`; a `footy-work-issue` run keeps a session tick that continues it after a
-  usage limit reset (its 'The resume tick'). Which agent and model does what: `.claude/skills/_shared/agents.md`.
+- Issue work is the shared skill `/issue footy <issue>` (repo `abekarovski/ai-skills`, checkout
+  `~/PersonalProjects/ai-skills`, installed by its `install.sh`): it runs unattended to staging and, after the gate,
+  production. Failures go back to development (3 fix rounds, then a draft PR and On hold), a pass is merged and deployed
+  by `ship.py`. It starts the coders on the plan's recommended answers and asks open plan questions while they run.
+  Target: a simple issue is live on staging within 30 minutes, waits for the owner not counted. Issues are planned when
+  work starts, not when they are created; `issue.py plan-status` says whether a plan is still current. The planner has
+  30 minutes of planning time, enforced by `agent-clock.py`. Footy's rules for that skill are in
+  `skills/issue/projects/footy/project.md` of that repo; this file stays the authority for the project's own rules.
 - Never delete Pest tests with the behaviour they cover while the frontend still calls it. Exception, owner decision
   2026-12-05 (#103): the Playwright specs were deleted with the frontend behaviour still in use; during development
   frontend behaviour is checked only by the browser walk (accepted risk).
@@ -131,9 +130,8 @@ docker compose run --rm artisan scopes:coverage                             # pu
 docker compose run --rm artisan guests:prune                                # delete the guests not seen for 30 days and their plays (the scheduler service runs it daily)
 ./e2e.sh                                                                    # the browser smoke set and the bundle budget checks (chromium; stack must be up)
 docker compose run --rm -T -e E2E_TOOLS=1 e2e --project=tools               # render the app icons and the share card
-bash .claude/skills/footy-deploy/scripts/full-suite.sh <sha>               # the production gate (Pest, static checks, smoke set)
-bash .claude/skills/footy-deploy/scripts/sync-skills.sh [<sha>]           # post-deploy: when skills or agents changed, fast-forward main and reinstall them
-bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/, the issue-stack, browser-walk, agent-clock and footy-deploy scripts and the smoke helper's Step by Step lookup
+bash ~/PersonalProjects/ai-skills/skills/issue/projects/footy/gate.sh <sha>   # the production gate (Pest, static checks, smoke set); needs REPO_ROOT=<this checkout>
+bash deploy/tests/run.sh                                                    # shellcheck, bats, node --test and actionlint for deploy/, .github/workflows/ and the smoke helper's Step by Step lookup
 bash deploy/maintenance.sh --env local|staging|production on|off|status     # maintenance mode (README)
 docker compose logs -f reverb queue                                         # the websocket server and the queue worker
 docker compose restart reverb queue                                         # after a PHP change: they keep the code they started with
@@ -141,8 +139,8 @@ docker compose restart reverb queue                                         # af
 
 `artisan test --parallel` gives every process its own database `footy_knowledge_testing_test_<n>`;
 `mysql_conf/testing-grants.sql` grants them to the test user at every start of `mysql-testing`. It takes one path at
-most: select several files with `--filter` (by basename: `--filter='\\(FooTest|BarTest)::'`, "Targeted runs" in
-`.claude/skills/_shared/worktree-conventions.md`). One run at a time per stack: parallel runs share those databases.
+most: select several files with `--filter` (by basename: `--filter='\\(FooTest|BarTest)::'`, "Verification mapping" in
+`skills/issue/projects/footy/project.md` of the shared issue skill). One run at a time per stack: parallel runs share those databases.
 
 `./e2e.sh` passes its arguments to `playwright test`, not the environment: the `tools` project exists only with
 `E2E_TOOLS=1` inside the container, so the icons run uses `docker compose run -e`. It writes
@@ -956,7 +954,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   the state), `deploy.sh` (manual deploy over SSH), `runner-setup.sh` (registers a self-hosted runner as a systemd
   service), `server-setup.sh`, `traefik-setup.sh` with `traefik/`, `staging-tailscale.sh` (once per server),
   `tests/` (`run.sh`, `compose.yml`, `deploy-test.dockerfile`, bats files, `helpers.bash`,
-  `browser-walk.test.cjs`: `node --test` of `.claude/skills/_shared/browser-walk.cjs`; `step-lookup.test.mjs`: `node --test` of
+  `step-lookup.test.mjs`: `node --test` of
   `src/e2e/step-lookup.mjs` over the committed Step by Step files), `env-keys.sh` (adds the
   missing `BROADCAST_CONNECTION` and `REVERB_*` keys to an env file, generates the Reverb app id, key and secret once,
   rewrites `BROADCAST_CONNECTION=log` to `reverb`, prints no value; `init.sh` runs it on `src/.env`). The deploy
@@ -966,7 +964,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 - Compose services `reverb` (`reverb:start`, port 8080 in the network, `/app/` routed by its own Traefik router),
   `queue` (`queue:work --sleep=1 --tries=3 --max-time=3600 --force`; `--force` keeps it running in maintenance mode) and
   `scheduler` (#51; `schedule:work`, healthcheck `pgrep -f schedule:work`: the daily `guests:prune` of
-  `src/routes/console.php`). Issue stacks (`.claude/skills/_shared/issue-stack.sh`) start `reverb` and `queue` too, with
+  `src/routes/console.php`). Issue stacks (`stack-laravel.sh` of the shared issue skill) start `reverb` and `queue` too, with
   Reverb on `127.0.0.1:<port>+30000`; they don't start `scheduler`.
 - `.github/workflows/`: `deploy-on-staging.yml` (push to `main`, `[self-hosted, staging]`) and
   `deploy-on-production.yml` (`release: published`, `[self-hosted, production]`); `.github/actionlint.yaml` names
@@ -1467,7 +1465,7 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
 
 ### Browser tests (`src/e2e`)
 
-Not part of issue work. The smoke set and the budget checks run only in the production gate (`full-suite.sh`); the tools
+Not part of issue work. The smoke set and the budget checks run only in the production gate (`gate.sh`); the tools
 are not part of it and are run by hand. The smoke set and the budget checks together must finish in under 5 minutes on
 the developer machine.
 
