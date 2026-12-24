@@ -1290,11 +1290,18 @@ most: select several files with `--filter` (by basename: `--filter='\\(FooTest|B
   "See your result"). One folder per game with its board and own SVG `Glyph.vue`: `longest-word/`
   (`LongestWordBoard`, `Rack`, `WordSlots`), `connections/`, `quickfire/`, `step-by-step/`, `associations/`. Each board
   is its own async chunk; Play prefetches the next round's board when idle. The Connections board has two columns of
-  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. Once a round is done the
-  right column is rendered in the left column's order (`rightItems`, from the view's `solution`), so every line is
-  horizontal; a round that ends while the board is open slides the right tiles to their rows (`connections-slide`,
-  `--dur-show`) with the lines redrawn every frame, then draws the missed lines (`--dur-reveal`); under reduced motion
-  the board fades (`--dur-fade`) and nothing slides; a board mounted on a finished round shows the order at once
+  eight rows of at least 48 px; a round stored with ten pairs gets `cn--long` and 44 px rows. Rows are equal, so one
+  long text makes every row taller: the board fits itself to the stage (#100). `fit()` compares the board with a
+  hidden probe of `100cqh` and raises `data-fit` on the root (`data-testid="connections-board"`) while the board is
+  higher than the stage and its tiles are above the row minimum: 1 item texts in `--fs-12`, 2 also the title in
+  `--fs-16` and no number badges, 3 also no Check icons (a wrong tile keeps its X, so it is never marked by colour
+  alone, `kit/Tile.vue`); it runs on mount, on a resize of the board or the stage room, on every view change and once
+  the fonts are loaded. `data-overflow="true"` marks a board that is still higher than the stage (screens 640 px high
+  or less). No text is clamped. Once a round is done the right column is rendered in the left column's order
+  (`rightItems`, from the view's `solution`), so every line is horizontal; a round that ends while the board is open
+  slides the right tiles to their rows (`connections-slide`, `--dur-show`) with the lines redrawn every frame, then
+  draws the missed lines (`--dur-reveal`); under reduced motion the board fades (`--dur-fade`) and nothing slides; a
+  board mounted on a finished round shows the order at once
   (#112). `pages/Stats` takes
   each round's maximum from the row's `rounds_max`. `full-time/FullTime.vue` is the Full Time
   tab. `components/ConfirmDialog.vue` is the confirm on `ui/Sheet`. `versus-result/VersusResult.vue`: the headline
